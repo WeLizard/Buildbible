@@ -209,6 +209,7 @@ def test_the_main_page_shows_the_answer_and_leads_to_the_words_of_the_list(stand
     queue = page.locator("#attention-body")
     decide = queue.locator(".at-decide")
     expect(decide.locator(".ta-side.is-alone img")).to_be_visible()
+    expect(decide.locator(".ta-side figcaption")).not_to_contain_text("Стало")  # there is no «Было» beside it
     decide.get_by_role("button", name="Принять", exact=True).click()
     expect(queue.locator(".at-done")).to_contain_text("Принято: ")
     queue.locator(".at-q").filter(has_text="ждёт вашего слова").click()

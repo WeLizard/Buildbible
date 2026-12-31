@@ -6,14 +6,13 @@
 </p>
 
 <p align="center">
-<a href="#установка"><b>Установка</b></a> ·
+<a href="https://github.com/WeLizard/Buildbible/releases/latest"><b>Скачать для Windows</b></a> ·
+<a href="#установка">Установка</a> ·
 <a href="#инструменты">Инструменты</a> ·
 <a href="#агенты">Агенты</a> ·
 <a href="#доступ-с-телефона">С телефона</a> ·
 <a href="#помочь-проекту">Помочь проекту</a>
 </p>
-
-> **Ранняя версия.** Код открыт 31 декабря 2026 года, проверки на Windows и Linux идут на этой странице, во вкладке Actions. Готовый установщик для Windows появится в разделе [выпусков](https://github.com/WeLizard/Buildbible/releases), когда они пройдут. До этого программа ставится [из исходников](#из-исходников-windows-linux-macos).
 
 > **In English.** BuildBible is a local, open-source studio for running creative and technical projects: games, films, 3D, CAD, firmware, software. It connects to a folder you already have, reads it without touching it, and puts tasks, stages, takes, reviews and built-in editors (animation, textures, effects, faces, models, sound) on one screen. AI agents can take tasks over MCP or CLI and hand in results; a person accepts them. The interface is in Russian for now, and help with a translation is welcome. License: AGPL-3.0-or-later.
 
@@ -121,9 +120,7 @@ BuildBible собирает это вместе. Вы подключаете п�
 
 ### Windows
 
-Установщик выйдет вместе с первым выпуском. Он работает так:
-
-1. Скачайте `BuildBible-Setup-….exe` со [страницы выпусков](https://github.com/WeLizard/Buildbible/releases) и запустите его.
+1. Скачайте `BuildBible-Setup-….exe` со [страницы выпусков](https://github.com/WeLizard/Buildbible/releases/latest) и запустите его.
 2. Прочитайте условия, выберите папку и нажмите «Установить». Права администратора и отдельный Python не нужны.
 3. Студия откроется в браузере, а у часов появится её значок. Через него она открывается снова и закрывается.
 4. «Первые шаги» спросят, где хранить проекты и данные, покажут, какие программы уже есть на компьютере, и помогут подключить помощника и телефон. Любой шаг можно пропустить.
@@ -195,6 +192,8 @@ BuildBible умеет находить и открывать Blender, Unity, Com
 ## Что дальше
 
 BuildBible молодая и меняется каждую неделю. В меню, в группе **«Будущие»**, лежат 126 карточек того, что ещё не сделано: раскадровка, монтаж, разговоры в игре, гардероб персонажа, стенд для прошивок, журнал печати. У каждой есть описание, у большинства и картинка будущего экрана. Любую можно взять и сделать: [как устроен инструмент](docs/MAKE_A_TOOL.md).
+
+![Будущие инструменты: карточки с картинками экранов](docs/images/future.jpg)
 
 Открыты и сами планы: [очередь задач](TASKS.md), [план разработки](docs/plan/README.md), [замысел](docs/VISION.md), [принятые решения](docs/adr).
 

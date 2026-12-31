@@ -508,7 +508,11 @@ def plan(companion: Path, agent: str, client: str, home: Optional[Path] = None,
 
 def _back_up(path: Path, stamp: str) -> None:
     """A copy beside the file. The first one and the latest are kept: a copy per change would pile up."""
-    shutil.copy2(path, path.with_name(f"{path.name}.buildbible-backup-{stamp}"))
+    name = f"{path.name}.buildbible-backup-{stamp}"
+    same = sorted(p.name for p in path.parent.glob(f"{name}*"))
+    if same:     # two changes within one tick of the clock: the second copy must not take the place of the first
+        name += f"-{int(same[-1][len(name) + 1:] or 0) + 1:03d}"
+    shutil.copy2(path, path.with_name(name))
     copies = sorted(path.parent.glob(f"{path.name}.buildbible-backup-*"))
     for old in copies[1:-KEEP_BACKUPS]:
         old.unlink(missing_ok=True)

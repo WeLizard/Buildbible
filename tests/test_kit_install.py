@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -569,7 +570,12 @@ def test_a_table_is_cut_out_of_the_settings_without_touching_the_rest():
         setup._without_table('[mcp_servers.x]\ncommand = "c"\nb = """\n[not a table]\n"""\n', "[mcp_servers.x]")
 
 
-def test_copies_of_settings_do_not_pile_up(tmp_path):
+@pytest.mark.parametrize("one_moment", [False, True])
+def test_copies_of_settings_do_not_pile_up(tmp_path, monkeypatch, one_moment):
+    """Also when the clock did not move between the changes: a copy never takes the place of another."""
+    if one_moment:
+        now = datetime.now(timezone.utc)
+        monkeypatch.setattr(setup, "datetime", type("Clock", (), {"now": staticmethod(lambda tz=None: now)}))
     path = tmp_path / "config.toml"
     for n in range(6):
         path.write_text(str(n), encoding="utf-8")

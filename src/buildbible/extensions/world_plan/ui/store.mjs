@@ -1,6 +1,6 @@
 // «Склад»: everything that can be put on the map, once each, with a picture of its model. One list for all the modes; every mode has its own shelf of it, with its own search.
 import { el, icon, segmented, setChildren, slides } from '/static/kit/kit.mjs';
-import { pictureMaker } from '../models/pictures.mjs';
+import { pictureMaker } from '/api/workbench/ui/models/pictures.mjs';
 import { n2 } from './geometry.mjs';
 
 const PORTION = 60, HERE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);   // pictures are taken where the files lie: over the network every model would have to come whole
