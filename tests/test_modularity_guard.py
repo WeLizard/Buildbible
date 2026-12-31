@@ -126,6 +126,8 @@ SUBPROCESS_ALLOWLIST = {
     "onboarding/observe.py": "short read-only `git` calls; TODO card: move onto proctree",
     "onboarding/relink.py": "short `git` call; TODO card: move onto proctree",
     "onboarding/environment.py": "short tool-version probes; TODO card: move onto proctree",
+    "onboarding/updates.py": "the installer of the next version closes the Studio and opens it again; in its process tree it would end with it",
+    "onboarding/agent_call.py": "the keeper of a background job outlives the command that started it; the job itself goes through proctree",
     "extensions/media_workbench/face_worker.py": "a standalone program run in another Python by a job through "
                                                  "proctree; it reads frames from the decoder through a pipe, and "
                                                  "the job's tree kill stops both",

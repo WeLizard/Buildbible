@@ -83,11 +83,12 @@ class Stand:
     def put(self):
         return [e for e in self.inner.evaluate("() => window.BBWorld.work.edits") if e["op"] == "place"]
 
-    def generator(self, **rules):
+    def generator(self, kind="Посёлок", **rules):
         """The nine plans of small places: they are made in a moment."""
         self.mode("Генератор карт")
         self.inner.wait_for_function("() => window.BBWorld.mode.id === 'gen' && window.BBWorld.mode.rules")
-        self.inner.evaluate("r => { Object.assign(window.BBWorld.mode.rules, r); window.BBWorld.show(); }", {"size": 90, "houses": 3, **rules})
+        self.frame.get_by_role("group", name="Тип локации").get_by_role("button", name=kind, exact=True).click()
+        self.inner.evaluate("r => { Object.assign(window.BBWorld.mode.rules, r); window.BBWorld.show(); }", rules or {"size": 90, "houses": 3})
         self.settled()
         self.button("Предложить варианты").click()
         return self.made()
@@ -487,10 +488,41 @@ def test_nine_plans_what_is_liked_is_locked_and_the_chosen_one_becomes_a_map(sta
     folder = stand.companion / "world" / "Sloboda"
     assert len(json.loads((folder / "made.json").read_text(encoding="utf-8"))["variant"]["plan"]["houses"]) == len(first[2]["houses"])
     assert stand.inner.evaluate("() => window.BBWorld.data.analysis.houses.length") == len(first[2]["houses"])
+    assert (folder / "plans.json").is_file(), "the houses have rooms: nobody asked to leave them empty"
     stand.button("Убрать карту").click()
     stand.button("Убрать").click()
     stand.inner.wait_for_function("() => !window.BBWorld.busy && window.BBWorld.map === 'Town'")
     assert not folder.exists() and list((stand.companion / "world" / "_removed").iterdir())
+
+
+def test_nine_houses_the_liked_floor_is_locked_and_the_chosen_one_opens_with_its_rooms(stand):
+    first = stand.generator("Дом", area=130, floors=2, bedrooms=2)
+    floor = lambda p, low: [a for a in p["areas"] if (a["level"] in ("F1", "OUT")) == low]
+    stand.card("Коридор насквозь").get_by_role("button", name="Закрепить", exact=True).click()
+    wing = stand.card("С крылом")
+    lock = wing.get_by_role("button", name="Закрепить", exact=True)
+    lock.click()
+    wing.get_by_role("button", name="Коридор и лестница", exact=True).click()
+    expect(lock).to_be_visible()      # the rooms are set free with the walls they lean on: nothing is left locked
+    lock.click()
+    wing.get_by_role("button", name="Верхние этажи", exact=True).click()
+    stand.button("Перегенерировать остальные 8").click()
+    second = stand.made()
+    assert second[0] == first[0] and second[5]["frame"] == first[5]["frame"] and floor(second[5], True) == floor(first[5], True)
+    assert all(a != b for a, b in zip(first[1:5], second[1:5]))
+    wing.get_by_role("button", name="Выбрать для проекта").click()
+    stand.button("Применить выбранный в проект").click()
+    stand.frame.get_by_label("Имя карты").fill("Дом с крылом")
+    stand.button("Создать карту").click()
+    stand.inner.wait_for_function("() => window.BBWorld.mode.id === 'house' && !window.BBWorld.busy && window.BBWorld.mode.plan?.areas.length && window.BBWorld.map === 'Dom_s_krylom'", timeout=60000)
+    assert [a["name"] for a in stand.inner.evaluate("() => window.BBWorld.mode.plan.areas")] == [a["name"] for a in second[5]["areas"]]
+    expect(stand.frame.locator(".wp-floors").get_by_role("button", name="Второй этаж")).to_be_visible()
+    stand.mode("Редактор района")
+    x0, x1 = stand.inner.evaluate("() => { const { bounds } = window.BBWorld.data.analysis, s = window.BBWorld.sheet; return [s.toScreen(bounds[0], 0)[0], s.toScreen(bounds[2], 0)[0]]; }")
+    assert x1 - x0 > 0.5 * min(stand.frame.locator(".wp-canvas").bounding_box()[k] for k in ("width", "height")), "another map is seen whole and not by the scale of the last one"
+    stand.mode("Проверка карты")
+    stand.answered()
+    expect(stand.frame.locator("[data-sum=count]")).to_contain_text("Проблем: 0")
 
 
 def test_a_description_sets_the_rules_and_a_long_making_can_be_stopped(stand):

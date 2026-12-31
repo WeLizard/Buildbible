@@ -81,7 +81,12 @@ export function gen(app) {
 
   // ---- the choice ----
   function pin(c, on = !c.pinned) { c.pinned = on; c.locks = on ? Object.fromEntries(of().parts.map(([id]) => [id, true])) : {}; store(); app.show(); }
-  function lock(c, id) { c.locks = { ...c.locks, [id]: !c.locks[id] }; if (!Object.values(c.locks).some(Boolean)) c.pinned = false; store(); app.show(); }
+  /** A part is locked together with what it stands on, and set free together with what stands on it. */
+  function lock(c, id) {
+    const on = !c.locks[id], needs = of().with; c.locks = { ...c.locks, [id]: on };
+    for (const [part] of of().parts) if (on ? needs[id]?.includes(part) : needs[part]?.includes(id)) c.locks[part] = on;
+    if (!Object.values(c.locks).some(Boolean)) c.pinned = false; store(); app.show();
+  }
   function pick(c) { chosen[kind] = chosen[kind] === c.id ? '' : c.id; store(); app.show(); }
 
   async function apply() {
@@ -89,13 +94,14 @@ export function gen(app) {
     if (!c || !await app.mayLeave()) return;
     let n = 1; while (app.maps.some(m => app.mapName(m) === `${of().title} ${n}`)) n += 1;
     const field = el('input', { class: 'k-input', type: 'text', maxlength: 60, value: `${of().title} ${n}`, 'aria-label': 'Имя карты' }), said = el('p', { class: 'k-bad', role: 'alert', hidden: true });
+    let rooms = true;
     const go = button('Создать карту', { class: 'is-yes', on: async () => {
       if (!field.value.trim()) { field.focus(); return; }
       go.disabled = true; said.hidden = true;
-      try { const got = await app.act('make_apply', { variant: { kind: c.kind, layout: c.layout, seed: c.seed, rules: c.rules, plan: c.plan }, title: field.value }); box.close(); app.go('district'); await app.loadMaps(got.map); } catch (e) { said.textContent = e.message; said.hidden = false; go.disabled = false; }
+      try { const got = await app.act('make_apply', { variant: { kind: c.kind, layout: c.layout, seed: c.seed, rules: c.rules, plan: c.plan }, title: field.value, inside: rooms }); box.close(); const opens = of().opens; app.go(opens); await app.loadMaps(got.map); } catch (e) { said.textContent = e.message; said.hidden = false; go.disabled = false; }
     } }, 'plus');
     field.addEventListener('keydown', ev => { if (ev.key === 'Enter') go.click(); });
-    const box = windowOf('Новая карта проекта', [el('p', { class: 'k-note' }, `${nameOf(c)} станет отдельной картой. Прежние карты не изменятся.`), el('label', { class: 'k-field' }, el('span', { class: 'k-label' }, 'Имя карты'), field), said, el('div', { class: 'k-ends' }, button('Отмена', { on: () => box.close() }), go)], { class: 'wp-new' });
+    const box = windowOf('Новая карта проекта', [el('p', { class: 'k-note' }, `${nameOf(c)} станет отдельной картой. Прежние карты не изменятся.`), el('label', { class: 'k-field' }, el('span', { class: 'k-label' }, 'Имя карты'), field), of().inside ? tick(of().inside, rooms, on => { rooms = on; }) : null, said, el('div', { class: 'k-ends' }, button('Отмена', { on: () => box.close() }), go)], { class: 'wp-new' });
     field.select();
   }
 
@@ -153,9 +159,9 @@ export function gen(app) {
       const setPage = rows => host.replaceChildren(...rows);
       big?.paint();
       if (!kinds.length) { setPage(wrong ? [el('p', { class: 'k-bad' }, wrong), button('Прочитать ещё раз', { on: start }, 'refresh')] : [el('p', { class: 'wp-note' }, 'Открываю генератор…')]); return; }
-      const r = mine()[0]?.rules || mineRules(), size = r.size ? `, ${r.size} × ${r.size} м` : '';
+      const size = mine()[0]?.size ? `, ${mine()[0].size}` : '';
       setPage([el('div', { class: 'wp-gen' }, controls(), el('section', { class: 'k-panel wp-gen-right', 'aria-label': 'Варианты' },
-        el('header', { class: 'wp-head' }, el('h2', {}, `${count(of().layouts.length, 'вариант', 'варианта', 'вариантов')} планировки (${of().title}${size})`), el('p', { class: 'wp-note' }, mine().length ? 'Закрепи понравившийся вариант целиком или по частям, остальное сделай заново.' : 'Задай размер и что должно быть, потом нажми «Предложить варианты».')),
+        el('header', { class: 'wp-head' }, el('h2', {}, `${count(of().layouts.length, 'вариант', 'варианта', 'вариантов')} планировки (${of().title}${size})`), el('p', { class: 'wp-note' }, mine().length ? 'Закрепи понравившийся вариант целиком или по частям, остальное сделай заново.' : 'Задай правила слева и нажми «Предложить варианты».')),
         el('ul', { class: 'wp-cards' }, of().layouts.map((_, i) => card(i + 1))), foot()))]);
     },
     get cards() { return cards; }, get making() { return making; }, get rules() { return rules[kind]; }, make, chosenOf: () => chosen[kind],

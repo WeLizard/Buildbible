@@ -109,9 +109,10 @@ class District:
         self.solid.append({"layer": layer, "name": name, "outline": outline, "box": box, "low": low - y, "high": high - y, "id": ident, "state": state})
 
 
-def check_district(district: District, bodies: Sequence[Dict[str, Any]], bounds: Sequence[float], titles: Optional[Dict[str, str]] = None, route: Optional[Dict[str, str]] = None, masks: bool = True) -> Dict[str, Any]:
-    """``route`` - {from, to}: groups of houses; without them - from the street to the farthest house."""
+def check_district(district: District, bodies: Sequence[Dict[str, Any]], bounds: Sequence[float], titles: Optional[Dict[str, str]] = None, route: Optional[Dict[str, str]] = None, masks: bool = True, doors: Optional[Dict[str, List[float]]] = None) -> Dict[str, Any]:
+    """``route`` - {from, to}: groups of houses; without them - from the street to the farthest house. ``doors`` - where one enters a house: the way leads there and not to its nearest wall."""
     titles, route = titles or {}, route or {}
+    ahead = {h["group"]: (doors or {}).get(h["group"]) or [(h["box"][0] + h["box"][2]) / 2, (h["box"][1] + h["box"][3]) / 2] for h in district.houses}
     name = lambda h: titles.get(h["group"]) or h["group"]
     sheet = Sheet(bounds, CELL)
     ground = sheet.polygon(_box(bounds))
@@ -146,7 +147,7 @@ def check_district(district: District, bodies: Sequence[Dict[str, Any]], bounds:
             guilty = _between(district, body, sheet.point(*at), (x, z), h["box"]) if at else []
             found[key] = {"kind": "house-noway", "sign": "bad", "level": "", "at": [round(x, 2), round(z, 2)], "ref": {"list": "houses", "id": g}, "title": f"К дому не подойти: {name(h)}", "bodies": [body["id"]],
                           "text": "Улицы рядом нет: идти не от чего." if not starts else f"От улицы дорогу закрывает {', '.join(guilty)}." if guilty else "От улицы сюда нет прохода."}
-        reach = {g: at for g, h in houses.items() if (at := sheet.near([a & s for a, s in zip(around[g], wave.seen[""])], (h["box"][0] + h["box"][2]) / 2, (h["box"][1] + h["box"][3]) / 2, 200))}
+        reach = {g: at for g, h in houses.items() if (at := sheet.near([a & s for a, s in zip(around[g], wave.seen[""])], *ahead[g], 200))}
         goal = route.get("to") or max(reach, key=lambda g: wave.step_of("", *reach[g]) or 0, default=None)
         way = wave.way("", *reach[goal]) if goal in reach else []
         total = sum(length(p["points"]) for p in way)

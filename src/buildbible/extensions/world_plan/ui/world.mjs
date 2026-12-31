@@ -88,7 +88,7 @@ async function loadMap() {
     app.data = data; app.ground = groundOf(data.shapes); app.failed = '';
     app.work = new Work({ edits: data.edits.edits || [], sha: data.edits_sha256 || '' });
     if (other) { app.sel = null; app.keep('map', map); }
-    for (const mode of app.modes.values()) mode.loaded?.(other);
+    for (const mode of app.modes.values()) { if (other) mode.view = null; mode.loaded?.(other); }   // another map is seen whole wherever one goes
     if (other) app.mode.fit();
     loadHouses();
   } catch (e) { if (mine !== turn) return; app.data = null; app.failed = e.message; }

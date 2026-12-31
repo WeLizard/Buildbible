@@ -9,8 +9,8 @@ import re
 import pytest
 
 from buildbible.extensions.workbench import world as tool
-from buildbible.extensions.world_plan import make, things
-from buildbible.extensions.world_plan.make import land as ld, settle
+from buildbible.extensions.world_plan import check, make, plan as wp, things
+from buildbible.extensions.world_plan.make import homes, land as ld, settle
 from buildbible.onboarding import jobs, world_map as wm
 
 RULES = {"size": 110, "density": 60, "houses": 6, "needs": ["plaza", "water"], "setting": "suburb"}
@@ -103,6 +103,98 @@ def test_the_new_goes_round_the_locked():
         assert not any(land.meets(w, land.band(r["points"], r["width"])) for w in wet for r in q["roads"]), "a new pond does not flood a locked street"
 
 
+# ---- one house ----
+
+HOUSE = {"area": 140, "floors": 2, "bedrooms": 3, "needs": ["living", "kitchen", "bathroom", "wc", "office"], "setting": "suburb"}
+
+
+def house(layout="spine", seed=3, rules=None, plan=None, hold=None):
+    return make.make(None, "house", {**HOUSE, **(rules or {})}, layout, seed, plan, hold)
+
+
+def overlaps(p):
+    """Rooms that lie on one another: the walk does not notice them."""
+    sheets, out = {}, []
+    size = max(abs(v) for a in p["areas"] for q in a["polygon"] for v in q) * 2 + 2
+    for a in p["areas"]:
+        land = ld.Land(size)
+        for name, was in sheets.get(a["level"], []):
+            if sum(bin(x & y).count("1") for x, y in zip(was, land.sheet.polygon(a["polygon"]))) > 2:
+                out.append((name, a["name"]))
+        sheets.setdefault(a["level"], []).append((a["name"], land.sheet.polygon(a["polygon"])))
+    return out
+
+
+@pytest.mark.parametrize("layout", homes.LAYOUTS)
+@pytest.mark.parametrize("rules", [{}, {"area": 90, "floors": 1, "bedrooms": 2}, {"area": 240, "floors": 3, "bedrooms": 5, "needs": [*HOUSE["needs"], "garage", "terrace", "laundry"]}])
+def test_every_layout_is_a_house_one_can_walk_through(layout, rules):
+    v = house(layout, 5, rules)
+    p, asked = v["plan"], {**HOUSE, **rules}
+    assert v["lost"] == [] and p["floors"] == asked["floors"] and overlaps(p) == []
+    roles = [a["role"] for a in p["areas"]]
+    assert roles.count("bedroom") >= asked["bedrooms"] - 1 and {"living", "kitchen"} <= set(roles)
+    levels = [v["id"] for v in p["levels"] if v.get("walls")]
+    assert len(levels) == asked["floors"] and all(sum(a["level"] == q for a in p["areas"]) >= 3 for q in levels), "no floor stands empty"
+    assert len(p["stairs"]) == asked["floors"] - 1
+    for name in homes.OWN:
+        ids = [r["id"] for r in p[name]]
+        assert len(ids) == len(set(ids)), name
+    street = [q for q in p["links"] if homes.STREET in q["between"]]
+    assert street and all(q["level"] == levels[0] for q in street), "one comes in from the street"
+    if "terrace" in asked["needs"]:
+        assert [a["role"] for a in p["areas"] if a["level"] == "OUT"] == ["terrace"]
+
+
+def test_the_same_number_gives_the_same_house():
+    assert house("wing", 7) == house("wing", 7) and house("wing", 7)["plan"] != house("wing", 8)["plan"]
+
+
+@pytest.mark.parametrize("layout", homes.LAYOUTS)
+def test_the_liked_floor_stays_while_the_other_is_made_anew(layout):
+    part = lambda p, low: [[a for a in p[name] if (a["level"] in ("F1", "OUT")) == low] for name in ("areas", "links", "windows")]
+    first, upper = house(layout, 1)["plan"], []
+    for seed in (11, 12, 13):
+        got = house(layout, seed, {"area": 60, "floors": 1}, first, ["low"])
+        assert got["plan"]["frame"] == first["frame"] and got["plan"]["stairs"] == first["stairs"], "the rooms do not stay without the walls they lean on"
+        assert part(got["plan"], True) == part(first, True) and got["lost"] == [] and overlaps(got["plan"]) == []
+        upper.append(part(got["plan"], False))
+    assert any(u != part(first, False) for u in upper), "the open floor is another one"
+
+
+def test_what_a_house_has_no_room_for_is_told():
+    v = house("spine", 2, {"area": 60, "floors": 2, "bedrooms": 5, "needs": [*homes.NEEDS]})
+    assert v["plan"]["floors"] == 1 and any("Этажей 1, а не 2" in s for s in v["said"]) and any(s.startswith("Не поместилось") for s in v["said"])
+    assert dict(map(tuple, v["facts"]))["Этажи"] == "1"
+
+
+def test_a_house_by_words():
+    got = make.words(None, "house", "двухэтажный дом 140 м², 3 спальни, гараж и терраса, у моря")
+    assert {k: got["rules"][k] for k in ("area", "floors", "bedrooms")} == {"area": 140, "floors": 2, "bedrooms": 3} and got["rules"]["needs"] == ["garage", "terrace"]
+    assert make.words(None, "house", "маленький домик в деревне")["rules"] == {"setting": "village", "area": 60}
+
+
+@pytest.mark.parametrize("yaw", [0, 90, 180, 270])
+def test_a_house_is_turned_with_everything_in_it(yaw):
+    p = house("corner", 4, {"needs": [*HOUSE["needs"], "terrace"]})["plan"]
+    changes, door = homes.placed(p, 30, -12, yaw)
+    wp.check_changes(changes)
+    now = {**wp.empty(), **{name: [{"id": k, **v} for k, v in rows.items()] for name, rows in changes.items()}}
+    assert homes.lost(now) == [] and overlaps(now) == [], "one walks a turned house as well"
+    box = [f(q[k] for a in now["areas"] if a["level"] == "F1" for q in a["polygon"]) for f in (min, max) for k in (0, 1)]
+    assert abs((box[0] + box[2]) / 2 - 30) < 2.5 and abs((box[1] + box[3]) / 2 + 12) < 2.5
+    ahead = {0: (0, 1), 90: (1, 0), 180: (0, -1), 270: (-1, 0)}[yaw]
+    assert (door[0] - 30) * ahead[0] + (door[1] + 12) * ahead[1] > 2, "the front looks where it was turned"
+
+
+@pytest.mark.parametrize("size, floors, rooms", [((3.1, 3.1), 1, 1), ((5.3, 6.1), 1, 2), ((8, 9), 2, 5), ((14, 11), 2, 8)])
+def test_a_house_that_stands_gets_rooms_inside_its_walls(size, floors, rooms):
+    p = homes.furnish(*size, floors, "a")
+    points = [q for a in p["areas"] for q in a["polygon"]]
+    assert len(p["areas"]) >= rooms and homes.lost(p) == [] and overlaps(p) == [] and p["floors"] == floors
+    assert all(max(q[k] for q in points) - min(q[k] for q in points) <= size[k] - 0.3 for k in (0, 1))
+    assert homes.furnish(2, 9, 1, "a") is None, "a shed stays a shed"
+
+
 # ---- words and refusals ----
 
 def test_a_description_becomes_rules():
@@ -171,6 +263,34 @@ def test_the_chosen_one_becomes_a_map_that_opens_everywhere(act):
     assert house is None or house["bounds"][4] > 2
     saved = wm.save_edits(act.companion, got["map"], {"edits": [{"id": "e1", "op": "move", "target": "made:tree-1", "x": 1, "z": 2}]}, "", "owner")
     assert saved["sha256"]
+
+
+def test_the_houses_of_a_made_place_have_rooms_one_gets_to_from_the_street(act):
+    v = act("make", kind="settlement", layout="ring", seed=5, rules={**RULES, "houses": 4, "density": 30})
+    got = act("make_apply", variant=v, title="С домами")
+    houses = act("houses", map=got["map"])["houses"]
+    assert got["plans"] == len(houses) == len(v["plan"]["houses"]) and not any(h.get("error") for h in houses)
+    boxes_ = {h["group"]: h["box"] for h in wm.view_data(act.companion, got["map"])["analysis"]["houses"]}
+    for h in houses:
+        plan = wp.full(None, act.companion, got["map"], h["house"])
+        x0, z0, x1, z1 = boxes_[h["house"]]
+        assert all(x0 - 0.01 <= x <= x1 + 0.01 and z0 - 0.01 <= z <= z1 + 0.01 for a in plan["areas"] for x, z in a["polygon"]), "the rooms are inside the shell"
+        assert overlaps(plan) == []
+    assert act("check", map=got["map"], house=houses[0]["house"], masks=False)["problems"] == []
+    walked = act("check", map=got["map"], masks=False, route={"to": houses[0]["house"]})
+    at, door = walked["bodies"][0]["route"]["parts"][-1]["points"][-1], check.front_door(wp.full(None, act.companion, got["map"], houses[0]["house"]))
+    assert walked["problems"] == [] and math.dist(at, door) < 1, "the way leads to the door and not to the back wall"
+    bare = act("make_apply", variant=v, title="Без комнат", inside=False)
+    assert bare["plans"] == 0 and act("houses", map=bare["map"])["houses"] == []
+
+
+def test_a_made_house_opens_in_the_editor_and_is_changed_there(act):
+    v = act("make", kind="house", layout="across", seed=3, rules={**HOUSE, "needs": [*HOUSE["needs"], "terrace"]})
+    got = act("make_apply", variant=v, title="Дом у дороги")
+    (one,) = act("houses", map=got["map"])["houses"]
+    plan = wp.full(None, act.companion, got["map"], one["house"])
+    assert [a["name"] for a in plan["areas"]] == [a["name"] for a in v["plan"]["areas"]] and one["title"]
+    assert act("check", map=got["map"], house=one["house"], masks=False)["problems"] == [] == act("check", map=got["map"], masks=False)["problems"]
 
 
 def test_only_a_made_map_goes_away_and_it_can_be_found(act):

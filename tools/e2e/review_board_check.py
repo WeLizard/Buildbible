@@ -690,7 +690,7 @@ def test_a_mark_that_could_not_be_taken_back_is_told_of():
         card = page.locator(f'.rb-card[data-key="{B}"]')
         expect(card.locator(".is-dislike")).to_have_attribute("aria-pressed", "true")
         expect(card.locator(".rb-status")).to_contain_text("Диск полон")
-        assert card.locator("video").get_attribute("src")
+        expect(card.locator("video")).to_have_attribute("src", re.compile("."))  # it is asked for when the card comes on the screen
         page.unroute("**/action", broken)
         card.locator(".is-dislike").click()
         expect(card.locator(".rb-status.is-ok")).to_have_text("Сохранено")

@@ -1,4 +1,4 @@
-"""«Генератор карт»: places made by rules (V-146, К2, К7). A maker is one agreement - rules, a number and what is kept, a plan out.
+"""«Генератор карт»: places made by rules (V-146, К2, К7, К9). A maker is one agreement - rules, a number and what is kept, a plan out.
 
 A variant is ``{kind, layout, seed, rules, plan}``. Any of its parts may be held: the maker takes it as it is and makes the rest
 round it. What the person liked lies in ``world/variants.json`` of the companion. An applied variant becomes a map: its folder
@@ -16,9 +16,10 @@ from typing import Any, Dict, List, Optional
 
 from ....onboarding import world_map as wm
 from ....storage.safe_io import atomic_write_file_cas
+from .. import plan as pl
 from .. import things
+from . import homes, scene, settle
 from . import land as ld
-from . import scene, settle
 
 OWN, VARIANTS, MADE, REMOVED = "settings.json", "variants.json", "made.json", "_removed"
 CATALOG = Path(__file__).resolve().parents[5] / "catalog" / "world_settings.json"
@@ -27,7 +28,8 @@ MOST_CARDS = 60
 
 _LATIN = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя", ["a", "b", "v", "g", "d", "e", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "h", "c", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya"]))
 
-KINDS: Dict[str, Any] = {"settlement": settle}   # a maker: LAYOUTS, PARTS, NEEDS, OF_WORDS, NUMBERS, make(), held(), frame(), lost(), facts(), build()
+# a maker: TITLE, SIGN, EXAMPLE, NUMBERS, LAYOUTS, PARTS, NEEDS, USUAL, OF_WORDS, WITH (what a held part does not live without), INSIDE (what is asked before a map is made), OPENS (the mode that shows it), make(), held(), frame(), lost(), facts(), size(), build() -> the plans inside its houses
+KINDS: Dict[str, Any] = {"settlement": settle, "house": homes}
 
 
 def settings(companion: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
@@ -44,7 +46,7 @@ def settings(companion: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
 
 def kinds(companion: Optional[Path]) -> Dict[str, Any]:
     pairs = lambda d: [[k, v] for k, v in d.items()]
-    return {"kinds": [{"id": k, "title": m.TITLE, "sign": m.SIGN, "usual": m.USUAL, "numbers": m.NUMBERS, "layouts": pairs(m.LAYOUTS), "parts": pairs(m.PARTS), "needs": pairs(m.NEEDS), "example": m.EXAMPLE} for k, m in KINDS.items()],
+    return {"kinds": [{"id": k, "title": m.TITLE, "sign": m.SIGN, "usual": m.USUAL, "numbers": m.NUMBERS, "layouts": pairs(m.LAYOUTS), "parts": pairs(m.PARTS), "with": m.WITH, "inside": m.INSIDE, "opens": m.OPENS, "needs": pairs(m.NEEDS), "example": m.EXAMPLE} for k, m in KINDS.items()],
             "settings": [[k, v["title"]] for k, v in settings(companion).items()]}
 
 
@@ -81,6 +83,7 @@ def make(companion: Optional[Path], kind: str, rules: Any, layout: str, seed: An
     if not isinstance(hold, list) or set(map(str, hold)) - set(maker.PARTS) or hold and not isinstance(plan, dict):
         raise ValueError(f"Закрепить можно части готового плана: hold — список из {', '.join(maker.PARTS)}, plan — сам план")
     keep: Dict[str, Any] = {}
+    hold = [p for p in maker.PARTS if p in hold or any(p in maker.WITH.get(q, ()) for q in hold)]
     if hold:
         _sane(plan)
         try:
@@ -102,7 +105,7 @@ def make(companion: Optional[Path], kind: str, rules: Any, layout: str, seed: An
         if not lost:
             break
     plan, lost = best
-    return {"kind": kind, "layout": layout, "title": maker.LAYOUTS[layout], "seed": seed, "rules": rules, "plan": plan, "lost": lost, "facts": maker.facts(plan), "said": plan.get("said") or []}
+    return {"kind": kind, "layout": layout, "title": maker.LAYOUTS[layout], "seed": seed, "rules": rules, "plan": plan, "lost": lost, "facts": maker.facts(plan), "size": maker.size(plan), "said": plan.get("said") or []}
 
 
 def words(companion: Optional[Path], kind: str, text: Any) -> Dict[str, Any]:
@@ -203,8 +206,8 @@ def catalog(companion: Path) -> List[Dict[str, Any]]:
     return list(out.values())
 
 
-def apply(companion: Path, variant: Any, title: Any, who: str) -> Dict[str, Any]:
-    """The variant as a new map of the project. An existing map is never written over."""
+def apply(companion: Path, variant: Any, title: Any, who: str, inside: Any = True) -> Dict[str, Any]:
+    """The variant as a new map of the project. An existing map is never written over. ``inside`` - its houses get their floors and rooms."""
     if not isinstance(variant, dict) or not isinstance(variant.get("plan"), dict):
         raise ValueError("Нужен вариант: kind, rules и plan")
     maker = _kind(variant.get("kind"))
@@ -220,7 +223,9 @@ def apply(companion: Path, variant: Any, title: Any, who: str) -> Dict[str, Any]
     setting = have.get((variant.get("rules") or {}).get("setting")) or next(iter(have.values()))
     place = scene.Scene(catalog(companion), things.load(companion), int(variant.get("seed") or 1))
     try:
-        maker.build(variant["plan"], setting, place)
+        plans = maker.build(variant["plan"], setting, place, inside is not False)
+        for one in plans.values():
+            pl.check_changes(one["changes"])
     except (KeyError, TypeError, IndexError, AttributeError) as exc:
         raise ValueError(f"План не читается: {exc}") from None
     dump = place.dump(title, variant)
@@ -229,7 +234,9 @@ def apply(companion: Path, variant: Any, title: Any, who: str) -> Dict[str, Any]
     folder.mkdir(parents=True)
     atomic_write_file_cas(folder / MADE, json.dumps({"format": "buildbible.world-made", "version": 1, "made_at": wm.now(), "made_by": who, "title": title, "variant": variant}, ensure_ascii=False, separators=(",", ":")) + "\n")
     atomic_write_file_cas(folder / wm.DUMP, json.dumps(dump, ensure_ascii=False, separators=(",", ":")))
-    return {"map": name, "title": title, "objects": len(dump["objects"])}
+    for house, one in plans.items():
+        pl.save(None, companion, name, house, one["changes"], "", who, one["title"])
+    return {"map": name, "title": title, "objects": len(dump["objects"]), "plans": len(plans)}
 
 
 def drop(companion: Path, map_id: Any) -> Dict[str, Any]:

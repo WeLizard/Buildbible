@@ -30,6 +30,8 @@ def page(tmp_path_factory):
             # the page has been read to the end: what comes later would be on one of the two pictures only
             expect(page.locator(".nav-page.active").first).to_be_visible()
             expect(page.locator("#cx-detail")).not_to_contain_text("Читаю", timeout=30_000)
+            expect(page.locator("#machine-bar .mb-say").first).to_be_visible(timeout=30_000)
+            expect(page.locator('.nav-item[data-view="start"]')).to_be_visible(timeout=30_000)
             page.taken = folder / "Cat-bb" / "inbox" / "snapshots"
             page.project = project
             yield page

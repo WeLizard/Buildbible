@@ -11,9 +11,10 @@ import random
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from ..passage import flood
+from . import homes
 from . import land as ld
 from .land import Land, Line, Rows, along, r2, rounded
-from .scene import LEVELS, Scene
+from .scene import LEVELS, Scene, fence, shell
 
 TITLE, SIGN, EXAMPLE = "Посёлок", "home", "уютная деревушка, дома с двориками, мощёная площадь"
 NUMBERS = [{"id": "size", "title": "Размер", "min": 60, "max": 400, "step": 10, "value": 150, "unit": "м", "words": {90: ["маленьк*", "крошечн*", "small"], 260: ["больш*", "огромн*", "large"]}},
@@ -22,6 +23,8 @@ NUMBERS = [{"id": "size", "title": "Размер", "min": 60, "max": 400, "step"
 USUAL = ["plaza", "water"]
 LAYOUTS = {"ring": "Кольцевой", "blocks": "Квартальный", "square": "Центральная площадь", "coast": "Прибрежный", "park": "Парковый узел", "line": "Линейный", "dense": "Компактный", "mixed": "Смешанный", "star": "Радиальный"}
 PARTS = {"plaza": "Площадь", "roads": "Дороги", "houses": "Дома", "green": "Зелень", "water": "Вода"}
+WITH: Dict[str, List[str]] = {}
+INSIDE, OPENS = "Сделать этажи и комнаты внутри домов", "district"
 NEEDS = {"plaza": "Центральная площадь", "ring": "Кольцевая дорога", "park": "Парковая зона", "water": "Водоём", "fence": "Дворы за забором"}
 OF_WORDS = {"plaza": ["площад*", "рынок", "рыночн*"], "ring": ["кольц*", "круглая"], "park": ["парк*", "сквер*", "роща", "зелен*"], "water": ["пруд*", "озер*", "водоём*", "водоем*", "река", "речк*", "мор*", "берег*"], "fence": ["двор*", "забор*", "огра*", "палисадник*"]}
 PASS = 0.35          # half of a grown person and a little
@@ -600,8 +603,13 @@ def facts(plan: Dict[str, Any]) -> List[List[str]]:
     return [["Дома", str(len(plan["houses"]))], ["Размер", f"{plan['size']:g} × {plan['size']:g} м"], ["Улицы", f"{round(run)} м"], ["Деревья", str(len(plan["trees"]))]]
 
 
-def build(plan: Dict[str, Any], setting: Dict[str, Any], scene: Scene) -> None:
-    """The settlement as the objects of a map."""
+def size(plan: Dict[str, Any]) -> str:
+    return f"{plan['size']:g} × {plan['size']:g} м"
+
+
+def build(plan: Dict[str, Any], setting: Dict[str, Any], scene: Scene, inside: bool = True) -> Dict[str, Any]:
+    """The settlement as the objects of a map. ``inside`` - every house gets its floors and rooms, and its path goes to its own door."""
+    insides: Dict[str, Any] = {}
     half = plan["size"] / 2
     scene.polygon("ground", "Ground", "Terrain", ld.box(-half, -half, half, half), LEVELS["ground"], "grass")
     for w in plan["water"]:
@@ -626,17 +634,17 @@ def build(plan: Dict[str, Any], setting: Dict[str, Any], scene: Scene) -> None:
         group, x = f"House_{n:02d}", h["lot"]
         scene.polygon(f"{h['id']}-yard", group, "Lawn", ld.box(*x), LEVELS["yard"], "lawn")
         link = links.get(h["id"])
+        home = homes.furnish(h["w"], h["d"], h["floors"], f"{scene.seed}:{h['id']}") if inside else None
+        if home:
+            changes, door = homes.placed(home, h["x"], h["z"], h["yaw"])
+            insides[group] = {"title": f"Дом {n}", "changes": changes}
+            if link:
+                link = {**link, "points": homes.led(link["points"], door, h["yaw"])}
         if link:
             scene.road(f"{h['id']}-path", group, "Path", link["points"], link["width"], LEVELS["path"], "path")
-        b = box_of_house(h)
-        scene.box(h["id"], group, "Building", b, 0, h["h"], "wall", floors=h["floors"], front=h["yaw"])
-        if setting["roof"] == "gable":
-            along_x = b[2] - b[0] >= b[3] - b[1]
-            scene.box(f"{h['id']}-roof", group, "Roof", [b[0] - 0.4, b[1] - 0.4, b[2] + 0.4, b[3] + 0.4], h["h"], h["h"] + round(0.32 * min(b[2] - b[0], b[3] - b[1]), 2), "roof", kind="roof", ridge="x" if along_x else "z")
-        else:
-            scene.box(f"{h['id']}-roof", group, "Roof", b, h["h"], h["h"] + 0.4, "roof")
+        shell(scene, group, h["id"], "Building", box_of_house(h), h["h"], h["floors"], setting["roof"], h["yaw"])
         if h["fence"]:
-            for k, side in enumerate(_fence(x, link), 1):
+            for k, side in enumerate(fence(x, link), 1):
                 scene.box(f"{h['id']}-fence-{k}", group, f"Fence_{k}", side, 0, 1.1, "fence")
     for n, t in enumerate(plan["trees"], 1):
         scene.thing(f"tree-{n}", "Trees", f"Tree_{n}", "tree", t[0], t[1], (n * 47) % 360, [2 * t[2], t[3], 2 * t[2]])
@@ -647,31 +655,7 @@ def build(plan: Dict[str, Any], setting: Dict[str, Any], scene: Scene) -> None:
         group, name, kind, size = names[t["kind"]]
         count[kind] = count.get(kind, 0) + 1
         scene.thing(f"{t['kind']}-{count[kind]}", group, f"{name}_{count[kind]}", kind, t["x"], t["z"], t["yaw"], size, LEVELS["plaza"] if group == "Square" else 0)
+    return insides
 
 
-def _fence(lot: Sequence[float], link: Optional[Dict[str, Any]], thick: float = 0.12) -> List[List[float]]:
-    """The four sides of a yard, open where the path goes through."""
-    x0, z0, x1, z1 = lot
-    half = (link["width"] / 2 + 0.25) if link else 0
-    out = []
-    for axis, at, low, high in ((1, z0, x0, x1), (1, z1, x0, x1), (0, x0, z0, z1), (0, x1, z0, z1)):
-        gaps = []
-        for a, b in zip(link["points"], link["points"][1:]) if link else ():
-            p, q = (a[1], b[1]) if axis else (a[0], b[0])
-            if min(p, q) - 1e-6 <= at <= max(p, q) + 1e-6:
-                if abs(q - p) > 1e-6:
-                    k = (at - p) / (q - p)
-                    mid = (a[0] + (b[0] - a[0]) * k) if axis else (a[1] + (b[1] - a[1]) * k)
-                    slant = math.dist(a, b) / abs(q - p)
-                    gaps.append((mid - half * slant, mid + half * slant))
-        t = low
-        for g0, g1 in sorted(gaps):
-            if g0 > t + 0.2:
-                out.append((axis, at, t, min(g0, high)))
-            t = max(t, g1)
-        if high > t + 0.2:
-            out.append((axis, at, t, high))
-    return [[ld.r2(v) for v in ([a, at - thick / 2, b, at + thick / 2] if axis else [at - thick / 2, a, at + thick / 2, b])] for axis, at, a, b in out]
-
-
-__all__ = ["LAYOUTS", "NEEDS", "PARTS", "box_of_house", "build", "facts", "frame", "held", "lost", "make"]
+__all__ = ["LAYOUTS", "NEEDS", "PARTS", "box_of_house", "build", "facts", "frame", "held", "lost", "make", "size"]

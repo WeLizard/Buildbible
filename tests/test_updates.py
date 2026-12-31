@@ -141,6 +141,17 @@ def test_a_wrong_file_is_neither_started_nor_kept(tmp_path, web, itself, spoil):
     assert not updates.overview(tmp_path, look=False)["work"]["step"]
 
 
+def test_a_page_never_sees_a_failure_and_the_work_at_once(tmp_path, web, itself, monkeypatch):
+    web[NAME] = b"MZ something else"
+    updates.ask(tmp_path)
+    write = updates._write_json
+    monkeypatch.setattr(updates, "_write_json", lambda *a: (write(*a), time.sleep(0.05)))  # the moment between the two is made long
+    updates.begin(tmp_path, 8801, lambda: [])
+    seen = []
+    assert wait_for(lambda: seen.append(updates.overview(tmp_path, look=False)) or seen[-1]["failed"])
+    assert not seen[-1]["work"]["step"] and all(now["work"]["step"] for now in seen[:-1])
+
+
 def test_a_file_of_another_place_is_not_taken_for_the_installer(tmp_path, web, itself):
     web["/releases/latest"] = json.dumps(release(assets=[{**release()["assets"][0], "browser_download_url": "https://example.com/" + NAME}])).encode()
     updates.ask(tmp_path)

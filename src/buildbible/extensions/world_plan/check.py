@@ -364,6 +364,21 @@ def entry_room(plan: Dict[str, Any]) -> Optional[str]:
     return max(plan["areas"], key=lambda a: (doors[a["id"]], size(a)))["id"] if plan["areas"] else None
 
 
+def front_door(plan: Dict[str, Any]) -> Optional[List[float]]:
+    """Where one enters the house: a door from the outside, best into the entry and straight from the street."""
+    rooms, open_ = {a["id"]: a for a in plan["areas"]}, {v["id"] for v in plan["levels"] if not v.get("walls")}
+    outside = lambda name: name not in rooms or rooms[name].get("level") in open_
+    rows = []
+    for link in plan["links"]:
+        inner = [n for n in link["between"] if not outside(n)]
+        if len(inner) == 1 and "axis" in link and link.get("kind") != "roller":
+            rows.append((rooms[inner[0]].get("role") != "entry", all(n in rooms for n in link["between"]), -link.get("width", 0), link["id"], link))
+    if not rows:
+        return None
+    link = min(rows, key=lambda r: r[:4])[4]
+    return [link["at"], link["along"]] if link["axis"] == "x" else [link["along"], link["at"]]
+
+
 # ---- what is wrong --------------------------------------------------------------------------------------------
 
 def _names(rows: Sequence[str], most: int = 3) -> str:

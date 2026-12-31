@@ -32,7 +32,7 @@ SHA = re.compile(r"\b[0-9a-f]{64}\b")
 MOST = 2 * 1024 ** 3
 UNKNOWN = "Не получилось узнать о новой версии: нет ответа от GitHub. Проверьте интернет и попробуйте ещё раз."
 
-_guard = threading.Lock()
+_guard = threading.RLock()  # what is written down and what is going on change together: a page never sees one without the other
 _work: Dict[str, Any] = {"step": ""}   # what this process does now: "", "download", "wait" or "install"
 _asking = threading.Lock()
 
@@ -146,7 +146,8 @@ def _settle(state: Path, saved: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def overview(state: Path, *, look: bool = True) -> Dict[str, Any]:
-    saved = _settle(state, _saved(state))
+    with _guard:
+        saved, work = _settle(state, _saved(state)), dict(_work)
     itself = installed()
     auto = bool(saved.get("auto", itself))
     if look and auto:
@@ -157,7 +158,7 @@ def overview(state: Path, *, look: bool = True) -> Dict[str, Any]:
     return {"version": __version__, "itself": itself, "auto": auto, "asked_at": saved.get("asked_at"),
             "first_at": float(saved.get("tried_at") or time.time()) + ASK_EVERY if first else None, "silent": UNKNOWN if saved.get("silent") else "",
             "newer": {key: latest.get(key) for key in ("version", "page", "news", "at")} | {"size": (latest.get("setup") or {}).get("size", 0)} if newer else None,
-            "can": newer and itself and bool(latest.get("setup")), "failed": saved.get("failed", ""), "updated": saved.get("updated"), "work": dict(_work)}
+            "can": newer and itself and bool(latest.get("setup")), "failed": saved.get("failed", ""), "updated": saved.get("updated"), "work": work}
 
 
 def set_auto(state: Path, on: bool) -> None:
@@ -251,9 +252,10 @@ def _carry_out(state: Path, latest: Dict[str, Any], port: int, busy: Callable[[]
         said = "Скачать новую версию не получилось: связь с GitHub оборвалась. Проверьте интернет и попробуйте ещё раз."
     except OSError as why:
         said = f"Обновить не получилось: {why.strerror or why}. Проверьте, есть ли место на диске, где лежат данные BuildBible."
-    _put(state, failed=said or None, installing=None)
-    mine.clear()
-    mine["step"] = ""
+    with _guard:
+        _put(state, failed=said or None, installing=None)
+        mine.clear()
+        mine["step"] = ""
 
 
 def begin(state: Path, port: int, busy: Callable[[], List[str]]) -> Dict[str, Any]:

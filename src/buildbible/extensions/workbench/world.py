@@ -67,7 +67,7 @@ _MAKING = {
     "make_words": lambda companion, p: make.words(companion, p.get("kind"), p.get("text")),
     "make_kept": lambda companion, p: make.kept(companion),
     "make_keep": lambda companion, p: make.keep(companion, p.get("cards"), p.get("base")),
-    "make_apply": lambda companion, p: make.apply(companion, p.get("variant") or _again(companion, p), p.get("title"), f"agent:{p['author']}" if p.get("author") else "owner"),
+    "make_apply": lambda companion, p: make.apply(companion, p.get("variant") or _again(companion, p), p.get("title"), f"agent:{p['author']}" if p.get("author") else "owner", p.get("inside", True)),
     "make_drop": lambda companion, p: make.drop(companion, p.get("map")),
 }
 
@@ -129,20 +129,22 @@ def _check(product: Optional[Path], companion: Path, map_id: str, house: Optiona
     got, edits, samples = _asked(product, companion, map_id, house, payload)
     if house:
         return {"house": house, "title": got["title"], **check.check_house(got, edits, samples, route, masks)}
-    district, bodies, titles = _district(product, companion, map_id, got, edits, samples)
-    return {"house": "", "title": "Район", **outdoors.check_district(district, bodies, district.bounds, titles, route, masks)}
+    district, bodies, titles, doors = _district(product, companion, map_id, got, edits, samples)
+    return {"house": "", "title": "Район", **outdoors.check_district(district, bodies, district.bounds, titles, route, masks, doors)}
 
 
 def _district(product: Optional[Path], companion: Path, map_id: str, dump: Dict[str, Any], edits: List[Dict[str, Any]], samples: Dict[str, Any]):
-    """The district with the edits done, those who walk it and the names of its houses."""
+    """The district with the edits done, those who walk it, the names of its houses and where their front doors are."""
     if not dump:
         raise wm.WorldError("У карты нет выгрузки сцены: проверять район не по чему")
-    bodies, inside, outside, titles = [], set(), [], {}
+    bodies, inside, outside, titles, doors = [], set(), [], {}, {}
     for h in plan.houses(product, companion, map_id):
         if h.get("error"):
             continue
         now = plan.full(product, companion, map_id, h["house"])
         titles[h["house"]] = h["title"]
+        if at := check.front_door(now):
+            doors[h["house"]] = at
         bodies = bodies or [b for b in now["bodies"] if b.get("height") and b.get("width")]
         roofed = {v["id"] for v in now["levels"] if v.get("walls")}
         for t in check.standing(now, edits, samples):
@@ -152,7 +154,7 @@ def _district(product: Optional[Path], companion: Path, map_id: str, dump: Dict[
                 outside.append(t)
     analysis, known = wm.build(companion, map_id), {str(o.get("id")) for o in dump["objects"]} | {str(o.get("id")) for o in dump.get("instances") or []}
     own = [e for e in edits if e["id"] not in inside and e.get("target") not in inside]
-    return outdoors.District(dump, analysis, own, [t for t in outside if t["id"] not in known], samples), bodies or plan.BODIES, titles
+    return outdoors.District(dump, analysis, own, [t for t in outside if t["id"] not in known], samples), bodies or plan.BODIES, titles, doors
 
 
 # ---- what an agent is told ------------------------------------------------------------------------------------
@@ -208,8 +210,8 @@ AGENT_ACTIONS = {
                              "edits из ответа добавь к прежним и сохрани через world_save_edits. Тот же seed даёт ту же расстановку.",
                              {"map": "имя карты", "house": "дом", "room": "id комнаты", "seed": "целое число: другое число — другая расстановка"}),
     "make_kinds": jobs.AgentAction("Генератор карт: какие места он делает, их планировки, правила и обстановки.", {}),
-    "make": jobs.AgentAction("Сделать вариант места по правилам и посмотреть, что вышло: сколько домов и улиц, до всех ли можно дойти (lost — до кого нельзя). Ничего не сохраняет.", _RULES, view=_made_view),
-    "make_apply": jobs.AgentAction("Сделать из варианта новую карту проекта. Прежние карты не трогает.", {**_RULES, "title": "имя карты"}, author="author"),
+    "make": jobs.AgentAction("Сделать вариант места или дома по правилам и посмотреть, что вышло: размеры, сколько домов или комнат, до всего ли можно дойти (lost — докуда нельзя). Ничего не сохраняет.", _RULES, view=_made_view),
+    "make_apply": jobs.AgentAction("Сделать из варианта новую карту проекта; этажи и комнаты её домов открываются действием house. Прежние карты не трогает.", {**_RULES, "title": "имя карты", "inside": "false — дома посёлка без комнат внутри"}, author="author"),
 }
 
 
