@@ -1,0 +1,84 @@
+{
+ "schema": "buildbible.motion-toolbox/1",
+ "about": "Всё, чем в «Анимации персонажа» получают и доводят движение. Инструмент здесь — это либо движок из engines/, либо часть самой мастерской, либо чужая программа рядом. Состояние считает toolbox.py: engine — «операция/движок», stage — «шаг/поставщик», runtime — подключение владельца с папкой программы, own — часть мастерской. Чего нет, сказано словами: wait — нужно решение человека, later — пригодится потом, no — рассмотрено и не взято, с причиной.",
+ "groups": [
+  {"id": "roll", "title": "Ролик, с которого снимать", "about": "Видео с нужным движением: заказать по описанию, снять самому или положить готовое", "tools": [
+   {"id": "freevideo", "engine": "image-to-video/freevideo", "title": "FreeVideo", "gives": "Ролик по описанию и первому кадру, считает второй компьютер", "open": "order"},
+   {"id": "wan22", "engine": "image-to-video/wan22", "title": "Wan 2.2", "gives": "Ролик по описанию и первому кадру, считает этот компьютер через ComfyUI", "open": "order"},
+   {"id": "camera", "own": true, "title": "Записать себя", "gives": "Встать перед веб-камерой и сыграть движение: запись сразу станет роликом для захвата", "bodies": ["human", "upright"], "open": "camera"},
+   {"id": "first-frame", "engine": "text-to-image/flux2-klein", "picture": "file", "title": "Первый кадр по описанию", "gives": "Картинка персонажа в нужной позе, с которой начнётся ролик", "open": "order"},
+   {"id": "pose-lab", "runtime": "pose-lab", "picture": "correct", "title": "Pose Lab 2", "gives": "Поставить персонажей, позу и камеру в 3D и снять кадр: с него начинается ролик", "open": "agent", "ask": "Поставь в Pose Lab 2 первый кадр ролика: поза, ракурс и расстояние камеры как нужно движению, фигура целиком в кадре. Положи кадр первым кадром ролика."},
+   {"id": "face-motion", "picture": "face", "title": "Face Motion", "gives": "Переносит мимику из одного ролика в другой: одно и то же лицо для разных персонажей", "later": "Дополнение к модели видео, свежее: пригодится, когда мимика из ролика станет главной"}
+  ]},
+  {"id": "film", "title": "С ролика: человек", "about": "Движение снимается с видео, где играет человек", "tools": [
+   {"id": "two-view", "engine": "video-to-motion/two-view", "title": "Два вида", "gives": "Ролик, где фигура видна сразу спереди и сбоку. Тело, кисти, стопы и лицо измеряются, а не угадываются", "bodies": ["human", "upright"], "open": "film"},
+   {"id": "rgbmocap-flow", "engine": "video-to-motion/rgbmocap-flow", "title": "RGB MoCap, модель FlowHMR", "gives": "Обычный ролик с одним видом. Тело ровное, считает дольше", "bodies": ["human", "upright"], "open": "film"},
+   {"id": "rgbmocap", "engine": "video-to-motion/rgbmocap", "title": "RGB MoCap, модель ExMR", "gives": "Обычный ролик с одним видом. Быстро, пальцы есть", "bodies": ["human", "upright"], "open": "film"},
+   {"id": "gemx", "engine": "video-to-motion/gemx", "title": "GEM-X", "gives": "Запасной захват: модель тела разрешена для игр, но тело дрожит сильнее", "bodies": ["human", "upright"], "open": "film"},
+   {"id": "sam3d-comfy", "engine": "video-to-motion/sam3d-comfy", "title": "SAM 3D Body", "gives": "Ровное тело, слабые пальцы. Считает ComfyUI", "bodies": ["human", "upright"], "open": "film"},
+   {"id": "mannequin-master", "picture": "rgbmocap", "title": "mannequin-master", "gives": "Двое людей из одного ролика сразу: драка, танец, рукопожатие. Отдаёт FBX и BVH", "bodies": ["human", "upright"], "wait": "Новая программа. Захват внутри только для некоммерческой работы", "link": "https://github.com/DASungta/mannequin-master"},
+   {"id": "motion2mixamo", "title": "Motion2MixamoRig", "bodies": ["human"], "no": "Нужны GVHMR и модель тела SMPL-X; тот же путь закрывают «Два вида» и RGB MoCap"}
+  ]},
+  {"id": "creature", "title": "С ролика: зверь и любое существо", "about": "Программа сначала учится на этом персонаже, потом читает его движение с ролика", "tools": [
+   {"id": "video2rig", "runtime": "video2rig", "picture": "creature", "title": "Video2Rig", "gives": "Ролик со своим персонажем → движение на его же скелете. Подготовка около 40 минут видеокарты на персонажа", "bodies": ["upright", "quad", "bird", "dragon", "other"], "open": "agent", "ask": "Сними движение с ролика существа программой Video2Rig: проверь вход, при нужде обучи распознаватель на персонаже, прогони ролик и положи движение попыткой в «Захват»."},
+   {"id": "anymove", "runtime": "anymove", "picture": "creature", "title": "Anymove", "gives": "Ролик с двух сторон сразу → движение на скелете персонажа: крылья, хвост, восемь ног", "bodies": ["upright", "quad", "bird", "dragon", "other"], "open": "agent", "ask": "Сними движение существа программой Anymove по ролику с двумя видами в кадре и положи движение попыткой в «Захват»."},
+   {"id": "quadmocap", "picture": "creature", "title": "QuadMocap", "gives": "Тот же путь под Windows, проверен автором на видеокарте 16 ГБ, отдаёт FBX", "bodies": ["upright", "quad"], "wait": "Новая программа: поставить и сравнить с Video2Rig", "link": "https://github.com/sparklecatta-lang/XSXB-Mocap"},
+   {"id": "topocap", "title": "TopoCap", "bodies": ["upright", "quad", "bird", "dragon", "other"], "no": "Одна модель на любой скелет, но нужно от 20 ГБ видеопамяти, Windows не заявлена"}
+  ]},
+  {"id": "words", "title": "По описанию", "about": "Одна фраза, около минуты счёта", "tools": [
+   {"id": "kimodo", "engine": "text-to-motion/kimodo", "title": "Kimodo", "gives": "Движение человека по словам, несколько действий подряд. Точнее слушается слов", "bodies": ["human", "upright"], "open": "words"},
+   {"id": "kimodo-full", "engine": "text-to-motion/kimodo-full", "title": "Kimodo полный", "gives": "Та же модель целиком: второй вариант движения на выбор, считает дольше", "bodies": ["human", "upright"], "open": "words"},
+   {"id": "unimate", "engine": "text-to-motion/unimate", "title": "UniMate", "gives": "Двигает скелет самого персонажа: зверь, птица, любое существо. Для шага и спокойных движений", "open": "words"},
+   {"id": "unimate-3", "engine": "text-to-motion/unimate-3", "title": "UniMate 3", "gives": "Двигает скелет самого персонажа, веса новее. Ровнее бег и прыжки", "open": "words"},
+   {"id": "ardy", "picture": "kimodo", "title": "ARDY", "later": "Движение на ходу, пока персонаж уже идёт. Понадобится для живого управления", "bodies": ["human", "upright"]}
+  ]},
+  {"id": "procedural", "title": "По рецепту", "about": "Движение человека по параметрам и событиям", "tools": [
+   {"id": "ajian-motion", "engine": "procedural-motion/ajian-motion", "title": "Ajian Motion", "gives": "Ходьба, бег, жесты по событиям и восстановление из поз", "bodies": ["human", "upright"], "open": "ajian"}
+  ]},
+  {"id": "piece", "title": "Переделать кусок", "about": "Плохой отрезок делается заново, остальное не меняется", "tools": [
+   {"id": "kimodo-piece", "engine": "motion-piece/kimodo-piece", "picture": "piece", "title": "Kimodo, кусок", "gives": "Видит движение до отрезка и после него и сходится с ними. До 9 секунд", "bodies": ["human", "upright"], "open": "piece"},
+   {"id": "unimate-piece", "engine": "motion-piece/unimate-piece", "picture": "piece", "title": "UniMate, кусок", "gives": "Отрезок для зверей и существ, с хвостом и ушами. Лучше до 1,5 секунды", "open": "piece"},
+   {"id": "bricks-piece", "engine": "motion-piece/bricks-piece", "picture": "piece", "title": "MotionBricks", "gives": "Соединяет позы без слов: от кадра до отрезка к кадру после него. От 0,5 до 2 секунд, около 10 секунд счёта, видеокарта не нужна", "bodies": ["human", "upright"], "open": "piece"}
+  ]},
+  {"id": "ready", "title": "Готовое движение", "about": "Ничего не считать: взять то, что уже есть", "tools": [
+   {"id": "atlas", "atlas": true, "title": "Атлас движений", "gives": "Справочник с картинками: какие движения бывают, когда нужны, из чего состоят и как их описать", "open": "atlas"},
+   {"id": "library", "library": true, "title": "Библиотека клипов", "gives": "Готовые клипы с этого компьютера", "bodies": ["human", "upright"], "open": "library"},
+   {"id": "file", "own": true, "title": "Свой файл", "gives": "Клип GLB, FBX или BVH из другой программы", "open": "file"},
+   {"id": "sensors", "own": true, "title": "Датчики на теле", "gives": "SlimeVR и другие костюмы: запишите движение в их программе как BVH и положите сюда", "bodies": ["human", "upright"], "open": "file"}
+  ]},
+  {"id": "hands-on", "title": "Руками", "about": "Правки лежат слоями поверх движения, исходник цел", "tools": [
+   {"id": "correct", "own": true, "title": "Позы и кривые", "gives": "Кости, тяга за кисть и стопу, слои, кривые, опоры, пределы суставов", "open": "edit"},
+   {"id": "hand", "own": true, "title": "Кисти и пальцы", "gives": "Готовые позы кисти, каждый палец отдельно, кисть крупно", "open": "edit"}
+  ]},
+  {"id": "face", "title": "Лицо и голос", "about": "Лицо снимается отдельно от тела и ложится в тот же клип", "tools": [
+   {"id": "face", "own": true, "title": "Лицо с того же ролика", "gives": "Программа сама находит голову в кадре, следит за ней и сверяет с лицом персонажа", "bodies": ["human", "upright"], "open": "film"},
+   {"id": "face-camera", "own": true, "picture": "face", "title": "Лицо с веб-камеры", "gives": "Персонаж сразу повторяет мимику и поворот головы, запись со звуком ложится на движение", "bodies": ["human", "upright"], "open": "face:film"},
+   {"id": "face-feel", "own": true, "picture": "face", "title": "Эмоции и мышцы лица", "gives": "18 готовых эмоций на самом персонаже, мышцы по FACS, виземы, свои пресеты", "open": "face:feel"},
+   {"id": "face-skin", "own": true, "picture": "face", "title": "Морщины и поправки форм", "gives": "Складки кожи вместе с мимикой, карты для игры и компонент Unity; формы, которые включаются сами", "open": "face:skin"},
+   {"id": "systms-pose", "runtime": "systms-pose", "picture": "voice", "title": "SYSTMS-Pose", "gives": "Губы по голосу, моргание и живая мимика для ролика из одного портрета, узлы ComfyUI", "bodies": ["human", "upright"], "open": "agent", "ask": "Сделай узлами SYSTMS-Pose в ComfyUI ролик лица: губы по записи голоса, моргание и мимика. Положи ролик попыткой в «Видео», чтобы снять с него лицо."},
+   {"id": "voice", "runtime": "voice", "place": "model", "fields": [{"key": "model", "label": "Папка сети Audio2Face-3D v3", "placeholder": "где лежит network.onnx"}, {"key": "python", "label": "Python с onnxruntime", "placeholder": "можно не указывать, если она есть в Python Студии"}], "title": "Губы по голосу", "gives": "Audio2Face-3D: губы, язык и мимика по записи или по тексту, на любом языке и на тарабарщине", "open": "face:voice", "link": "https://github.com/NVIDIA/Audio2Face-3D-SDK"},
+   {"id": "face-anything", "title": "Face Anything", "no": "Оживляет слепок лица с видео, а не вашего персонажа"}
+  ]},
+  {"id": "soft", "title": "Хвост, уши, волосы, ткань", "about": "Вторичное движение считается само и пишется в клип", "tools": [
+   {"id": "springs", "own": true, "title": "Физика частей", "gives": "Пружины и столкновения хвоста, ушей, усов и волос, пределы поворота. Выгружается в Unity и VRM", "open": "physics"},
+   {"id": "autos", "own": true, "picture": "springs", "title": "Живые мелочи", "gives": "Дыхание, моргание, взгляд, подёргивание ушей без ключей", "open": "physics"},
+   {"id": "newton-cloth", "engine": "motion-cloth/newton-cloth", "picture": "cloth", "title": "Ткань Newton", "gives": "Юбка, платье, плащ настоящей тканью: складки, вес, касания тела. Кости одежды повторяют её, поэтому клип идёт в любую игру. Короткий клип — меньше минуты", "open": "physics"},
+   {"id": "nedo", "runtime": "nedo", "picture": "cloth", "title": "NeDO", "gives": "Расчёт одного слоя ткани на готовом движении. Веса только для проб", "open": "agent", "ask": "Посчитай ткань одежды программой NeDO на принятом движении: сначала короткая проба, потом весь клип. Покажи результат на персонаже."},
+   {"id": "bonedry", "picture": "cloth", "title": "BoneDry", "gives": "Ткань, волосы, моргание и губы прямо в браузере, без видеокарты. Кандидат для ткани в этой сцене", "wait": "Новая библиотека, свежая: сперва проба на одной вещи", "link": "https://github.com/wrong-nebula/bonedry"},
+   {"id": "threadfit", "picture": "cloth", "title": "ThreadFit", "later": "Быстрая ткань по телу для Unity. Автор показал цифры, но кода ещё нет"},
+   {"id": "neuroll", "title": "Neuroll и HyperBones", "no": "Волосы и одежда в реальном времени: пока только статьи"}
+  ]},
+  {"id": "rig", "title": "Скелет и перенос", "about": "Без скелета персонаж не двигается, перенос кладёт движение на его пропорции", "tools": [
+   {"id": "skeleton", "stage": "rig/skintokens", "title": "SkinTokens", "gives": "Скелет и веса для модели, у которой их нет", "open": "rig"},
+   {"id": "carry", "own": true, "title": "Перенос на персонажа", "gives": "Любое движение на скелет персонажа: пропорции, исходная поза, стопы на полу", "open": "body"},
+   {"id": "humanoit", "picture": "cloth", "title": "Humanoit", "gives": "Редактор персонажа в браузере: тело, волосы, одежда по выкройкам с тканью, риг. Агент умеет им управлять", "bodies": ["human", "upright"], "wait": "Новая программа, 186 МБ. Полезна, если персонажей делать с нуля", "link": "https://github.com/azakhary/humanoit"},
+   {"id": "autorig-online", "picture": "skeleton", "title": "AutoRig.online", "gives": "Скелет в облаке: люди, звери, птицы, машины", "wait": "Платно после пробных, модель уходит на чужой сервер", "link": "https://www.autorig.online/"},
+   {"id": "anigen", "title": "AniGen", "no": "Модель со скелетом из картинки: только Linux и от 18 ГБ видеопамяти"}
+  ]},
+  {"id": "finish", "title": "Проверка и сдача", "about": "Что не так, видно до игры", "tools": [
+   {"id": "check", "own": true, "picture": "correct", "title": "Проверка движения", "gives": "Скользящие стопы, рывки, вывернутые суставы, заломы и растяжение кожи, шов цикла", "open": "check"},
+   {"id": "compare", "own": true, "picture": "two-view", "title": "Сверка с роликом", "gives": "Восемь моментов рядом и процент совпадения каждой части тела", "bodies": ["human", "upright"], "open": "film"},
+   {"id": "game", "own": true, "title": "Набор для игры", "gives": "Состояния и переходы, как в аниматоре движка: ходить клавишами, смешивать, собрать файл", "open": "set"}
+  ]}
+ ]
+}

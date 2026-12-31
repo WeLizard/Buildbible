@@ -1,0 +1,32 @@
+{
+ "id": "rgbmocap",
+ "title": "RGB MoCap (видео → движение)",
+ "slot": "video-to-motion",
+ "executor": "motion-command",
+ "about": "Захват движения тела с пальцами по обычному видео: программа восстанавливает движение и выгружает скелет. Модель тела разрешена только для некоммерческих целей: дубль годится для мастерской и примерки, в коммерческую игру такое движение не идёт.",
+ "runtime": "rgbmocap",
+ "settings": [
+  {"key": "dir", "label": "Папка программы", "placeholder": "<папка, где лежит cli_boot.py>"},
+  {"key": "model", "label": "Модель захвата", "placeholder": "exmr"}
+ ],
+ "body": {
+  "defaults": {"model": "exmr"},
+  "required": ["dir"],
+  "dirs": ["dir"],
+  "contains": {"dir": ["cli_boot.py", "runtime/python.exe"]},
+  "cwd": "{{runtime.dir}}",
+  "words": {"camera_mode": {"background": "moving"}},
+  "steps": [
+   {"title": "восстановление движения по видео",
+    "argv": ["{{runtime.dir}}/runtime/python.exe", "-I", "-X", "utf8", "-u", "-B", "cli_boot.py", "reconstruct", "{{video}}",
+             "--model", "{{runtime.model}}", "--project", "{{work}}/take", "--camera", "{{camera_mode}}",
+             "--start", "{{clip_start_s}}", "--json"],
+    "optional_args": [["--end", "{{clip_end_s}}"]]},
+   {"title": "выгрузка скелета",
+    "argv": ["{{runtime.dir}}/runtime/python.exe", "-I", "-X", "utf8", "-u", "-B", "cli_boot.py", "export", "{{work}}/take",
+             "--model", "{{runtime.model}}", "--format", "fbx", "--overwrite", "--output", "{{out}}/capture.fbx", "--json"]}
+  ],
+  "result": "capture.fbx",
+  "timeout": 3600
+ }
+}

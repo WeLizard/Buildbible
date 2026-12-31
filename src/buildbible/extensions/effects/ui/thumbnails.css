@@ -1,0 +1,17 @@
+/* The thumbnail is part of the recipe button, whose row is styled by the library. */
+.ef-recipes canvas.ef-thumb {
+  box-sizing: border-box;
+  display: block;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--round);
+  background: #101820;
+}
+.ef-recipes canvas.ef-thumb[data-preview="partial"] { border-color: var(--signal); }
+.ef-recipes canvas.ef-thumb[data-preview="error"] { border-style: dashed; }
+
+@media (max-width: 600px) {
+  .ef-recipes canvas.ef-thumb { flex-basis: 46px; width: 46px; height: 46px; }
+}

@@ -1,0 +1,65 @@
+{
+ "schema": "bb.texture-library/1",
+ "roots": null,
+ "entries": {
+  "art/textures/tower_brick/tower_brick_basecolor.jpg": {
+   "applies_to": "стена башни",
+   "note": "Крашеный кирпич, местами облупился",
+   "tile_size_m": 2.0,
+   "seamless": true,
+   "surfaces": [
+    "wall",
+    "facade"
+   ],
+   "material": "brick",
+   "title": "Кирпич башни"
+  },
+  "art/textures/pier_planks/pier_planks_basecolor.jpg": {
+   "applies_to": "настил причала",
+   "note": "Старый дуб, серый от соли",
+   "tile_size_m": 1.5,
+   "seamless": true,
+   "surfaces": [
+    "floor"
+   ],
+   "material": "wood",
+   "title": "Доски причала"
+  },
+  "art/textures/shore_cobble/shore_cobble_basecolor.jpg": {
+   "applies_to": "дорожка и фундамент",
+   "note": "Окатанный булыжник",
+   "tile_size_m": 1.8,
+   "seamless": true,
+   "surfaces": [
+    "ground"
+   ],
+   "material": "stone",
+   "title": "Береговой камень"
+  },
+  "art/textures/cabin_floor/cabin_floor_basecolor.jpg": {
+   "applies_to": "пол в комнате смотрителя",
+   "note": "Паркет ёлочкой, скрипит у печки",
+   "tile_size_m": 2.4,
+   "seamless": true,
+   "surfaces": [
+    "floor"
+   ],
+   "material": "wood",
+   "title": "Пол ёлочкой"
+  },
+  "art/textures/beach_sand/beach_sand_basecolor.jpg": {
+   "applies_to": "берег у причала",
+   "note": "Рябь от отлива",
+   "tile_size_m": 3.0,
+   "seamless": true,
+   "surfaces": [
+    "ground"
+   ],
+   "material": "ground",
+   "title": "Мокрый песок"
+  }
+ },
+ "own": {},
+ "presets": {},
+ "updated_at": "2026-12-25T07:12:01+00:00"
+}

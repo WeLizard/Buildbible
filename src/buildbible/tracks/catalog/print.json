@@ -1,0 +1,243 @@
+{
+  "schema_version": "bb.track/1",
+  "id": "print",
+  "title": "3D-печать под ключ",
+  "description": "От назначения детали до измеренного экземпляра. Профили принтера, материала и процесса фиксируются отдельно; готовый G-code не означает принятую физическую деталь.",
+  "intent_tags": ["print", "printing", "slicing", "печать", "печати", "печатать", "напечатать", "слайсинг"],
+  "packs": ["doc_core"],
+  "agent_roles": ["design_engineer", "print_operator", "quality_reviewer"],
+  "skills": [],
+  "evidence_labels": {
+    "owner_decision": "Решение владельца",
+    "document": "Документ",
+    "model_revision": "Версия модели",
+    "dimension_check": "Проверка размеров",
+    "manufacturability_review": "Оценка пригодности к печати",
+    "material_selection": "Выбор материала",
+    "gcode_with_profile": "G-code с профилем",
+    "toolpath_review": "Просмотр траектории",
+    "print_log": "Журнал печати",
+    "spool_record": "Запись о катушке",
+    "postprocess_record": "Запись об обработке",
+    "photo_measurement": "Фото с измерением",
+    "defect_review": "Разбор дефектов",
+    "owner_acceptance": "Приёмка владельцем",
+    "handoff_record": "Запись о передаче дел"
+  },
+  "output_labels": {
+    "part_requirements": "Требования к детали",
+    "print_model": "Модель для печати",
+    "manufacturing_decisions": "Решения по изготовлению",
+    "slicer_project": "Проект слайсера",
+    "gcode": "G-code",
+    "profile_snapshot": "Снимок профиля печати",
+    "printed_part": "Напечатанная деталь",
+    "print_record": "Запись о печати",
+    "finished_part": "Готовая деталь",
+    "inspection_report": "Отчёт о проверке детали",
+    "accepted_part_package": "Принятый пакет детали"
+  },
+  "stages": [
+    {
+      "id": "purpose", "title": "Назначение и требования к детали",
+      "words": ["назначени*", "требовани*", "purpose"],
+      "todo": ["Записать нагрузку и посадки"],
+      "passed_hints": [
+        {"file": "*requirements*.md", "label": "требования к детали"},
+        {"file": "spec*.md", "label": "требования к детали"},
+        {"file": "*brief*", "label": "требования к детали"},
+        {"file": "*sketch*", "label": "требования к детали"},
+        {"file": "*требован*", "label": "требования к детали"},
+        {"file": "*эскиз*", "label": "требования к детали"}
+      ],
+      "weak_hints": [
+        {"file": "README*", "label": "описание (README)"}
+      ],
+      "requires": [], "outputs": ["part_requirements"],
+      "evidence_types": ["owner_decision", "document"],
+      "needs": ["определение размеров, назначения и критериев приёмки детали"]
+    },
+    {
+      "id": "model", "title": "Подготовка или импорт модели",
+      "words": ["модель", "модели", "моделировани*", "model", "modeling"],
+      "todo": ["Проверить толщину стенок"],
+      "passed_hints": [
+        {"file": "*.stl", "label": "модель для печати"},
+        {"file": "*.3mf", "label": "модель для печати"},
+        {"file": "*.step", "label": "модель для печати"},
+        {"file": "*.stp", "label": "модель для печати"},
+        {"file": "*.scad", "label": "модель для печати"},
+        {"file": "*.f3d", "label": "модель для печати"},
+        {"file": "*.fcstd", "label": "модель для печати"},
+        {"file": "*.obj", "label": "модель для печати"},
+        {"file": "*.blend", "label": "модель для печати"}
+      ],
+      "requires": ["purpose"], "outputs": ["print_model"],
+      "evidence_types": ["model_revision", "dimension_check"],
+      "needs": ["подготовка существующей или новой модели в согласованных единицах", "проверка масштаба и требуемой геометрии"]
+    },
+    {
+      "id": "technology_review", "title": "Проверка под технологию и материал",
+      "words": ["технологи* печат*", "выбор материал*", "допуск*"],
+      "from_size": 3,
+      "todo": ["Выбрать материал и положение на столе"],
+      "passed_hints": [
+        {"file": "*material*.md", "label": "заметки о технологии и материале"},
+        {"file": "*tolerance*", "label": "заметки о технологии и материале"},
+        {"file": "*dfm*", "label": "заметки о технологии и материале"},
+        {"file": "*printability*", "label": "заметки о технологии и материале"},
+        {"file": "*материал*", "label": "заметки о технологии и материале"}
+      ],
+      "requires": ["model"], "outputs": ["manufacturing_decisions"],
+      "evidence_types": ["manufacturability_review", "material_selection"],
+      "needs": ["выбор технологии, материала и ориентации", "проверка технологичности и требований к поддержкам"]
+    },
+    {
+      "id": "slicing", "title": "Подготовка и слайсинг",
+      "words": ["слайсинг*", "нарезк*", "slicing"],
+      "from_size": 2,
+      "todo": ["Сохранить профиль рядом с деталью"],
+      "passed_hints": [
+        {"file": "*.gcode", "label": "G-code и проекты слайсера"},
+        {"file": "*.bgcode", "label": "G-code и проекты слайсера"},
+        {"file": "*.gx", "label": "G-code и проекты слайсера"},
+        {"file": "*.ctb", "label": "G-code и проекты слайсера"},
+        {"file": "*.sl1", "label": "G-code и проекты слайсера"},
+        {"file": "*.curaprofile", "label": "G-code и проекты слайсера"},
+        {"file": "*profile*.ini", "label": "G-code и проекты слайсера"}
+      ],
+      "requires": ["technology_review"], "outputs": ["slicer_project", "gcode", "profile_snapshot"],
+      "evidence_types": ["gcode_with_profile", "toolpath_review"],
+      "needs": ["слайсер с согласованными профилями принтера, материала и процесса", "просмотр траекторий и оценка расхода материала"]
+    },
+    {
+      "id": "printing", "title": "Изготовление экземпляра",
+      "words": ["печать", "печати", "напечатать", "printing"],
+      "todo": ["Сфотографировать первый экземпляр"],
+      "passed_hints": [
+        {"file": "*print*log*", "label": "журнал печати"},
+        {"file": "*print*record*", "label": "журнал печати"},
+        {"file": "*журнал*печат*", "label": "журнал печати"}
+      ],
+      "weak_hints": [
+        {"file": "**/photos/**", "label": "фото"},
+        {"file": "**/photo/**", "label": "фото"},
+        {"file": "**/фото/**", "label": "фото"}
+      ],
+      "requires": ["slicing"], "outputs": ["printed_part", "print_record"],
+      "evidence_types": ["print_log", "spool_record"],
+      "needs": ["подготовка оборудования и проверка выбранной катушки", "разрешённый запуск печати и наблюдение за результатом"]
+    },
+    {
+      "id": "postprocess", "title": "Постобработка по технологии",
+      "words": ["постобработк*", "шлифовк*", "покраск*", "postprocess*"],
+      "from_size": 3,
+      "todo": ["Снять поддержки, обработать поверхность"],
+      "passed_hints": [
+        {"file": "*postprocess*", "label": "заметки о постобработке"},
+        {"file": "*post-process*", "label": "заметки о постобработке"},
+        {"file": "*finishing*", "label": "заметки о постобработке"},
+        {"file": "*постобработ*", "label": "заметки о постобработке"}
+      ],
+      "requires": ["printing"], "outputs": ["finished_part"],
+      "evidence_types": ["postprocess_record"],
+      "needs": ["выполнение необходимой постобработки либо фиксация того, что она не нужна"]
+    },
+    {
+      "id": "inspection", "title": "Замер и осмотр детали",
+      "words": ["замер*", "осмотр*", "примерк*", "inspection"],
+      "todo": ["Сравнить размеры с моделью"],
+      "passed_hints": [
+        {"file": "*inspection*", "label": "замеры и осмотр детали"},
+        {"file": "*measurement*", "label": "замеры и осмотр детали"},
+        {"file": "*caliper*", "label": "замеры и осмотр детали"},
+        {"file": "*замер*", "label": "замеры и осмотр детали"}
+      ],
+      "requires": ["postprocess"], "outputs": ["inspection_report"],
+      "evidence_types": ["photo_measurement", "defect_review"],
+      "needs": ["замер относительно требований и осмотр дефектов", "решение о годности экземпляра или доработке"]
+    },
+    {
+      "id": "closeout", "title": "Приёмка и передача детали",
+      "words": ["передача детал*", "закрытие проекта"],
+      "from_size": 3,
+      "todo": ["Принять деталь"],
+      "passed_hints": [
+        {"file": "*closeout*", "label": "итоговый отчёт или передача детали"},
+        {"file": "*close-out*", "label": "итоговый отчёт или передача детали"},
+        {"file": "*final*report*", "label": "итоговый отчёт или передача детали"},
+        {"file": "*итогов*отч*", "label": "итоговый отчёт или передача детали"},
+        {"file": "*project*handover*", "label": "итоговый отчёт или передача детали"}
+      ],
+      "requires": ["inspection"], "outputs": ["accepted_part_package"],
+      "evidence_types": ["owner_acceptance", "handoff_record"],
+      "needs": ["передача детали, модели, профилей и результатов контроля"],
+      "accepted_by": "owner", "terminal": true
+    }
+  ],
+  "conveyor": {
+    "title": "Из чего состоит печать",
+    "parts": [
+      {
+        "id": "models",
+        "title": "Модели",
+        "note": "что печатаем"
+      },
+      {
+        "id": "printed",
+        "title": "Напечатано",
+        "note": "деталь в руках",
+        "station": "product"
+      },
+      {
+        "id": "release",
+        "title": "Готово",
+        "note": "отдано или установлено",
+        "station": "release"
+      }
+    ],
+    "kinds": [
+      {
+        "id": "model",
+        "title": "Модель",
+        "part": "models",
+        "stage": "model",
+        "steps": [
+          {
+            "id": "purpose",
+            "title": "Назначение",
+            "stage": "purpose"
+          },
+          {
+            "id": "model",
+            "title": "Модель"
+          },
+          {
+            "id": "slicing",
+            "title": "Нарезка",
+            "stage": "slicing"
+          },
+          {
+            "id": "print",
+            "title": "Печать",
+            "stage": "printing"
+          },
+          {
+            "id": "post",
+            "title": "Обработка",
+            "stage": "postprocess"
+          },
+          {
+            "id": "inspection",
+            "title": "Проверка",
+            "stage": "inspection",
+            "look": "Возьми в руки готовую деталь: размеры, прочность, следы печати."
+          }
+        ]
+      }
+    ],
+    "station_labels": {
+      "product": "Напечатано"
+    }
+  }
+}

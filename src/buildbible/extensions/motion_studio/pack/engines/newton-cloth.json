@@ -1,0 +1,18 @@
+{
+ "id": "newton-cloth",
+ "title": "Newton (ткань)",
+ "slot": "motion-cloth",
+ "executor": "motion-cloth",
+ "about": "Открытый расчёт физики от NVIDIA, Google DeepMind и Disney Research. Ткань лежит на теле и не проходит сквозь него, у повторяющегося движения стык чистый. Короткий клип считается меньше минуты.",
+ "runtime": "newton-cloth",
+ "settings": [
+  {"key": "python", "label": "Python, где стоят newton 1.9 или новее, warp-lang, numpy и scipy", "placeholder": "<путь к python.exe>"}
+ ],
+ "body": {
+  "gpu": true,
+  "required": ["python"],
+  "files": ["python"],
+  "timeout": 3600,
+  "rank": 10
+ }
+}

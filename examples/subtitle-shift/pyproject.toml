@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "buildbible-subtitle-shift"
+version = "1.0.0"
+description = "Пример инструмента BuildBible: сдвиг субтитров"
+requires-python = ">=3.10"
+
+# По этой строке BuildBible находит инструмент: группа всегда одна, справа — модуль с функцией configure().
+[project.entry-points."buildbible.workbench"]
+subtitle-shift = "subtitle_shift.operations"
+
+[tool.setuptools]
+packages = ["subtitle_shift"]
+
+[tool.setuptools.package-data]
+subtitle_shift = ["guide.md", "ui/*"]

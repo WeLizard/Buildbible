@@ -1,0 +1,1156 @@
+{
+  "schema_version": "bb.track/1",
+  "id": "game",
+  "title": "Разработка игры",
+  "description": "Производство игровых механик, вертикального среза, контента и играбельной сборки.",
+  "intent_tags": [
+    "игра",
+    "игру",
+    "игры",
+    "игровую",
+    "геймдев",
+    "игрового",
+    "game",
+    "gameplay",
+    "videogame"
+  ],
+  "packs": [
+    "doc_core",
+    "code_app",
+    "game_unity"
+  ],
+  "agent_roles": [
+    "game_designer",
+    "game_programmer",
+    "technical_artist",
+    "playtest_reviewer"
+  ],
+  "skills": [],
+  "evidence_labels": {
+    "owner_decision": "Решение владельца",
+    "playtest_record": "Запись плейтеста",
+    "build_log": "Журнал сборки",
+    "asset_review": "Проверка ассетов",
+    "scenario_capture": "Запись прохождения сценария",
+    "comparison_capture": "Сравнение записей",
+    "release_receipt": "Подтверждение выпуска",
+    "owner_acceptance": "Приёмка владельцем",
+    "handoff_record": "Запись о передаче дел"
+  },
+  "output_labels": {
+    "game_pillars": "Основы игры",
+    "prototype": "Прототип",
+    "playable_slice": "Играбельный срез",
+    "asset_bundle": "Набор ассетов",
+    "integrated_build": "Собранная сборка",
+    "playtest_report": "Отчёт о плейтесте",
+    "release_candidate": "Кандидат в релиз",
+    "release_build": "Релизная сборка",
+    "closeout_package": "Итоговый пакет"
+  },
+  "stages": [
+    {
+      "id": "vision",
+      "title": "Игровой замысел",
+      "words": ["замысел*", "геймдизайн*", "диздок*", "vision", "game design"],
+      "todo": ["Записать, что игрок делает снова и снова", "Записать, чего в игре точно не будет"],
+      "passed_hints": [
+        {"file": "*gdd*.md", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*gdd*.pdf", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*gdd*.docx", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*game?design*", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*design?doc*", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*pitch*.md", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*pitch*.pdf", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*pitch*.pptx", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*concept*.md", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "vision*.md", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*-vision*.md", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*_vision*.md", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "**/design/**/*.md", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*замысел*", "label": "документ замысла игры (GDD, питч, концепт)"},
+        {"file": "*концепт*", "label": "документ замысла игры (GDD, питч, концепт)"}
+      ],
+      "weak_hints": [
+        {"file": "README*", "label": "описание игры (README)"}
+      ],
+      "requires": [],
+      "outputs": [
+        "game_pillars"
+      ],
+      "evidence_types": [
+        "owner_decision"
+      ]
+    },
+    {
+      "id": "mechanic_prototype",
+      "title": "Прототип ключевой механики",
+      "words": ["прототип*", "prototype*"],
+      "todo": ["Собрать главное действие без графики", "Дать поиграть одному человеку"],
+      "passed_hints": [
+        {"file": "*.unity", "label": "сцены игры"},
+        {"file": "*.tscn", "label": "сцены игры"},
+        {"file": "*.umap", "label": "сцены игры"},
+        {"file": "*.scn", "label": "сцены игры"},
+        {"file": "Assets/**/*.cs", "label": "игровые скрипты"},
+        {"file": "*.gd", "label": "игровые скрипты"},
+        {"file": "**/Source/**/*.cpp", "label": "игровые скрипты"},
+        {"file": "*.gml", "label": "игровые скрипты"},
+        {"file": "**/prototype*/**", "label": "папка прототипа"},
+        {"file": "**/proto/**", "label": "папка прототипа"}
+      ],
+      "weak_hints": [
+        {"file": "ProjectSettings/ProjectVersion.txt", "label": "проект игрового движка"},
+        {"file": "project.godot", "label": "проект игрового движка"},
+        {"file": "*.uproject", "label": "проект игрового движка"},
+        {"file": "*.yyp", "label": "проект игрового движка"}
+      ],
+      "requires": [
+        "vision"
+      ],
+      "outputs": [
+        "prototype"
+      ],
+      "evidence_types": [
+        "playtest_record"
+      ],
+      "needs": [
+        "создание интерактивного прототипа"
+      ]
+    },
+    {
+      "id": "vertical_slice",
+      "title": "Играбельный вертикальный срез",
+      "words": ["вертикальн* срез*", "играбельн* срез*", "vertical slice", "первый уровень"],
+      "from_size": 2,
+      "todo": ["Довести одно место от начала до конца, как в готовой игре"],
+      "passed_hints": [
+        {"file": "**/levels/**", "label": "уровни, главное меню, сохранения"},
+        {"file": "*level*.unity", "label": "уровни, главное меню, сохранения"},
+        {"file": "*level*.tscn", "label": "уровни, главное меню, сохранения"},
+        {"file": "*level*.umap", "label": "уровни, главное меню, сохранения"},
+        {"file": "*mainmenu*", "label": "уровни, главное меню, сохранения"},
+        {"file": "*main_menu*", "label": "уровни, главное меню, сохранения"},
+        {"file": "*main-menu*", "label": "уровни, главное меню, сохранения"},
+        {"file": "*menu*.unity", "label": "уровни, главное меню, сохранения"},
+        {"file": "*menu*.tscn", "label": "уровни, главное меню, сохранения"},
+        {"file": "*menu*.umap", "label": "уровни, главное меню, сохранения"},
+        {"file": "*vertical*slice*", "label": "уровни, главное меню, сохранения"},
+        {"file": "*savesystem*", "label": "уровни, главное меню, сохранения"},
+        {"file": "*save_system*", "label": "уровни, главное меню, сохранения"},
+        {"file": "*savegame*", "label": "уровни, главное меню, сохранения"},
+        {"file": "*save_game*", "label": "уровни, главное меню, сохранения"}
+      ],
+      "requires": [
+        "mechanic_prototype"
+      ],
+      "outputs": [
+        "playable_slice"
+      ],
+      "evidence_types": [
+        "build_log",
+        "playtest_record"
+      ]
+    },
+    {
+      "id": "asset_pipeline",
+      "title": "Персонажи, окружение и ассеты",
+      "words": ["ассет*", "персонаж*", "анимаци*", "текстур*", "модель", "модели", "модел* персонаж*", "риг", "одежд*", "окружени*", "развёртк*", "концепт-арт*", "звук*", "музык*", "vfx", "asset*", "animation*", "texture*", "character art"],
+      "from_size": 2,
+      "todo": ["Проверить каждую вещь с игровой камеры"],
+      "passed_hints": [
+        {"file": "*.fbx", "label": "модели, анимации и исходники графики"},
+        {"file": "*.blend", "label": "модели, анимации и исходники графики"},
+        {"file": "*.glb", "label": "модели, анимации и исходники графики"},
+        {"file": "*.gltf", "label": "модели, анимации и исходники графики"},
+        {"file": "*.anim", "label": "модели, анимации и исходники графики"},
+        {"file": "*.psd", "label": "модели, анимации и исходники графики"},
+        {"file": "*.aseprite", "label": "модели, анимации и исходники графики"},
+        {"file": "*.ase", "label": "модели, анимации и исходники графики"},
+        {"file": "*.spine", "label": "модели, анимации и исходники графики"},
+        {"file": "*.kra", "label": "модели, анимации и исходники графики"}
+      ],
+      "weak_hints": [
+        {"file": "**/textures/**", "label": "текстуры, спрайты, звук и префабы"},
+        {"file": "**/sprites/**", "label": "текстуры, спрайты, звук и префабы"},
+        {"file": "**/audio/**", "label": "текстуры, спрайты, звук и префабы"},
+        {"file": "**/sfx/**", "label": "текстуры, спрайты, звук и префабы"},
+        {"file": "**/music/**", "label": "текстуры, спрайты, звук и префабы"},
+        {"file": "*.prefab", "label": "текстуры, спрайты, звук и префабы"}
+      ],
+      "requires": [
+        "vertical_slice"
+      ],
+      "outputs": [
+        "asset_bundle"
+      ],
+      "evidence_types": [
+        "asset_review"
+      ],
+      "needs": [
+        "создание и конвертация игровых ассетов"
+      ]
+    },
+    {
+      "id": "integration",
+      "title": "Интеграция механик и контента",
+      "words": ["интеграци*", "integration"],
+      "from_size": 3,
+      "todo": ["Пройти игру целиком в сборке"],
+      "passed_hints": [
+        {"contains": {"glob": "ProjectSettings/EditorBuildSettings.asset", "regex": "(?s)path: Assets/.*?path: Assets/"}, "label": "сборка игры настроена (сцены в сборке, пресеты экспорта)"},
+        {"file": "export_presets.cfg", "label": "сборка игры настроена (сцены в сборке, пресеты экспорта)"},
+        {"contains": {"glob": "DefaultGame.ini", "regex": "ProjectPackagingSettings"}, "label": "сборка игры настроена (сцены в сборке, пресеты экспорта)"},
+        {"contains": {"glob": ".github/workflows/*.yml", "regex": "(?i)game-ci/|unity-builder|godot.*export|--export-release|BuildCookRun"}, "label": "сборка игры в CI"},
+        {"contains": {"glob": ".github/workflows/*.yaml", "regex": "(?i)game-ci/|unity-builder|godot.*export|--export-release|BuildCookRun"}, "label": "сборка игры в CI"}
+      ],
+      "weak_hints": [
+        {"file": ".github/workflows/*.yml", "label": "автоматические проверки (CI)"},
+        {"file": ".github/workflows/*.yaml", "label": "автоматические проверки (CI)"},
+        {"file": ".gitlab-ci.yml", "label": "автоматические проверки (CI)"}
+      ],
+      "requires": [
+        "asset_pipeline"
+      ],
+      "outputs": [
+        "integrated_build"
+      ],
+      "evidence_types": [
+        "scenario_capture"
+      ]
+    },
+    {
+      "id": "playtesting",
+      "title": "Тестирование игрового опыта",
+      "words": ["плейтест*", "игровой тест*", "проба игрок*", "playtest*"],
+      "todo": ["Посмотреть, как играет человек, который не знает правил"],
+      "passed_hints": [
+        {"file": "*playtest*", "label": "заметки плейтестов и отзывы игроков"},
+        {"file": "**/feedback/**", "label": "заметки плейтестов и отзывы игроков"},
+        {"file": "*feedback*.md", "label": "заметки плейтестов и отзывы игроков"},
+        {"file": "*bug*report*", "label": "заметки плейтестов и отзывы игроков"},
+        {"file": "*плейтест*", "label": "заметки плейтестов и отзывы игроков"},
+        {"file": "*отзыв*", "label": "заметки плейтестов и отзывы игроков"}
+      ],
+      "requires": [
+        "integration"
+      ],
+      "outputs": [
+        "playtest_report"
+      ],
+      "evidence_types": [
+        "playtest_record"
+      ],
+      "needs": [
+        "запуск сборки и наблюдение игрового поведения"
+      ]
+    },
+    {
+      "id": "polish",
+      "title": "Полировка",
+      "words": ["полировк*", "баланс*", "оптимизаци*", "производительност*", "polish*", "performance", "balancing"],
+      "from_size": 3,
+      "todo": ["Сравнить записи до и после"],
+      "passed_hints": [
+        {"file": "*credits*", "label": "полировка и титры"},
+        {"file": "*polish*.md", "label": "полировка и титры"},
+        {"file": "*release?candidate*", "label": "полировка и титры"},
+        {"file": "*титры*", "label": "полировка и титры"}
+      ],
+      "weak_hints": [
+        {"file": "**/localization/**", "label": "локализация"},
+        {"file": "**/locales/**", "label": "локализация"},
+        {"file": "*.po", "label": "локализация"},
+        {"file": "*translations*", "label": "локализация"}
+      ],
+      "requires": [
+        "playtesting"
+      ],
+      "outputs": [
+        "release_candidate"
+      ],
+      "evidence_types": [
+        "comparison_capture"
+      ]
+    },
+    {
+      "id": "shipping",
+      "title": "Сборка и публикация",
+      "words": ["релиз*", "публикаци*", "опубликовать", "страница магазин*", "release*", "publish*"],
+      "from_size": 2,
+      "todo": ["Собрать выпуск и поставить его на чистый компьютер"],
+      "passed_hints": [
+        {"file": "*.apk", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*.aab", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*.ipa", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*.pck", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*.x86_64", "label": "готовые сборки и материалы для магазина"},
+        {"file": "**/builds/**/*.exe", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*capsule*.png", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*capsule*.jpg", "label": "готовые сборки и материалы для магазина"},
+        {"file": "**/presskit/**", "label": "готовые сборки и материалы для магазина"},
+        {"file": "**/press-kit/**", "label": "готовые сборки и материалы для магазина"},
+        {"file": "**/press_kit/**", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*store*description*", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*store*page*", "label": "готовые сборки и материалы для магазина"},
+        {"file": "*trailer*.mp4", "label": "готовые сборки и материалы для магазина"}
+      ],
+      "weak_hints": [
+        {"file": "CHANGELOG*", "label": "история изменений"},
+        {"file": "*patch*notes*", "label": "история изменений"}
+      ],
+      "requires": [
+        "polish"
+      ],
+      "outputs": [
+        "release_build"
+      ],
+      "evidence_types": [
+        "release_receipt"
+      ],
+      "needs": [
+        "сборка игрового релиза"
+      ]
+    },
+    {
+      "id": "closeout",
+      "title": "Приёмка итогового игрового продукта и архива",
+      "words": ["закрытие проекта", "архив проекта"],
+      "from_size": 3,
+      "todo": ["Принять игру и сохранить исходники"],
+      "passed_hints": [
+        {"file": "*postmortem*", "label": "разбор проекта после выпуска (postmortem)"},
+        {"file": "*post-mortem*", "label": "разбор проекта после выпуска (postmortem)"},
+        {"file": "*post_mortem*", "label": "разбор проекта после выпуска (postmortem)"},
+        {"file": "*closeout*", "label": "разбор проекта после выпуска (postmortem)"},
+        {"file": "*close-out*", "label": "разбор проекта после выпуска (postmortem)"},
+        {"file": "*final*report*", "label": "разбор проекта после выпуска (postmortem)"},
+        {"file": "*итогов*отч*", "label": "разбор проекта после выпуска (postmortem)"},
+        {"file": "*project*handover*", "label": "разбор проекта после выпуска (postmortem)"}
+      ],
+      "requires": [
+        "shipping"
+      ],
+      "outputs": [
+        "closeout_package"
+      ],
+      "evidence_types": [
+        "owner_acceptance",
+        "handoff_record"
+      ],
+      "needs": [
+        "сохранение игровых сборок, материалов и решений"
+      ],
+      "accepted_by": "owner",
+      "terminal": true
+    }
+  ],
+  "workspace_stages": [
+    {
+      "id": "raw",
+      "title": "Сырьё",
+      "description": "Исходные файлы, референсы, сканы, концепты и черновики из temp"
+    },
+    {
+      "id": "intermediate",
+      "title": "Промежуточное",
+      "description": "Рабочие сцены, заготовки, промежуточные выгрузки, клипы и тесты"
+    },
+    {
+      "id": "ready",
+      "title": "Готовое",
+      "description": "Финальные игровые ассеты, сборки, префабы и принятые артефакты"
+    },
+    {
+      "id": "unsorted",
+      "title": "Неразобранное",
+      "description": "Неоднозначные или накопленные файлы для разбора вручную"
+    }
+  ],
+  "workspace_areas": [
+    {
+      "id": "concept",
+      "title": "Концепт и форма",
+      "summary": "Референсы, скетчи, концепт-арт, наброски образов и скульпт формы",
+      "stage_ids": ["concept", "narrative_world"],
+      "material_rules": [
+        {
+          "path_globs": ["**/concepts/**", "**/concept/**", "**/ref*/**", "**/mood*/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".psd", ".kra", ".pur", ".svg"],
+          "kinds": ["image"],
+          "stage": "raw"
+        },
+        {
+          "path_globs": ["**/sculpt*/**", "**/blockout*/**", "**/concept*/**", "**/raw/**"],
+          "extensions": [".blend", ".ztl", ".obj", ".fbx", ".glb"],
+          "kinds": ["model"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/art/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".psd", ".kra", ".pur", ".svg"],
+          "kinds": ["image"],
+          "stage": "raw",
+          "fallback": true
+        },
+        {
+          "path_globs": ["**/концепт*/**", "**/кандидат*/**", "**/генераци*/**", "**/референс*/**", "**/generat*/**", "**/promo/**", "**/media/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif", ".mp4", ".mov", ".webm", ".mkv"],
+          "kinds": ["image", "video"],
+          "stage": "raw",
+          "fallback": true
+        }
+      ],
+      "recipe_kinds": ["concept_pass", "asset_capture"]
+    },
+    {
+      "id": "modeling",
+      "title": "Моделирование",
+      "summary": "3D-исходники, одежда, пропсы, интерьеры, текстуры и заготовки моделей",
+      "stage_ids": ["art_3d", "audio_assets"],
+      "material_rules": [
+        {
+          "path_globs": ["**/models/**", "**/meshes/**", "**/props/**", "**/garment*/**", "**/cloth*/**", "**/hair*/**", "**/legacy*/**", "**/outfit*/**", "**/wardrobe/**"],
+          "extensions": [".blend", ".obj", ".fbx", ".dae"],
+          "kinds": ["model"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/textures/**", "**/tex/**", "**/materials/**", "**/bake*/**", "**/atelier/**"],
+          "extensions": [".png", ".tga", ".exr", ".jpg", ".webp"],
+          "kinds": ["image"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/models/**", "**/garment*/**", "**/outfit*/**", "**/atelier/**", "**/_audit/**", "**/out/**", "**/export*/**", "**/renders/**"],
+          "extensions": [".glb", ".gltf"],
+          "kinds": ["model"],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/props/**", "**/characters/**", "**/npc/**", "**/creatures/**", "**/furniture/**"],
+          "extensions": [".glb", ".gltf"],
+          "kinds": ["model"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/props/**", "**/characters/**", "**/npc/**", "**/creatures/**", "**/furniture/**", "**/tiles/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif"],
+          "kinds": ["image"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": [],
+          "extensions": [".glb", ".gltf", ".fbx", ".obj", ".dae", ".blend", ".ztl"],
+          "kinds": ["model"],
+          "stage": "intermediate",
+          "fallback": true
+        },
+        {
+          "path_globs": ["**/props/**", "**/characters/**", "**/npc/**", "**/creatures/**", "**/furniture/**", "**/tiles/**"],
+          "extensions": [".json", ".txt", ".csv"],
+          "kinds": [],
+          "stage": "intermediate",
+          "fallback": true
+        }
+      ],
+      "recipe_kinds": ["mesh_check", "export_glb", "asset_capture"]
+    },
+    {
+      "id": "asset_prep",
+      "title": "Подготовка игровой модели",
+      "summary": "UV-развёртка, запечка карт, LOD, экспорт GLB/FBX и проверка квот",
+      "stage_ids": ["art_3d"],
+      "material_rules": [
+        {
+          "path_globs": ["**/retopo/**", "**/uv/**", "**/bake*/**", "**/lod/**"],
+          "extensions": [".blend", ".fbx", ".png", ".tga", ".ktx2"],
+          "kinds": ["model", "image"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/*_normal.*", "**/*_roughness.*", "**/*_ao.*", "**/*_orm.*", "**/*_albedo.*", "**/*_basecolor.*"],
+          "extensions": [".png", ".tga", ".ktx2", ".webp"],
+          "kinds": ["image"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/assets/**", "**/Assets/**", "**/Prefabs/**", "**/export*/**", "**/StreamingAssets/**"],
+          "extensions": [".glb", ".gltf", ".fbx"],
+          "kinds": ["model"],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/Assets/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif"],
+          "kinds": ["image"],
+          "stage": "ready",
+          "fallback": true
+        }
+      ],
+      "recipe_kinds": ["retopo_uv", "texture_bake", "export_glb", "asset_capture"]
+    },
+    {
+      "id": "rig_motion",
+      "title": "Риг и движение",
+      "summary": "Скелет, веса, мимика, клипы анимации, видео-мокап и просмотр клипа на модели",
+      "stage_ids": ["art_3d", "core_loop"],
+      "supports_3d_pairing": true,
+      "material_rules": [
+        {
+          "path_globs": ["**/motion/**", "**/mocap/**", "**/ref*/**"],
+          "extensions": [".mp4", ".mov", ".webm", ".bvh"],
+          "kinds": ["video"],
+          "stage": "raw"
+        },
+        {
+          "path_globs": ["**/motion/**", "**/anim*/**", "**/rig*/**", "**/poses/**", "**/clips/**"],
+          "extensions": [".blend", ".bvh", ".fbx", ".json", ".glb", ".gltf"],
+          "kinds": ["model"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/anim*/**", "**/animations/**", "**/Animations/**", "**/motion/**/out*/**", "**/assets/animations/**"],
+          "extensions": [".glb", ".gltf", ".anim", ".controller"],
+          "kinds": ["model"],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/anim*/**", "**/takes/**", "**/video_refs/**", "**/clips/**"],
+          "extensions": [".mp4", ".mov", ".webm", ".mkv", ".bvh"],
+          "kinds": ["video"],
+          "stage": "raw"
+        }
+      ],
+      "recipe_kinds": ["rig_qa", "clip_preview", "blend_check", "asset_capture"]
+    },
+    {
+      "id": "world_levels",
+      "title": "Мир и уровни",
+      "summary": "Комнаты, локации, сцены, освещение, коллизии и левел-дизайн",
+      "stage_ids": ["level_design", "narrative_world"],
+      "material_rules": [
+        {
+          "path_globs": ["**/world/**", "**/rooms/**", "**/levels/**", "**/environment/**"],
+          "extensions": [".blend", ".glb", ".gltf"],
+          "kinds": ["model"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/Scenes/**", "**/Prefabs/**", "**/world/**"],
+          "extensions": [".unity", ".prefab", ".scene", ".tscn", ".umap"],
+          "kinds": [],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/*.unity", "**/*.scene", "**/*.tscn", "**/*.umap"],
+          "extensions": [".unity", ".scene", ".tscn", ".umap"],
+          "kinds": [],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/world/**", "**/locations/**", "**/levels/**", "**/rooms/**", "**/maps/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif"],
+          "kinds": ["image"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": [],
+          "extensions": [".prefab"],
+          "kinds": [],
+          "stage": "ready",
+          "fallback": true
+        }
+      ],
+      "recipe_kinds": ["scene_build", "room_qa"]
+    },
+    {
+      "id": "systems",
+      "title": "Игровые системы",
+      "summary": "Код игрока, камера, инвентарь, правила и игровые модули",
+      "stage_ids": ["engine_setup", "core_loop", "ui_hud", "audio_assets"],
+      "material_rules": [
+        {
+          "path_globs": ["**/Scripts/**", "**/scripts/**", "**/src/**", "**/world/**", "**/tools/**", "**/_tools/**"],
+          "extensions": [".cs", ".js", ".mjs", ".ts", ".py", ".shader", ".hlsl", ".glsl"],
+          "kinds": [],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/Assets/**"],
+          "extensions": [".asmdef", ".inputactions", ".controller"],
+          "kinds": [],
+          "stage": "ready"
+        },
+        {
+          "path_globs": [],
+          "extensions": [".cs", ".js", ".mjs", ".ts", ".py", ".shader", ".hlsl", ".glsl", ".asmdef", ".inputactions"],
+          "kinds": [],
+          "stage": "intermediate",
+          "fallback": true
+        },
+        {
+          "path_globs": ["**/tools/**", "**/_tools/**", "**/scripts/**", "**/config*/**", "**/settings/**", "**/packages/**"],
+          "extensions": [".json", ".txt", ".csv"],
+          "kinds": [],
+          "stage": "intermediate",
+          "fallback": true
+        }
+      ],
+      "recipe_kinds": ["compile_check", "unit_tests"]
+    },
+    {
+      "id": "interface",
+      "title": "Экраны и интерфейс",
+      "summary": "Меню, подсказки, значки, шрифты и вёрстка экранов",
+      "stage_ids": ["integration"],
+      "material_rules": [
+        {
+          "path_globs": ["**/ui/**", "**/hud/**", "**/icons/**", "**/menu*/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif"],
+          "kinds": ["image"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": [],
+          "extensions": [".uxml", ".uss"],
+          "kinds": [],
+          "stage": "ready"
+        }
+      ],
+      "recipe_kinds": ["play_check"]
+    },
+    {
+      "id": "sound",
+      "title": "Звук и музыка",
+      "summary": "Звуки, голоса, музыка и записи озвучки",
+      "stage_ids": ["asset_pipeline"],
+      "material_rules": [
+        {
+          "path_globs": ["**/Assets/**", "**/Resources/**", "**/StreamingAssets/**"],
+          "extensions": [".wav", ".ogg", ".mp3", ".flac"],
+          "kinds": ["audio"],
+          "stage": "ready"
+        },
+        {
+          "path_globs": [],
+          "extensions": [".wav", ".ogg", ".mp3", ".flac"],
+          "kinds": ["audio"],
+          "stage": "intermediate"
+        }
+      ],
+      "recipe_kinds": ["asset_capture"]
+    },
+    {
+      "id": "effects",
+      "title": "Эффекты",
+      "summary": "Спрайты, частицы, вспышки и заготовки эффектов",
+      "stage_ids": ["asset_pipeline"],
+      "material_rules": [
+        {
+          "path_globs": ["**/vfx/**", "**/fx/**", "**/effects/**", "**/particles/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif", ".mp4", ".mov", ".webm", ".mkv"],
+          "kinds": ["image", "video"],
+          "stage": "intermediate"
+        },
+        {
+          "path_globs": ["**/vfx/**", "**/fx/**", "**/effects/**", "**/particles/**"],
+          "extensions": [".prefab", ".json", ".shader", ".hlsl", ".glsl"],
+          "kinds": [],
+          "stage": "ready"
+        }
+      ],
+      "recipe_kinds": ["review_sheet"]
+    },
+    {
+      "id": "docs",
+      "title": "Документы и карточки",
+      "summary": "Замысел, правила, сценарий, задачи, карточки предметов и схемы",
+      "stage_ids": ["vision"],
+      "material_rules": [
+        {
+          "path_globs": ["**/docs/**", "**/documents/**", "**/design/**", "**/story/**", "**/gdd/**"],
+          "extensions": [".md", ".txt", ".json", ".csv", ".svg"],
+          "kinds": [],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/docs/**", "**/documents/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif"],
+          "kinds": ["image"],
+          "stage": "ready",
+          "fallback": true
+        },
+        {
+          "path_globs": [],
+          "extensions": [".md"],
+          "kinds": [],
+          "stage": "intermediate",
+          "fallback": true
+        }
+      ],
+      "recipe_kinds": ["asset_capture"]
+    },
+    {
+      "id": "build_qa",
+      "title": "Сборка и проверка",
+      "summary": "Тестовые прогоны, ревью-листы, скриншоты проверок, отчёты и сборки",
+      "stage_ids": ["playtest_qa", "shipping", "postmortem"],
+      "material_rules": [
+        {
+          "path_globs": ["**/qa/**", "**/QA/**", "**/reviews/**", "**/sheets/**", "**/renders/**", "**/shots/**", "**/play*/**", "**/_preview/**", "**/_audit/**", "**/preview*/**", "**/audit*/**"],
+          "extensions": [".png", ".jpg", ".webp", ".mp4", ".webm"],
+          "kinds": ["image", "video"],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/qa/**", "**/reports/**", "**/jobs/**", "**/reviews*"],
+          "extensions": [".txt", ".json", ".log", ".md", ".csv"],
+          "kinds": [],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/builds/**", "**/dist/**"],
+          "extensions": [".exe", ".zip", ".apk"],
+          "kinds": [],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/recordings/**", "**/captures/**", "**/screenshots/**", "**/_shots/**", "**/checks/**", "**/validation/**", "**/playtest*/**", "**/tests/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif", ".mp4", ".mov", ".webm", ".mkv"],
+          "kinds": ["image", "video"],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/recordings/**", "**/captures/**", "**/validation/**"],
+          "extensions": [".txt", ".json", ".csv", ".log"],
+          "kinds": [],
+          "stage": "ready"
+        },
+        {
+          "path_globs": ["**/jobs/**"],
+          "extensions": [".png", ".jpg", ".jpeg", ".webp", ".tga", ".exr", ".ktx2", ".psd", ".kra", ".svg", ".bmp", ".gif", ".mp4", ".mov", ".webm", ".mkv"],
+          "kinds": ["image", "video"],
+          "stage": "intermediate",
+          "fallback": true
+        },
+        {
+          "path_globs": [],
+          "extensions": [".mp4", ".mov", ".webm", ".mkv"],
+          "kinds": ["video"],
+          "stage": "intermediate",
+          "fallback": true
+        }
+      ],
+      "recipe_kinds": ["run_tests", "play_check", "review_sheet", "build_player"]
+    }
+  ],
+  "conveyor": {
+    "title": "Из чего состоит игра",
+    "parts": [
+      {
+        "id": "rules",
+        "title": "Правила и механики",
+        "note": "что игрок делает снова и снова, прогрессия, баланс"
+      },
+      {
+        "id": "systems",
+        "title": "Системы",
+        "note": "код: управление, бой, сохранения, интерфейс"
+      },
+      {
+        "id": "world",
+        "title": "Мир и уровни",
+        "note": "карта, уровни, расстановка, темп"
+      },
+      {
+        "id": "content",
+        "title": "Содержание",
+        "note": "персонажи, предметы, анимации, звук, текст"
+      },
+      {
+        "id": "build",
+        "title": "Сборка в движке",
+        "note": "всё вместе, играбельно",
+        "station": "product"
+      },
+      {
+        "id": "playtest",
+        "title": "Проба игроками",
+        "note": "понятно ли, интересно ли",
+        "station": "product"
+      },
+      {
+        "id": "release",
+        "title": "Выпуск",
+        "note": "сборки, магазин, обновления",
+        "station": "release"
+      }
+    ],
+    "kinds": [
+      {
+        "id": "character",
+        "title": "Персонаж",
+        "part": "content",
+        "stage": "asset_pipeline",
+        "steps": [
+          {
+            "id": "concept",
+            "title": "Концепт"
+          },
+          {
+            "id": "mesh",
+            "title": "Сетка"
+          },
+          {
+            "id": "retopo_uv",
+            "title": "Ретопология и развёртка"
+          },
+          {
+            "id": "textures",
+            "title": "Текстуры"
+          },
+          {
+            "id": "rig",
+            "title": "Риг"
+          },
+          {
+            "id": "in_engine",
+            "title": "Проверка в движке",
+            "stage": "integration",
+            "look": "С игровой камеры, в покое и в движении: силуэт, хват предметов, ничего не протыкает одежду."
+          }
+        ]
+      },
+      {
+        "id": "prop",
+        "title": "Предмет, техника",
+        "part": "content",
+        "stage": "asset_pipeline",
+        "steps": [
+          {
+            "id": "concept",
+            "title": "Концепт"
+          },
+          {
+            "id": "mesh",
+            "title": "Сетка"
+          },
+          {
+            "id": "uv",
+            "title": "Развёртка"
+          },
+          {
+            "id": "textures",
+            "title": "Текстуры"
+          },
+          {
+            "id": "joints",
+            "title": "Шарниры"
+          },
+          {
+            "id": "in_engine",
+            "title": "Проверка в движке",
+            "stage": "integration",
+            "look": "С игровой камеры: силуэт, масштаб рядом с персонажем, хват в руке, шарниры двигаются."
+          }
+        ]
+      },
+      {
+        "id": "level",
+        "title": "Уровень",
+        "part": "world",
+        "stage": "vertical_slice",
+        "steps": [
+          {
+            "id": "plan",
+            "title": "План"
+          },
+          {
+            "id": "blockout",
+            "title": "Болванка"
+          },
+          {
+            "id": "traversal",
+            "title": "Проходимость",
+            "look": "Пройди уровень от начала до конца: нигде не застрять, путь читается без карты."
+          },
+          {
+            "id": "dressing",
+            "title": "Наполнение",
+            "stage": "asset_pipeline"
+          },
+          {
+            "id": "light",
+            "title": "Свет",
+            "stage": "asset_pipeline"
+          },
+          {
+            "id": "playtest",
+            "title": "Проба игроком",
+            "stage": "playtesting",
+            "look": "Дай пройти человеку со стороны: где он заблудился, заскучал или умер незаслуженно."
+          }
+        ]
+      },
+      {
+        "id": "event",
+        "title": "Событие, гэг",
+        "part": "rules",
+        "stage": "mechanic_prototype",
+        "steps": [
+          {
+            "id": "idea",
+            "title": "Задумка",
+            "stage": "vision",
+            "look": "Смешно ли это, к месту ли и не спорит ли с сюжетом."
+          },
+          {
+            "id": "staging",
+            "title": "Постановка"
+          },
+          {
+            "id": "in_game",
+            "title": "В игре",
+            "stage": "integration",
+            "look": "С игровой камеры: понятно без слов, что произошло и из-за чего."
+          },
+          {
+            "id": "playtest",
+            "title": "Проба игроком",
+            "stage": "playtesting",
+            "look": "Дай пройти тому, кто о событии не знает: заметил ли он его, понял ли и сработал ли гэг без подсказки."
+          }
+        ]
+      },
+      {
+        "id": "mechanic",
+        "title": "Механика",
+        "part": "rules",
+        "stage": "mechanic_prototype",
+        "steps": [
+          {
+            "id": "idea",
+            "title": "Идея",
+            "stage": "vision"
+          },
+          {
+            "id": "prototype",
+            "title": "Прототип"
+          },
+          {
+            "id": "playtest",
+            "title": "Проба игроком",
+            "look": "Дай поиграть человеку, который не знает правил: понял ли он без подсказки, что делать, и хочет ли ещё."
+          },
+          {
+            "id": "balance",
+            "title": "Баланс",
+            "stage": "integration"
+          },
+          {
+            "id": "in_game",
+            "title": "В игре",
+            "stage": "integration",
+            "look": "В сборке, с игровой камеры: правило работает в настоящей сцене, а не только в прототипе."
+          }
+        ]
+      },
+      {
+        "id": "system",
+        "title": "Система (код)",
+        "part": "systems",
+        "stage": "vertical_slice",
+        "steps": [
+          {
+            "id": "task",
+            "title": "Задача"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "tests",
+            "title": "Тесты"
+          },
+          {
+            "id": "in_game",
+            "title": "В игре",
+            "stage": "integration",
+            "look": "В сборке пройди место, где система работает: нет ли ошибок в журнале игры и рывков."
+          }
+        ]
+      },
+      {
+        "id": "action",
+        "title": "Действие (анимация)",
+        "part": "content",
+        "stage": "asset_pipeline",
+        "steps": [
+          {
+            "id": "brief",
+            "title": "Задание"
+          },
+          {
+            "id": "motion",
+            "title": "Движение"
+          },
+          {
+            "id": "polish",
+            "title": "Доводка"
+          },
+          {
+            "id": "secondary",
+            "title": "Вторичное: лицо, одежда, волосы"
+          },
+          {
+            "id": "on_thing",
+            "title": "Проверка на вещи",
+            "look": "На самом персонаже: ноги не скользят, руки не проходят сквозь тело, вес читается."
+          },
+          {
+            "id": "in_engine",
+            "title": "В движке",
+            "stage": "integration",
+            "look": "С игровой камеры, на скорости игры: движение читается, переходы без рывков."
+          }
+        ]
+      },
+      {
+        "id": "effect",
+        "title": "Эффект",
+        "part": "content",
+        "stage": "asset_pipeline",
+        "steps": [
+          {
+            "id": "brief",
+            "title": "Задание"
+          },
+          {
+            "id": "effect",
+            "title": "Эффект"
+          },
+          {
+            "id": "binding",
+            "title": "Привязка к событию"
+          },
+          {
+            "id": "in_engine",
+            "title": "В движке",
+            "stage": "integration",
+            "look": "С игровой камеры: эффект виден на любом фоне, появляется вовремя и не роняет кадры."
+          }
+        ]
+      },
+      {
+        "id": "sound",
+        "title": "Звук",
+        "part": "content",
+        "stage": "asset_pipeline",
+        "steps": [
+          {
+            "id": "brief",
+            "title": "Задание"
+          },
+          {
+            "id": "variant",
+            "title": "Вариант"
+          },
+          {
+            "id": "mix",
+            "title": "Микс"
+          },
+          {
+            "id": "in_engine",
+            "title": "В движке",
+            "stage": "integration",
+            "look": "В игре, с музыкой и другими звуками: слышно, не режет ухо, не повторяется навязчиво."
+          }
+        ]
+      },
+      {
+        "id": "material",
+        "title": "Материал",
+        "part": "content",
+        "stage": "asset_pipeline",
+        "steps": [
+          {
+            "id": "concept",
+            "title": "Образец"
+          },
+          {
+            "id": "tile",
+            "title": "Плитка"
+          },
+          {
+            "id": "maps",
+            "title": "Карты поверхности"
+          },
+          {
+            "id": "in_engine",
+            "title": "На поверхности в сцене",
+            "stage": "integration",
+            "look": "В игровой камере, на настоящем полу или стене: шов и повтор не видны, размер рисунка верный, свет ложится как на этот материал."
+          }
+        ]
+      },
+      {
+        "id": "ui",
+        "title": "Интерфейс",
+        "part": "content",
+        "stage": "asset_pipeline",
+        "steps": [
+          {
+            "id": "sketch",
+            "title": "Эскиз"
+          },
+          {
+            "id": "mockup",
+            "title": "Макет"
+          },
+          {
+            "id": "in_engine",
+            "title": "В движке",
+            "stage": "integration"
+          },
+          {
+            "id": "check",
+            "title": "Проверка",
+            "stage": "playtesting",
+            "look": "На узком и широком экране и с геймпадом: всё читается, ничего не обрезано."
+          }
+        ]
+      },
+      {
+        "id": "text",
+        "title": "Текст",
+        "part": "content",
+        "stage": "asset_pipeline",
+        "steps": [
+          {
+            "id": "draft",
+            "title": "Черновик"
+          },
+          {
+            "id": "edit",
+            "title": "Редактура"
+          },
+          {
+            "id": "translation",
+            "title": "Перевод"
+          },
+          {
+            "id": "in_game",
+            "title": "В игре",
+            "stage": "integration",
+            "look": "На экране игры: текст влезает в рамку и читается с дивана."
+          }
+        ]
+      }
+    ],
+    "station_labels": {
+      "product": "Сборка и проба"
+    }
+  }
+}

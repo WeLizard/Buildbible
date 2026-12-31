@@ -1,0 +1,146 @@
+/* Keep Studio and kit at their normal specificity. Tailwind's utilities are
+   unlayered so a component can still size its own canvas or floating controls. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css";
+@import "tailwindcss/utilities.css";
+
+@theme inline {
+  --color-slate-950: var(--ink-deep);
+  --color-slate-900: var(--sheet);
+  --color-slate-800: var(--line);
+  --color-slate-700: var(--line-strong);
+  --color-slate-500: var(--graphite);
+  --color-slate-400: var(--graphite);
+  --color-slate-300: var(--paper-dim);
+  --color-slate-200: var(--paper);
+  --color-slate-100: var(--paper);
+  --color-cyan-300: var(--link);
+  --color-cyan-400: var(--link);
+  --color-cyan-500: var(--chosen-edge);
+  --color-cyan-600: var(--chosen);
+  --color-emerald-400: var(--ok);
+  --color-amber-400: var(--signal);
+  --color-rose-400: var(--stop);
+  --radius-xl: var(--round);
+  --radius-2xl: var(--round-box);
+  --font-sans: var(--font-text);
+}
+
+.capture {
+  --gap: 12px;
+  max-width: 1800px;
+  padding: var(--gap);
+  margin: auto;
+  font-variant-numeric: tabular-nums;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  min-height: 100dvh;
+}
+.capture button:not(:disabled), .capture summary { cursor: pointer; }
+.capture .k-panel-head { padding: 6px 12px; min-height: 42px; border-bottom-color: var(--line); gap: 6px; }
+.capture .k-panel-head h2 { flex-basis: auto; font-size: .99rem; }
+.capture .capture-maps h2 { font-size:.92rem; }
+.capture-grid:has(.map-content) .capture-left { position:sticky; top:6px; }
+@media (max-height:795px), (max-width:705px) { .capture-grid:has(.map-content) .capture-left { position:static; } }
+.capture .k-panel-head small { font-size: .78rem; }
+.capture-bar, .capture-identity, .capture-connection, .capture-actions, .capture-state, .head-dock, .take-transport, .take-files, .take-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.capture-bar { flex-wrap: wrap; margin-bottom: var(--gap); padding: 8px 10px; gap: 8px 16px; }
+.capture-identity, .capture-connection { min-width: 0; flex-wrap: wrap; }
+.capture-bar h1 { font: 600 1rem var(--font-ui); }
+.capture-bar .k-btn { font-size: .86rem; padding-inline: 9px; }
+.capture-state { color: var(--paper-dim); font-size: .82rem; padding-inline: 5px; }
+.capture-state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.capture-state[data-on=true] { color: var(--ok); }
+.capture-state[data-error=true] { color: var(--stop); }
+.capture-actions { margin-left: auto; flex-wrap: wrap; }
+.capture .rec-btn { border-color: color-mix(in srgb,var(--stop) 65%,var(--line)); color: #ff9587; background: #472b30; }
+.capture .rec-btn[aria-pressed=true] { background: #9c393b; border-color: var(--stop); color: white; }
+.capture .rec-btn:hover:not(:disabled) { background: #703438; border-color: var(--stop); }
+.capture-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.08fr); gap: var(--gap); align-items: start; }
+.capture-grid > div { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: var(--gap); }
+.capture-camera, .capture-head, .capture-pose { overflow: hidden; }
+.camera-view { height: clamp(245px, 17vw, 340px); background: var(--ink-deep); }
+.camera-view:fullscreen { height: 100dvh; }
+.camera-off { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: var(--ink-deep); }
+.camera-off::before { content: ''; position: absolute; inset: 14% 25%; border-radius: 16px;
+  background: linear-gradient(var(--line),var(--line)) top left / 24px 2px,
+    linear-gradient(var(--line),var(--line)) top left / 2px 24px,
+    linear-gradient(var(--line),var(--line)) top right / 24px 2px,
+    linear-gradient(var(--line),var(--line)) top right / 2px 24px,
+    linear-gradient(var(--line),var(--line)) bottom left / 24px 2px,
+    linear-gradient(var(--line),var(--line)) bottom left / 2px 24px,
+    linear-gradient(var(--line),var(--line)) bottom right / 24px 2px,
+    linear-gradient(var(--line),var(--line)) bottom right / 2px 24px;
+  background-repeat: no-repeat; pointer-events: none; }
+.camera-dock { position: absolute; inset: auto 6px 6px; display:flex; align-items:center; justify-content:space-between; z-index:10; }
+.camera-labels > div:first-child { max-width: calc(100% - 88px); }
+.camera-dock > div { gap: 1px; }
+.camera-view:has(.camera-off, .camera-error) :is(.camera-labels,.camera-dock) { display:none; }
+.camera-dock button { padding: 5px; }
+.camera-view .z-30 { max-height: calc(100% - 62px); overflow-y: auto; }
+.head-scene { position: relative; height: clamp(220px,16vw,340px); }
+.head-dock { gap: 3px; justify-content: space-between; flex-wrap: wrap; padding: 6px; font-size: .77rem; }
+.head-dock button, .head-dock .k-btn.is-small { padding: 4px; font-size: .74rem; }
+.head-dock > div { gap: 2px; }
+.head-angles { display:flex; align-items:center; gap: 8px; padding: 10px; }
+.head-angles > div:first-child { width:54px; height:60px; color:var(--link); }
+.head-angles .grid > div { padding: 7px 1px; }
+.head-angles .grid span { color: var(--paper); font-family: var(--font-ui); font-size: 1rem; }
+.head-angles .grid span:first-child { color: var(--graphite); text-transform:none; font-size:.78rem; font-weight:400; }
+.take-body, .take-body details[open] { display:grid; min-width:0; gap:10px; padding:12px; grid-template-columns:minmax(0,1fr); }
+.take-body details[open] { padding:0; }
+.take-state, .take-body summary, .take-transport output { font-size:.84rem; color:var(--paper-dim); }
+.take-state { justify-content:space-between; flex-wrap:wrap; }
+.take-transport input { flex:1; min-width:0; accent-color:var(--link); }
+.take-body summary { color:var(--link); }
+.capture-footer .k-btn.is-go { padding-inline:8px; min-height:36px; font-size:.93rem; }
+.take-files { flex-wrap:wrap; }
+.capture-footer [role=status] { color:var(--ok); }
+.capture-footer [role=alert] { color:var(--stop); }
+.capture-maps { container-type:inline-size; }
+.capture-maps .k-panel-head h2 { white-space: normal; }
+.capture-maps button { font-size:.77rem; min-height:29px; }
+.capture-maps button[aria-pressed=true] { color:var(--link); border-color:var(--chosen-edge); background:var(--chosen); }
+.map-tabs { display:flex; flex-wrap:wrap; gap:5px; padding:10px; }
+.map-tabs button { flex:auto; }
+.map-content { display:grid; grid-template-columns:minmax(0,1fr); padding:0 10px 10px; gap:10px; }
+.map-content :is(.text-\[10px\],.text-\[11px\]) { font-size:.75rem; }
+.capture-maps > p { margin:8px 12px; }
+@container (min-width: 570px) { .map-content { grid-template-columns: 2fr 3fr; } }
+.capture-address { font-size: .8rem; color: var(--paper-dim); max-width: 255px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.capture-footer { grid-column: 2 / -1; align-self: end; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; color: var(--paper-dim); font-size: .86rem; }
+.capture-footer span { flex: 1 1 180px; overflow-wrap: anywhere; }
+.capture-left { grid-row: span 2; }
+@media (min-width:1060px) {
+  .capture-grid { grid-template-rows: 1fr auto; }
+  .capture-right { align-self: stretch; grid-template-rows: 1fr; }
+  .capture-right .fc-channels { contain: size; height: auto; min-height: 580px; }
+  .capture-center:has(.osc-panel) { align-self: stretch; grid-template-rows: 1fr auto auto; }
+  .capture-center .osc-panel { display:flex; flex-direction:column; }
+  .capture-center .osc-body { display:flex; flex-direction:column; flex:1; }
+  .capture-center .osc-chart { flex:1; min-height:106px; }
+  .capture-center .osc-plot { position:absolute; inset:0; height:100%; }
+  .capture-center .osc-time { height:21px; }
+}
+@media (max-width: 1059px) {
+  .capture-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .capture-right, .capture-footer { grid-column:1/-1; }
+  .capture-left { grid-row:auto; }
+  .capture-actions { margin-left:0; }
+}
+@media (max-width: 705px) {
+  .capture { --gap: 8px; }
+  .capture-connection { flex: 1 1 100%; }
+  .capture-address { font-variant-numeric: tabular-nums; }
+  .capture-footer button { width:100%; }
+  .capture-grid { grid-template-columns:minmax(0,1fr); }
+  .capture-actions { gap:5px; }
+  .capture-bar .k-btn { padding-inline: 7px; }
+  .capture-grid .head-scene { height:260px; }
+  .camera-view { height: min(320px,74vw); }
+}

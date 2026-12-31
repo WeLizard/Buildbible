@@ -1,0 +1,82 @@
+// The conveyor owns the decision. A name can connect a movement group to one
+// unambiguous card in this project, never promote an incoming file to approved.
+const norm = value => String(value || '').trim().toLowerCase();
+const glb = item => /\.glb$/i.test(item.path);
+const versions = (slot, state) => (slot?.[state] || []).filter(glb).map(f => ({ ...f, state }));
+
+// A card may have a first result before it has any movement codes.
+export function rigGroups(index, data) {
+  const groups = [...(data?.groups || [])];
+  const known = new Set(groups.map(g => characterLink(index, data, g).card?.thing));
+  for (const card of index.resources || []) {
+    if (card.kind !== 'character' || known.has(card.thing) || !card.roles?.rig) continue;
+    groups.push({ title: card.name, thing: card.thing, track: null });
+  }
+  return groups;
+}
+
+export function characterLink(index, data, group) {
+  const way = group.track === null ? {} : data?.ways?.[group.track || 'all'] || {};
+  const cards = (index.resources || []).filter(r => r.kind === 'character');
+  const matches = cards.filter(r => group.thing ? r.thing === group.thing : norm(r.name) === norm(group.title));
+  const card = matches.length === 1 ? matches[0] : null;
+  const slot = card?.roles?.rig;
+  const approved = versions(slot, 'approved');
+  const incoming = [...versions(slot, 'waiting'), ...versions(slot, 'candidate'), ...versions(slot, 'outdated')];
+  const conflict = Boolean(matches.length > 1 || (group.thing && !card) || card?.missing || card?.temporary);
+  const manual = way.character || '';
+  const effective = manual || (!conflict && approved.length === 1 ? approved[0].path : '');
+  const rows = (data?.movements || []).filter(row => row.track === group.track);
+  return { track: group.track, title: group.title, card, manual, effective, approved, incoming,
+    conflict, related: rows.map(row => row.code), resources: [...approved, ...incoming] };
+}
+
+export function linkOf(index, data, key, thing) {
+  if (!key && !thing) return null;
+  const links = rigGroups(index, data).map(group => characterLink(index, data, group));
+  const exact = links.filter(link => thing ? link.card?.thing === thing :
+    link.manual === key || link.resources.some(r => r.path === key));
+  return exact.length === 1 ? exact[0] : null;
+}
+
+export function pinFor(index, key) {
+  for (const card of index.resources || []) {
+    const versions = card.roles?.rig || {};
+    for (const rows of Object.values(versions)) {
+      const file = rows.find(row => row.path === key);
+      if (file) return file.sha;
+    }
+  }
+  return index.models.find(f => f.source + ':' + f.path === key)?.pack?.sha;
+}
+
+export function movementCharacter(index, data, movement, fallback) {
+  const group = data?.groups?.find(g => g.track === movement.track) || movement;
+  const link = characterLink(index, data, group);
+  if (link.effective) {
+    const split = link.effective.indexOf(':');
+    if (split < 1) return null;
+    const sha = data?.ways?.[group.track || 'all']?.character_sha256 || pinFor(index, link.effective);
+    return { root: link.effective.slice(0, split), path: link.effective.slice(split + 1),
+      ...(sha ? { expectedSha: sha } : {}) };
+  }
+  if (group.thing || link.conflict || link.approved.length || link.incoming.length || index.resourceError || index.readingResources) return null;
+  const known = index.rigChoices?.get(group.track);
+  if (known) return known.length === 1 ? { root: known[0].source, path: known[0].path } : null;
+  // Old projects can have a named source but no package. Never take a package
+  // under review, a kept candidate, or an arbitrary namesake by timestamp.
+  const possible = index.models.filter(f => !f.pack && f.source !== 'companion' && f.name && !f.temp);
+  const primary = fallback(movement.names || [], possible);
+  if (!primary) return null;
+  const same = possible.filter(f => f !== primary && norm(f.name) === norm(primary.name) && fallback(movement.names || [], [f]));
+  if (same.length) return null;
+  return { root: primary.source, path: primary.path };
+}
+
+export function reviewOptions(index, data, snapshot, revisions) {
+  const thing = snapshot.resource?.thing;
+  const link = linkOf(index, data, snapshot.model?.key, thing);
+  if (!link || link.conflict) return [];
+  const used = new Set(revisions.map(r => r.sha256));
+  return link.resources.filter(f => f.state !== 'outdated' && !used.has(f.sha));
+}

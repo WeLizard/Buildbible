@@ -1,0 +1,12 @@
+{
+  "schema": "buildbible.snip_adapters/1",
+  "note": "Context adapters of the screenshot helper (I.5/I.8). Chosen by process name; no adapter means the general context only. Methods: address_bar (reads the address of the window through UI Automation), title_regex (named groups of a pattern over the window title). The owner switches one off with an entry of the same id and enabled=false in snip_adapters.json of the state directory.",
+  "adapters": [
+    {"id": "browser", "title": "Браузер: адрес страницы", "method": "address_bar", "field": "url",
+     "processes": ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe"]},
+    {"id": "messenger", "title": "Мессенджер: название чата", "method": "title_regex",
+     "regex": "^(?P<chat>.+?)(?: \\(\\d+\\))?$", "processes": ["telegram.exe"]},
+    {"id": "editor", "title": "Редактор кода: файл и проект", "method": "title_regex",
+     "regex": "^(?P<file>.+?) - (?:(?P<project>.+?) - )?[^-]+$", "processes": ["code.exe"]}
+  ]
+}

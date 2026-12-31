@@ -1,0 +1,12 @@
+{
+  "schema": "buildbible.model-places/1",
+  "about": "Как узнать в проекте папку движка игры: mark — файл, который лежит рядом с её содержимым, holds — в каких папках содержимое. prefixes — начала имён, которые движок просит у моделей и которых нет у исходника. trials — папки проб и проверок: лежащее в них не берут в работу, пока у модели есть другой файл. scene_tails — окончания рабочих сцен (.blend), которые относятся к той же модели (риг, атлас, запекание, мокап, развёртка, ретопология).",
+  "engines": [
+    {"title": "Unity", "mark": "ProjectSettings/ProjectVersion.txt", "holds": ["Assets", "Packages"]},
+    {"title": "Unreal", "mark": "*.uproject", "holds": ["Content"]},
+    {"title": "Godot", "mark": "project.godot", "holds": ["."]}
+  ],
+  "prefixes": ["SM_", "SK_", "SKM_"],
+  "trials": ["check", "checks", "test", "tests", "tmp", "trial", "trials", "wip"],
+  "scene_tails": ["rig", "rigged", "atlas", "bake", "baked", "mocap", "uv", "retopo"]
+}

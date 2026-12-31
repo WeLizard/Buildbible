@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Исправление карты высот</title>
+  <link rel="stylesheet" href="./tilelab.css">
+  <script src="./core.js" defer></script>
+  <script src="./io.js" defer></script>
+  <script src="./brush.js" defer></script>
+</head>
+<body>
+  <main class="tb-app">
+    <header class="tb-toolbar">
+      <label class="tb-open">
+        <span>Открыть карту</span>
+        <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp,image/bmp">
+      </label>
+      <button id="demoBroken" type="button">Демо со швом</button>
+      <button id="demoClean" type="button">Чистый период</button>
+      <span class="tb-file" id="fileName">Демо — направленный рельеф</span>
+      <label class="tb-depth">Сохранить
+        <select id="bitDepth" aria-label="Битность PNG">
+          <option value="8" selected>PNG 8-bit</option>
+          <option value="16">PNG 16-bit</option>
+        </select>
+      </label>
+      <button id="save" class="tb-primary" type="button" disabled>Скачать PNG</button>
+    </header>
+
+    <section class="tb-work">
+      <section class="tb-material" aria-label="Карта высот, повторённая девять раз">
+        <div class="tb-material-head">
+          <div><h1>Исправление стыка</h1><p id="fileInfo">Локальная карта высот · 3 × 3 повтор</p></div>
+          <span id="status" role="status">Готовлю демо…</span>
+        </div>
+        <div class="tb-tile-frame" id="tileFrame">
+          <canvas id="tileCanvas" aria-label="Карта высот 3 на 3. Проведите кистью по шву." tabindex="0"></canvas>
+        </div>
+        <p class="tb-hint" id="repairStatus">Проведите кистью по стыку. Края тайла связаны периодически.</p>
+      </section>
+
+      <aside class="tb-controls" aria-label="Настройки кисти">
+        <section>
+          <h2>Кисть по рельефу</h2>
+          <label class="tb-field">Режим
+            <select id="brushMode">
+              <option value="heal">Свести шов · мягко</option>
+              <option value="smooth">Сгладить рельеф</option>
+              <option value="restore">Восстановить исходник</option>
+            </select>
+          </label>
+          <p class="tb-hint" id="modeHint">Мягко усредняет рельеф в круге и продолжает правку через края тайла.</p>
+          <label class="tb-range">Диаметр кисти <output id="radiusValue">12%</output>
+            <input id="radius" type="range" min="1" max="35" step="1" value="12">
+          </label>
+          <label class="tb-range">Сила <output id="strengthValue">80%</output>
+            <input id="strength" type="range" min="5" max="100" step="5" value="80">
+          </label>
+          <label class="tb-range">Мягкость края <output id="softnessValue">70%</output>
+            <input id="softness" type="range" min="0" max="100" step="5" value="70">
+          </label>
+          <div class="tb-actions">
+            <button id="undo" type="button" disabled>Отменить</button>
+            <button id="redo" type="button" disabled>Повторить</button>
+          </div>
+        </section>
+        <section class="tb-note">
+          <h2>Как работает</h2>
+          <p>Тайл показан 3 × 3. Любая копия меняет ту же карту, поэтому мазок через край продолжает исправление с противоположной стороны.</p>
+          <p>«Свести шов» мягко усредняет высоту. «Сгладить» использует меньшую область сглаживания. «Восстановить» возвращает исходную высоту под кистью.</p>
+          <p>Изменения остаются в памяти вкладки до скачивания PNG. PNG в градациях серого сохраняет карту высот.</p>
+        </section>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>

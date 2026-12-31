@@ -1,0 +1,134 @@
+/* Same shell and renderer as the clip bench. Only the rig owns the camera while this tab is open. */
+.bench[data-ws="rig"] > :not(.bn-tabs, .bn-middle, .rb),
+.bench[data-ws="rig"] .bn-middle > :not(.bn-scene),
+.bench[data-ws="rig"] .bn-scene > :not(.bn-canvas) { display: none !important; }
+.bench .bn-tabs { overflow-x: auto; scrollbar-width: thin; }
+.rb { position: absolute; inset: 72px 12px 12px; display: grid; grid-template-columns: clamp(236px, 19.5%, 320px) minmax(0, 1fr) clamp(265px, 23%, 396px);
+  grid-template-rows: minmax(0, 1fr); gap: 12px; z-index: 3; container-type: inline-size; }
+.rb :is(.rb-left, .rb-right) { align-self: start; max-height: 100%; overflow: hidden auto; min-width: 0; scrollbar-width: thin; overflow-wrap: anywhere; }
+.rb :is(.rb-block, .rb-picker, .rb-source, .rb-history, .rb-field) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.rb .rb-block { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.bench .rb h2 { font-size: 16px; }
+.bench .rb h3 { font-size: 14px; }
+.rb .rb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.rb .rb-preset { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.rb .rb-field, .rb .rb-muted { color: var(--graphite); }
+.rb .rb-source summary { cursor: pointer; color: var(--teal); }
+.rb .rb-source details[open] > * + * { margin-top: 8px; }
+.rb .rb-source strong { color: var(--paper-dim); font-weight: 500; }
+.rb .rb-cast { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(99px, 100%), 1fr)); gap: 5px;
+  max-height: min(32vh, 300px); overflow-y: auto; scrollbar-width: thin; }
+.rb .rb-cast button.bn-btn { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 1px 5px;
+  min-width: 0; justify-content: start; text-align: left; overflow-wrap: anywhere; }
+.rb .rb-cast button.bn-btn:disabled { opacity: .76; }
+.rb .rb-cast button small { grid-column: 2; font-size: 11px; color: var(--paper-dim); }
+.rb .rb-cast button svg { grid-column: 1; color: var(--teal); }
+.rb .rb-pages { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 12px; }
+.rb .rb-pages button.bn-btn { padding: 3px 6px; min-height: 25px; font-size: 12px; }
+.rb .rb-file-location { font-size: 12px; color: var(--paper-dim); overflow-wrap: anywhere; user-select: text; }
+.rb .rb-file-location:empty { display: none; }
+.rb .rb-filter, .rb .rb-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; }
+.rb .rb-filter { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.rb .rb-chains { display: grid; gap: 1px; border: 1px solid var(--line); border-radius: 6px; background: var(--well);
+  max-height: min(25vh, 238px); overflow-y: auto; padding: 4px; scrollbar-width: thin; }
+.rb :is(.rb-chain, .rb-contact) { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto auto;
+  gap: 3px; align-items: center; padding: 1px 3px; border-left: 2px solid transparent; border-radius: 4px; }
+.rb .rb-chain.is-current { border-color: var(--teal); background: var(--teal-fill); }
+.rb .rb-chain-detail { font-size: 12px; color: var(--graphite); padding-inline: 5px; }
+.rb :is(.rb-chain, .rb-contact) button.bn-btn { min-height: 25px; padding: 2px 6px; }
+.rb .rb-chain button.rb-switch { min-width: 36px; font-size: 12px; }
+.rb .rb-chain button.rb-switch[aria-pressed=true] { border-color: var(--teal); color: var(--teal); }
+.rb :is(.rb-chain, .rb-contact) button:is(.rb-chain-name, .rb-contact-name) {
+  background: none; border-color: transparent; justify-content: flex-start; text-align: left; }
+.rb .rb-contact button[data-pin] { color: var(--graphite); width: 36px; }
+.rb .rb-contact button[data-pin][aria-pressed=true] { color: var(--green); border-color: var(--green); background: var(--well); }
+.rb .rb-contact-name::before { content: ''; width: 7px; height: 7px; background: var(--graphite); border-radius: 50%; }
+.rb .rb-contact:has([data-pin][aria-pressed=true]) .rb-contact-name::before { background: var(--green); }
+.rb .rb-mode { border-radius: 5px; color: var(--teal); background: var(--teal-fill); padding: 2px 7px; font-weight: 600; }
+.rb .rb-measurements { border-left: 2px solid var(--teal-dim); padding-left: 9px; display: grid; gap: 6px; }
+.rb .rb-channel-block:has(.rb-channel:empty) { display: none; }
+.rb .rb-channel, .rb .rb-channel-details:not(:empty), .rb-axis-inputs:not([hidden]) { display: grid; gap: 7px; }
+.rb .rb-channel-details:empty { display: none; }
+.rb-axis { display: grid; grid-template-columns: 1rem minmax(0, 1fr) 6rem; align-items: center; gap: 8px; }
+.rb-axis > span { color: var(--paper); font-weight: 600; }
+.rb-axis input { min-width: 0; width: 100%; margin: 0; accent-color: var(--teal); }
+.rb .rb-axis input[type=number] { box-sizing: border-box; width: 100%; padding-inline: 7px; font-size: 14px; height: 31px;
+  text-align: right; font-variant-numeric: tabular-nums; border-color: var(--line-strong); }
+.rb .rb-axis input[type=range] { height: 24px; }
+.rb .rb-axis input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 5px;
+  background: linear-gradient(to right, var(--teal-dim), var(--teal) var(--rb-fill), var(--line-strong) var(--rb-fill)); }
+.rb .rb-axis input[type=range]::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5px; border-color: var(--ink-deep); }
+.rb .rb-axis input[type=range]::-moz-range-progress { background: var(--teal); }
+.rb-axis input[type=range]:enabled { cursor: pointer; }
+.rb-axis input:disabled { opacity: .65; }
+.rb-axis input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.rb .rb-saved-axis { display: grid; gap: 5px; font-variant-numeric: tabular-nums; }
+.rb .rb-morphs:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+  max-height: min(52vh, 540px); overflow-y: auto; gap: 2px; scrollbar-width: thin; }
+.rb .rb-morph { padding: 7px 10px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent;
+  border-radius: 4px; min-width: 0; position: relative; }
+.rb .rb-morph[aria-current=true] { border-left-color: var(--teal); background: var(--teal-fill); }
+.rb .rb-morph .rb-muted { color: var(--paper-dim); padding-right: 32px; }
+.rb .rb-morph[aria-current=true] .rb-muted { color: var(--paper); font-weight: 600; }
+.rb .rb-morph .rb-axis-inputs { gap: 4px; }
+.rb .rb-morph button.rb-restore-weight { position: absolute; right: 9px; top: 4px; padding: 2px; min-height: 22px;
+  background: transparent; color: var(--graphite); }
+.rb .rb-morph .rb-axis { grid-template-columns: minmax(0, 1fr) 4.5rem; }
+.rb .rb-morph .rb-axis > span { display: none; }
+.rb .rb-morph .rb-axis input[type=number] { min-height: 28px; height: 28px; }
+.rb select, .rb input[type=search] { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.rb .rb-ok { color: var(--green); }
+.rb .rb-warn, .rb .rb-feedback { color: var(--amber); }
+.bench .rb button.bn-btn { white-space: normal; height: auto; }
+.rb button.bn-btn { min-height: 30px; font-size: 13px; padding: 5px 8px; }
+.rb button.bn-btn.is-main { background: var(--teal-fill); color: var(--paper); border-color: var(--teal); }
+.rb button.bn-btn[aria-pressed=true] { border-color: var(--teal); background: var(--teal-fill); }
+.rb .rb-history button { flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.rb .rb-history small { font-size: inherit; color: var(--amber); }
+.rb .rb-history small.rb-ok { color: var(--green); }
+.rb .rb-stage { min-width: 0; min-height: 0; position: relative; display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 6px; container-type: inline-size; }
+.rb .rb-native input { max-width: 100%; }
+.rb .rb-native summary { color: var(--paper); cursor: pointer; }
+.rb .rb-native :is(p, input, label) { margin-top: 8px; }
+.rb .rb-view { grid-area: 2/1; position: relative; touch-action: none; overflow: hidden; min-height: 0;
+  border-radius: 8px; outline: 1px solid var(--line); }
+.rb .rb-floor, .rb .rb-feedback { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); width: max-content; max-width: 100%; }
+.rb .rb-cameras, .rb .rb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.rb .rb-cameras { grid-area: 1/1; justify-content: center; }
+.rb .rb-actions { grid-area: 3/1; padding: 9px; background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 9px; }
+.rb .rb-actions:empty, .rb .rb-cameras:empty { display: none; }
+.rb .rb-actions > input { flex: 1 1 130px; }
+.rb .rb-actions button.bn-btn { min-height: 32px; }
+.rb .rb-actions button.bn-btn.is-main { background: var(--teal); color: var(--ink-deep); }
+.rb .rb-floor, .rb .rb-feedback, .rb-message, .it-frame figcaption { background: var(--panel); padding: 7px 10px; border-radius: 6px; pointer-events: none; }
+.rb .rb-floor { grid-area: 2/1/3/2; bottom: 8px; }
+.rb .rb-floor:empty { display: none; }
+.rb .rb-feedback { bottom: 98px; max-width: 60%; }
+
+.rb .rb-mobile { display: none; }
+.rb.is-frozen { grid-template-columns: minmax(0, 1fr) clamp(270px, 24%, 360px); }
+.rb.is-frozen :is(.rb-left, .rb-actions, .rb-results, .rb-native, .rb-floor, .rb-cameras, .rb-channel-block) { display: none; }
+.rb.is-frozen .rb-view { visibility: hidden; }
+.rb-gallery { position: absolute; inset: 0; display: flex; gap: 8px; background: var(--ink-deep); }
+.rb-message { flex: 1; align-self: center; }
+.it-frame { flex: 1; position: relative; min-width: 0; min-height: 0; margin: 0; background: var(--ink-deep); }
+.it-frame img, .it-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.it-frame path { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.it-frame figcaption { position: absolute; top: 10px; left: 10px; color: var(--paper); }
+.rb-mark { border-left: 2px solid var(--amber); padding-left: 9px; }
+@container (width < 610px) {
+  .rb .rb-cameras, .rb .rb-actions { gap: 5px; }
+  .rb :is(.rb-actions, .rb-cameras) .rb-row { gap: 3px; }
+  .rb :is(.rb-actions, .rb-cameras) button.bn-btn { padding: 4px 6px; font-size: 12px; }
+  .rb .rb-actions .bn-icon { display: none; }
+}
+@container (width < 900px) {
+  .rb .rb-mobile { display: flex; gap: 6px; justify-content: center; position: absolute; bottom: 0; width: 100%; z-index: 5; }
+  .rb .rb-stage { position: absolute; inset: 0 0 42px; }
+  .rb :is(.rb-left, .rb-right) { display: none; position: absolute; inset: 0 0 42px; max-height: calc(100% - 42px); z-index: 4; background: var(--sheet); }
+  .rb[data-panel=left]:not(.is-frozen) .rb-left, .rb[data-panel=right] .rb-right { display: block; }
+  .rb.is-frozen .rb-mobile button:first-child { display: none; }
+  .rb .rb-feedback { z-index: 6; max-width: 95%; }
+  .rb-gallery { flex-direction: column; }
+}

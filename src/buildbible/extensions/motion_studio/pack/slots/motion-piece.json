@@ -1,0 +1,32 @@
+{
+ "id": "motion-piece",
+ "title": "Догенерировать кусок движения",
+ "about": "Отрезок готового движения делается заново по словам. Кадры вокруг него остаются как были, на стыках кусок сходится с ними, стопы стоят. На выходе весь клип с новым куском и сам кусок отдельно.",
+ "inputs": ["motion"],
+ "optional": ["character"],
+ "outputs": ["clip_glb", "piece_glb", "report", "sheet"],
+ "labels": {
+  "motion": "движение на персонаже (.glb): клип после переноса или с экрана",
+  "character": "сам персонаж (.glb, .fbx), если в файле движения только скелет",
+  "clip_glb": "весь клип с новым куском (.glb)",
+  "piece_glb": "кусок отдельно (.glb), его кладёт на движение экран",
+  "report": "что сделано, стыки и замечания (.json)",
+  "sheet": "лист кадров вокруг куска (.png)"
+ },
+ "params": {
+  "prompt": {"type": "string", "title": "Что здесь происходит", "default": "", "max_length": 600,
+             "description": "одно действие простыми словами, с началом и концом: «останавливается и машет правой рукой». Движку, который соединяет без слов, не нужно"},
+  "from_s": {"type": "number", "title": "Начало отрезка, секунд", "default": 0.0, "minimum": 0.0, "maximum": 3600.0},
+  "to_s": {"type": "number", "title": "Конец отрезка, секунд", "default": 1.0, "minimum": 0.0, "maximum": 3600.0},
+  "parts": {"type": "string", "title": "Какие части тела", "default": "", "max_length": 200,
+            "description": "через запятую; пусто — всё тело. legL, legR, armL, armR, torso, head, root (таз и путь), tail; остальное остаётся как было"},
+  "clip": {"type": "string", "title": "Клип в файле движения", "default": "", "max_length": 200, "description": "пусто — первый"},
+  "name": {"type": "string", "title": "Как назвать готовый клип", "default": "", "max_length": 120},
+  "seed": {"type": "integer", "title": "Вариант (seed)", "default": 1, "minimum": 0, "maximum": 2147483647, "description": "другое число — другой вариант"},
+  "auto_translate": {"type": "boolean", "title": "Переводить русский текст на английский", "default": true},
+  "frames": {"type": "integer", "title": "Моментов на листе", "default": 8, "minimum": 2, "maximum": 16}
+ },
+ "gpu": true,
+ "roles": {"clip_glb": "clip", "sheet": "preview"},
+ "ai": true
+}

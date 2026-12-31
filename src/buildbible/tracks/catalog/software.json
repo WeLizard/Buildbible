@@ -1,0 +1,555 @@
+{
+  "schema_version": "bb.track/1",
+  "id": "software",
+  "title": "Программный продукт",
+  "description": "Программа, веб-сервис, библиотека или бот: от требований до эксплуатации.",
+  "intent_tags": [
+    "программа",
+    "программ",
+    "разработка",
+    "сервис",
+    "веб",
+    "бот",
+    "приложение",
+    "software",
+    "application",
+    "api",
+    "saas",
+    "service",
+    "library",
+    "разраб",
+    "разработчик",
+    "developer"
+  ],
+  "packs": [
+    "doc_core",
+    "code_app"
+  ],
+  "agent_roles": [
+    "product_analyst",
+    "software_engineer",
+    "test_engineer",
+    "release_engineer"
+  ],
+  "skills": [],
+  "evidence_labels": {
+    "owner_decision": "Решение владельца",
+    "reviewed_spec": "Согласованное описание",
+    "adr_review": "Разбор решения по архитектуре",
+    "code_diff": "Изменения кода",
+    "automated_test_log": "Журнал автотестов",
+    "scenario_capture": "Запись прохождения сценария",
+    "reproducible_build": "Воспроизводимая сборка",
+    "release_receipt": "Подтверждение выпуска",
+    "live_healthcheck": "Проверка работающей версии",
+    "owner_acceptance": "Приёмка владельцем",
+    "handoff_record": "Запись о передаче дел"
+  },
+  "output_labels": {
+    "product_brief": "Описание продукта",
+    "requirements": "Требования",
+    "design_decisions": "Проектные решения",
+    "source_changes": "Изменения исходников",
+    "test_report": "Отчёт о тестах",
+    "build_artifact": "Готовая сборка",
+    "release_notes": "Описание релиза",
+    "operational_record": "Запись об эксплуатации",
+    "closeout_package": "Итоговый пакет"
+  },
+  "stages": [
+    {
+      "id": "goal",
+      "title": "Цель продукта",
+      "words": ["замысел*", "цель проекта", "цели проекта", "vision"],
+      "todo": ["Записать, кто пользуется и что получает"],
+      "passed_hints": [
+        {"file": "README*", "label": "описание продукта (README, цель, бриф)"},
+        {"file": "vision*.md", "label": "описание продукта (README, цель, бриф)"},
+        {"file": "*-vision*.md", "label": "описание продукта (README, цель, бриф)"},
+        {"file": "*_vision*.md", "label": "описание продукта (README, цель, бриф)"},
+        {"file": "*brief*.md", "label": "описание продукта (README, цель, бриф)"},
+        {"file": "*goal*.md", "label": "описание продукта (README, цель, бриф)"}
+      ],
+      "requires": [],
+      "outputs": [
+        "product_brief"
+      ],
+      "evidence_types": [
+        "owner_decision"
+      ]
+    },
+    {
+      "id": "requirements",
+      "title": "Требования и ограничения",
+      "words": ["требовани*", "requirements"],
+      "from_size": 2,
+      "todo": ["Перечислить случаи, без которых выпускать нельзя"],
+      "passed_hints": [
+        {"file": "*requirements*.md", "label": "требования и спецификации"},
+        {"file": "spec*.md", "label": "требования и спецификации"},
+        {"file": "*-spec.md", "label": "требования и спецификации"},
+        {"file": "*_spec.md", "label": "требования и спецификации"},
+        {"file": "**/specs/**/*.md", "label": "требования и спецификации"},
+        {"file": "**/requirements/**", "label": "требования и спецификации"},
+        {"file": "*prd*.md", "label": "требования и спецификации"},
+        {"file": "*user?stor*", "label": "требования и спецификации"},
+        {"file": "*use?case*", "label": "требования и спецификации"},
+        {"file": "*требован*", "label": "требования и спецификации"},
+        {"file": "тз*.md", "label": "требования и спецификации"},
+        {"file": "тз*.docx", "label": "требования и спецификации"}
+      ],
+      "weak_hints": [
+        {"file": "TASKS.md", "label": "план работ (задачи, дорожная карта)"},
+        {"file": "TODO.md", "label": "план работ (задачи, дорожная карта)"},
+        {"file": "ROADMAP.md", "label": "план работ (задачи, дорожная карта)"},
+        {"file": "BACKLOG.md", "label": "план работ (задачи, дорожная карта)"},
+        {"file": ".github/ISSUE_TEMPLATE/*", "label": "план работ (задачи, дорожная карта)"}
+      ],
+      "requires": [
+        "goal"
+      ],
+      "outputs": [
+        "requirements"
+      ],
+      "evidence_types": [
+        "reviewed_spec"
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "Архитектура и контракты",
+      "words": ["архитектур*", "architecture", "схема данных", "контракты api"],
+      "from_size": 3,
+      "todo": ["Решить, что с чем и как разговаривает"],
+      "passed_hints": [
+        {"file": "**/adr/**", "label": "решения об архитектуре (ADR, описание архитектуры)"},
+        {"file": "**/decisions/**/*.md", "label": "решения об архитектуре (ADR, описание архитектуры)"},
+        {"file": "ARCHITECTURE*", "label": "решения об архитектуре (ADR, описание архитектуры)"},
+        {"file": "*architecture*.md", "label": "решения об архитектуре (ADR, описание архитектуры)"},
+        {"file": "*design-doc*", "label": "решения об архитектуре (ADR, описание архитектуры)"},
+        {"file": "*design_doc*", "label": "решения об архитектуре (ADR, описание архитектуры)"},
+        {"file": "*архитектур*", "label": "решения об архитектуре (ADR, описание архитектуры)"},
+        {"file": "openapi*.yaml", "label": "контракты (API, схемы обмена)"},
+        {"file": "openapi*.yml", "label": "контракты (API, схемы обмена)"},
+        {"file": "openapi*.json", "label": "контракты (API, схемы обмена)"},
+        {"file": "swagger*.yaml", "label": "контракты (API, схемы обмена)"},
+        {"file": "swagger*.json", "label": "контракты (API, схемы обмена)"},
+        {"file": "*.proto", "label": "контракты (API, схемы обмена)"},
+        {"file": "*.graphql", "label": "контракты (API, схемы обмена)"},
+        {"file": "*.graphqls", "label": "контракты (API, схемы обмена)"}
+      ],
+      "weak_hints": [
+        {"file": "**/schemas/**/*.json", "label": "схемы данных"},
+        {"file": "*.schema.json", "label": "схемы данных"}
+      ],
+      "requires": [
+        "requirements"
+      ],
+      "outputs": [
+        "design_decisions"
+      ],
+      "evidence_types": [
+        "adr_review"
+      ]
+    },
+    {
+      "id": "implementation",
+      "title": "Реализация",
+      "words": ["реализаци*", "реализовать", "рефакторинг*", "implementation", "refactor*"],
+      "todo": ["Довести один сценарий до работающего экрана или команды"],
+      "passed_hints": [
+        {"file": "*.py", "label": "исходный код"},
+        {"file": "*.js", "label": "исходный код"},
+        {"file": "*.mjs", "label": "исходный код"},
+        {"file": "*.ts", "label": "исходный код"},
+        {"file": "*.tsx", "label": "исходный код"},
+        {"file": "*.jsx", "label": "исходный код"},
+        {"file": "*.go", "label": "исходный код"},
+        {"file": "*.rs", "label": "исходный код"},
+        {"file": "*.java", "label": "исходный код"},
+        {"file": "*.kt", "label": "исходный код"},
+        {"file": "*.cs", "label": "исходный код"},
+        {"file": "*.cpp", "label": "исходный код"},
+        {"file": "*.cc", "label": "исходный код"},
+        {"file": "*.c", "label": "исходный код"},
+        {"file": "*.swift", "label": "исходный код"},
+        {"file": "*.rb", "label": "исходный код"},
+        {"file": "*.php", "label": "исходный код"},
+        {"file": "*.dart", "label": "исходный код"},
+        {"file": "*.vue", "label": "исходный код"},
+        {"file": "*.svelte", "label": "исходный код"},
+        {"file": "*.ex", "label": "исходный код"},
+        {"file": "*.scala", "label": "исходный код"},
+        {"file": "*.lua", "label": "исходный код"}
+      ],
+      "weak_hints": [
+        {"file": "package.json", "label": "манифест зависимостей"},
+        {"file": "pyproject.toml", "label": "манифест зависимостей"},
+        {"file": "Cargo.toml", "label": "манифест зависимостей"},
+        {"file": "go.mod", "label": "манифест зависимостей"},
+        {"file": "pom.xml", "label": "манифест зависимостей"},
+        {"file": "build.gradle", "label": "манифест зависимостей"},
+        {"file": "build.gradle.kts", "label": "манифест зависимостей"},
+        {"file": "*.csproj", "label": "манифест зависимостей"},
+        {"file": "requirements.txt", "label": "манифест зависимостей"},
+        {"file": "Gemfile", "label": "манифест зависимостей"},
+        {"file": "composer.json", "label": "манифест зависимостей"},
+        {"file": "pubspec.yaml", "label": "манифест зависимостей"},
+        {"file": "setup.py", "label": "манифест зависимостей"}
+      ],
+      "requires": [
+        "architecture"
+      ],
+      "outputs": [
+        "source_changes"
+      ],
+      "evidence_types": [
+        "code_diff"
+      ],
+      "needs": [
+        "редактирование и проверка исходного кода"
+      ]
+    },
+    {
+      "id": "tests",
+      "title": "Тесты и пользовательский сценарий",
+      "words": ["тест", "тесты", "тестов", "тестам", "тестами", "тестировани*", "протестировать", "автотест*", "test", "tests", "testing", "e2e", "qa"],
+      "todo": ["Пройти главный сценарий на настоящих данных"],
+      "passed_hints": [
+        {"file": "**/tests/**/test_*.py", "label": "автотесты"},
+        {"file": "test_*.py", "label": "автотесты"},
+        {"file": "*_test.py", "label": "автотесты"},
+        {"file": "*.test.*", "label": "автотесты"},
+        {"file": "*.spec.*", "label": "автотесты"},
+        {"file": "*_test.go", "label": "автотесты"},
+        {"file": "*Test.java", "label": "автотесты"},
+        {"file": "*Tests.java", "label": "автотесты"},
+        {"file": "*Test.kt", "label": "автотесты"},
+        {"file": "*Tests.cs", "label": "автотесты"},
+        {"file": "*Test.cs", "label": "автотесты"},
+        {"file": "*_spec.rb", "label": "автотесты"},
+        {"file": "**/tests/**/*.rs", "label": "автотесты"},
+        {"file": "*_test.dart", "label": "автотесты"}
+      ],
+      "weak_hints": [
+        {"file": ".github/workflows/*.yml", "label": "настройки тестов и CI"},
+        {"file": ".github/workflows/*.yaml", "label": "настройки тестов и CI"},
+        {"file": "pytest.ini", "label": "настройки тестов и CI"},
+        {"json_key": {"file": "package.json", "key": "scripts.test"}, "label": "настройки тестов и CI"},
+        {"file": ".gitlab-ci.yml", "label": "настройки тестов и CI"},
+        {"file": "jest.config.*", "label": "настройки тестов и CI"},
+        {"file": "vitest.config.*", "label": "настройки тестов и CI"},
+        {"file": "tox.ini", "label": "настройки тестов и CI"},
+        {"file": "noxfile.py", "label": "настройки тестов и CI"},
+        {"file": "phpunit.xml*", "label": "настройки тестов и CI"},
+        {"file": "playwright.config.*", "label": "настройки тестов и CI"},
+        {"file": "conftest.py", "label": "настройки тестов и CI"},
+        {"contains": {"glob": "pyproject.toml", "regex": "^\\[tool\\.pytest"}, "label": "настройки тестов и CI"}
+      ],
+      "requires": [
+        "implementation"
+      ],
+      "outputs": [
+        "test_report"
+      ],
+      "evidence_types": [
+        "automated_test_log",
+        "scenario_capture"
+      ],
+      "needs": [
+        "запуск автоматических проверок",
+        "воспроизведение пользовательского сценария"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Сборка и версия",
+      "words": ["сборк*", "упаковк*", "установщик*", "packaging", "installer"],
+      "from_size": 3,
+      "todo": ["Собрать одинаково дважды"],
+      "passed_hints": [
+        {"file": "Dockerfile", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "*.Dockerfile", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "Containerfile", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "*.nsi", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "*.iss", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "*.wxs", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "electron-builder.*", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": ".goreleaser.*", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "*.spec", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "snapcraft.yaml", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"file": "*.nuspec", "label": "сборка (Dockerfile, установщик, пакет)"},
+        {"contains": {"glob": ".github/workflows/*.yml", "regex": "(?i)upload-artifact|docker/build-push-action|pypa/gh-action-pypi-publish|npm publish|twine upload|cargo publish|goreleaser"}, "label": "сборка в CI"},
+        {"contains": {"glob": ".github/workflows/*.yaml", "regex": "(?i)upload-artifact|docker/build-push-action|pypa/gh-action-pypi-publish|npm publish|twine upload|cargo publish|goreleaser"}, "label": "сборка в CI"}
+      ],
+      "weak_hints": [
+        {"json_key": {"file": "package.json", "key": "version"}, "label": "версия в манифесте"},
+        {"contains": {"glob": "pyproject.toml", "regex": "^version\\s*="}, "label": "версия в манифесте"},
+        {"contains": {"glob": "Cargo.toml", "regex": "^version\\s*="}, "label": "версия в манифесте"},
+        {"file": "Makefile", "label": "файлы сборки"},
+        {"file": "CMakeLists.txt", "label": "файлы сборки"},
+        {"file": "*.sln", "label": "файлы сборки"}
+      ],
+      "requires": [
+        "tests"
+      ],
+      "outputs": [
+        "build_artifact"
+      ],
+      "evidence_types": [
+        "reproducible_build"
+      ],
+      "needs": [
+        "воспроизводимая сборка приложения"
+      ]
+    },
+    {
+      "id": "release",
+      "title": "Выпуск",
+      "words": ["релиз*", "публикаци*", "опубликовать", "деплой*", "развёртывани*", "release*", "deploy*", "publish*"],
+      "from_size": 2,
+      "todo": ["Выложить и проверить, что можно вернуться назад"],
+      "passed_hints": [
+        {"contains": {"glob": "CHANGELOG*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "HISTORY*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "RELEASES*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "NEWS.md", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"file": "**/release-notes/**", "label": "заметки о выпусках"},
+        {"file": "*release?notes*", "label": "заметки о выпусках"},
+        {"contains": {"glob": ".github/workflows/*.yml", "regex": "(?i)softprops/action-gh-release|gh release create|semantic-release|release-please|actions/create-release"}, "label": "выпуск в CI"},
+        {"contains": {"glob": ".github/workflows/*.yaml", "regex": "(?i)softprops/action-gh-release|gh release create|semantic-release|release-please|actions/create-release"}, "label": "выпуск в CI"}
+      ],
+      "weak_hints": [
+        {"file": "CHANGELOG*", "label": "файл истории изменений"}
+      ],
+      "requires": [
+        "package"
+      ],
+      "outputs": [
+        "release_notes"
+      ],
+      "evidence_types": [
+        "release_receipt"
+      ],
+      "needs": [
+        "проверенная публикация версии"
+      ]
+    },
+    {
+      "id": "operations",
+      "title": "Эксплуатация и обратная связь",
+      "words": ["эксплуатаци*", "мониторинг*", "monitoring"],
+      "from_size": 3,
+      "todo": ["Узнавать об ошибках раньше пользователей"],
+      "passed_hints": [
+        {"file": "*runbook*", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "*on-call*", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "*oncall*", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "**/incidents/**", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "*postmortem*", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "*post-mortem*", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "prometheus*.yml", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "**/grafana/**", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "*alert*rules*", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "*monitoring*.yml", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "*monitoring*.yaml", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"},
+        {"file": "*monitoring*.md", "label": "эксплуатация (runbook, мониторинг, разбор инцидентов)"}
+      ],
+      "weak_hints": [
+        {"file": "**/k8s/**", "label": "настройки развёртывания"},
+        {"file": "**/kubernetes/**", "label": "настройки развёртывания"},
+        {"file": "**/helm/**", "label": "настройки развёртывания"},
+        {"file": "*.tf", "label": "настройки развёртывания"},
+        {"file": "**/ansible/**", "label": "настройки развёртывания"},
+        {"file": "*docker-compose*prod*", "label": "настройки развёртывания"},
+        {"file": "**/deploy/**", "label": "настройки развёртывания"},
+        {"file": "Procfile", "label": "настройки развёртывания"},
+        {"file": "fly.toml", "label": "настройки развёртывания"},
+        {"file": "render.yaml", "label": "настройки развёртывания"},
+        {"file": "vercel.json", "label": "настройки развёртывания"},
+        {"file": "netlify.toml", "label": "настройки развёртывания"},
+        {"file": "app.yaml", "label": "настройки развёртывания"}
+      ],
+      "requires": [
+        "release"
+      ],
+      "outputs": [
+        "operational_record"
+      ],
+      "evidence_types": [
+        "live_healthcheck"
+      ],
+      "needs": [
+        "мониторинг и журнал эксплуатации"
+      ]
+    },
+    {
+      "id": "closeout",
+      "title": "Передача и завершение проектного этапа",
+      "words": ["передача заказчику", "передача клиенту", "документация для клиента", "закрытие проекта"],
+      "from_size": 3,
+      "todo": ["Принять результат и сохранить решения"],
+      "passed_hints": [
+        {"file": "*closeout*", "label": "итоговый отчёт или передача проекта"},
+        {"file": "*close-out*", "label": "итоговый отчёт или передача проекта"},
+        {"file": "*final*report*", "label": "итоговый отчёт или передача проекта"},
+        {"file": "*итогов*отч*", "label": "итоговый отчёт или передача проекта"},
+        {"file": "*project*handover*", "label": "итоговый отчёт или передача проекта"}
+      ],
+      "requires": [
+        "operations"
+      ],
+      "outputs": [
+        "closeout_package"
+      ],
+      "evidence_types": [
+        "owner_acceptance",
+        "handoff_record"
+      ],
+      "needs": [
+        "передача артефактов и истории решений"
+      ],
+      "accepted_by": "owner",
+      "terminal": true
+    }
+  ],
+  "conveyor": {
+    "title": "Из чего состоит программа",
+    "parts": [
+      {
+        "id": "features",
+        "title": "Возможности",
+        "note": "что человек делает в программе"
+      },
+      {
+        "id": "screens",
+        "title": "Экраны",
+        "note": "что он видит"
+      },
+      {
+        "id": "infra",
+        "title": "Основа",
+        "note": "данные, сборка, установка"
+      },
+      {
+        "id": "build",
+        "title": "Сборка и проверка",
+        "note": "всё вместе, на настоящей машине",
+        "station": "product"
+      },
+      {
+        "id": "release",
+        "title": "Выпуск",
+        "note": "версии и места установки",
+        "station": "release"
+      }
+    ],
+    "kinds": [
+      {
+        "id": "feature",
+        "title": "Возможность",
+        "part": "features",
+        "stage": "implementation",
+        "steps": [
+          {
+            "id": "task",
+            "title": "Задача"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "tests",
+            "title": "Тесты",
+            "stage": "tests"
+          },
+          {
+            "id": "in_product",
+            "title": "Проверка в программе",
+            "stage": "tests",
+            "look": "Пройди путь человека в собранной программе: от входа до результата, без подсказок."
+          }
+        ]
+      },
+      {
+        "id": "screen",
+        "title": "Экран",
+        "part": "screens",
+        "stage": "implementation",
+        "steps": [
+          {
+            "id": "sketch",
+            "title": "Эскиз"
+          },
+          {
+            "id": "mockup",
+            "title": "Макет"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "in_product",
+            "title": "Проверка в программе",
+            "stage": "tests",
+            "look": "На узком и широком окне: всё читается, ничего не обрезано, кнопки на месте."
+          }
+        ]
+      },
+      {
+        "id": "fix",
+        "title": "Исправление",
+        "part": "features",
+        "stage": "implementation",
+        "steps": [
+          {
+            "id": "repro",
+            "title": "Воспроизведение"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "tests",
+            "title": "Тесты",
+            "stage": "tests"
+          },
+          {
+            "id": "in_product",
+            "title": "Проверка в программе",
+            "stage": "tests",
+            "look": "Повтори шаги, которые вызывали ошибку: её больше нет, соседнее не сломалось."
+          }
+        ]
+      },
+      {
+        "id": "infra",
+        "title": "Основа",
+        "part": "infra",
+        "stage": "implementation",
+        "steps": [
+          {
+            "id": "task",
+            "title": "Задача"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "check",
+            "title": "Проверка",
+            "stage": "tests",
+  "look": "На настоящем окружении: служба поднимается после перезапуска, журнал без ошибок."
+          }
+        ]
+      }
+    ],
+    "station_labels": {
+      "product": "Сборка и проверка"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+name: Onboarding security boundaries
+
+on:
+  pull_request:
+    paths:
+      - "src/buildbible/onboarding/**"
+      - "tests/test_onboarding_security.py"
+      - "tests/test_onboarding_observe.py"
+      - "pyproject.toml"
+      - ".github/workflows/onboarding-boundary.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/buildbible/onboarding/**"
+      - "tests/test_onboarding_security.py"
+      - "tests/test_onboarding_observe.py"
+      - "pyproject.toml"
+      - ".github/workflows/onboarding-boundary.yml"
+
+jobs:
+  legacy-python-310:
+    name: Observe with Python 3.10
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install test dependencies and Python 3.10 TOML fallback
+        run: python -m pip install -e ".[test]"
+      - name: Verify read-only onboarding and private file boundaries
+        run: python -m pytest -q -rs tests/test_onboarding_observe.py tests/test_onboarding_security.py

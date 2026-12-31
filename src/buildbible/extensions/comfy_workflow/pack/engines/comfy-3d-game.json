@@ -1,0 +1,153 @@
+{
+ "id": "comfy-3d-game",
+ "title": "Модель с текстурами для игры (ComfyUI на этом ПК)",
+ "slot": "image-to-model",
+ "executor": "comfy-ui-workflow",
+ "runtime": "comfy-3d",
+ "settings": [
+  {
+   "key": "comfy_url",
+   "label": "URL сервера ComfyUI",
+   "placeholder": "http://127.0.0.1:8188"
+  },
+  {
+   "key": "generator",
+   "label": "Генератор формы: pixal3d или trellis2",
+   "placeholder": "pixal3d"
+  },
+  {
+   "key": "quality",
+   "label": "Качество сетки: draft (быстрее) или standard",
+   "placeholder": "standard"
+  },
+  {
+   "key": "views_model",
+   "label": "Веса для нескольких видов (файл в ComfyUI)",
+   "placeholder": "pixal3d_multiview_int8_convrot.safetensors"
+  },
+  {
+   "key": "blender",
+   "label": "Blender (если не нашёлся сам)",
+   "placeholder": "C:/Program Files/Blender Foundation/Blender 5.0/blender.exe"
+  }
+ ],
+ "about": "Бесплатно и без интернета: схема владельца «3 — Картинка в модель с текстурами для игры» в его ComfyUI. Делает детальную модель и облегчённую модель для игры с развёрткой и запечёнными текстурами; «Граней не больше» — бюджет облегчённой. Схема читается из ComfyUI при каждом запуске: правка в ComfyUI сразу действует здесь. Нужны ComfyUI с расширениями схемы и Blender. Около 10–20 минут. Если дать ещё виды слева, сзади и справа, форма делается по всем сразу: для этого в ComfyUI нужен файл весов для нескольких видов (настройка «Веса для нескольких видов»), без него движок смотрит только на вид спереди.",
+ "body": {
+  "idle": ["texture"],
+  "defaults": {
+   "comfy_url": "http://127.0.0.1:8188",
+   "generator": "pixal3d",
+   "quality": "standard",
+   "views_model": "pixal3d_multiview_int8_convrot.safetensors"
+  },
+  "required": [
+   "comfy_url"
+  ],
+  "programs": {
+   "blender": "blender"
+  },
+  "gpu": true,
+  "free_after": true,
+  "startup_timeout": 20,
+  "workflow": "workflows/3D-модели для игры/3 — Картинка в модель с текстурами для игры.json",
+  "rank": 10,
+  "timeout": 5400,
+  "stage": "Модель для игры в ComfyUI",
+  "inputs": [
+   {
+    "node": 122,
+    "name": "image",
+    "value": "{{image}}"
+   },
+   {
+    "node": 324,
+    "name": "value",
+    "value": "{{blender}}"
+   },
+   {
+    "node": 335,
+    "name": "target_tris",
+    "value": "{{faces}}"
+   },
+   {
+    "node": 334,
+    "name": "filename_prefix",
+    "value": "{{prefix}}_high"
+   },
+   {
+    "node": 343,
+    "name": "filename_prefix",
+    "value": "{{prefix}}_low"
+   }
+  ],
+  "choices": {
+   "generator": {
+    "node": 316,
+    "name": "value",
+    "values": {
+     "pixal3d": false,
+     "trellis2": true
+    }
+   }
+  },
+  "views": {
+   "from": 122,
+   "at": 298,
+   "input": "image",
+   "class_type": "Pixal3DMultiViewConditioning",
+   "front": "front",
+   "inputs": {
+    "image_left": "left",
+    "image_back": "back",
+    "image_right": "right"
+   },
+   "keep": [
+    "clip_vision_model"
+   ],
+   "set": {
+    "fov": 20.0
+   },
+   "pad": {
+    "node": 312,
+    "name": "pad_factor"
+   },
+   "weights": {
+    "node": 319,
+    "loader": "UNETLoader",
+    "name": "unet_name",
+    "setting": "views_model"
+   },
+   "unless": {
+    "generator": "trellis2"
+   }
+  },
+  "seeds": [
+   3,
+   12,
+   18,
+   23
+  ],
+  "presets": [
+   {
+    "setting": "quality",
+    "class_type": "WTiVoNativeMeshToMesh",
+    "values": {
+     "draft": {
+      "input_res": 512,
+      "final_res": 512,
+      "proxy_points": 1000000
+     },
+     "standard": {
+      "input_res": 768,
+      "final_res": 768,
+      "proxy_points": 3000000
+     }
+    }
+   }
+  ],
+  "outputs": {
+   "model": 343,
+   "high_poly": 334
+  }
+ }
+}

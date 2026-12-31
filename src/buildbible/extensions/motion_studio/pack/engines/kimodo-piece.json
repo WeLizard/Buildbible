@@ -1,0 +1,26 @@
+{
+ "id": "kimodo-piece",
+ "title": "Kimodo (кусок движения человека)",
+ "slot": "motion-piece",
+ "executor": "motion-piece",
+ "about": "Для людей. Видит движение до отрезка и после него и ведёт тело от одного к другому. Отрезок — до 9 секунд.",
+ "runtime": "kimodo-full",
+ "settings": [
+  {"key": "python", "label": "Python окружения Kimodo", "placeholder": "<путь к python.exe>"},
+  {"key": "code", "label": "Папка с кодом Kimodo", "placeholder": "<путь к папке>"},
+  {"key": "model", "label": "Модель движения (папка)", "placeholder": "<путь к папке>"},
+  {"key": "text", "label": "Модель текста (папка)", "placeholder": "<путь к папке>"},
+  {"key": "adapter", "label": "Адаптер модели текста (папка)", "placeholder": "<путь к папке>"}
+ ],
+ "body": {
+  "maker": "kimodo",
+  "kind": "human",
+  "skeleton": "soma30",
+  "required": ["python", "code", "model", "text", "adapter"],
+  "files": ["python"],
+  "dirs": ["code", "model", "text", "adapter"],
+  "defaults": {"margin": 20, "most": 300, "least": 8, "takes": 5, "steps": 60, "guidance": [4.0, 2.0]},
+  "timeout": 1800,
+  "rank": 10
+ }
+}

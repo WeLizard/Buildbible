@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="stylesheet" href="/static/tools/tools.css">
+<title>Текстурная проекция — Студия BuildBible</title>
+<link rel="stylesheet" href="./style.css" />
+<link rel="stylesheet" href="./bb.css" />
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand"><div><strong>Текстурная проекция</strong></div></div>
+    <div class="head-center"><span class="head-tag">ПРОЕКЦИЯ · МАСКА · UV</span></div>
+    <div class="head-actions"><button id="helpButton" title="Открыть инструкцию" class="round-button">?</button></div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar left-panel">
+      <div class="section-head"><div class="eyebrow">01 / PROJECT</div><h2>3D объект</h2></div>
+      <div class="load-box" id="dropzone" tabindex="0" role="button" title="Загрузить GLB или GLTF"><span class="upload-symbol">⬡</span><strong>Открыть GLB / glTF</strong><small>Перетащи модель или нажми здесь</small><input hidden type="file" id="modelFile" accept=".glb,.gltf" /></div>
+      <button id="demoModel" title="Открыть демо-модель" class="link-action">Демо</button>
+      <div class="model-details"><div class="model-icon">◈</div><div><strong id="modelName">Демо · Sculpt</strong><small id="modelInfo">UV развертка есть</small></div><span class="tiny-tag" id="meshCount">1 MESH</span></div>
+      <details class="editor-options">
+        <summary>Настройки</summary>
+        <div class="editor-options__body">
+          <label class="field"><span>Детализация захвата</span><select id="captureSize"><option value="256">256 × 256</option><option value="512">512 × 512</option><option value="1024" selected>1024 × 1024</option></select></label>
+          <label class="field"><span>UV-атлас</span><select id="atlasSize"><option value="1024">1024 × 1024</option><option value="2048" selected>2048 × 2048</option><option value="4096">4096 × 4096</option></select></label>
+          <button id="undoButton" class="subtle-button" disabled>↶ Отменить последнее применение</button>
+          <div class="mask-bar"><span>Маска</span><div class="mask-actions"><button id="brushButton" title="Кисть" class="tool active">✎</button><button id="eraserButton" title="Ластик" class="tool">⌫</button><button id="allMaskButton" title="Выделить весь выбранный материал" class="tool">▣ Выбрать всё</button><button id="visibleMaskButton" title="Выделить только видимое с текущего 3D-ракурса" class="tool">◧ Видимое</button><button id="clearMaskButton" title="Очистить маску" class="tool">× Очистить</button></div></div>
+          <div class="brush-slider"><span>Размер кисти</span><input id="brushSize" type="range" min="5" max="130" value="38"/><strong id="brushVal">38</strong></div>
+        </div>
+      </details>
+    </aside>
+    <main class="scene-area" id="sceneArea">
+      <div id="viewport"></div>
+      <div class="scene-gradient"></div>
+      <div class="scene-top"><div class="viewport-title"><span class="active-star"></span> Модель <span class="viewport-chip">PERSPECTIVE</span></div><div class="view-tools"><button id="fitButton" title="Вписать объект в кадр">⛶</button><button id="wireButton" title="Каркас модели">⌗</button><button id="gridButton" title="Показать оси">⊞</button></div></div>
+      <div class="orbit-note">ЛКМ — вращение&nbsp; · &nbsp;Колёсико — масштаб&nbsp; · &nbsp;ПКМ — перемещение</div>
+      <div class="scene-bottom"><span class="scene-status"><span class="live-dot mint"></span><span id="sceneStatus">Демо-модель готова</span></span><span id="bakeCount">0 BAKE PASSES</span></div>
+      <div class="floating-actions"><button id="captureButton" class="primary-action"><span>◎</span> Снять ракурс <span class="sub-action" id="captureResolutionLabel">1024 px</span></button><button id="exportButton" class="secondary-action">⇩ Экспорт GLB</button></div>
+    </main>
+    <aside class="sidebar right-panel">
+      <div class="section-head"><div class="eyebrow">04 / PROJECTION</div><h2>Инпейнт и проекция</h2></div>
+      <div class="preview-heading"><span class="step-dot">A</span><span>Исходный кадр</span><span class="preview-resolution" id="capturePreviewSize">1024 × 1024</span></div>
+      <div class="preview-frame" id="captureFrame"><canvas width="512" height="512" id="captureView"></canvas><canvas width="512" height="512" id="maskOverlay"></canvas><div class="empty-frame" id="emptyCapture"><span>◎</span><strong>Источник ещё не снят</strong><small>Рисуй маску в центральных панелях, затем сними источник</small></div></div>
+      <div class="divider slim"></div>
+      <div class="preview-heading"><span class="step-dot violet">B</span><span>Результат текстуры</span><span class="preview-resolution" id="resultResolution">—</span></div>
+      <div class="preview-frame result-frame"><canvas width="512" height="512" id="resultView"></canvas><div class="empty-frame" id="emptyResult"><span>✳</span><strong>Результата пока нет</strong><small>Импортируй PNG или создай ручной слой</small></div></div>
+      <div class="workflow-box external-import"><div class="eyebrow">Кадр и маска</div>
+        <p class="small-note">Сохрани кадр и маску, подготовь изображение в любом редакторе и импортируй его сюда.</p>
+        <div class="manual-buttons"><button id="downloadCapture" class="subtle-button">↓ Кадр PNG</button><button id="downloadMask" class="subtle-button">↓ Маска PNG</button></div>
+        <label class="field"><span>Импорт PNG, JPG, WebP</span><input type="file" id="importResult" accept="image/png,image/jpeg,image/webp" /></label>
+      </div>
+      <div class="generator-box"><button id="bakeButton" class="bake-button" disabled><span>▦</span> Применить к UV</button></div>
+      <div class="divider slim"></div>
+      <div class="section-head extras"><div class="eyebrow">05 / HISTORY</div><h2>Сессия</h2></div>
+      <div class="session-stats"><div><strong id="passesStat">0</strong><span>Bake passes</span></div><div><strong id="meshStat">1</strong><span>Meshes</span></div><div><strong id="uvStat">2K</strong><span>UV atlas</span></div></div>
+      <div class="activity" id="activity"><span class="activity-dot"></span><span>Загрузи модель или используй демо-объект</span></div>
+    </aside>
+  </div>
+</div>
+<dialog id="helpDialog"><div class="dialog-top"><h2>Текстурная проекция</h2><button id="closeHelp">✕</button></div><ol><li>Загрузи GLB/GLTF с UV-развёрткой или выбери демонстрационный объект.</li><li>Поверни модель, нажми «Снять ракурс» и отметь кистью область для замены.</li><li>Сохрани PNG кадра и маски, подготовь изображение в редакторе и импортируй его файлом.</li><li>Сравни результат на модели, примени его к UV или отмени, затем сохрани GLB.</li></ol><p>Модель и текстуры остаются в текущем браузере до экспорта. Встроенная генерация и сетевые провайдеры отключены.</p><button class="generate-button" id="okHelp">Понятно</button></dialog>
+<div class="toast-root" id="toasts"></div>
+<script type="module" src="./boot.mjs"></script>
+
+
+
+</body>
+</html>

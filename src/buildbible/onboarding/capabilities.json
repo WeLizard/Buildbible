@@ -1,0 +1,22 @@
+[
+  {
+    "id": "contact-sheet.v1",
+    "version": 1,
+    "title": "Контакт-лист PNG",
+    "summary": "Собирает локальные изображения в лист с подписями.",
+    "tags": "контакт лист сетка коллаж изображения png collage contact sheet grid thumbnail",
+    "index": "миниатюры раскадровка превью кадров montage storyboard thumbnails overview pictures",
+    "requires": [
+      "PIL"
+    ]
+  },
+  {
+    "id": "locale-check.v1",
+    "version": 1,
+    "title": "Проверка локализаций",
+    "summary": "Сравнивает ключи и подстановки двух словарей JSON.",
+    "tags": "локализация локализации локализаций переводы перевод строки словари locale localization translations i18n json keys",
+    "index": "плейсхолдеры подстановки пропущенные ключи multilingual placeholders missing keys catalogues",
+    "requires": []
+  }
+]

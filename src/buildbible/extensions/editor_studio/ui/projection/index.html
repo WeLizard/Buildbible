@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/static/tools/tools.css">
+<title>Проекция — Студия BuildBible</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { --bg:#17171a; --pn:#1f1f24; --ln:#33333b; --tx:#e6e6ea; --mu:#9a9aa6; --ac:#ff6a88; --ok:#5fd08a; }
+  * { box-sizing:border-box; }
+  html,body { overflow:hidden; margin:0; height:100%; background:var(--bg); color:var(--tx); font:13px/1.35 "Segoe UI",system-ui,sans-serif; }
+  #app { display:grid; grid-template-columns:minmax(0,1fr) clamp(340px,27vw,520px); height:100%; }
+  #stage { position:relative; min-width:0; overflow:hidden; display:flex; flex-direction:column; }
+  #vw { position:relative; flex:1; min-height:0; }
+  #view { width:100%; height:100%; display:block; }
+  /* рамка кадра — уголки видоискателя; что закрасится, показано штриховкой на самой модели (landing.js) */
+  #frame { position:absolute; pointer-events:none; --c:linear-gradient(rgba(255,106,136,.95) 0 0); --l:34px; --w:3px;
+    background:var(--c) 0 0/var(--l) var(--w), var(--c) 0 0/var(--w) var(--l), var(--c) 100% 0/var(--l) var(--w), var(--c) 100% 0/var(--w) var(--l),
+      var(--c) 0 100%/var(--l) var(--w), var(--c) 0 100%/var(--w) var(--l), var(--c) 100% 100%/var(--l) var(--w), var(--c) 100% 100%/var(--w) var(--l); background-repeat:no-repeat; }
+  #frame.aim { box-shadow:0 0 0 9999px rgba(0,0,0,.3); }
+  #frame.off { background:none; }
+  #emptyState { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:5; pointer-events:none; }
+  #emptyState .esBox { pointer-events:auto; text-align:center; padding:28px 36px; border:1px solid var(--ln); border-radius:14px; background:rgba(31,31,36,.88); box-shadow:0 8px 32px rgba(0,0,0,.45); max-width:520px; }
+  #emptyState .esTitle { font-size:19px; font-weight:700; color:var(--tx); margin-bottom:10px; }
+  #emptyState .esHint { font-size:13px; line-height:1.55; color:var(--mu); margin-bottom:16px; }
+  #emptyState button { font-size:15px; padding:10px 22px; }
+  #alOv { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  #alOv canvas { position:absolute; inset:0; width:100%; height:100%; transform-origin:50% 50%; }
+  #alEdge { pointer-events:none; }
+  #frame.through { box-shadow:0 0 0 9999px rgba(0,0,0,.38); }
+  #gizmo { position:absolute; right:10px; top:10px; z-index:3; }
+  #clipViewTools { position:absolute; right:10px; bottom:50px; z-index:3; display:none; align-items:center; gap:4px; padding:4px; background:rgba(23,23,26,.9); border:1px solid var(--ln); border-radius:8px; }
+  #clipViewTools button { min-height:28px; padding:4px 8px; font-size:12px; }
+  /* углы окна просмотра поделены, чтобы надписи не ложились друг на друга и на модель: сверху слева — подпись кадра и куда пишет кисть,
+     сверху справа — куб вида, снизу — строка состояния; кнопки инструментов — отдельной строкой над окном */
+  #viewNotes { position:absolute; left:8px; top:8px; right:calc(var(--cube, 176px) + 20px); z-index:3; display:flex; flex-direction:column; align-items:flex-start; gap:4px; pointer-events:none; }
+  #frameLabel { padding:2px 7px; border-radius:5px; background:rgba(20,20,24,.72); color:#ffd0da; font-size:12px; }
+  #landNote { display:flex; flex-wrap:wrap; gap:2px 10px; padding:2px 7px; border-radius:5px; background:rgba(20,20,24,.72); color:#e6e6ec; font-size:12px; }
+  #landNote span { display:inline-flex; align-items:center; gap:5px; }
+  #landNote i { width:14px; height:14px; border-radius:3px; border:1px solid rgba(255,106,136,.95); background:#c9c9d2; }
+  #landNote i.weak { border-color:#8a8a94; background:repeating-linear-gradient(45deg,#c9c9d2 0 3px,#ffb840 3px 5px); }
+  #landNote i.no { border-color:#8a8a94; background:repeating-linear-gradient(-45deg,#1b1b20 0 3px,#6d6d76 3px 6px); }
+  #leave { pointer-events:auto; padding:4px 9px; }
+  #frameLabel:empty { display:none; }
+  #status { position:absolute; left:8px; bottom:6px; max-width:calc(100% - 16px); padding:2px 7px; border-radius:5px; background:rgba(20,20,24,.72); color:#b9b9c4; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  #status:empty { display:none; }
+  #modes { flex:0 0 auto; display:flex; flex-wrap:wrap; gap:4px; padding:6px 8px; background:#18181d; border-bottom:1px solid var(--ln); }
+  #modes button { padding:5px 9px; white-space:nowrap; }
+  button, select { background:#2b2b33; color:var(--tx); border:1px solid var(--ln); border-radius:6px; padding:6px 10px; font:inherit; cursor:pointer; }
+  button:hover { background:#34343e; }
+  button.on { background:var(--ac); border-color:var(--ac); color:#111; font-weight:600; }
+  #side { display:flex; flex-direction:column; min-height:0; background:var(--pn); border-left:1px solid var(--ln); overflow:hidden; padding:0 12px 12px; }
+  .pager { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:6px; color:var(--mu); font-size:11.5px; }
+  .pager button { padding:3px 12px; }
+  h3 { margin:10px 0 4px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--mu); }
+  .row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:5px 0; }
+  .row label { flex:0 0 120px; color:var(--mu); }
+  .row label:has(> input[type=checkbox]) { flex:0 1 auto; }
+  .row input[type=range] { flex:1; min-width:80px; }
+  .row .v { width:38px; text-align:right; color:var(--mu); font-variant-numeric:tabular-nums; }
+  #panelGen .row > label { flex-basis:84px; } #panelGen .row > label:only-child { flex:1 1 auto; }
+  #layers { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr)); gap:4px; }      /* в две колонки, только когда карточке хватает места */
+  select { max-width:100%; min-width:0; }
+  #layers .layer { margin:0; padding:4px; gap:5px; }
+  #layers .layer img { width:34px; height:34px; }
+  #layers .layer .gt { width:24px; height:24px; }
+  .mv { display:flex; flex-direction:column; gap:2px; }
+  .mv button { padding:0 5px; font-size:9px; line-height:12px; }
+  .layer { display:flex; gap:8px; align-items:center; padding:6px; border:1px solid var(--ln); border-radius:8px; margin:5px 0; cursor:pointer; }
+  .layer.sel { border-color:var(--ac); background:#2a222a; }
+  textarea { width:100%; background:#2b2b33; color:var(--tx); border:1px solid var(--ln); border-radius:6px; padding:6px; font:inherit; resize:vertical; }
+  input[type=text], input[list] { background:#2b2b33; color:var(--tx); border:1px solid var(--ln); border-radius:6px; padding:5px 7px; font:inherit; min-width:0; }
+
+  #toast { position:absolute; left:50%; top:16px; transform:translateX(-50%); max-width:70%; padding:12px 18px; border-radius:10px; font-size:15px; font-weight:600; z-index:6; pointer-events:none; opacity:0; transition:opacity .25s; box-shadow:0 6px 24px rgba(0,0,0,.5); }
+  #toast.show { opacity:1; } #toast.ok { background:#1f6b3d; color:#e8ffef; } #toast.err { background:#8a2a33; color:#ffeaec; } #toast.warn { background:#8a6a1f; color:#fff6dd; } #toast.info { background:#26457a; color:#e6efff; }
+
+
+
+
+  #registerDialog, #paintoverProbe { width:min(900px, 94vw); max-height:92vh; color:var(--tx); background:var(--pn); border:1px solid var(--ln); border-radius:12px; }
+  #registerDialog::backdrop, #paintoverProbe::backdrop { background:#101015ba; }
+  #registerDialog form[method=dialog], #paintoverProbe form[method=dialog] { float:right; }
+  #registerDialog h2, #paintoverProbe h2 { margin:4px 0 8px; }
+  .register-panes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .register-image { position:relative; display:inline-block; max-width:100%; vertical-align:top; cursor:crosshair; }
+  .register-image img { display:block; max-width:100%; max-height:48vh; pointer-events:none; }
+  #registerOverlay { position:absolute; inset:0; width:100%; height:100%; }
+  #registerOverlay[hidden] { display:none; }
+  .register-mark { position:absolute; transform:translate(-50%,-50%); font-weight:700; background:var(--ac); color:#17171a; border-radius:50%; min-width:20px; line-height:20px; text-align:center; pointer-events:none; }
+  .register-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  .register-actions[hidden] { display:none; }
+  .register-actions input[type=number] { width:65px; }
+  .selection-atlas { position:relative; width:min(100%, 48vh); aspect-ratio:1; }
+  .selection-atlas canvas, .selection-atlas img { position:absolute; inset:0; width:100%; height:100%; }
+  #lightbox { position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:20; align-items:center; justify-content:center; cursor:zoom-out; }
+  #histWin { position:fixed; z-index:25; display:none; flex-direction:column; width:min(340px,96vw); max-height:62vh; background:var(--pn); border:1px solid var(--ac); border-radius:10px; box-shadow:0 10px 34px rgba(0,0,0,.55); overflow:hidden; }
+  #histHead { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:7px 9px; border-bottom:1px solid var(--ln); cursor:move; user-select:none; }
+  #histHead b { font-size:12.5px; }
+  /* строка памяти — отдельной строкой под заголовком: в одну строку с кнопками она ломалась на три и теснила заголовок */
+  #histMem { flex:1 1 100%; order:5; color:var(--mu); font-size:10.5px; text-align:left; }
+  #histHead button { padding:1px 7px; font-size:13px; min-height:22px; }
+  #histList { overflow-y:auto; padding:4px; display:flex; flex-direction:column; gap:2px; min-height:60px; }
+  .histRow { display:flex; align-items:center; gap:7px; padding:4px 6px; border-radius:6px; border:1px solid transparent; cursor:pointer; color:var(--mu); }
+  .histRow:hover { background:#2a2a32; }
+  .histRow.on { color:var(--tx); }
+  .histRow.cur { border-color:var(--ac); background:#2b2229; }
+  .histN { flex:0 0 22px; font-size:10.5px; opacity:.7; text-align:right; }
+  .histT { flex:1; min-width:0; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .histTs { flex:0 0 auto; font-size:10px; font-style:normal; opacity:.6; }
+  .histEmpty { padding:10px; color:var(--mu); font-size:12px; }
+  #histFoot { padding:5px 9px; border-top:1px solid var(--ln); color:var(--mu); font-size:10.5px; }
+  #uvWin { position:fixed; z-index:26; display:none; flex-direction:column; width:min(392px,96vw); max-height:calc(100vh - 84px); background:var(--pn); border:1px solid var(--ac); border-radius:10px; box-shadow:0 10px 34px rgba(0,0,0,.55); overflow:hidden; }
+  #uvHead { display:flex; align-items:center; gap:6px; padding:7px 9px; border-bottom:1px solid var(--ln); cursor:move; user-select:none; }
+  #uvHead b { font-size:13px; flex:1; }
+  #uvHead button { padding:1px 7px; font-size:13px; min-height:22px; }
+  #uvBody { overflow-y:auto; padding:9px 10px 11px; display:flex; flex-direction:column; gap:7px; font-size:12px; line-height:1.45; }
+  #uvBody .row { display:flex; gap:5px; flex-wrap:wrap; align-items:center; }
+  #uvBody h3 { margin:7px 0 0; color:var(--tx); text-transform:none; letter-spacing:0; padding-top:9px; border-top:1px solid var(--ln); font-size:12.5px; font-weight:600; }
+  #uvBody p { margin:0; } #uvBody .soft { color:var(--mu); font-size:11.5px; }
+  #uvBody button { font-size:12px; padding:3px 9px; } #uvBody button[aria-pressed=true], .pressRow button[aria-pressed=true] { border-color:var(--ac); background:#2b2229; }
+  #uvBody select { flex:1 1 170px; min-width:0; } #uvBody input[type=range] { flex:1 1 90px; min-width:70px; } #uvBody input[type=number] { width:54px; }
+  #uvHeat { width:100%; aspect-ratio:1; border:1px solid var(--ln); border-radius:6px; background:#141418; }
+  #uvTable { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; } #uvTable th { color:var(--mu); font-weight:400; font-size:11px; text-align:right; padding:0 6px 4px; vertical-align:bottom; } #uvTable th:first-child, #uvTable td:first-child { text-align:left; padding-left:7px; }
+  #uvTable td { padding:5px 6px; text-align:right; border-top:1px solid var(--ln); white-space:nowrap; } #uvTable td:first-child { white-space:normal; } #uvTable td.bad { color:#ff8d84; }
+  #uvTable tbody tr { cursor:pointer; } #uvTable tbody tr:hover { background:rgba(255,255,255,.04); } #uvTable tbody tr[aria-selected=true] { background:#2b2229; box-shadow:inset 3px 0 0 var(--ac); } #uvTable tr:focus-visible { outline:2px solid var(--ac); outline-offset:-2px; }
+  #uvStatus { font-size:11.5px; color:var(--mu); border-top:1px solid var(--ln); padding:6px 10px; } #uvWin[aria-busy=true] #uvStatus { color:var(--tx); }
+  #lightbox img { max-width:94vw; max-height:88vh; }
+  #lightboxCap { position:absolute; bottom:14px; left:0; right:0; text-align:center; color:#d8d8e0; font-size:13px; pointer-events:none; text-shadow:0 1px 3px #000; }
+  .layer .gt { width:36px; height:36px; border-radius:6px; object-fit:cover; border:1px solid #3a6a4a; }
+  .vgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:6px 0; }
+  .vgrid button { padding:6px 4px; font-size:12px; }
+  .layer.multi { border-color:#a05a6a; }
+  .layer.drop { outline:2px dashed var(--ok); }
+  .layer img { width:48px; height:48px; border-radius:6px; object-fit:cover; background:#000; cursor:zoom-in; }
+  .lt { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .lt span { color:var(--mu); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lt .ok { color:var(--ok); } .lt .no { color:#d28a5f; }
+  .tg { color:var(--mu); font-size:11px; display:flex; align-items:center; gap:3px; }
+  .hint { color:var(--mu); font-size:11px; margin:4px 0; }
+  .tip { display:none; color:var(--mu); font-size:11px; margin:4px 0; }
+  body.tips .tip { display:block; }
+  #tabs #tipsBtn { flex:0 0 34px; padding:6px 0; }
+  #layerProps { display:none; border-top:1px solid var(--ln); margin-top:8px; padding-top:6px; }
+  #tabs { flex:0 0 auto; min-width:0; display:flex; align-items:center; gap:4px; margin:0 -12px 8px; padding:5px 8px; background:var(--pn); border-bottom:1px solid var(--ln); }
+  #tabNav { flex:1 1 auto; min-width:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+  #tabNav [data-tabbtn] { min-width:0; min-height:30px; padding:4px 3px; font-size:11px; line-height:1.1; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tabNav [data-tabbtn].on { font-weight:500; }
+  #tabNav [data-tabbtn]:focus-visible, #tipsBtn:focus-visible { outline:2px solid var(--ac); outline-offset:1px; }
+  #side > .tab { display:none; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; padding-bottom:8px; }
+  #side > .tab.active { display:block; }
+  details { margin:8px 0; border:1px solid var(--ln); border-radius:8px; padding:4px 8px; }
+  details > summary { cursor:pointer; color:var(--mu); padding:3px 0; }
+  details[open] > summary { margin-bottom:4px; }
+  #quick { position:relative; z-index:4; display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; margin:6px 8px 8px; padding:6px 8px; background:#18181d; border:1px solid var(--ln); border-radius:12px; }   /* под видом, а не поверх него: фигуру не закрывает */
+  #qMore { display:none; }
+
+
+
+  #qHolesL { display:flex; align-items:center; gap:5px; color:#ff9bff; font-size:12px; cursor:pointer; padding:4px 8px; border:1px solid #6a3a6a; border-radius:8px; }
+  #qSymL { display:flex; align-items:center; gap:5px; color:var(--tx); font-size:12px; cursor:pointer; padding:4px 8px; border:1px solid var(--ln); border-radius:8px; }
+  #qHarmL { display:flex; align-items:center; gap:5px; color:var(--tx); font-size:12px; cursor:pointer; padding:4px 8px; border:1px solid var(--ln); border-radius:8px; }
+  #qBlendL, #qOwnL { display:flex; align-items:center; gap:5px; color:var(--tx); font-size:12px; cursor:pointer; padding:4px 8px; border:1px solid var(--ln); border-radius:8px; }
+  #qBlendL select { padding:2px 6px; font-size:12px; }
+
+
+
+
+
+
+
+
+
+
+
+
+  .layer { border-left:4px solid var(--lc, var(--ln)); }
+  .layer.off { opacity:.55; }
+  .layer.dragging { opacity:.4; }
+  .layer .ln { flex:0 0 auto; min-width:16px; text-align:center; font-size:11px; font-weight:700; color:var(--lc, var(--mu)); }
+  .lt .own { color:#c9c9d4; } .lt .own.zero { color:#d28a5f; }
+  .layer.target { box-shadow:0 0 0 2px #ffd34d; }
+  .layer.paintRow { --lc:#f2f2f2; cursor:pointer; background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 5px, transparent 5px 10px); }
+  .layer.paintRow .sw { flex:0 0 auto; width:22px; height:22px; border-radius:50%; border:1px solid #555; }
+  .layer.paintRow .lt { flex:1; min-width:0; }
+  .layer.paintRow .pc { padding:2px 8px; font-size:11px; }
+  #brushTag { position:absolute; top:100%; left:50%; transform:translate(-50%,6px); white-space:nowrap; font:600 11px/1.3 system-ui,sans-serif; padding:2px 7px; border-radius:6px; background:rgba(10,10,14,.82); color:#fff; border-left:3px solid var(--lc,#fff); }
+  #toolTarget { font-size:12px; pointer-events:auto; padding:4px 9px; border-radius:8px; background:#1c1c22; border:1px solid var(--ln); border-left:4px solid var(--lc,#fff); color:var(--tx); white-space:nowrap; max-width:260px; overflow:hidden; text-overflow:ellipsis; }
+
+
+
+
+  .prow { display:flex; align-items:center; gap:8px; padding:2px 4px; font-size:12.5px; border-radius:4px; } .prow label { display:flex; align-items:center; gap:3px; flex:0 0 auto; cursor:pointer; } .prow .pn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--mu); cursor:pointer; } .prow button { padding:2px 8px; font-size:11px; }
+  .prow.hov { background:#8fe6ff1f; } .prow.sel { background:#ffc46b2e; } .prow.sel .pn { color:#ffc46b; }
+  .poi { display:inline-flex; align-items:stretch; } .poi button { border-top-right-radius:0; border-bottom-right-radius:0; } .poi .px { display:none; align-items:center; padding:0 6px; font-style:normal; cursor:pointer; background:#3a2a30; color:#ff9aab; border:1px solid var(--ln); border-left:0; border-radius:0 8px 8px 0; } .poi:hover .px { display:inline-flex; } .poi:hover button { border-top-right-radius:0; border-bottom-right-radius:0; }
+
+  #brushRing { position:absolute; z-index:5; pointer-events:none; border:1.5px solid rgba(255,255,255,.95); border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 0 1px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; }
+  #brushRingIn { border:1px dashed rgba(255,255,255,.55); border-radius:50%; box-sizing:border-box; }
+  #brushRing::after { content:""; position:absolute; width:5px; height:5px; margin:-2.5px; border-radius:50%; background:#fff; box-shadow:0 0 0 1px #000; left:50%; top:50%; }
+
+
+
+
+
+
+
+
+
+
+  /* Редактор точек: модальное окно, три колонки (чек-лист/пресеты, карта, ракурсы) */
+  #poiModal { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:30; display:flex; align-items:center; justify-content:center; }
+  #poiModal .poiPanel { width:min(1100px,94vw); max-height:92vh; display:flex; flex-direction:column; background:var(--pn); border:1px solid var(--ac); border-radius:12px; box-shadow:0 10px 40px rgba(0,0,0,.6); outline:none; overflow:hidden; }
+  #poiModal .poiHead { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--ln); }
+  #poiModal .poiHead b { font-size:14px; white-space:nowrap; } #poiModal .poiHead span { flex:1; min-width:0; color:var(--mu); font-size:11.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #poiModal .poiHead button { padding:2px 10px; font-size:15px; }
+  #poiModal .poiTabs { display:flex; gap:6px; padding:8px 14px; border-bottom:1px solid var(--ln); }
+  #poiModal .poiTabs button { flex:1; } #poiModal .poiTabs button.on { background:var(--ac); border-color:var(--ac); color:#111; font-weight:600; }
+  #poiModal .poiBody { display:flex; gap:12px; padding:12px 14px; min-height:0; flex:1; }
+  #poiModal .poiLeft { flex:0 0 230px; min-height:0; overflow-y:auto; }
+  #poiModal .poiCenter { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+  #poiModal .poiRight { flex:0 0 240px; min-height:0; overflow-y:auto; }
+  #poiModal h4 { margin:8px 0 4px; font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--mu); }
+  #poiMap { width:100%; aspect-ratio:1; background:#101014; border:1px solid var(--ln); border-radius:8px; touch-action:none; cursor:crosshair; display:block; }
+  #poiModal .poiToolbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  #poiModal .poiDepthL { display:flex; align-items:center; gap:6px; color:var(--mu); font-size:11.5px; flex:1; }
+  #poiModal .poiDepthL input { flex:1; min-width:60px; }
+  #poiModal .poiChk { display:flex; align-items:center; gap:6px; padding:2px 0; font-size:12.5px; cursor:pointer; }
+  #poiModal .poiChk input:disabled + * { color:var(--mu); }
+  #poiModal .poiOpt { display:block; width:100%; text-align:left; margin:3px 0; padding:5px 8px; font-size:12px; }
+  #poiModal .poiOpt.on { background:var(--ac); border-color:var(--ac); color:#111; font-weight:600; }
+  #poiModal .poiViews { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+  #poiModal .poiViews button { padding:5px 2px; font-size:10.5px; }
+  #poiModal .poiViews button.on { background:var(--ac); border-color:var(--ac); color:#111; }
+  #poiModal .poiRight .row label { flex:0 0 24px; }
+  #poiModal .poiRow { display:flex; align-items:center; gap:4px; margin:2px 0; border:1px solid var(--ln); border-radius:6px; padding:2px 4px; }
+  #poiModal .poiRow.sel { border-color:var(--ac); background:#2a222a; }
+  #poiModal .poiRow.hid { opacity:.5; }
+  #poiModal .poiName { flex:1; min-width:0; text-align:left; padding:2px 6px; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #poiModal .poiEye, #poiModal .poiDel { padding:2px 7px; font-size:11px; }
+  #poiModal .poiActions { display:flex; gap:6px; margin-top:12px; }
+  #poiModal .poiActions button { flex:1; }
+  #poiModal .poiActions .primary { background:var(--ac); border-color:var(--ac); color:#111; font-weight:700; }
+  #poiModal button:disabled { opacity:.5; cursor:default; }
+  @media (max-width:760px) {
+    /* редактор точек: колонки друг под другом, карта сверху, всё окно прокручивается */
+    #poiModal .poiBody { flex-direction:column; overflow-y:auto; }
+    #poiModal .poiLeft, #poiModal .poiRight, #poiModal .poiCenter { flex:0 0 auto; overflow:visible; }
+    #poiModal .poiCenter { order:-1; } #poiMap { width:min(100%,46vh); margin:0 auto; }
+    /* узкое окно: просмотр держит свою высоту, под ним основные команды, остальное — по «Ещё»; дальше панель */
+    #app { grid-template-columns:minmax(0,1fr); grid-template-rows:max-content minmax(220px,1fr); overflow-y:auto; }
+    #vw { flex:0 0 auto; height:max(38vh,220px); }
+    #side { border-left:0; border-top:1px solid var(--ln); }
+    #modes button { padding:4px 7px; font-size:12px; }
+    #quick { margin:6px; }
+
+    #quick:not(.open) .qx { display:none !important; }
+    #qMore { display:inline-block; }
+
+  }
+</style>
+<link rel="stylesheet" href="./bb.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="modes">
+      <button data-mode="orbit" title="O">Орбита</button>
+      <button data-mode="point" title="P">Точка</button>
+      <button data-mode="erase" title="E: стирает выбранный слой (его маску) — проступает слой ниже">Ластик</button>
+      <button data-mode="restore" title="R: возвращает стёртое у выбранного слоя">Вернуть</button>
+      <button data-mode="paint" title="B: докрасить цветом в слой «Кисть» поверх всех слоёв">Кисть</button>
+      <button data-mode="unpaint" title="N: стереть мазки кисти (слой «Кисть»), слои под ней не трогает">Стереть кисть</button>
+      <button data-mode="smooth" title="M: размывает то, что видно на модели, сквозь все слои (стыки, ступеньки тона); результат ложится на слой кисти, отмена Ctrl+Z">Размыть</button>
+      <input id="bColor" type="color" value="#d9a08c" title="Цвет кисти" style="width:38px;height:32px;padding:0;border:1px solid var(--ln);border-radius:6px;background:#2b2b33">
+      <button id="tbClip" title="Сечение: плоскость срезает ненужное, камера слоя видит только оставшееся (настройки на вкладке «Камера»)">✂ Сечение</button>
+      <button id="tbLand" aria-pressed="true" title="Показать на модели, что закрасит кадр: чистое закрасится, заштрихованное нет. Выбранный слой со стороны виден как проектор со снимком">◎ Куда ляжет</button>
+      <button id="tbHist" title="История действий: список правок, переход кликом, отмена и повтор (F9)">↶ История</button>
+      <button id="tbUV" title="Развёртка: посмотреть острова, поправить швы на модели, разложить заново без потери рисунка">▦ Развёртка</button>
+    </div>
+    <div id="viewNotes"><span id="frameLabel"></span><span id="landNote" style="display:none"></span><button id="leave" title="Esc" style="display:none">Выйти из камеры</button><span id="toolTarget" style="display:none" title="Куда пишет выбранный инструмент: ластик и «Вернуть» — маска выбранного слоя, кисть, «Стереть кисть», «Размыть» — докраска поверх всех слоёв"></span></div>
+    <div id="vw">
+    <canvas id="view"></canvas>
+    <div id="emptyState"><div class="esBox"><div class="esTitle">Модель не загружена</div><div class="esHint">Загрузите любой GLB — кнопкой ниже, перетаскиванием файла в окно или кнопкой «Загрузить модель» на панели.<br>Загруженная модель запоминается в браузере и вернётся после обновления страницы.</div><button id="emptyPick" type="button">Загрузить модель (GLB)…</button></div></div>
+    <div id="frame"><div id="alOv" style="display:none"><canvas id="alImg"></canvas><canvas id="alEdge"></canvas></div></div>
+    <div id="toast"></div>
+    <canvas id="gizmo"></canvas>
+    <div id="clipViewTools" role="group" aria-label="Управление сечением">
+      <button id="clipViewMove" type="button" aria-pressed="false">Двигать</button>
+      <button id="clipViewRotate" type="button" aria-pressed="false">Вращать</button>
+      <button id="clipViewAlign" type="button" title="Выровнять плоскость по текущему виду камеры">По взгляду</button>
+    </div>
+    <div id="brushRing" style="display:none"><div id="brushRingIn"></div><span id="brushTag"></span></div>
+    </div>
+    <div id="status">загрузка…</div>
+    <div id="quick">
+      <button id="qMore" aria-expanded="false" title="Проверка покрытия, симметрия и сведение слоёв">Ещё</button>
+      <label id="qHolesL" class="qx" title="Ярко-пурпурным светятся места внутри текстуры, где ни один слой и ни одна кисть не дали цвета"><input id="holes" type="checkbox"> дыры ярко</label>
+      <button id="qFind" class="qx" title="Посчитать дыры и показать, сколько их">Дыры?</button>
+      <button id="qNext" class="qx" title="Повернуть камеру туда, где один новый кадр закроет больше всего мест без цвета. Ещё одно нажатие — следующий по пользе ракурс">Куда дальше?</button>
+      <button id="qFill" class="qx" title="Закрасить дыры цветом соседей (кладётся на слой кисти, отмена Ctrl+Z)">Залить дыры</button>
+      <label id="qSymL" class="qx" title="Кисть, ластик и размытие повторяют действие на зеркальном месте модели"><input id="paintSym" type="checkbox"> симметрия</label>
+      <label id="qHarmL" class="qx" title="Мягко выравнивает яркость слоёв, чтобы на стыках не было плиточных ступенек (оттенок слоя не меняется)"><input id="harmonize" type="checkbox"> выровнять яркость</label>
+      <label id="qBlendL" class="qx" title="Как сводить слои. Стопкой: каждая точка берётся из одного слоя — самого верхнего в списке, который видит её не намного хуже лучшего; на стыке плавно сводится только тон, рисунок не смешивается. Средним: старый режим, все слои смешиваются по углу (на стыках бывают двойные линии)">сведение <select id="blendMode"><option value="stack">стопкой</option><option value="average">средним</option></select></label>
+      <label id="qOwnL" class="qx" title="Раскрасить модель цветами слоёв: видно, какой слой где главный (цвета совпадают с метками в списке слоёв)"><input id="ownerView" type="checkbox"> кто где</label>
+      <input id="protect" type="checkbox" hidden>
+    </div>
+  </div>
+  <div id="side">
+    <div id="tabs">
+      <div id="tabNav" role="tablist" aria-label="Разделы панели">
+        <button id="tabCam" role="tab" aria-controls="panelCam" data-tabbtn="cam">Камера</button>
+        <button id="tabLayers" role="tab" aria-controls="panelLayers" data-tabbtn="layers">Слои</button>
+        <button id="tabProj" role="tab" aria-controls="panelProj" aria-label="Проект и атлас" title="Проект и атлас" data-tabbtn="proj">Проект</button>
+      </div>
+      <button id="tipsBtn" title="Показать или спрятать подсказки (с ними панель может прокручиваться)">?</button>
+    </div>
+    <div class="tab" id="panelCam" role="tabpanel" aria-labelledby="tabCam" data-tab="cam">
+    <h3>Точка интереса</h3>
+    <div class="tip">Включите режим «Точка» и нажмите на модель. Обзор выполняется левой кнопкой мыши, приближение — колёсиком.</div>
+    <div class="row" id="poiBox"></div>
+    <div class="row"><button id="poiRestore" style="display:none" title="Вернуть удалённые автоматические точки"></button></div>
+    <div class="row"><button id="poiAdd" title="Запомнить то, что видит камера сейчас: центр кадра на модели, направление, расстояние и размер кадра. Кнопку можно переименовать (двойной клик) и удалить (×)">+ Запомнить точку</button>
+      <button id="poiOpen" title="Редактор точек">👤 Точки</button>
+      <label style="flex:0 0 auto">Тип</label><select id="subjType" title="Как строить кнопки точек: человек (кости и пропорции) или предмет (области по объёму)"><option value="auto">авто</option><option value="human">человек</option><option value="object">предмет</option></select></div>
+    <div class="hint" id="subjInfo"></div>
+    <div class="hint" id="zoneInfo"></div>
+    <div class="row"><label>Кадр, м</label><input id="zSize" type="range" min="0.05" max="2.2" step="0.01"><span class="v" id="zSizeV"></span></div>
+    <div class="row"><label><input id="zFall" type="checkbox"> Спад от точки</label><label title="Расстояние от точки считается по экрану (вдоль взгляда глубина не считается), поэтому затылок в профиле входит в зону. Выключено: зона шаром вокруг точки."><input id="zCyl" type="checkbox" checked> цилиндром вдоль взгляда</label></div>
+    <div class="row"><label>Полный радиус</label><input id="zIn" type="range" min="0.02" max="1.2" step="0.01"><span class="v" id="zInV"></span></div>
+    <div class="row"><label>Радиус спада</label><input id="zOut" type="range" min="0.03" max="1.5" step="0.01"><span class="v" id="zOutV"></span></div>
+
+    <h3>Сечение</h3>
+    <div class="tip">Как в CAD: в сцене появляется плоскость со стрелками и кольцами, её двигают и вращают мышью прямо рядом с персонажем. Камера слоя видит и красит только то, что осталось (например, срезать руку, закрывающую торс). Сечение сохраняется в слое и переносится на зеркальный.</div>
+    <div class="row"><label><input id="clipOn" type="checkbox"> включить</label><select id="clipAxis" title="Выровнять плоскость по взгляду или осям модели. Ручной поворот отображается как «Вручную»."><option value="view">по взгляду</option><option value="x">по X</option><option value="y">по Y</option><option value="z">по Z</option><option value="free">Вручную</option></select><button id="clipFlip" title="Какую сторону плоскости срезать">⇄ сторона</button></div>
+    <div class="row"><button id="clipMove" title="Двигать плоскость стрелками в окне">↔ Двигать</button><button id="clipRot" title="Вращать плоскость кольцами в окне">⟳ Вращать</button><button id="clipCenter" title="Поставить плоскость в точку интереса или центр кадра">к точке</button></div>
+    <div class="row"><label title="Сдвигает плоскость вдоль её нормали, меняя глубину среза">Сдвиг по нормали, м</label><input id="clipOffset" type="range" min="-1" max="1" step="0.01" value="0"><span class="v" id="clipOffsetV">0.00</span></div>
+    <div class="row"><label><input id="clipShow" type="checkbox" checked> показывать плоскость</label></div>
+    <div class="hint" id="clipInfo"></div>
+    <h3>Вид и ракурсы</h3>
+    <div class="tip">Строгие виды: кружки в правом верхнем углу окна (Спереди, Сзади, Слева, Справа, Сверху, Снизу; маленькие точки это диагонали 45°). Белое кольцо = текущий вид. Клавиши: Num1 спереди, Num3 справа, Num7 сверху, с Ctrl наоборот. «Справа/Слева» как в Blender: глазами зрителя.</div>
+    <div class="row"><label>Фокусное, мм</label>
+      <select id="focal" style="flex:1"><option value="24">24 широкий</option><option value="35">35</option><option value="50">50 нормальный</option><option value="85">85 портрет</option><option value="135">135</option><option value="200">200</option><option value="1000" selected>Орто (без перспективы)</option></select></div>
+    <div class="tip">Смена фокусного сохраняет размер кадра: камера сама отъезжает или подъезжает. Слой снимается с тем же фокусным; при «Орто» слой ортографический.</div>
+    <div class="row"><button id="capture" style="flex:1">Снять ракурс (Пробел)</button></div>
+    <div class="row"><button id="ring" title="Снять несколько видов вокруг точки интереса (или центра), рамка как в окне">Снять круг</button>
+      <select id="ringN"><option value="6">6 видов</option><option value="8" selected>8 видов</option><option value="12">12 видов</option></select>
+      <select id="ringKind" title="Круг вокруг точки или готовый набор камер для части тела"><option value="ring0" selected>круг на уровне</option><option value="ring30">круг сверху 30°</option><option value="ring-30">круг снизу 30°</option><option value="hand">набор: кисть (6)</option><option value="foot">набор: стопа (8)</option><option value="limb">набор: рука / нога (8)</option><option value="head">набор: голова (14)</option></select></div>
+    <div class="tip">Пунктирный квадрат в окне и есть будущий кадр: всё, что внутри, попадёт в слой.</div>
+    <div class="row"><label><input id="orthoLayers" type="checkbox" checked> Ортографическая камера слоя</label></div>
+    <div class="row"><label title="Маленький снимок каждого слоя висит с той стороны, откуда слой снят"><input id="showCams" type="checkbox"> Снимки всех слоёв вокруг модели</label></div>
+    </div>
+    <div class="tab" id="panelLayers" role="tabpanel" aria-labelledby="tabLayers" data-tab="layers">
+    <h3>Слои</h3>
+    <div class="tip">Слой = снятый ракурс. Выбрать вид и сразу генерировать можно кнопкой внизу окна, снимать отдельно не обязательно.</div>
+    <details id="partsD"><summary>Части модели: <span id="partsSum"></span></summary>
+      <div class="tip">Если загружен персонаж с вещами: выключи «видно», чтобы убрать часть из кадра (слои её не увидят, она не загораживает и не красится), «красить» оставляет часть в окне, но не красит её при запекании. «только» — временный просмотр одной части: прежний набор вернётся по повторному клику или Alt+H. Наведи курсор на модель — часть подсветится контуром; клик по имени части выбирает её. Хоткеи: H — скрыть наведённую/выбранную, Shift+H — скрыть остальные, Alt+H — показать все. Выгрузка атласа уважает «красить», а не временное «видно».</div>
+      <div class="tip" id="partsNote" style="display:none"></div>
+      <div class="row"><button id="partsAll">все включить</button><button id="partsNone">все скрыть</button></div>
+      <div id="partsBox"></div><div class="row"><button id="paintoverPartPreview" title="Проверить видимую деталь на модели и UV">Выделить деталь…</button><button id="materialRecipeOpen">Материал из рецепта…</button></div>
+    </details>
+    <details id="materialLayers"><summary>Материальные слои PBR: <span id="materialLayersCount">0</span></summary><div id="materialLayerList"></div>
+      <button id="materialCompose" type="button" title="Запечь включённые слои проекции альбедо на активный PBR-материал">Свести проекции с PBR…</button>
+    </details>
+    <details id="blendD"><summary>Сведение слоёв: <span id="blendSum"></span></summary>
+      <div class="tip">Стопкой: точку модели красит самый верхний в списке слой, который её видит, — лицом к камере, не под скользящим углом и не стёртый ластиком (стёртое больше чем наполовину слой не красит). Других условий нет. Где под слоем должно проступить нижнее — ластик по верхнему слою или «Авто-стык». Рисунок разных картинок не смешивается, на стыке плавно подтягивается только тон. «Кто где» внизу окна раскрашивает модель цветами слоёв.</div>
+      <div id="blendSet">
+        <div class="row"><label title="Остров развёртки (у волос — прядь) целиком берётся у самого верхнего слоя, который видит не меньше 90% острова: шов ложится по краю пряди, а не поперёк"><input id="stIsl" type="checkbox"> пряди целиком</label></div>
+        <div class="row"><label title="Ширина, на которой у стыка слоёв выравнивается тон (в текселях атласа 2048). 0 — без выравнивания">Переход тона, px</label><input id="stTone" type="range" min="0" max="64" step="1"><span class="v" id="stToneV"></span></div>
+        <div class="row"><label title="Ширина сглаживания самого шва рисунка (в текселях атласа 2048): 0 — жёсткий край, 1–2 — без лесенки, больше — рисунок начнёт двоиться">Шов рисунка, px</label><input id="stSeam" type="range" min="0" max="4" step="0.5"><span class="v" id="stSeamV"></span></div>
+      </div>
+    </details>
+    <div class="hint" id="stackHint" style="display:none">Сверху — главнее, новый слой встаёт наверх. Порядок меняется перетаскиванием строки или ▲▼; цветная метка слоя = его цвет в «кто где».</div>
+    <div id="layers"></div>
+    <div class="row"><button id="weakOff" title="Слои, у которых силуэт сохранённого варианта совпал с моделью хуже чем на 90%, выключаются">Отключить слабые слои</button></div>
+    <details id="donorTools">
+      <summary>Перенос альбедо</summary>
+      <div class="row">
+        <button id="donorCapture">Запомнить донор</button>
+        <select id="donorSize" aria-label="Разрешение донора"><option value="1024">1K</option><option value="2048">2K</option><option value="4096">4K</option></select>
+        <label><input id="donorMirror" type="checkbox"> Отразить кадр</label>
+        <button id="donorApply" disabled>Перенести сюда</button>
+      </div>
+      <output id="donorStatus" class="hint" aria-live="polite">Выбери зону на доноре и запомни её. Затем выдели зону назначения.</output>
+    </details>
+    <div id="layerProps">
+      <div class="row"><button id="pick">Картинка…</button><button id="ref" title="Только глиняный кадр">Эталон PNG</button><button id="kit" title="ZIP с кадром, нормалями, глубиной, маской силуэта и инструкцией. Настройки комплекта находятся на этой вкладке.">Комплект для правки</button><select id="paintoverSize" aria-label="Разрешение захвата"><option value="1024">1K</option><option value="2048" selected>2K</option><option value="4096">4K</option></select><button id="paintoverCapture" title="Снять выбранную зону с картами глубины">Снять для правки</button><button id="paintoverImport" title="Импорт в последний захват">Вернуть кадр</button><button id="paintoverRegister">Совместить по точкам…</button><input id="registerFile" type="file" accept="image/png,image/jpeg,image/webp" hidden><button id="paintoverInspect" title="Грани под пикселем последнего кадра">Грани по лучу</button><input id="paintoverFile" type="file" accept="image/png,image/jpeg,image/webp" hidden><button id="kitAll" title="То же для всех выбранных слоёв (по папке на слой)">Комплект: выбранные</button><button id="through">Через камеру</button><button id="importOne">Взять изображение из папки</button><button id="del">Удалить</button></div>
+      <div class="tip">Можно перетащить файл прямо на слой. Картинка должна совпадать с рамкой кадра (квадрат).</div>
+      <div class="row"><label>Непрозрачность</label><input id="lOpacity" type="range" min="0" max="1" step="0.01"><span class="v" id="lOpacityV"></span></div>
+      <div class="row"><label>Приоритет</label><input id="lPriority" type="range" min="0" max="4" step="0.1"><span class="v" id="lPriorityV"></span></div>
+      <div class="row"><label>Предел угла °</label><input id="lLimit" type="range" min="40" max="89" step="1"><span class="v" id="lLimitV"></span></div>
+      <div class="row"><label>Полный вес до °</label><input id="lCore" type="range" min="0" max="80" step="1"><span class="v" id="lCoreV"></span></div>
+      <div class="row"><label><input id="lZoneUse" type="checkbox"> Ограничить зоной</label><button id="lZoneCopy">Взять зону сейчас</button></div>
+      <div class="row"><button id="autoSeam" title="Посчитать, где этому слою уступить слоям под ним: шов ложится там, где картинка слоя и материал под ним ближе всего по цвету (минимальный разрез). Где под слоем никого — слой красит, где видит вскользь или у края кадра — уступает. Результат — маска слоя: правится ластиком и «Вернуть», Ctrl+Z отменяет. Прежние мазки ластика по этому слою заменяются." style="flex:1">Авто-стык с нижними</button></div>
+      <div class="row"><button id="fitPicture" title="Рисунок слоя сдвигается местами на несколько точек, чтобы линии и узор продолжали соседние слои и старую текстуру. Где соседей нет, он остаётся на месте. Работает для всех выделенных слоёв, отмена Ctrl+Z">Подогнать к соседям</button><button id="reliefPicture" title="Там, где краска слоя съехала с детали на соседнюю, она возвращается к её кромке: ремень снова лежит на ремне, а не на коже. Кромки берутся с самой модели. Работает для всех выделенных слоёв, отмена Ctrl+Z">К рельефу</button><button id="removeLight" title="Снять с картинки свет и тень от наклона поверхности: на модели свет будет только настоящий. Падающие тени и блики остаются. Работает для всех выделенных слоёв, отмена Ctrl+Z">Убрать свет</button></div>
+      <div class="row"><label>Сколько света убрать</label><input id="lightPower" type="range" min="0.1" max="1" step="0.05" value="0.8"><span class="v" id="lightPowerV">0.80</span></div>
+      <div class="row"><button id="maskClear">Сбросить маску слоя</button><button id="clipToLayer" title="Задать слою (слоям) сечение из окна">✂ Сечение из окна</button><button id="clipFromLayer" title="Убрать сечение у слоя (слоёв)">✂ убрать</button><button id="mirrorBtn" title="Создать (или обновить) зеркальный слой на другой стороне тела: камера отражается через X=0, картинка переворачивается. Нужна симметричная модель.">⇄ Зеркало</button></div>
+      <div class="row" style="margin-top:8px"><label>Проекция</label><select id="lyProj"><option value="planar">Плоская (камера)</option><option value="cyl">Цилиндр (огибает)</option></select><button id="lyCylFromZone" title="Ось и окно из текущей зоны/точки, радиус по обхвату модели">Из зоны</button><select id="lyCylAxis" title="Направление оси цилиндра"><option value="y">Ось Y</option><option value="x">Ось X</option><option value="z">Ось Z</option><option value="view">По взгляду</option></select></div>
+      <div id="cylRow" style="display:none">
+        <div class="row"><label>Радиус, м</label><input id="lyCylR" type="range" min="0.02" max="2" step="0.005"><span class="v" id="lyCylRV"></span></div>
+        <div class="row"><label>Охват, °</label><input id="lyCylSpan" type="range" min="60" max="360" step="5"><span class="v" id="lyCylSpanV"></span></div>
+        <div class="row"><label>Поля overlap, °</label><input id="lyCylOv" type="range" min="0" max="45" step="1"><span class="v" id="lyCylOvV"></span></div>
+        <div class="row"><label>Высота, м</label><input id="lyCylH" type="range" min="0.05" max="3" step="0.01"><span class="v" id="lyCylHV"></span></div>
+        <div class="row"><label>Центр по оси, м</label><input id="lyCylC" type="range" min="-2" max="2" step="0.01"><span class="v" id="lyCylCV"></span></div>
+      </div>
+      <div class="row" style="margin-top:8px"><b style="color:var(--mu);font-size:11.5px">Совмещение с моделью</b><span class="tip" style="flex-basis:100%">Если нарисованное съехало (брови, глаза не на месте): подвинь картинку слоя. Alt+стрелки сдвиг (с Shift крупнее), Alt+[ ] поворот, Alt+- = масштаб. «Авто» ищет сдвиг, поворот и масштаб по контурам нормалей.</span></div>
+      <div class="row"><button id="alMode" title="Камера слоя, модель глиной, поверх неё картинка слоя и красные контуры модели; сдвиг виден мгновенно" style="flex:1">Сопоставить в реальном времени</button></div>
+      <div class="row"><label>Прозрачность</label><input id="alOp" type="range" min="0.1" max="1" step="0.05" value="0.6"><label style="flex:0 0 auto"><input id="alEdgeOn" type="checkbox" checked> контуры</label></div>
+      <div class="row"><button id="alL" title="Alt+←">◀</button><button id="alU" title="Alt+↑">▲</button><button id="alD" title="Alt+↓">▼</button><button id="alR" title="Alt+→">▶</button>
+        <select id="alStep"><option value="0.5">0.5 px</option><option value="1" selected>1 px</option><option value="2">2 px</option><option value="5">5 px</option></select>
+        <button id="alAuto" title="Подобрать сдвиг, поворот и масштаб автоматически">Авто</button><button id="alAutoAll" title="Авто для всех слоёв с картинкой">Авто для всех</button><button id="alReset">Сброс</button></div>
+      <div class="row"><label>Сдвиг X, px</label><input id="alX" type="range" min="-80" max="80" step="0.25"><span class="v" id="alXV"></span></div>
+      <div class="row"><label>Сдвиг Y, px</label><input id="alY" type="range" min="-80" max="80" step="0.25"><span class="v" id="alYV"></span></div>
+      <div class="row"><label>Поворот, °</label><input id="alRot" type="range" min="-6" max="6" step="0.02"><span class="v" id="alRotV"></span></div>
+      <div class="row"><label>Масштаб, %</label><input id="alZoom" type="range" min="-6" max="6" step="0.02"><span class="v" id="alZoomV"></span></div>
+      <details class="kit-settings">
+        <summary>Настроить комплект для правки</summary>
+        <div class="row"><label for="kitMode">Первый кадр</label>
+          <select id="kitMode"><option value="edit" selected>Текущий материал</option><option value="clay">Глиняный кадр</option><option value="mask">Текущий материал и маска</option></select>
+        </div>
+        <div class="row" id="kitMaskRow" hidden><label for="kitMaskSource">Белая область правки</label>
+          <select id="kitMaskSource"><option value="zone">Зона слоя</option><option value="layer">Стёртая часть маски слоя</option></select>
+        </div>
+        <div class="row"><label for="kitSize">Размер кадра</label>
+          <select id="kitSize"><option value="768">768</option><option value="1024" selected>1024</option><option value="1536">1536</option></select>
+          <label><input id="kitPrevious" type="checkbox"> Включить предыдущий вариант</label>
+        </div>
+        <div class="row"><label for="kitRefs">Референсы с диска</label><input id="kitRefs" type="file" accept=".png,.jpg,.jpeg,.webp" multiple></div>
+        <label for="kitNotes">Указания к правке</label>
+        <textarea id="kitNotes" rows="2"></textarea>
+      </details>
+      <div class="row" id="genVarBox" hidden><label for="genVariants">Варианты</label><select id="genVariants" style="flex:1"></select></div>
+    </div>
+    <h3>Ластик, кисть</h3>
+    <div class="tip">«Ластик» / «Вернуть» правят маску <b>выбранного слоя</b>: стёртое больше чем наполовину слой не красит, проступает слой ниже. «Кисть», «Стереть кисть», «Размыть» пишут в строку «Кисть (докраска)» над списком слоёв — она поверх всех. Куда пишет инструмент — подпись у курсора и рамка у строки в списке.</div>
+    <div class="row"><label>Размер</label><input id="bR" type="range" min="6" max="600" step="1" value="40"><span class="v" id="bRV">40</span></div>
+    <div class="row"><label>Жёсткость</label><input id="bH" type="range" min="0" max="0.95" step="0.05" value="0.35"><span class="v" id="bHV">0.35</span></div>
+    <div class="row"><label>Сила</label><input id="bS" type="range" min="0.05" max="1" step="0.05" value="0.9"><span class="v" id="bSV">0.90</span></div>
+    <div class="row"><label title="Ширина полосы размытия (до ~1/4 кисти). «Сила» выше — насколько сильно мазок ложится на модель">Размытие</label><input id="bB" type="range" min="0.1" max="1" step="0.05" value="0.6"><span class="v" id="bBV">0.60</span></div>
+    <div class="row"><label title="Только «Размыть»: насколько мягко кисть сводит рваный край острова на нет (0 = жёсткий край)">Скругление края</label><input id="bE" type="range" min="0" max="1" step="0.05" value="0.5"><span class="v" id="bEV">0.50</span></div>
+    <div class="row"><label title="Вкл: гаусс усредняет обе стороны стыка (для швов). Выкл: билатерал бережёт края и детали">Поперёк швов</label><input id="bX" type="checkbox" checked></div>
+    </div>
+
+    <div class="tab" id="panelProj" role="tabpanel" aria-labelledby="tabProj" data-tab="proj">
+    <h3>Модель</h3>
+    <div class="row"><button id="modelPick" style="flex:1" title="Любой GLB: персонаж, предмет, одежда. Нужна UV-развёртка. Можно перетащить файл на окно.">Загрузить модель (GLB)…</button><button id="sessReset" title="Удалить слои, картинки и докраску, сохранённые в браузере (модель остаётся)">Сбросить сессию</button><input id="modelFile" type="file" accept=".glb,.gltf" style="display:none"></div>
+    <div class="tip">Сессия (модель, слои, картинки, докраска) сохраняется в браузере сама и переживает обновление страницы. Стирается только кнопкой «Сбросить сессию» или загрузкой другой модели.</div>
+    <div class="row"><button id="saveProjectZip" style="flex:1">Сохранить проект (ZIP)</button><button id="openProjectZip" style="flex:1">Открыть проект (ZIP)…</button><input id="projectZipFile" type="file" accept=".zip" hidden></div>
+    <h3>Обмен изображениями</h3>
+    <div class="row"><label>Папка проекта</label><b id="projName" style="flex:1">не выбрана</b><button id="projBtn">Выбрать…</button></div>
+    <div class="tip">Выбирается один раз и запоминается. Для каждого слоя в ней своя подпапка.</div>
+    <div class="row"><label>Что выгружать</label>
+      <select id="expScope" style="flex:1"><option value="sel" id="expSelOpt">Выбранные слои</option><option value="all">Все слои</option></select></div>
+    <div class="tip">Несколько слоёв: Ctrl+клик или Shift+клик по слоям в списке.</div>
+    <div class="row"><label style="flex:0 0 auto"><input id="expColor" type="checkbox" checked> Цвет (с объёмом)</label><label style="flex:0 0 auto"><input id="expNormal" type="checkbox" checked> Нормали</label></div>
+    <div class="row"><label style="flex:0 0 auto"><input id="expDepth" type="checkbox" checked> Глубина</label><label style="flex:0 0 auto"><input id="expMask" type="checkbox"> Маска</label><label style="flex:0 0 auto"><input id="expFlat" type="checkbox"> Плоский</label></div>
+    <div class="row"><label>Размер кадров</label>
+      <select id="expRes"><option value="1024">1024</option><option value="1536">1536</option><option value="2048" selected>2048</option></select></div>
+    <div class="row"><button id="exportBtn" style="flex:1">Выгрузить</button><button id="importBtn" style="flex:1">Подхватить изображения</button></div>
+    <div class="tip">Поместите результат в папку слоя под именем <b>gen.png</b> или другим именем, кроме color/normal/depth/mask/flat. «Подхватить» обработает только слои с изображением. Камеры восстанавливаются из layers.json после закрытия страницы.</div>
+    <h3>Атлас</h3>
+    <div id="materialScope" hidden>
+      <div class="row"><label for="editMaterial">Материал</label><select id="editMaterial" style="min-width:0;flex:1"></select></div>
+      <div class="hint">В окне и на атласе видны части выбранного материала.</div>
+    </div>
+    <div class="row"><label>Показать</label>
+      <select id="view_mode_dummy" style="display:none"></select>
+      <select id="viewMode"><option value="result">Результат</option><option value="layer">Только выбранный слой</option><option value="weight">Вес выбранного слоя</option></select></div>
+    <div class="row"><label>Разрешение</label>
+      <select id="res"><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select></div>
+    <div class="row"><label><input id="flat" type="checkbox"> Плоский свет</label></div>
+    <div class="row"><button id="saveAtlas" style="flex:1" title="Сохранить текущий атлас (PNG) в выбранном размере">Сохранить атлас</button><select id="saveRes" title="Размер сохраняемого атласа"><option value="512">512</option><option value="1024">1024</option><option value="2048">2048</option><option value="4096" selected>4096</option></select></div>
+    <div class="row"><button id="saveGlb" style="flex:1" title="Сохранить копию исходного GLB с обновлённой картой альбедо">Сохранить GLB</button></div>
+    <div class="row"><button id="baseBtn" style="flex:1" title="Загрузить готовый атлас (PNG) обратно в студию">Загрузить атлас…</button><select id="atlasAs" title="Куда положить загруженный атлас"><option value="base">как основу (под слоями)</option><option value="paint">как докраску (поверх всего)</option></select></div>
+    <div class="row"><button id="baseClear" title="Убрать внешнюю основу и вернуться к альбедо модели, если оно поддерживается">× убрать внешнюю основу</button><span class="hint" id="baseName">нет</span></div>
+    <h3>Краска по рельефу</h3>
+    <div class="tip">При подготовке текстур краска иногда съезжает: ремень уходит на кожу, кант — с детали. Студия сверяет границы цвета со ступенями рельефа со всех сторон и возвращает краску к кромке. До «Применить» модель не меняется.</div>
+    <div class="row"><label for="reliefReach" title="Доля размера модели. Больше — исправит и сильный сдвиг, но чаще примет за него нарисованный узор">Искать не дальше, %</label><input id="reliefReach" type="range" min="0.2" max="1.5" step="0.1" value="0.5"><span class="v" id="reliefReachV">0.5</span></div>
+    <div class="row"><button id="reliefFind" style="flex:1">Найти съехавшую краску</button></div>
+    <div id="reliefResult" hidden>
+      <div class="row pressRow"><button data-show="was" aria-pressed="false">Было</button><button data-show="now" aria-pressed="false">Стало</button><button data-show="where" aria-pressed="false" title="Оранжевое — места, где краска сдвинулась. Чем ярче, тем дальше">Где</button></div>
+      <div class="row pressRow"><button id="reliefNext" title="Подлететь к следующему месту, начиная с самых заметных">Следующее место</button><button id="reliefKeep" aria-pressed="false" title="В этом месте краска лежит правильно, исправлять не нужно. Остальные места исправятся">Оставить как было</button></div>
+      <div class="row"><button id="reliefApply" style="flex:1">Применить</button><button id="reliefDrop">Отменить</button></div>
+    </div>
+    <output id="reliefStatus" class="hint" aria-live="polite"></output>
+    <h3>Симметрия (зеркало по X)</h3>
+    <div class="tip">Переносит левую половину модели на правую и наоборот по 3D-координате X (через швы и острова, для любых слоёв и кистей). Результат ложится на слой докраски, отмена Ctrl+Z.</div>
+    <div class="row"><select id="symMode" style="flex:1"><option value="neg2pos">левая половина экрана → правая (X− → X+)</option><option value="pos2neg">правая → левая (X+ → X−)</option><option value="avg">усреднить обе стороны</option><option value="holes">только дыры: взять цвет с другой стороны</option></select></div>
+    <div class="row"><button id="symApply" style="flex:1">Применить симметрию к атласу</button></div>
+    <h3>Увеличение атласа</h3>
+    <div class="tip">Увеличивает готовый атлас с докраской. Результат скачивается как PNG.</div>
+    <div class="row"><label>Размер</label><select id="upTarget"><option value="4096" selected>4096 (из 2048)</option><option value="8192">8192 (из 4096, долго)</option></select></div>
+    <div class="row"><button id="upRun" style="flex:1">Увеличить атлас</button></div>
+    <div class="tip">Клавиши: O орбита · P точка · E ластик · R вернуть · Пробел снять ракурс · Esc выйти из камеры · Del удалить слой.</div>
+    </div>
+    <input id="dirInput" type="file" webkitdirectory multiple style="display:none">
+        <input id="file" type="file" accept="image/*" style="display:none">
+    <input id="baseFile" type="file" accept="image/*" style="display:none">
+  </div>
+</div>
+<dialog id="paintoverProbe" aria-labelledby="paintoverProbeTitle">
+  <form method="dialog"><button>Закрыть</button></form>
+  <h2 id="paintoverProbeTitle">Выделение детали</h2>
+  <div class="register-panes">
+    <section><h3>Модель</h3><img id="paintoverProbeImage" alt="Кадр для выбора детали" style="display:block;max-width:100%;max-height:48vh;cursor:crosshair"></section>
+    <section id="paintoverSelectionPanel" hidden><h3>Выделение на UV</h3><div class="selection-atlas"><canvas id="paintoverSelectionLayout" aria-hidden="true" width="512" height="512"></canvas><img id="paintoverSelectionUv" alt="Видимая часть выделения на UV"></div></section>
+  </div>
+  <form id="paintoverProbePoint" class="register-actions">
+    <label>X <input name="x" aria-label="Пиксель X" type="number" min="0" required></label>
+    <label>Y <input name="y" aria-label="Пиксель Y" type="number" min="0" required></label>
+    <button type="submit">Проверить пиксель</button>
+    <button type="button" id="paintoverSelectPart" disabled>Показать деталь на модели и UV</button>
+    <button type="button" id="paintoverSelectionRect" disabled>Уточнить рамкой</button>
+    <button type="button" id="materialPartOpen" disabled>Материал всей детали…</button>
+  </form>
+  <pre id="paintoverProbeOutput" aria-live="polite" style="white-space:pre-wrap"></pre>
+  <p id="paintoverSelectionStatus" aria-live="polite"></p>
+</dialog>
+<dialog id="materialRebuildDialog" aria-labelledby="materialRebuildTitle">
+  <form method="dialog"><button>Закрыть</button></form>
+  <h2 id="materialRebuildTitle">Пересборка PBR-материала</h2>
+  <p id="materialRebuildScope"></p>
+  <form id="materialRebuildForm" class="register-actions">
+    <label>Рецепт CLI или MCP <input name="recipe" aria-label="Рецепт PBR" type="file" accept=".json,application/json"></label>
+    <fieldset id="materialRebuildPreset" hidden>
+      <legend>Материал детали</legend>
+      <label>Цвет <input name="color" type="color" value="#8f1726"></label>
+      <label>Излучение <input name="emission" type="color" value="#000000"></label>
+      <label>Шероховатость <input name="roughness" type="number" min="0" max="1" step="any" value=".42"></label>
+      <label>Металличность <input name="metallic" type="number" min="0" max="1" step="any" value=".90"></label>
+      <label>Фактура <select name="mapping"><option value="constant">Ровная</option><option value="triplanar" selected>Пространственная</option></select></label>
+      <label>Частота <input name="frequency" type="number" min=".001" max="10000" step="any" value="17"></label>
+      <label>Сила <input name="strength" type="number" min="0" max="1" step="any" value=".045"></label>
+      <label>Seed <input name="seed" type="number" min="0" max="4294967295" step="1" value="11"></label>
+    </fieldset>
+    <button id="materialRebuildPreview">Построить черновик</button>
+  </form>
+  <p id="materialRebuildStatus" role="status"></p>
+  <div id="materialRebuildResult" hidden>
+    <div class="register-actions">
+      <label>Карта <select id="materialRebuildChannel"><option value="base">Base Color</option><option value="orm">ORM</option><option value="normal">Normal</option><option value="emission">Emission</option><option value="mask">Маска UV</option></select></label>
+      <button type="button" id="materialRebuild3d">Сравнить на модели</button>
+      <button type="button" id="materialApplyLayer" hidden>Применить в проекте</button>
+      <a id="materialRebuildDownload" download="candidate.glb">Сохранить GLB</a>
+      <a id="materialRebuildReceipt" download="receipt.json">Сохранить квитанцию</a>
+    </div>
+    <img id="materialRebuildImage" alt="Карта чернового материала" style="max-width:100%;max-height:45vh">
+    <div id="materialRebuildComparison" hidden>
+      <label>Ракурс <select id="materialRebuildView"><option value="front">Спереди</option><option value="side">Сбоку</option><option value="back">Сзади</option></select></label>
+      <label>Свет <select id="materialRebuildLight"><option value="key">Спереди</option><option value="reverse">С противоположной стороны</option></select></label>
+      <canvas id="materialRebuildCanvas" width="800" height="350" aria-label="Слева исходник, справа черновик" style="display:block;max-width:100%;max-height:45vh;object-fit:contain"></canvas>
+    </div>
+  </div>
+</dialog>
+<dialog id="registerDialog" aria-labelledby="registerTitle">
+  <form method="dialog"><button id="registerClose">Закрыть</button></form>
+  <h2 id="registerTitle">Совмещение по точкам</h2>
+  <p>Отметь одинаковые точки на текстуре и модели. Две пары задают положение и масштаб, третья уточняет форму, четвёртая проверяет посадку.</p>
+  <div class="register-panes">
+    <section><h3>Текстура</h3><div id="registerSource" class="register-image"><img alt="Текстура для совмещения"></div></section>
+    <section><h3>Кадр модели</h3><div id="registerTarget" class="register-image"><img alt="Кадр модели"><img id="registerOverlay" alt="" hidden></div></section>
+  </div>
+  <form id="registerCoordinates" class="register-actions">
+    <label>Кадр <select name="side"><option value="source">Текстура</option><option value="target">Модель</option></select></label>
+    <label>X, % <input name="x" type="number" min="0" max="100" step="any" required></label>
+    <label>Y, % <input name="y" type="number" min="0" max="100" step="any" required></label>
+    <button>Отметить</button>
+  </form>
+  <div class="register-actions">
+    <label><input type="checkbox" id="registerCompact"> Разрешить сильное уменьшение</label>
+    <button id="registerUndo">Убрать последнюю точку</button>
+    <button id="registerPreview">Проверить посадку</button>
+    <button id="registerApply">Применить</button>
+  </div>
+  <output id="registerReadout" aria-live="polite"></output>
+</dialog>
+<div id="lightbox" style="display:none"><img id="lightboxImg" alt=""><div id="lightboxCap"></div></div>
+<div id="histWin" style="display:none" role="dialog" aria-label="История действий">
+  <div id="histHead"><b>История действий</b><span id="histMem"></span><button id="histUndo" title="Отменить (Ctrl+Z)">↶</button><button id="histRedo" title="Повторить (Ctrl+Y)">↷</button><button id="histClose" title="Закрыть (F9)">×</button></div>
+  <div id="histList"></div>
+  <div id="histFoot">Клик по строке — перейти к этому состоянию. F9 — открыть или закрыть окно.</div>
+</div>
+<div id="uvWin" style="display:none" role="dialog" aria-label="Развёртка">
+  <div id="uvHead"><b>Развёртка</b><button id="uvClose" title="Закрыть">×</button></div>
+  <div id="uvBody">
+    <p id="uvNow"></p>
+    <canvas id="uvHeat" width="744" height="744" role="img" aria-label="Развёртка модели на плоскости"></canvas>
+    <div class="row" id="uvViews"></div>
+    <p class="soft" id="uvLegend"></p>
+    <h3>Швы на модели</h3>
+    <div class="row"><button id="uvSeams" title="Показать швы нынешней развёртки прямо на модели и править их щелчками">Править швы</button></div>
+    <div id="uvSeamTools" hidden>
+      <div class="row"><button data-tool="draw" title="Щёлкните начало и конец: линия сама идёт по складкам и граням">Вести</button><button data-tool="erase" title="Щёлкните по шву: линия между двумя развилками уберётся">Стереть</button><button id="uvEven" title="Убрать зубцы и лишние отскоки: каждая линия прокладывается заново рядом со старой">Выпрямить</button><button id="uvSew" title="Пришить мелкие островки к соседям">Пришить крошки</button><button id="uvReset" title="Швы, с которыми пришла модель">Как в файле</button></div>
+      <p class="soft" id="uvHint" style="margin-top:6px"></p>
+    </div>
+    <h3>Разложить заново</h3>
+    <div class="row"><select id="uvWay" aria-label="Способ"></select><button id="uvBuild">Разложить</button><button id="uvCompare" title="Разложить всеми способами и показать таблицу">Сравнить все</button></div>
+    <div class="row" id="uvLimitRow"><label for="uvLimit">Куски крупнее</label><input id="uvLimit" type="range" min="1.1" max="2" step="0.05" value="1.4" style="direction:rtl" title="Насколько рисунку можно вытянуться. Чем больше разрешено, тем меньше швов"><span class="soft">рисунок ровнее, <span id="uvLimitText"></span></span></div>
+    <div class="row"><label>Поле <input id="uvPad" type="number" min="0" max="32" value="4" title="Точек вокруг острова: чтобы соседний цвет не затекал"></label><label>Картинки <select id="uvSize" style="flex:none"><option value="same">как были</option><option value="1024">1024</option><option value="2048">2048</option><option value="4096">4096</option></select></label></div>
+    <div id="uvResult" hidden>
+      <table id="uvTable"><thead><tr><th>Развёртка</th><th>Островов</th><th title="Сколько островов покрывают девять десятых модели">Главных</th><th title="Во сколько раз вытянут рисунок в худших местах">Вытянут</th><th title="Доля картинки, занятая моделью">Занято</th></tr></thead><tbody></tbody></table>
+      <div class="row" style="margin-top:8px"><button id="uvApply" class="on" title="Модель, рисунок, рельеф, докраска и маски переедут на эту развёртку. Отменяется">Применить</button><button id="uvTake" title="Взять швы этого способа и поправить их на модели">Поправить её швы</button></div>
+    </div>
+    <div class="row"><button id="uvSave" title="Файл модели с нынешней развёрткой">Скачать модель</button></div>
+  </div>
+  <div id="uvStatus">Слои переезжают вместе с моделью, применённое отменяется.</div>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

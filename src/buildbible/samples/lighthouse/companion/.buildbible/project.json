@@ -1,0 +1,42 @@
+{
+  "id": "mayak-na-krayu-sveta",
+  "name": "Маяк на краю света",
+  "description": "Companion of {{product}}",
+  "kind": "generic",
+  "root_path": "{{companion}}",
+  "sources": [
+    {
+      "source_id": "product",
+      "project_id": "mayak-na-krayu-sveta",
+      "name": "Маяк на краю света",
+      "type": "local_dir",
+      "uri_or_path": "{{product}}",
+      "authority": "canonical",
+      "is_private": false,
+      "read_only": true,
+      "checkouts": [
+        {
+          "checkout_id": "product_checkout",
+          "source_id": "product",
+          "local_path": "{{product}}",
+          "branch": null,
+          "commit_hash": null,
+          "is_dirty": false,
+          "last_verified_at": null
+        }
+      ]
+    }
+  ],
+  "kits": [],
+  "created_at": "2026-12-18T07:00:14.137466Z",
+  "updated_at": "2026-12-18T07:00:14.137473Z",
+  "metadata": {
+    "layout": "companion",
+    "product_identity": {
+      "is_repository": false,
+      "origin": null,
+      "head": null
+    }
+  },
+  "extensions": {}
+}

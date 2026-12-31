@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <meta name="theme-color" content="#0b1722">
+  <title>Мобильный чат BuildBible — макет</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #0b1722;
+      --ground: #0f1e2b;
+      --sheet: #15283a;
+      --raised: #1c3349;
+      --line: #2e4a62;
+      --strong: #5b7c98;
+      --text: #e9eff4;
+      --quiet: #a6bacb;
+      --link: #8cc4ef;
+      --signal: #f2a93b;
+      --ok: #5cc48c;
+      --grid: rgb(127 182 224 / 5%);
+      --heading: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+      font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      min-width: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      background: var(--ink);
+      color: var(--text);
+    }
+    h1, h2, p, figure { margin: 0; }
+    h1, h2, .brand, strong { font-family: var(--heading); }
+    h1 { font-size: clamp(1.75rem, 5.5vw, 2.45rem); line-height: 1.13; }
+    h2 { font-size: 1.15rem; line-height: 1.3; }
+    button, select, textarea { font: inherit; }
+    button, select { cursor: pointer; }
+    a { color: var(--link); }
+    a, button, select, textarea { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+    .app {
+      max-width: 760px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin-inline: auto;
+      background-color: var(--ground);
+      background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 64px;
+      padding: 10px clamp(16px, 4vw, 32px);
+      padding-top: max(10px, env(safe-area-inset-top));
+      border-bottom: 1px solid var(--line);
+      background: var(--ink);
+    }
+    .brand {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      gap: 9px;
+      color: var(--text);
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 31px;
+      height: 31px;
+      border: 1px solid var(--strong);
+      border-radius: 4px;
+      color: var(--link);
+      font-size: .75rem;
+      letter-spacing: .035em;
+    }
+    .mock-label {
+      border: 1px solid var(--strong);
+      border-radius: 4px;
+      padding: 2px 8px;
+      color: var(--quiet);
+      font-size: .78rem;
+    }
+    .screen {
+      padding: 23px clamp(16px, 4vw, 32px) 36px;
+    }
+    .back {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      margin-block: -12px 10px;
+      text-decoration: none;
+      font-size: .875rem;
+    }
+    .back:hover { text-decoration: underline; }
+    .subtitle, small, .muted { color: var(--quiet); }
+    .subtitle { margin-top: 6px; font-size: .9rem; }
+    .card {
+      overflow-wrap: anywhere;
+      background: var(--sheet);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+    }
+    .project { padding: 20px; border-top: 2px solid var(--strong); }
+    .project h1 { margin-bottom: 10px; }
+    .connection-state {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      color: var(--ok);
+      font-size: .85rem;
+    }
+    .connection-state.is-offline { color: var(--signal); }
+    .connection-state::before {
+      flex: 0 0 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      content: "";
+    }
+    .list { padding: 0; margin: 12px 0 0; list-style: none; }
+    .row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      min-height: 64px;
+      padding: 11px 14px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    a.row:hover { background: var(--raised); }
+    a.row:focus-visible { outline-offset: -3px; }
+    .row strong, .row small { display: block; }
+    .row small { margin-top: 2px; font-size: .8rem; }
+    .row > .suffix { color: var(--link); font-size: 1.25rem; }
+    li + li .row { border-top: 1px solid var(--line); }
+    .cards { margin-top: 24px; }
+    .cards > h2 { margin-bottom: 8px; }
+    .conversation-title { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+    .conversation-title h1 { font-size: clamp(1.55rem, 5.5vw, 2rem); }
+    .connection-control {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 5px 12px;
+      margin-top: 7px;
+    }
+    .connection-control label { display: flex; align-items: center; gap: 7px; font-size: .8rem; }
+    .history { padding-top: 14px; }
+    .message {
+      max-width: 92%;
+      margin-bottom: 14px;
+      padding: 11px 13px;
+      font-size: .92rem;
+    }
+    .message-you {
+      margin-left: auto;
+      background: var(--raised);
+      border-bottom-right-radius: 2px;
+    }
+    .message-agent { border-bottom-left-radius: 2px; }
+    .message-meta { margin-bottom: 3px; font-size: .78rem; color: var(--quiet); }
+    .result { margin-top: 10px; border: 1px solid var(--strong); border-radius: 4px; }
+    .result summary { min-height: 44px; padding: 10px; cursor: pointer; }
+    .result summary:focus-visible { outline-offset: -3px; }
+    .preview {
+      display: grid;
+      gap: 5px;
+      padding: 12px;
+      border-block-start: 1px solid var(--line);
+      background: var(--ink);
+      font-size: .76rem;
+    }
+    .preview article {
+      display: grid;
+      grid-template-columns: 36px minmax(0,1fr);
+      gap: 8px;
+      align-items: start;
+      padding: 7px 8px;
+      background: var(--sheet);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+    }
+    .preview time { color: var(--link); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .preview strong { display: block; }
+    .preview figcaption { color: var(--quiet); }
+    .composer {
+      position: sticky;
+      bottom: 0;
+      margin: 0 calc(-1 * clamp(16px, 4vw, 32px)) -36px;
+      padding: 10px clamp(16px, 4vw, 32px) max(12px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line);
+      background: var(--ink);
+    }
+    .selection, .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px 12px;
+    }
+    .selection { margin-bottom: 7px; font-size: .87rem; }
+    select, textarea {
+      color: var(--text);
+      background: var(--sheet);
+      border: 1px solid var(--strong);
+      border-radius: 5px;
+    }
+    select { min-height: 44px; padding: 0 8px; }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 54px;
+      max-height: 25vh;
+      padding: 8px 10px;
+      resize: vertical;
+    }
+    textarea::placeholder { color: var(--quiet); }
+    .actions { margin-top: 7px; }
+    .actions small { flex: 1 1 110px; font-size: .8rem; }
+    .actions button {
+      min-height: 44px;
+      padding: 8px 11px;
+      color: var(--ink);
+      background: var(--text);
+      border: 1px solid var(--text);
+      border-radius: 5px;
+      font-size: .875rem;
+      font-weight: 650;
+    }
+    .actions button:hover { background: var(--link); }
+    .validation { display: block; margin-top: 4px; color: var(--signal); }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    @media (min-width: 800px) {
+      body { padding: 28px 20px; }
+      .app { min-height: calc(100dvh - 56px); border: 1px solid var(--line); border-radius: 9px; }
+      .top { border-radius: 9px 9px 0 0; }
+      .message { max-width: 78%; }
+      .composer { border-radius: 0 0 9px 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <a class="brand" href="#project"><span class="mark" aria-hidden="true">BB</span> BuildBible</a>
+      <span class="mock-label">Макет</span>
+    </header>
+    <main>
+      <section class="screen" data-screen="project" aria-labelledby="project-title">
+        <div class="card project">
+          <h1 id="project-title" tabindex="-1">BuildBible</h1>
+          <p class="connection-state" data-connection-state>ПК на связи</p>
+        </div>
+        <div class="cards">
+          <h2>Чат проекта</h2>
+          <div class="card">
+            <a class="row" href="#conversations">
+              <span><strong>Разговоры</strong><small>Codex Desktop</small></span>
+              <span class="suffix" aria-hidden="true">›</span>
+            </a>
+          </div>
+        </div>
+        <div class="cards">
+          <h2>Другие клиенты</h2>
+          <ul class="card list">
+            <li><div class="row"><span><strong>Antigravity</strong><small>Подключение не показано в макете</small></span></div></li>
+            <li><div class="row"><span><strong>Claude Code Desktop</strong><small>Подключение не показано в макете</small></span></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="screen" data-screen="conversations" aria-labelledby="conversations-title" hidden>
+        <a class="back" href="#project"><span aria-hidden="true">‹</span> К проекту</a>
+        <h1 id="conversations-title" tabindex="-1">Разговоры</h1>
+        <p class="subtitle">BuildBible · Codex Desktop</p>
+        <ul class="card list" aria-label="Разговоры проекта">
+          <li>
+            <a class="row" href="#timeline">
+              <span><strong>Таймлайн</strong><small id="timeline-summary">Пример отчёта с превью</small></span>
+              <span class="suffix" aria-hidden="true">›</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="screen" data-screen="timeline" aria-labelledby="timeline-title" hidden>
+        <a class="back" href="#conversations"><span aria-hidden="true">‹</span> К разговорам</a>
+        <div class="conversation-title">
+          <h1 id="timeline-title" tabindex="-1">Таймлайн</h1>
+          <p class="subtitle">BuildBible · Codex Desktop</p>
+          <div class="connection-control">
+            <p class="connection-state" data-connection-state aria-live="polite">ПК на связи</p>
+            <label for="connection">Связь в макете
+              <select id="connection">
+                <option value="online">Есть</option>
+                <option value="offline">Нет</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="history" role="log" aria-label="Пример переписки">
+          <article class="card message message-you">
+            <p class="message-meta">Ты</p>
+            <p>Покажи, как в таймлайне будет выглядеть отчёт агента.</p>
+          </article>
+          <article class="card message message-agent">
+            <p class="message-meta">Sol · пример отчёта</p>
+            <p>В ленте видны итог работы и состояние проверки. Ниже пример записи с двумя событиями.</p>
+            <details class="result" open>
+              <summary>Превью таймлайна</summary>
+              <figure class="preview" aria-label="Схема таймлайна с двумя событиями">
+                <article>
+                  <time datetime="10:12">10:12</time>
+                  <div><strong>Обновлён экран проекта</strong></div>
+                </article>
+                <article>
+                  <time datetime="10:28">10:28</time>
+                  <div><strong>Проверен экран в Chromium</strong></div>
+                </article>
+                <figcaption>Условные данные для макета</figcaption>
+              </figure>
+            </details>
+          </article>
+        </div>
+        <form class="composer">
+          <div class="selection">
+            <label for="next-model">Модель для следующего хода</label>
+            <select id="next-model" name="model">
+              <option value="Sol">Sol</option>
+              <option value="Astra">Astra</option>
+            </select>
+          </div>
+          <label class="sr-only" for="message">Текст сообщения</label>
+          <textarea id="message" rows="2" maxlength="2000" placeholder="Напиши сообщение"></textarea>
+          <small class="validation" id="draft-error" hidden>Введи текст сообщения.</small>
+          <div class="actions">
+            <small id="draft-state" role="status">Ответ появится в макете.</small>
+            <button type="submit">Отправить пример</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+  <script>
+    const screens = new Map(
+      Array.from(document.querySelectorAll("[data-screen]"), screen => [screen.dataset.screen, screen])
+    );
+    const composer = document.querySelector(".composer");
+    const message = document.querySelector("#message");
+    const model = document.querySelector("#next-model");
+    const state = document.querySelector("#draft-state");
+    const draftError = document.querySelector("#draft-error");
+    const summary = document.querySelector("#timeline-summary");
+    const connection = document.querySelector("#connection");
+    const connectionStates = document.querySelectorAll("[data-connection-state]");
+    const submit = composer.querySelector("button");
+    const history = document.querySelector(".history");
+    let savedDraft = null;
+
+    function showScreen(restoreFocus) {
+      const requested = location.hash.slice(1);
+      const active = screens.get(requested) || screens.get("project");
+      for (const screen of screens.values()) {
+        screen.hidden = screen !== active;
+      }
+      if (restoreFocus) {
+        active.querySelector("h1").focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+    }
+
+    function updateDraftState() {
+      if (connection.value === "online") {
+        state.textContent = "Ответ появится в макете.";
+        return;
+      }
+      const matchesDraft = savedDraft?.text === message.value.trim() && savedDraft.model === model.value;
+      if (matchesDraft) {
+        state.textContent = "Черновик сохранён · " + savedDraft.model;
+      } else if (savedDraft) {
+        state.textContent = "В черновике есть несохранённые изменения";
+      } else {
+        state.textContent = "Черновик останется до закрытия или обновления страницы.";
+      }
+    }
+
+    function clearValidation() {
+      message.removeAttribute("aria-invalid");
+      message.removeAttribute("aria-describedby");
+      draftError.hidden = true;
+    }
+
+    function showConnection() {
+      const offline = connection.value === "offline";
+      for (const indicator of connectionStates) {
+        indicator.textContent = offline ? "ПК вне сети" : "ПК на связи";
+        indicator.classList.toggle("is-offline", offline);
+      }
+      message.placeholder = offline ? "Напиши черновик" : "Напиши сообщение";
+      submit.textContent = offline ? "Сохранить черновик" : "Отправить пример";
+      clearValidation();
+      updateDraftState();
+    }
+
+    function createMessage(kind, sender, text) {
+      const article = document.createElement("article");
+      article.classList.add("card", "message", "message-" + kind);
+      const meta = document.createElement("p");
+      meta.className = "message-meta";
+      meta.textContent = sender;
+      const content = document.createElement("p");
+      content.textContent = text;
+      article.append(meta, content);
+      return article;
+    }
+
+    window.addEventListener("hashchange", () => showScreen(true));
+    showScreen(false);
+
+    message.addEventListener("input", () => {
+      clearValidation();
+      updateDraftState();
+    });
+    model.addEventListener("change", updateDraftState);
+    connection.addEventListener("change", showConnection);
+    showConnection();
+    composer.addEventListener("submit", event => {
+      event.preventDefault();
+      const text = message.value.trim();
+      const offline = connection.value === "offline";
+      if (!text) {
+        message.setAttribute("aria-invalid", "true");
+        message.setAttribute("aria-describedby", "draft-error");
+        draftError.textContent = offline ? "Введи текст черновика." : "Введи текст сообщения.";
+        draftError.hidden = false;
+        message.focus();
+        return;
+      }
+      if (offline) {
+        savedDraft = { text, model: model.value };
+        summary.textContent = "Черновик сохранён · " + savedDraft.model;
+        updateDraftState();
+        return;
+      }
+      const replyModel = model.value;
+      history.append(
+        createMessage("you", "Ты", text),
+        createMessage("agent", replyModel + " · ответ макета", "В записи таймлайна можно открыть отчёт и посмотреть, что проверили.")
+      );
+      savedDraft = null;
+      message.value = "";
+      summary.textContent = "Ответ макета · " + replyModel;
+      updateDraftState();
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+  </script>
+</body>
+</html>

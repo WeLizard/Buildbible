@@ -1,0 +1,52 @@
+/* «Путь»: the tasks and things of a stage, and laying tasks out by stages (stage-work.js). */
+.sw { container-type: inline-size; margin-top: 14px; }
+.sw-note { margin: 0 0 10px; font-size: .9rem; }
+.sw-cols { display: grid; gap: 22px 40px; }
+@container (min-width: 760px) { .sw-cols:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sw-col { min-width: 0; }
+.sw-head { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
+.sw-head h5 { margin: 0; font-family: var(--font-ui); font-size: 1rem; font-weight: 600; color: var(--paper); }
+.sw-head .link { padding: 0; font-size: .9rem; }
+.sw-n { margin-left: 8px; font-family: var(--font-ui); font-size: .88rem; font-weight: 400; color: var(--graphite); font-variant-numeric: tabular-nums; }
+.sw-rows { list-style: none; margin: 4px 0 0; padding: 0; }
+.sw-row { display: flex; align-items: baseline; gap: 4px 12px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+.sw-row:last-child { border-bottom: 0; }
+.sw-open { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; text-align: left; font: inherit; font-size: .95rem;
+  line-height: 1.4; color: var(--paper-dim); cursor: pointer; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sw-open:hover { color: var(--paper); text-decoration: underline; text-underline-offset: 3px; }
+.sw-open:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.sw-sub { color: var(--graphite); font-size: .86rem; }
+.sw-row .task-badge { flex: none; }
+.sw-tag { flex: none; font-family: var(--font-draft); font-size: .84rem; color: var(--graphite); }
+.sw-tag:empty { display: none; }
+.sw .sw-more { padding: 6px 0 0; font-size: .9rem; }
+@container (max-width: 400px) { .sw-row { flex-wrap: wrap; } .sw-row .sw-open { flex-basis: 100%; } }
+.sw-done { margin-top: 6px; }
+.sw-done > summary { padding: 4px 0; color: var(--graphite); font-size: .9rem; cursor: pointer; }
+.sw-done .sw-open { color: var(--graphite); }
+
+.sw-lay > .cx-muted { margin: 12px 0 6px; font-size: .9rem; }
+.sw-lay { container-type: inline-size; }
+.sw-lay-parts, .sw-lay-tasks { list-style: none; margin: 0; padding: 0; }
+.sw-lay-part { padding: 9px 0; border-bottom: 1px solid var(--line-soft); }
+.sw-lay-part:last-child { border-bottom: 0; }
+.sw-lay-row, .sw-lay-task { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 320px); align-items: center; gap: 4px 14px; }
+.sw-lay-name { grid-column: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.sw-lay-row strong { font-weight: 600; color: var(--paper); }
+.sw-lay-row .sw-tag, .sw-lay-task .sw-tag { grid-column: 2; }
+.sw-lay-row select, .sw-lay-task select { grid-column: 3; width: 100%; min-width: 0; }
+.sw-lay-task { padding: 6px 0 0 18px; font-size: .93rem; color: var(--paper-dim); }
+.sw-lay-task .sw-lay-name { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sw-lay-name .sw-n { margin-right: 12px; }
+.sw-lay-more { padding: 0; font-size: .88rem; }
+.sw-lay > .cx-row { margin-top: 12px; }
+@container (max-width: 620px) {
+  .sw-lay-row, .sw-lay-task { grid-template-columns: minmax(0, 1fr) auto; }
+  .sw-lay-name { grid-column: 1 / -1; }
+  .sw-lay-row select, .sw-lay-task select { grid-column: 1; grid-row: 2; }
+  .sw-lay-row .sw-tag, .sw-lay-task .sw-tag { grid-column: 2; grid-row: 2; }
+}
+
+.sw-pick:empty { display: none; }
+.sw-pick label { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.sw-pick select { max-width: 100%; }

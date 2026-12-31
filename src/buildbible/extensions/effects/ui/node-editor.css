@@ -1,0 +1,30 @@
+.ef-flow { display:flex; flex-direction:column; min-height:164px; flex:0 1 43%; overflow:hidden; }
+.ef-flow.is-large { flex-basis:68%; }
+.ef-flow-bar { display:flex; flex-wrap:wrap; align-items:center; padding:6px; gap:4px; border-bottom:1px solid var(--line-soft); }
+.ef-flow .k-input, .ef-flow .k-btn { font-size:.8rem; min-width:0; padding:3px 6px; min-height:26px; }
+.ef-flow select.k-input { width:auto; max-width:142px; padding-right:19px; }
+.ef-flow-note { font-size:.8rem; color:var(--signal); }
+.ef-flow-board { flex:1; overflow:auto; background:radial-gradient(var(--line-soft) 1px, transparent 1px) 0 0/16px 16px var(--ink-bg); }
+.ef-flow-paper { position:relative; min-width:100%; min-height:100%; }
+.ef-flow-paper svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.ef-flow-paper path { stroke:var(--link); stroke-width:2; fill:none; }
+.ef-flow-paper path.is-signal { stroke:var(--signal); }
+.ef-flow-card { position:absolute; box-sizing:border-box; width:172px; border:1px solid var(--line-soft); border-radius:var(--round); background:var(--sheet); padding:0 8px 8px; }
+.ef-flow-card.is-picked { border-color:var(--link); }
+.ef-flow-card small { font-size:.77rem; color:var(--graphite); }
+.ef-flow-head { display:flex; align-items:center; margin:0 -8px 4px; padding:3px 6px; min-height:31px; border-radius:var(--round) var(--round) 0 0; background:var(--sheet-up); cursor:grab; touch-action:none; }
+.ef-flow-head strong { flex:1; font-size:.82rem; color:var(--link); user-select:none; }
+.ef-flow-card.is-signal strong { color:var(--signal); }
+.ef-flow-head .k-btn { background:transparent; min-height:22px; border:0; padding:2px 4px; }
+.ef-flow-head .k-btn[aria-pressed=true] { color:var(--link); }
+.ef-flow-in,.ef-flow-param { display:flex; align-items:center; position:relative; justify-content:space-between; gap:3px; margin-top:3px; font-size:.78rem; }
+.ef-flow-in select.k-input { flex:1; max-width:100%; }
+.ef-flow-param .k-input { width:68px; height:26px; }
+.ef-flow .ef-port { position:absolute; width:14px; height:14px; padding:0; border:2px solid var(--sheet); border-radius:50%; cursor:crosshair; background:var(--link); touch-action:none; }
+.ef-port.is-out { right:-8px; }
+.ef-port.is-in { left:-16px; }
+.ef-port.is-signal { background:var(--signal); }
+.ef-port:hover { outline:2px solid var(--paper); }
+.ef-middle:has(.ef-flow:not([hidden])) .ef-stage { min-height:125px; }
+.ef-modes .k-btn[aria-pressed=true] { color:var(--link); background:var(--chosen); }
+@media (max-width:1040px) { .ef-flow { flex:none; height:380px; } .ef-flow.is-large { height:610px; } }

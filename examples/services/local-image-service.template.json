@@ -1,0 +1,15 @@
+{
+  "_comment": "Template. Replace every REPLACE_* value, then register it yourself; BuildBible never reads this file by itself. The path to the program lives only in your own state directory, never in the repository. Equivalent CLI: buildbible service add local-image --title \"Local image generator\" --health-url http://127.0.0.1:8188/system_stats --cwd \"REPLACE_WITH_INSTALL_FOLDER\" --free-url http://127.0.0.1:8188/free --free-body \"{\\\"unload_models\\\": true, \\\"free_memory\\\": true}\" -- \"REPLACE_WITH_STANDARD_LAUNCHER\" REPLACE_WITH_ITS_ARGUMENTS",
+  "id": "local-image",
+  "kind": "service",
+  "title": "Local image generator",
+  "health_url": "http://127.0.0.1:8188/system_stats",
+  "start": {
+    "argv": ["REPLACE_WITH_STANDARD_LAUNCHER", "REPLACE_WITH_ITS_ARGUMENTS"],
+    "cwd": "REPLACE_WITH_INSTALL_FOLDER"
+  },
+  "free": {
+    "url": "http://127.0.0.1:8188/free",
+    "body": {"unload_models": true, "free_memory": true}
+  }
+}

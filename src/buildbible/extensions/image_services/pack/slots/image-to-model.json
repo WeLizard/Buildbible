@@ -1,0 +1,52 @@
+{
+ "id": "image-to-model",
+ "title": "Картинка → 3D-модель",
+ "about": "3D-модель (GLB) по картинке персонажа или предмета: лучше фас на однотонном фоне, целиком, без обрезанных частей. Виды слева, сзади и справа помогают движкам, которые умеют их читать. Модель — новый файл; картинка не меняется. Движок «для игры» отдаёт ещё и детальную модель, с которой запекались текстуры.",
+ "inputs": [
+  "image"
+ ],
+ "optional": [
+  "image_left",
+  "image_back",
+  "image_right"
+ ],
+ "outputs": [
+  "model"
+ ],
+ "labels": {
+  "image": "картинка (лучше фас на однотонном фоне)",
+  "image_left": "вид слева (смотрит влево)",
+  "image_back": "вид сзади",
+  "image_right": "вид справа (смотрит вправо)",
+  "model": "модель (.glb)",
+  "high_poly": "детальная модель (.glb)"
+ },
+ "params": {
+  "faces": {
+   "type": "integer",
+   "title": "Граней не больше (модель для игры)",
+   "default": 5000,
+   "minimum": 500,
+   "maximum": 50000
+  },
+  "texture": {
+   "type": "boolean",
+   "title": "С текстурой",
+   "default": true
+  },
+  "seed": {
+   "type": "integer",
+   "title": "Вариант (seed)",
+   "default": 1,
+   "minimum": 0,
+   "maximum": 2147483647,
+   "description": "то же число — тот же результат, другое — новый вариант"
+  }
+ },
+ "remote": true,
+ "extra_outputs": [
+  "high_poly"
+ ],
+ "roles": {"model": "mesh", "high_poly": "mesh.high"},
+ "ai": true
+}

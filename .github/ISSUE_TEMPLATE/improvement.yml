@@ -1,0 +1,32 @@
+name: Доработка / Improvement
+description: Работает, но неудобно, или чего-то не хватает. It works, but could be better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Заявку увидят все: без имён, названий своих проектов, путей, ключей и личных картинок.
+        *Everybody sees this: no names, projects, paths, keys or private pictures. English is fine.*
+  - type: textarea
+    id: what
+    attributes:
+      label: Чего не хватает / What is missing
+      description: Что вы хотели сделать и что помешало
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: Как было бы удобно / How it should be
+  - type: textarea
+    id: system
+    attributes:
+      label: Версия и система / Version and system
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Проверка / Check
+      options:
+        - label: Прочитал текст и картинки целиком, личного в них нет. / I read it all, nothing private is left.
+          required: true
+        - label: Готов сделать сам и прислать запрос на слияние. / I can make it and send a pull request.

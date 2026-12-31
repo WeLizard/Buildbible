@@ -1,0 +1,460 @@
+{
+  "schema": "buildbible.programs/1",
+  "about": "Программы, которые BuildBible умеет найти на компьютере и запустить со страницы проекта. Это общая половина: что за программа, как её найти и как запустить. Личная половина — где она лежит на этом компьютере и каким проектам нужна — хранится у владельца и в репозиторий не попадает. Данные, а не код: ядро только ищет файл по этим подсказкам и подставляет его в команду. Запись вида page — инструмент, встроенный в саму BuildBible: страница Студии, которая работает в браузере с файлами, выбранными владельцем. Её не ищут и не запускают; у владельца хранится только список проектов.",
+  "programs": [
+    {
+      "id": "blender",
+      "title": "Blender",
+      "kind": "program",
+      "gives": "3D-редактор: моделирование, скульптинг, развёртка, риг, анимация, рендер",
+      "site": "https://www.blender.org/download/",
+      "script_modules": ["bpy"],
+      "opens": {
+        ".blend": ["{file}"],
+        ".glb": ["--python-expr", "import bpy, sys; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; bpy.ops.import_scene.gltf(filepath=sys.argv[-1])", "--", "{file}"],
+        ".gltf": ["--python-expr", "import bpy, sys; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; bpy.ops.import_scene.gltf(filepath=sys.argv[-1])", "--", "{file}"],
+        ".fbx": ["--python-expr", "import bpy, sys; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; (bpy.ops.wm.fbx_import if hasattr(bpy.types, 'WM_OT_fbx_import') else bpy.ops.import_scene.fbx)(filepath=sys.argv[-1])", "--", "{file}"],
+        ".obj": ["--python-expr", "import bpy, sys; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; bpy.ops.wm.obj_import(filepath=sys.argv[-1])", "--", "{file}"]
+      },
+      "needs": [
+        "3D-моделирование",
+        "риг и анимация"
+      ],
+      "find": {
+        "commands": [
+          "blender"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Blender Foundation/Blender*/blender.exe",
+            "%ProgramFiles(x86)%/Steam/steamapps/common/Blender/blender.exe",
+            "?:/SteamLibrary/steamapps/common/Blender/blender.exe"
+          ],
+          "darwin": [
+            "/Applications/Blender.app/Contents/MacOS/Blender"
+          ]
+        }
+      }
+    },
+    {
+      "id": "krita",
+      "title": "Krita",
+      "kind": "program",
+      "gives": "Растровый редактор: рисование, концепты, правка текстур",
+      "site": "https://krita.org/en/download/",
+      "script_modules": ["krita"],
+      "needs": [
+        "рисование",
+        "правка текстур"
+      ],
+      "find": {
+        "commands": [
+          "krita"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Krita (x64)/bin/krita.exe",
+            "%ProgramFiles(x86)%/Steam/steamapps/common/Krita/krita/bin/krita.exe",
+            "?:/SteamLibrary/steamapps/common/Krita/krita/bin/krita.exe"
+          ],
+          "darwin": [
+            "/Applications/krita.app/Contents/MacOS/krita"
+          ]
+        }
+      }
+    },
+    {
+      "id": "substance-painter",
+      "title": "Substance 3D Painter",
+      "kind": "program",
+      "gives": "Текстурирование 3D-моделей слоями и масками, запекание карт, экспорт текстур",
+      "script_modules": ["substance_painter"],
+      "needs": [
+        "текстурирование 3D-моделей"
+      ],
+      "find": {
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Adobe/Adobe Substance 3D Painter/Adobe Substance 3D Painter.exe",
+            "%ProgramFiles(x86)%/Steam/steamapps/common/Substance 3D Painter*/Adobe Substance 3D Painter.exe",
+            "?:/SteamLibrary/steamapps/common/Substance 3D Painter*/Adobe Substance 3D Painter.exe"
+          ],
+          "darwin": [
+            "/Applications/Adobe Substance 3D Painter.app/Contents/MacOS/Adobe Substance 3D Painter"
+          ]
+        }
+      }
+    },
+    {
+      "id": "orca-slicer",
+      "title": "OrcaSlicer",
+      "kind": "program",
+      "gives": "Слайсер для 3D-печати: подготовка моделей, профили принтеров и материалов",
+      "site": "https://github.com/SoftFever/OrcaSlicer/releases",
+      "needs": [
+        "3D-печать"
+      ],
+      "find": {
+        "commands": [
+          "orca-slicer"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/OrcaSlicer/orca-slicer.exe"
+          ],
+          "darwin": [
+            "/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mixar",
+      "title": "Mixar",
+      "kind": "program",
+      "candidate": "mixar",
+      "gives": "3D-редактор на основе Blender со встроенной генерацией и библиотекой ассетов",
+      "needs": [
+        "3D-моделирование"
+      ],
+      "find": {},
+      "notes": "Ставится в выбранную пользователем папку, поэтому BuildBible её не ищет: путь к запускающему файлу указывает владелец."
+    },
+    {
+      "id": "comfyui",
+      "title": "ComfyUI",
+      "kind": "service",
+      "candidate": "comfyui",
+      "gives": "Генерация изображений и видео локальными моделями; графовый редактор и HTTP API",
+      "site": "https://github.com/comfyanonymous/ComfyUI",
+      "needs": [
+        "генерация изображений",
+        "генерация видео"
+      ],
+      "health_url": "http://127.0.0.1:8188/system_stats",
+      "open_url": "http://127.0.0.1:8188/",
+      "free": {
+        "url": "http://127.0.0.1:8188/free",
+        "body": {
+          "unload_models": true,
+          "free_memory": true
+        },
+        "when_empty": {
+          "url": "http://127.0.0.1:8188/queue",
+          "keys": ["queue_running", "queue_pending"]
+        }
+      },
+      "heavy": {},
+      "find": {},
+      "notes": "Способов установки несколько (портативная сборка, свой запускающий файл), поэтому BuildBible её не ищет: владелец указывает свой запускающий файл. Если программа уже работает, BuildBible просто подключается к ней."
+    },
+    {
+      "id": "xr-animator",
+      "title": "XR Animator",
+      "kind": "program",
+      "gives": "Захват движения всего тела, рук и лица с веб-камеры или из видео для персонажей VRM и MMD; запись движения в файлы VMD, BVH и glTF, передача в другие программы по протоколу VMC",
+      "needs": [
+        "захват движения",
+        "риг и анимация"
+      ],
+      "find": {},
+      "notes": "Распространяется архивом без установщика и распаковывается куда угодно, поэтому BuildBible её не ищет: путь к запускающему файлу указывает владелец."
+    },
+    {
+      "id": "unity",
+      "title": "Unity",
+      "kind": "program",
+      "gives": "Движок и редактор игр: сцены, скрипты на C#, сборка под компьютер, телефон и браузер",
+      "site": "https://unity.com/download",
+      "needs": [
+        "редактор Unity"
+      ],
+      "find": {
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Unity/Hub/Editor/*/Editor/Unity.exe",
+            "?:/Unity/Hub/Editor/*/Editor/Unity.exe",
+            "?:/Unity/*/Editor/Unity.exe"
+          ],
+          "darwin": [
+            "/Applications/Unity/Hub/Editor/*/Unity.app/Contents/MacOS/Unity"
+          ]
+        }
+      }
+    },
+    {
+      "id": "godot",
+      "title": "Godot",
+      "kind": "program",
+      "gives": "Открытый движок и редактор 2D- и 3D-игр",
+      "site": "https://godotengine.org/download/",
+      "needs": [
+        "редактор Godot"
+      ],
+      "find": {
+        "commands": [
+          "godot",
+          "godot4"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles(x86)%/Steam/steamapps/common/Godot Engine/godot*.exe",
+            "?:/SteamLibrary/steamapps/common/Godot Engine/godot*.exe"
+          ],
+          "darwin": [
+            "/Applications/Godot.app/Contents/MacOS/Godot"
+          ]
+        }
+      }
+    },
+    {
+      "id": "unreal",
+      "title": "Unreal Engine",
+      "kind": "program",
+      "gives": "Движок и редактор 3D-игр с реалистичной картинкой",
+      "site": "https://www.unrealengine.com/download",
+      "needs": [
+        "редактор Unreal"
+      ],
+      "find": {
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Epic Games/UE_*/Engine/Binaries/Win64/UnrealEditor.exe",
+            "?:/Epic Games/UE_*/Engine/Binaries/Win64/UnrealEditor.exe"
+          ],
+          "darwin": [
+            "/Users/Shared/Epic Games/UE_*/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+          ]
+        }
+      }
+    },
+    {
+      "id": "solidworks",
+      "title": "SolidWorks",
+      "kind": "program",
+      "gives": "CAD: модели деталей и сборок, чертежи",
+      "needs": [
+        "работа с моделями SolidWorks"
+      ],
+      "find": {
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/SOLIDWORKS Corp*/SOLIDWORKS*/SLDWORKS.exe"
+          ]
+        }
+      }
+    },
+    {
+      "id": "kompas-3d",
+      "title": "КОМПАС-3D",
+      "kind": "program",
+      "gives": "CAD: модели деталей и сборок, чертежи и документация по ЕСКД",
+      "needs": [
+        "работа с моделями КОМПАС-3D",
+        "чертёж по ЕСКД"
+      ],
+      "find": {
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/ASCON/KOMPAS-3D*/Bin/KOMPAS.Exe"
+          ]
+        }
+      }
+    },
+    {
+      "id": "freecad",
+      "title": "FreeCAD",
+      "kind": "program",
+      "gives": "Открытая CAD-программа: параметрические модели и чертежи",
+      "site": "https://www.freecad.org/downloads.php",
+      "needs": [
+        "работа с моделями FreeCAD"
+      ],
+      "find": {
+        "commands": [
+          "freecad"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/FreeCAD*/bin/FreeCAD.exe",
+            "%LOCALAPPDATA%/Programs/FreeCAD*/bin/FreeCAD.exe"
+          ],
+          "darwin": [
+            "/Applications/FreeCAD.app/Contents/MacOS/FreeCAD"
+          ]
+        }
+      }
+    },
+    {
+      "id": "kicad",
+      "title": "KiCad",
+      "kind": "program",
+      "gives": "Схемы и печатные платы",
+      "site": "https://www.kicad.org/download/",
+      "needs": [
+        "схема и плата"
+      ],
+      "find": {
+        "commands": [
+          "kicad"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/KiCad/*/bin/kicad.exe"
+          ],
+          "darwin": [
+            "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad"
+          ]
+        }
+      }
+    },
+    {
+      "id": "arduino-ide",
+      "title": "Arduino IDE",
+      "kind": "program",
+      "gives": "Сборка прошивки и загрузка на плату",
+      "site": "https://www.arduino.cc/en/software/",
+      "needs": [
+        "сборка прошивки"
+      ],
+      "find": {
+        "commands": [
+          "arduino-ide"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Arduino IDE/Arduino IDE.exe",
+            "%LOCALAPPDATA%/Programs/Arduino IDE/Arduino IDE.exe"
+          ],
+          "darwin": [
+            "/Applications/Arduino IDE.app/Contents/MacOS/Arduino IDE"
+          ]
+        }
+      }
+    },
+    {
+      "id": "bambu-studio",
+      "title": "Bambu Studio",
+      "kind": "program",
+      "gives": "Слайсер для 3D-печати: подготовка моделей, профили принтеров и материалов",
+      "site": "https://bambulab.com/en/download/studio",
+      "needs": [
+        "3D-печать"
+      ],
+      "find": {
+        "commands": [
+          "bambu-studio"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Bambu Studio/bambu-studio.exe"
+          ],
+          "darwin": [
+            "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
+          ]
+        }
+      }
+    },
+    {
+      "id": "prusa-slicer",
+      "title": "PrusaSlicer",
+      "kind": "program",
+      "gives": "Слайсер для 3D-печати: подготовка моделей, профили принтеров и материалов",
+      "site": "https://www.prusa3d.com/page/prusaslicer_424/",
+      "needs": [
+        "3D-печать"
+      ],
+      "find": {
+        "commands": [
+          "prusa-slicer"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Prusa3D/PrusaSlicer/prusa-slicer.exe"
+          ],
+          "darwin": [
+            "/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer"
+          ]
+        }
+      }
+    },
+    {
+      "id": "davinci-resolve",
+      "title": "DaVinci Resolve",
+      "kind": "program",
+      "gives": "Монтаж видео, цветокоррекция и звук",
+      "site": "https://www.blackmagicdesign.com/products/davinciresolve",
+      "needs": [
+        "монтаж видео",
+        "цветокоррекция"
+      ],
+      "find": {
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Blackmagic Design/DaVinci Resolve/Resolve.exe"
+          ],
+          "darwin": [
+            "/Applications/DaVinci Resolve/DaVinci Resolve.app/Contents/MacOS/Resolve"
+          ],
+          "linux": [
+            "/opt/resolve/bin/resolve"
+          ]
+        }
+      }
+    },
+    {
+      "id": "audacity",
+      "title": "Audacity",
+      "kind": "program",
+      "gives": "Запись и правка звука",
+      "site": "https://www.audacityteam.org/download/",
+      "needs": [
+        "запись и правка звука"
+      ],
+      "find": {
+        "commands": [
+          "audacity"
+        ],
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Audacity/Audacity.exe"
+          ],
+          "darwin": [
+            "/Applications/Audacity.app/Contents/MacOS/Audacity"
+          ]
+        }
+      }
+    },
+    {
+      "id": "android-studio",
+      "title": "Android Studio",
+      "kind": "program",
+      "gives": "Сборка и проверка приложений для Android",
+      "site": "https://developer.android.com/studio",
+      "needs": [
+        "сборка под мобильные"
+      ],
+      "find": {
+        "paths": {
+          "windows": [
+            "%ProgramFiles%/Android/Android Studio/bin/studio64.exe",
+            "%LOCALAPPDATA%/Programs/Android Studio/bin/studio64.exe"
+          ],
+          "darwin": [
+            "/Applications/Android Studio.app/Contents/MacOS/studio"
+          ]
+        }
+      }
+    },
+    {
+      "id": "font-viewer",
+      "title": "Шрифты",
+      "kind": "page",
+      "gives": "Сравнение шрифтов и FontPrep для выделения знаков на листе и экспорта SVG прямо в Студии",
+      "needs": [
+        "шрифты"
+      ],
+      "page": "tools/font-viewer/index.html"
+    }
+  ]
+}

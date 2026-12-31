@@ -1,0 +1,1 @@
+Import the reference and translated flat JSON string dictionaries as asset revisions. Supply reference and translation. Read the report in the preview. An empty findings list means that the enabled checks passed.

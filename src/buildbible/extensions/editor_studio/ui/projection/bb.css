@@ -1,0 +1,78 @@
+:root {
+  --round: 6px;
+  --chosen: #173a42;
+  --accent-hover: #91e4eb;
+  --bg: var(--ink-bg);
+  --pn: var(--sheet);
+  --ln: var(--line);
+  --tx: var(--paper);
+  --mu: var(--graphite);
+  --ac: var(--link);
+  color-scheme: dark;
+}
+html, body { background: var(--ink-bg); color: var(--paper); font-family: var(--font-text); }
+button, select, textarea, input { font-family: var(--font-text); }
+button, select, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) { border-radius: var(--round); }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+#modes button:focus-visible, #quick button:focus-visible { outline-offset: 0; }  /* a row at the very edge of the panel on a narrow screen */
+#app { min-width: 0; }
+#stage, #side { background: var(--ink-bg); }
+#modes, #quick { background: var(--sheet); border-color: var(--line); }
+#side { padding-inline: 12px; }
+#side > .tab { overscroll-behavior: contain; margin-inline: -5px; padding-inline: 5px; }  /* room for the frame of what is chosen */
+#emptyState .esBox { border-color: var(--line); background: color-mix(in srgb, var(--sheet) 92%, transparent); }
+#frameLabel, #landNote, #status, #clipViewTools, #toolTarget, #histWin, #uvWin { border-color: var(--line); }
+#landNote, #frameLabel, #status { background: color-mix(in srgb, var(--ink-deep) 88%, transparent); color: var(--paper); }
+#layer.sel, .layer.sel { border-color: var(--chosen-edge); background: var(--chosen); }
+.layer { border-color: var(--line); }
+button.on { background: var(--link); border-color: var(--link); color: var(--ink-deep); }
+button.on:hover { background: var(--accent-hover); }
+#quick { justify-content: flex-start; }
+#kitMaskRow[hidden], #genVarBox[hidden] { display: none; }
+.kit-settings input[type="file"] { min-width: 0; max-width: 100%; }
+@media (max-width: 850px) {
+  html, body { height: 100%; }
+  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(310px, 55dvh) minmax(0, 1fr); height: 100dvh; }
+  #stage { min-height: 310px; }
+  #side { min-height: 0; border-top: 1px solid var(--line); border-left: 0; padding: 0 8px 8px; }
+  #tabs { margin-inline: -8px; }  /* as wide as the panel: its room at the sides is smaller here */
+  #side > .tab.active { min-height: 0; }
+  #modes { gap: 4px; padding: 5px 6px; }
+  #quick { justify-content: flex-start; gap: 6px; margin: 4px 6px 6px; }
+  #quick > * { min-width: 0; }
+}
+@media (max-width: 600px) {
+  #app { grid-template-rows: minmax(280px, 53dvh) minmax(0, 1fr); }
+  #side { padding-inline: 6px; }
+  #tabs { margin-inline: -6px; }
+  #modes button { flex: 1 1 auto; min-width: 42px; }
+  #quick { flex-wrap: wrap; }
+  #side > .tab { scrollbar-width: thin; }
+  #uvWin, #histWin { width: calc(100vw - 16px); max-width: 420px; }
+}
+
+#frame { --c: linear-gradient(var(--link) 0 0); --l: 24px; --w: 2px; }
+#landNote i { border-color: var(--link); }
+#viewNotes, #status {
+  position: static; flex: none; width: auto; margin: 0; max-width: 100%; padding: 3px 8px;
+  color: var(--paper-dim); font-size: 12px; background: var(--sheet); border-radius: 0;
+}
+#viewNotes { flex-direction: row; flex-wrap: wrap; align-items: center; }
+#viewNotes button { pointer-events: auto; }
+#status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#viewNotes span { background: transparent; padding: 0; }
+#vw { background: var(--ink-bg); }
+button, select, input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
+  color: var(--paper); background-color: var(--sheet-up); border-color: var(--line);
+}
+button:not(:disabled):hover { border-color: var(--link); }
+@media (max-width: 850px) {
+  #app { grid-template-rows: minmax(0, 62dvh) minmax(0, 1fr); overflow: auto; }
+  #stage { min-height: 0; }
+  #vw { height: auto; min-height: 140px; flex: 1 1 auto; }
+  #quick { max-height: 104px; overflow: auto; flex: 0 0 auto; }
+  #modes { flex-wrap: wrap; max-height: 120px; overflow-y: auto; }
+  #modes button { flex: 0 0 auto; min-height: 32px; }
+  #viewNotes { gap: 2px 6px; }
+  #landNote, #frameLabel { font-size: 11px; }
+}

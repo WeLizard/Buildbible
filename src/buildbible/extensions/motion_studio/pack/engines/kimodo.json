@@ -1,0 +1,22 @@
+{
+ "id": "kimodo",
+ "title": "Kimodo (текст → движение)",
+ "slot": "text-to-motion",
+ "executor": "motion-adapter",
+ "about": "Движение человека по тексту, в том числе цепочка шагов с переходами. На персонажа ложится сразу при просмотре. Из двух сборок точнее слушается слов.",
+ "runtime": "kimodo",
+ "settings": [
+  {"key": "bin", "label": "Программа kmd-generate", "placeholder": "<путь к программе>"},
+  {"key": "motion", "label": "Модель движения", "placeholder": "<путь к модели>"},
+  {"key": "text", "label": "Текстовый кодировщик (.gguf)", "placeholder": "<путь к файлу>"}
+ ],
+ "body": {
+  "adapter": "kimodo",
+  "required": ["bin", "motion", "text"],
+  "files": ["bin", "text"],
+  "paths": ["motion"],
+  "needs": ["numpy", "PIL"],
+  "diffusion_steps": 100,
+  "rank": 30
+ }
+}

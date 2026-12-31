@@ -1,0 +1,73 @@
+{
+ "id": "gemini-image",
+ "title": "Gemini API (платно, по ключу Google)",
+ "slot": "text-to-image",
+ "executor": "gemini-image",
+ "about": "Модель Gemini рисует картинку через API Google; опорная картинка идёт внутри запроса. Платно: около $0.04 за картинку у gemini-2.5-flash-image. Ключ — в переменной среды GEMINI_API_KEY, BuildBible его не хранит. Запускает только владелец, Студия показывает цену перед запуском.",
+ "runtime": "gemini-image",
+ "settings": [
+  {
+   "key": "model",
+   "label": "Модель Gemini",
+   "placeholder": "gemini-2.5-flash-image"
+  },
+  {
+   "key": "key_env",
+   "label": "Переменная среды с ключом",
+   "placeholder": "GEMINI_API_KEY"
+  }
+ ],
+ "body": {
+  "idle": ["seed"],
+  "defaults": {
+   "model": "gemini-2.5-flash-image",
+   "key_env": "GEMINI_API_KEY"
+  },
+  "paid": {
+   "text": "около $0.04 за картинку (Gemini API)"
+  },
+  "timeout": 180,
+  "views": {
+   "спереди (фас)": {
+    "prompt": "single character, orthographic projection, full body, front view, facing the viewer",
+    "negative": "back view, side view, three-quarter view"
+   },
+   "сбоку (профиль)": {
+    "prompt": "single character, orthographic projection, full body, side view in exact profile, only one eye visible",
+    "negative": "front view, back view, three-quarter view, both eyes visible"
+   },
+   "сзади (спина)": {
+    "prompt": "single character, orthographic projection, full body, back view, seen from directly behind, the back of the head and the back of the body are visible, the face is not visible",
+    "negative": "front view, face, eyes, nose, mouth, side view"
+   },
+   "спереди ¾": {
+    "prompt": "single character, full body, three-quarter front view, turned 45 degrees from the viewer",
+    "negative": "back view, exact profile"
+   },
+   "сзади ¾": {
+    "prompt": "single character, full body, three-quarter back view, turned away from the viewer, the face is mostly hidden",
+    "negative": "front view, face"
+   },
+   "сверху": {
+    "prompt": "single character, orthographic projection, top-down view from directly above",
+    "negative": "front view, perspective"
+   },
+   "голова спереди": {
+    "prompt": "close-up portrait of the head and the neck only, floating head cut off at the base of the neck, no shoulders, no clothes, no body, orthographic projection, front view, facing the viewer",
+    "negative": "full body, shoulders, arms, hands, clothes, side view, three-quarter view"
+   },
+   "голова сбоку": {
+    "prompt": "close-up portrait of the head and the neck only, floating head cut off at the base of the neck, no shoulders, no clothes, no body, orthographic projection, side view in exact profile, only one eye visible",
+    "negative": "full body, shoulders, arms, hands, clothes, front view, three-quarter view, both eyes visible"
+   },
+   "голова сзади": {
+    "prompt": "close-up of the head and the neck only, floating head cut off at the base of the neck, no shoulders, no clothes, no body, orthographic projection, back view, seen from directly behind, the back of the head is visible, the face is not visible",
+    "negative": "full body, shoulders, arms, hands, clothes, face, eyes, nose, mouth, side view"
+   },
+   "три вида в ряд": {
+    "prompt": "character turnaround sheet, the same character three times in one row: front view, side view, back view, orthographic projection, equal scale, feet on one ground line, empty space between the figures, plain background",
+    "negative": "perspective, overlapping figures, text, labels, extra characters"
+   }
+  }
+ }
+}

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Шрифты — BuildBible</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/studio.css">
+  <link rel="stylesheet" href="/static/tools/tools.css">
+  <link rel="stylesheet" href="/static/kit/kit.css">
+  <script src="/static/kit/inside.js"></script>
+  <link rel="stylesheet" href="/static/tools/font-viewer/font-viewer.css">
+  <link rel="stylesheet" href="/static/tools/font-viewer/objects.css">
+</head>
+<body class="k-page">
+  <header class="tp-head">
+    <h1>Шрифты</h1>
+    <p>Просмотр файлов шрифтов прямо в браузере (без установки в систему) и редактор объектов SVG для разделения букв с листа.</p>
+    <a class="tp-back" href="/">← BuildBible Studio</a>
+  </header>
+  <nav class="fv-tabs" role="tablist" aria-label="Разделы шрифтов">
+    <button type="button" role="tab" id="tabViewer" class="fv-tab" aria-selected="true" aria-controls="panelViewer">Просмотр шрифтов</button>
+    <button type="button" role="tab" id="tabObjects" class="fv-tab" aria-selected="false" aria-controls="panelObjects">Редактор объектов</button>
+  </nav>
+  <main class="tp-main" id="panelViewer" role="tabpanel" aria-labelledby="tabViewer">
+    <section class="tp-box fv-files">
+      <h2>Файлы шрифтов</h2>
+      <div class="tp-grid2">
+        <label class="tp-drop" id="dropA">
+          <strong>Шрифт А</strong>
+          <span class="tp-muted">TTF, OTF, WOFF, WOFF2</span>
+          <input type="file" id="fileA" accept=".ttf,.otf,.woff,.woff2,font/*">
+          <span id="statusA" class="tp-muted" role="status">Файл пока не выбран</span>
+        </label>
+        <label class="tp-drop" id="dropB">
+          <strong>Шрифт Б</strong>
+          <span class="tp-muted">TTF, OTF, WOFF, WOFF2</span>
+          <input type="file" id="fileB" accept=".ttf,.otf,.woff,.woff2,font/*">
+          <span id="statusB" class="tp-muted" role="status">Файл пока не выбран</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="tp-box fv-preview" aria-label="Образцы">
+      <div class="fv-preview-tools tp-row">
+        <div class="tp-row fv-presets" id="presets"></div>
+        <button id="compare" type="button" aria-pressed="false">Сравнить А и Б</button>
+      </div>
+      <div class="fv-samples">
+        <div>
+          <h2 id="titleA">Образец А</h2>
+          <div id="sampleA" class="fv-sample fv-a is-empty" aria-label="Редактируемый образец шрифта А" spellcheck="false">Выберите шрифт А, чтобы увидеть его рисунок.</div>
+        </div>
+        <div id="compareBox" class="tp-hidden">
+          <h2 id="titleB">Образец Б</h2>
+          <div id="sampleB" class="fv-sample fv-b is-empty" aria-label="Образец шрифта Б">Выберите шрифт Б для сравнения.</div>
+        </div>
+      </div>
+      <p class="tp-note">Текст образца А можно изменить прямо в нём.</p>
+    </section>
+
+    <section class="tp-box fv-settings">
+      <h2>Набор и вид</h2>
+      <div class="tp-row fv-controls">
+        <label>Кегль <input id="fontSize" type="range" min="18" max="160" value="63"><span id="fontSizeVal">63px</span></label>
+        <label>Трекинг <input id="tracking" type="range" min="-10" max="20" step=".5" value="0"><span id="trackingVal">0px</span></label>
+        <label>Интерлиньяж <input id="lineHeight" type="range" min=".9" max="2.5" step=".02" value="1.36"><span id="lineHeightVal">1.36</span></label>
+        <label>Текст <input id="fg" type="color" value="#f2ebd8"></label>
+        <label>Фон <input id="bg" type="color" value="#0d1525"></label>
+        <label>Свечение <input id="glowColor" type="color" value="#65e9f3"></label>
+      </div>
+      <div class="tp-row fv-toggles">
+        <button id="glow" type="button" aria-pressed="false">Свечение</button>
+        <button id="kern" type="button" class="tp-on" aria-pressed="true" title="Кернинг: поправки расстояний в парах букв">Кернинг</button>
+        <button id="tnum" type="button" aria-pressed="false" title="Цифры одной ширины (tnum)">Табличные цифры</button>
+        <button id="ss02" type="button" aria-pressed="false" title="Второй стилистический набор (ss02), если он есть в шрифте">Набор ss02</button>
+      </div>
+    </section>
+
+    <section class="tp-box fv-proofs">
+      <h2>Контрольный лист</h2>
+      <div class="tp-grid2" id="proofs"></div>
+    </section>
+
+    <p class="tp-note fv-view-note">Свечение действует только на экране. Браузер подставляет отсутствующие знаки из системного шрифта.</p>
+  </main>
+  <section class="fo" id="panelObjects" role="tabpanel" aria-labelledby="tabObjects" hidden>
+    <div class="fo-project">
+      <div class="fo-actions" role="group" aria-label="Листы и разметка">
+        <button type="button" class="k-btn" id="fo-open" aria-label="Открыть разметку"><span>Открыть<span class="fo-wide-label"> разметку</span></span></button>
+        <button type="button" class="k-btn" id="fo-save" aria-label="Сохранить разметку" disabled><span>Сохранить<span class="fo-wide-label"> разметку</span></span></button>
+      </div>
+      <span class="fo-status" id="fo-status" role="status"></span>
+      <input type="file" id="fo-project-input" accept=".json,application/json" hidden>
+    </div>
+
+    <div class="fo-work">
+      <section class="k-panel fo-sheets" aria-labelledby="fo-sheets-title">
+        <div class="fo-head"><h2 id="fo-sheets-title">Листы <span id="fo-sheets-count"></span></h2><button type="button" class="k-btn is-small" id="fo-add" aria-label="Добавить листы">Добавить</button></div>
+        <div id="fo-sheet-list" class="fo-list"></div>
+        <select id="fo-sheet-select" class="k-input" aria-label="Выбрать лист" hidden></select>
+        <p id="fo-no-sheets" class="fo-note">Загруженные листы появятся здесь.</p>
+      </section>
+
+      <section class="k-panel fo-paper" aria-labelledby="fo-canvas-title">
+        <div class="fo-head"><h2 id="fo-canvas-title">Лист изображений</h2><span id="fo-dimensions" class="fo-note"></span></div>
+        <div id="fo-edit-tools" hidden>
+          <div class="fo-tools">
+            <div class="fo-actions" role="group" aria-label="Инструмент">
+              <button type="button" class="k-btn" data-fo-tool="select" aria-pressed="true">Выделить</button>
+              <button type="button" class="k-btn" data-fo-tool="pan" aria-pressed="false">Рука</button>
+              <button type="button" class="k-btn" data-fo-tool="line" aria-label="Разрез линией" aria-pressed="false"><span class="fo-wide-label">Разрез линией</span><span class="fo-mobile-label">Линия</span></button>
+              <button type="button" class="k-btn" data-fo-tool="polygon" aria-label="Разрез контуром" aria-pressed="false"><span class="fo-wide-label">Разрез контуром</span><span class="fo-mobile-label">Контур</span></button>
+            </div>
+            <div class="fo-actions" role="group" aria-label="История">
+              <button type="button" class="k-btn is-sign" id="fo-undo" aria-label="Отменить" title="Отменить (Ctrl+Z)">↶</button>
+              <button type="button" class="k-btn is-sign" id="fo-redo" aria-label="Повторить" title="Повторить (Ctrl+Shift+Z)">↷</button>
+            </div>
+          </div>
+          <div class="fo-tools">
+            <div class="fo-actions" role="group" aria-label="Масштаб">
+              <button type="button" class="k-btn is-sign" id="fo-less" aria-label="Уменьшить">−</button>
+              <output class="fo-number" id="fo-zoom">100%</output>
+              <button type="button" class="k-btn is-sign" id="fo-more" aria-label="Увеличить">+</button>
+              <button type="button" class="k-btn" id="fo-fit">Вписать</button>
+            </div>
+            <details class="fo-display" id="fo-display" open>
+              <summary>Вид листа</summary>
+              <div class="fo-actions" role="group" aria-label="Вид листа">
+                <label class="fo-inline">Вид
+                  <select class="k-input" id="fo-view"><option value="source">Исходник</option><option value="mask">Маска</option><option value="result">Результат</option></select>
+                </label>
+                <label class="fo-inline"><input type="checkbox" id="fo-boxes" checked> Границы</label>
+                <label class="fo-inline"><input type="checkbox" id="fo-ids"> Номера</label>
+                <label class="fo-inline"><input type="checkbox" id="fo-add-selection"> Добавлять к выбору</label>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="fo-viewport" id="fo-viewport" tabindex="0" aria-label="Рабочее поле листа">
+          <div class="fo-empty" id="fo-empty">
+            <b>Добавь лист с изображениями знаков</b>
+            <p>Подойдут фотографии и рисунки в PNG, JPG, WebP, BMP, GIF или AVIF. Можно перетащить сразу несколько листов.</p>
+            <button type="button" class="k-btn is-go" id="fo-pick">Выбрать файлы</button>
+          </div>
+          <canvas id="fo-canvas" hidden aria-label="Лист и границы объектов"></canvas>
+        </div>
+        <div id="fo-drawing" class="fo-tools" hidden>
+          <span id="fo-hint" class="fo-note"></span>
+          <button type="button" class="k-btn" id="fo-polygon-apply" hidden>Разрезать</button>
+          <button type="button" class="k-btn" id="fo-polygon-cancel" hidden>Сбросить контур</button>
+        </div>
+      </section>
+
+      <section class="k-panel fo-inspector" aria-labelledby="fo-objects-title">
+        <div class="fo-head"><h2 id="fo-objects-title">Объекты <span id="fo-count"></span></h2></div>
+        <p id="fo-no-objects" class="fo-note">Добавь лист, чтобы выделить и разметить объекты.</p>
+        <div id="fo-inspector" hidden>
+          <p class="fo-note" id="fo-selection"></p>
+          <div class="fo-action-grid" role="group" aria-label="Действия с выделением">
+            <button type="button" class="k-btn" data-fo-action="merge">Объединить</button>
+            <button type="button" class="k-btn" data-fo-action="explode">Разобрать</button>
+            <button type="button" class="k-btn" data-fo-action="exclude">Исключить</button>
+            <button type="button" class="k-btn" data-fo-action="restore">Вернуть</button>
+            <button type="button" class="k-btn is-yes" data-fo-action="review">Принять</button>
+            <button type="button" class="k-btn" id="fo-clear">Снять выбор</button>
+          </div>
+          <label class="fo-inline fo-filter">Показать
+            <select class="k-input" id="fo-filter"><option value="all">Все</option><option value="pending">Непринятые</option><option value="excluded">Исключённые</option></select>
+          </label>
+          <div class="fo-list fo-object-list" id="fo-object-list"></div>
+          <button type="button" class="k-btn" id="fo-review-sheet">Принять весь лист</button>
+          <div class="fo-export">
+            <div class="fo-actions">
+              <button type="button" class="k-btn is-go" id="fo-export">Экспорт SVG</button>
+              <label class="fo-inline"><input type="checkbox" id="fo-require"> Только принятые листы</label>
+            </div>
+            <p class="fo-note">В ZIP войдут исходная раскладка, разделённая раскладка и SVG каждого объекта.</p>
+            <div id="fo-links" class="fo-actions"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <dialog class="fo-dialog k-panel" id="fo-import" aria-labelledby="fo-import-title">
+      <form id="fo-form">
+        <h2 id="fo-import-title">Добавить листы</h2>
+        <label class="k-field">
+          <span class="k-label">Изображения</span>
+          <input type="file" class="k-input" id="fo-files" accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,.avif" multiple>
+        </label>
+        <div class="fo-import-controls">
+          <label class="k-field"><span class="k-label">Рисунок</span><select class="k-input" id="fo-input-polarity"><option value="dark">Тёмный на светлом</option><option value="light">Светлый на тёмном</option></select></label>
+          <label class="k-field"><span class="k-label">Порог (0 — авто)</span><input type="number" class="k-input" id="fo-threshold" min="0" max="254" value="0" required></label>
+        </div>
+        <label class="fo-inline"><input type="checkbox" id="fo-grouping"> Предложить группы с отдельными точками</label>
+        <p class="fo-note" id="fo-import-state" role="status"></p>
+        <div class="fo-actions">
+          <button type="button" class="k-btn" id="fo-import-cancel">Отмена</button>
+          <button type="submit" class="k-btn is-go" id="fo-import-submit">Разделить изображения</button>
+        </div>
+      </form>
+    </dialog>
+  </section>
+  <script src="/static/tools/font-viewer/font-viewer.js"></script>
+  <script type="module" src="/static/tools/font-viewer/objects-ui.mjs"></script>
+</body>
+</html>

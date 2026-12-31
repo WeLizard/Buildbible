@@ -1,0 +1,5 @@
+# Built by tools/face-capture (npm run build). Runtimes, models and the demo head are put here by the
+# build from the installed packages and local files; git keeps only the page itself.
+ui/wasm/
+ui/litert-wasm/
+ui/models/

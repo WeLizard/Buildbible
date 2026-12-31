@@ -1,0 +1,11 @@
+{
+  "id": "local.text-stats",
+  "version": 1,
+  "kind": "operation",
+  "title": "Статистика текста",
+  "summary": "Считает строки и слова в текстовом файле UTF-8.",
+  "tags": "текст строки слова text words count",
+  "index": "статистика документа count lines words",
+  "instruction": "Импортируйте текст UTF-8 как ассет. Передайте его ревизию во вход document. Откройте JSON результата report.",
+  "distribution": "buildbible-text-stats-example"
+}

@@ -1,0 +1,345 @@
+{
+  "schema_version": "bb.wizard/1",
+  "about": "Questions of the project wizard, shown on one page. place: what (the parts of the project), which (its kind), facts (what it will have, where it runs) or details (may be skipped, the default); a question opens when the options in when are chosen. mix: parts or blend keep the order of ticks, the first one is the base; multi takes several without an order. effects switch on directions (tracks), needs (needs.json covers them with tools), handy needs, mechanisms, stages of the route, things to do (todo) and other titles for stages (replaces); otherwise acts while the answer of an open question asks for no tool. program: the options are programs, the page says which are on this computer. words of an option are looked for in the owner's phrase (* ends a stem, е stands for ё); hints are weak words: they count when the question is open anyway or nothing was recognised before them; implies_parent lets a word open the question it belongs to. has: facts an option brings, usual: how often such projects have them (order, guesses), signs: facts that together point to the option. detected_by names detectors of detectors.json that prove the option in an existing project. covers, follows, as_part and join tell how parts live together. Product names live here, never in code.",
+  "speech": {"not": ["без", "не", "ни"], "and": ["и", "или", "ни", ","], "some": ["элемент*", "немного", "чуть", "чуточк*", "щепотк*", "капельк*"]},
+  "examples": ["стратегия с элементами головоломки", "часы от батареи в печатном корпусе с приложением", "веб-сервис и бот", "мультфильм-клип под музыку"],
+  "mechanisms": {
+    "playtests": {"title": "Плейтесты: сценарий и запись", "kind": "journal"},
+    "asset_workbench": {
+      "title": "Мастерская ассетов", "kind": "workbench", "project_section": "Рабочие файлы",
+      "section_hint": "Отдельная вкладка с файлами в работе и результатами инструментов.", "section_existing": true
+    },
+    "inspector3d": {
+      "title": "3D-просмотр моделей", "kind": "screen", "project_section": "Модели проекта",
+      "section_hint": "Кнопка рядом с «Файлы» открывает список 3D-моделей проекта.", "section_detected_by": ["3d.blender-files", "3d.gltf-assets"]
+    },
+    "engine_build": {"title": "Сборка проекта движком как проверка", "kind": "check"},
+    "bench_log": {"title": "Журнал стенда: измерения и фото", "kind": "journal"},
+    "firmware_build": {"title": "Сборка прошивки как проверка", "kind": "check"},
+    "drawing_review": {"title": "Проверка чертежей перед выпуском", "kind": "check"},
+    "print_log": {"title": "Журнал печати: профиль, фото, замер", "kind": "journal"},
+    "host_check": {"title": "Проверка в программе-хозяине", "kind": "check"},
+    "test_run": {
+      "title": "Автотесты как проверка", "kind": "check", "project_section": "Проверки проекта",
+      "section_hint": "На вкладке «Инструменты» можно посмотреть и одобрить команды проверок.", "section_existing": true
+    },
+    "release_check": {"title": "Сборка выпуска как проверка", "kind": "check"},
+    "storyboard": {"title": "Раскадровка и аниматик", "kind": "screen"},
+    "web_check": {"title": "Проверка интерфейса в браузере", "kind": "check"}
+  },
+  "questions": [
+    {
+      "id": "kind", "weight": 100, "place": "what", "mix": "parts",
+      "text": "Что вы делаете?",
+      "why": "Первое нажатие — основа. Если в проекте есть и другие части, отметьте их тоже.",
+      "options": [
+        {"id": "game", "title": "Игра", "note": "правила, уровни, сборка", "words": ["игр*", "геймплей*", "game"], "detected_by": ["game.unity", "game.godot", "game.unreal"],
+         "as_part": {"game:mechanic_prototype": ["Дать поиграть одному человеку до соединения с остальным"]},
+         "join": {"id": "game:together", "title": "Всё вместе в первый раз", "after": "game:mechanic_prototype", "before": "game:playtesting", "todo": ["Соединить части и записать, что не сошлось"]},
+         "effects": {"tracks": ["game"], "mechanisms": ["playtests"]}},
+        {"id": "software", "title": "Программа", "note": "сервис, бот, утилита", "words": ["программ*", "приложен*", "софт*"],
+         "detected_by": ["software.python-package", "software.node-package", "software.web-service-python", "software.web-service-node", "software.telegram-bot", "software.android-app", "software.qt-desktop", "software.dotnet", "software.web-frontend"],
+         "as_part": {"software:tests": ["Пройти путь от нажатия до ответа"]},
+         "join": {"id": "software:together", "title": "Всё вместе в первый раз", "after": "software:goal", "before": "software:tests", "todo": ["Соединить части и записать, что не сошлось"]},
+         "effects": {"tracks": ["software"], "mechanisms": ["test_run", "release_check"], "handy": ["разработка через тесты"]}},
+        {"id": "firmware", "title": "Устройство", "note": "плата и прошивка",
+         "words": ["прошив*", "устройств*", "прибор*", "микроконтроллер*", "датчик*", "термометр*", "метеостанц*", "гаджет*", "печатн* плат*"],
+         "hints": ["часы", "часов", "ламп*", "робот*", "контроллер*", "умн* дом*", "плата", "платы", "плате", "плату"], "detected_by": ["firmware.platformio", "firmware.arduino", "firmware.esp-idf"],
+         "join": {"id": "firmware:together", "title": "Всё вместе в первый раз", "after": "firmware:hardware", "before": "firmware:bench_test", "todo": ["Соединить части и записать, что не сошлось"]},
+         "effects": {"tracks": ["firmware"], "mechanisms": ["firmware_build"], "handy": ["схема и плата"]}},
+        {"id": "film", "title": "Фильм или ролик", "note": "съёмка, анимация, монтаж", "words": ["фильм*", "ролик*", "видео", "видеоролик*", "кино*", "сериал*"], "detected_by": ["film.video-edit"],
+         "as_part": {"film:footage": ["Показать главное за первые секунды"]},
+         "join": {"id": "film:together", "title": "Всё вместе в первый раз", "after": "film:concept", "before": "film:editing", "todo": ["Соединить части и записать, что не сошлось"]},
+         "effects": {"tracks": ["film"], "mechanisms": ["storyboard"], "needs": ["монтаж видео"], "handy": ["просмотр и оценка вариантов", "раскадровка", "сжатие видео для отправки"]}},
+        {"id": "plugin", "title": "Плагин", "note": "к другой программе", "words": ["плагин*", "дополнени*", "расширени*", "аддон*", "надстройк*"],
+         "detected_by": ["plugin.streamdeck", "plugin.blender-addon", "plugin.vscode-extension", "plugin.browser-extension"], "covers": ["software"],
+         "as_part": {"plugin:host_test": ["Поставить пакет и пройти работу целиком"]},
+         "join": {"id": "plugin:together", "title": "Всё вместе в первый раз", "after": "plugin:requirements", "before": "plugin:host_test", "todo": ["Соединить части и записать, что не сошлось"]},
+         "effects": {"tracks": ["plugin"], "mechanisms": ["host_check"]}},
+        {"id": "cad", "title": "Деталь или сборка", "note": "модель и чертежи", "words": ["корпус*", "детал*", "чертеж*", "кронштейн*", "крепеж*", "шасси"],
+         "detected_by": ["cad.solidworks-models", "cad.freecad"], "as_part": {"cad:model": ["Снять размеры с готовой платы или детали", "Оставить место под провода и винты"]},
+         "join": {"id": "cad:together", "title": "Всё вместе в первый раз", "after": "cad:model", "before": "cad:delivery", "todo": ["Соединить части и записать, что не сошлось"]},
+         "effects": {"tracks": ["cad"], "mechanisms": ["drawing_review"], "handy": ["проверка 3D-модели", "модель по картинке"]}},
+        {"id": "print", "title": "3D-печать", "note": "готовая деталь", "words": ["печат*", "напечат*", "распечат*", "3d-печат*", "3д-печат*", "3d печат*", "3д печат*"], "hints": ["игруш*"],
+         "detected_by": ["print.gcode", "print.slicer-profiles"], "covers": ["cad"], "follows": {"cad": {"after": "cad:model", "skip": ["print:purpose", "print:model"], "instead": ["cad:delivery"]}},
+         "as_part": {"print:printing": ["Напечатать узкое место отдельно", "Примерить до печати целиком"]},
+         "join": {"id": "print:together", "title": "Всё вместе в первый раз", "after": "print:purpose", "before": "print:slicing", "todo": ["Соединить части и записать, что не сошлось"]},
+         "effects": {"tracks": ["print"], "mechanisms": ["print_log"], "handy": ["проверка 3D-модели", "модель по картинке"]}}
+      ]
+    },
+    {
+      "id": "genre", "weight": 75, "when": {"kind": ["game"]}, "place": "which", "mix": "blend", "implies_parent": true,
+      "text": "Какая это игра?",
+      "why": "Первое нажатие — основа. Остальное подмешивается: элементами или наравне.",
+      "options": [
+        {"id": "strategy", "title": "Стратегия", "note": "думает и отдаёт приказы", "words": ["стратег*"], "has": ["has:think", "has:foe"], "signs": ["has:think", "has:foe"],
+         "usual": {"has:think": 0.97, "has:foe": 0.92, "has:solve": 0.3, "has:grow": 0.5, "has:story": 0.3, "has:many": 0.3, "has:online": 0.25, "has:three": 0.5, "has:chars": 0.5, "has:sound": 0.8, "has:levels": 0.4, "has:random": 0.4, "platform:pc": 0.9, "platform:mobile": 0.4, "platform:web": 0.2, "platform:console": 0.2},
+         "effects": {"handy": ["экраны и подсказки в игре", "сохранения", "текстуры", "модель по картинке"],
+           "todo": {"game:mechanic_prototype": ["Собрать один ход: приказ, ответ противника, итог"], "game:playtesting": ["Записать, выбирал ли игрок между несколькими хорошими ходами"]},
+           "stages": [{"id": "game:balance", "title": "Баланс сил и ресурсов", "after": "game:vertical_slice", "evidence": ["playtest_record"], "todo": ["Сыграть десять партий подряд и записать, что побеждает всегда"]}]}},
+        {"id": "puzzle", "title": "Головоломка", "note": "ищет решение задачи", "words": ["головолом*", "пазл*"], "hints": ["задачк*"], "has": ["has:think", "has:solve"], "signs": ["has:solve"],
+         "usual": {"has:think": 0.92, "has:solve": 0.97, "has:foe": 0.1, "has:grow": 0.1, "has:story": 0.2, "has:three": 0.4, "has:chars": 0.3, "has:sound": 0.7, "has:levels": 0.9, "has:random": 0.3, "platform:pc": 0.6, "platform:mobile": 0.8, "platform:web": 0.5},
+         "effects": {"handy": ["сохранения", "экраны и подсказки в игре"],
+           "todo": {"game:mechanic_prototype": ["Проверить одну задачу на клетках: понятна ли цель без подсказки"], "game:playtesting": ["Отметить, где застряли, и нашли ли решение, о котором вы не думали"]},
+           "stages": [{"id": "game:puzzle_set", "title": "Набор задач с проверкой решения", "after": "game:vertical_slice", "evidence": ["scenario_capture"], "todo": ["Проверить, что каждая задача решается", "Расставить задачи от простой к сложной"]}]}},
+        {"id": "platformer", "title": "Платформер", "note": "прыгает и бежит", "words": ["платформер*"], "has": ["has:chars", "has:levels"],
+         "usual": {"has:think": 0.06, "has:solve": 0.3, "has:foe": 0.5, "has:grow": 0.2, "has:story": 0.2, "has:many": 0.2, "has:three": 0.4, "has:chars": 0.97, "has:sound": 0.9, "has:levels": 0.95, "has:random": 0.2, "platform:pc": 0.8, "platform:console": 0.5, "platform:mobile": 0.4, "platform:web": 0.3},
+         "effects": {"needs": ["настройка физики и управления"], "handy": ["камера в игре", "сохранения", "текстуры"],
+           "todo": {"game:mechanic_prototype": ["Собрать прыжок и камеру в пустой комнате"], "game:playtesting": ["Записать, где игрок падал не по своей вине"]},
+           "stages": [{"id": "game:movement", "title": "Прыжок, разбег и камера", "after": "game:mechanic_prototype", "evidence": ["playtest_record"], "todo": ["Подобрать прыжок до того, как строить уровни"]}]}},
+        {"id": "shooter", "title": "Драка или стрельба", "note": "бьёт, целится, уклоняется", "words": ["шутер*", "экшен*", "экшн*", "драк*", "файтинг*", "слэшер*", "стрелялк*"],
+         "has": ["has:foe", "has:chars"],
+         "usual": {"has:think": 0.04, "has:solve": 0.1, "has:foe": 0.9, "has:grow": 0.3, "has:story": 0.3, "has:many": 0.5, "has:online": 0.4, "has:three": 0.8, "has:chars": 0.95, "has:sound": 0.95, "has:levels": 0.6, "has:random": 0.2, "platform:pc": 0.9, "platform:console": 0.4},
+         "effects": {"needs": ["настройка физики и управления"], "handy": ["камера в игре", "оптимизация производительности", "текстуры", "модель по картинке"],
+           "todo": {"game:mechanic_prototype": ["Собрать один удар и ответ на него: чувствуется ли попадание"], "game:playtesting": ["Спросить, понимал ли игрок, почему проиграл"]},
+           "stages": [{"id": "game:hits", "title": "Удары, попадания и отклик", "after": "game:mechanic_prototype", "evidence": ["playtest_record"], "todo": ["Настроить задержки и отклик на настоящем управлении"]}]}},
+        {"id": "rpg", "title": "Ролевая", "note": "растит героя, выбирает", "words": ["ролев*", "рпг", "rpg"], "has": ["has:story", "has:grow", "has:chars"], "signs": ["has:story", "has:grow"],
+         "usual": {"has:think": 0.5, "has:solve": 0.3, "has:foe": 0.85, "has:grow": 0.95, "has:story": 0.97, "has:many": 0.2, "has:three": 0.7, "has:chars": 0.97, "has:sound": 0.9, "has:levels": 0.5, "has:random": 0.3, "platform:pc": 0.9, "platform:console": 0.4},
+         "effects": {"handy": ["экраны и подсказки в игре", "текстуры", "модель по картинке"],
+           "todo": {"game:mechanic_prototype": ["Собрать один разговор с выбором, который что-то меняет"], "game:playtesting": ["Спросить, заметил ли игрок последствия выбора"]},
+           "stages": [{"id": "game:story", "title": "Диалоги, задания и рост героя", "after": "game:vertical_slice", "evidence": ["scenario_capture"], "todo": ["Пройти все ветки: ни одна не ведёт в тупик"]}]}},
+        {"id": "survival", "title": "Выживание и хозяйство", "note": "добывает, строит, запасает", "words": ["выживан*", "хозяйств*", "ферм*", "песочниц*", "крафт*"], "has": ["has:grow"],
+         "signs": ["has:grow"],
+         "usual": {"has:think": 0.5, "has:solve": 0.1, "has:foe": 0.3, "has:grow": 0.98, "has:story": 0.3, "has:many": 0.3, "has:online": 0.2, "has:three": 0.5, "has:chars": 0.8, "has:sound": 0.8, "has:levels": 0.2, "has:random": 0.6, "platform:pc": 0.9, "platform:mobile": 0.4},
+         "effects": {"handy": ["экраны и подсказки в игре", "текстуры", "модель по картинке"],
+           "todo": {"game:mechanic_prototype": ["Собрать один день: добыл, потратил, хватило или нет"], "game:playtesting": ["Записать, когда стало скучно собирать"]},
+           "stages": [{"id": "game:resources", "title": "Ресурсы, крафт и смена дня", "after": "game:vertical_slice", "evidence": ["playtest_record"], "todo": ["Посчитать, откуда ресурс берётся и куда уходит"]}]}},
+        {"id": "sim", "title": "Симулятор", "note": "управляет машиной или делом", "words": ["симулятор*", "симуляц*"],
+         "usual": {"has:think": 0.6, "has:solve": 0.1, "has:foe": 0.15, "has:grow": 0.5, "has:story": 0.1, "has:many": 0.2, "has:three": 0.7, "has:chars": 0.3, "has:sound": 0.7, "has:levels": 0.3, "platform:pc": 0.95},
+         "effects": {"needs": ["симуляция систем"], "handy": ["настройка физики и управления", "сохранения", "текстуры"],
+           "todo": {"game:mechanic_prototype": ["Собрать одно управляемое действие и сравнить с настоящим"], "game:playtesting": ["Показать человеку, который знает это дело"]},
+           "stages": [{"id": "game:model_check", "title": "Сверка модели с настоящим", "after": "game:vertical_slice", "evidence": ["comparison_capture"], "todo": ["Выписать, где модель нарочно проще настоящего"]}]}},
+        {"id": "versus", "title": "Соревнование", "note": "играет против людей или вместе", "words": ["соревн*", "соперн*", "гонк*", "гонок", "вдвоем", "кооператив*"], "has": ["has:many"],
+         "signs": ["has:many"],
+         "usual": {"has:think": 0.3, "has:solve": 0.2, "has:foe": 0.4, "has:grow": 0.2, "has:story": 0.1, "has:many": 0.98, "has:online": 0.6, "has:three": 0.5, "has:chars": 0.8, "has:sound": 0.9, "has:levels": 0.4, "platform:pc": 0.8, "platform:console": 0.4, "platform:mobile": 0.4},
+         "effects": {"handy": ["настройка физики и управления", "экраны и подсказки в игре", "текстуры"],
+           "todo": {"game:mechanic_prototype": ["Сыграть вдвоём на одном компьютере"], "game:playtesting": ["Записать, как часто побеждает каждая сторона"]},
+           "stages": [{"id": "game:fair_sides", "title": "Равные шансы сторон", "after": "game:vertical_slice", "evidence": ["playtest_record"], "todo": ["Сыграть двадцать матчей и записать победителей"]}]}}
+      ]
+    },
+    {
+      "id": "software_type", "weight": 90, "when": {"kind": ["software"]}, "place": "which", "mix": "blend", "implies_parent": true,
+      "text": "Какая это программа?",
+      "why": "Первое нажатие — основа. Если программа состоит из нескольких, отметьте остальные.",
+      "options": [
+        {"id": "service", "title": "Веб-сервис", "note": "работает на сервере", "words": ["сервис*", "веб-сервис*", "веб-приложен*", "сайт*", "портал*"],
+         "detected_by": ["software.web-service-python", "software.web-service-node"], "has": ["platform:web", "platform:server"], "signs": ["platform:web", "platform:server"],
+         "usual": {"platform:web": 0.97, "platform:server": 0.95, "platform:pc": 0.1, "platform:mobile": 0.3, "has:accounts": 0.7, "has:chat": 0.1, "has:sound": 0.05},
+         "effects": {"handy": ["вид и удобство экрана", "документация библиотек", "проверки при каждой отправке кода"], "todo": {"software:tests": ["Открыть с телефона и с компьютера"]},
+           "stages": [{"id": "software:data", "title": "Данные и резервная копия", "after": "software:implementation", "evidence": ["scenario_capture"], "todo": ["Восстановить данные из копии хотя бы раз"]}]}},
+        {"id": "bot", "title": "Бот", "note": "отвечает в переписке", "words": ["бот", "бота", "ботом", "боту", "боты", "ботов", "чат-бот*", "телеграм-бот*"], "detected_by": ["software.telegram-bot"],
+         "has": ["has:chat", "platform:server"], "signs": ["has:chat"],
+         "usual": {"platform:web": 0.15, "platform:server": 0.95, "platform:pc": 0.1, "has:accounts": 0.3, "has:chat": 0.98, "has:sound": 0.05},
+         "effects": {"handy": ["документация библиотек"], "todo": {"software:requirements": ["Записать пять настоящих разговоров"], "software:tests": ["Написать боту не то, чего он ждёт"]},
+           "stages": [{"id": "software:dialogs", "title": "Диалоги бота", "after": "software:implementation", "evidence": ["scenario_capture"], "todo": ["Пройти каждый разговор до конца и с ошибкой посередине"]}]}},
+        {"id": "desktop", "title": "Программа с окном", "note": "ставится на компьютер", "words": ["настольн* программ*", "настольн* приложен*", "программ* с окном"],
+         "detected_by": ["software.qt-desktop"], "has": ["platform:pc"], "signs": ["platform:pc"],
+         "usual": {"platform:pc": 0.98, "platform:web": 0.2, "platform:server": 0.1, "platform:mobile": 0.1, "has:accounts": 0.2, "has:sound": 0.15, "has:three": 0.15},
+         "effects": {"handy": ["вид и удобство экрана", "документация библиотек", "проверка настольного интерфейса"], "todo": {"software:tests": ["Запустить на чистом компьютере"]},
+           "stages": [{"id": "software:install", "title": "Установка и обновление", "after": "software:tests", "evidence": ["scenario_capture"], "todo": ["Обновить старую версию без потери настроек"]}]}},
+        {"id": "library", "title": "Библиотека или утилита", "note": "ею пользуются программы", "words": ["библиотек*", "утилит*", "скрипт*"],
+         "usual": {"platform:pc": 0.5, "platform:server": 0.3, "platform:web": 0.1, "has:accounts": 0.05},
+         "effects": {"handy": ["документация библиотек", "проверки при каждой отправке кода"], "todo": {"software:requirements": ["Написать пример вызова до самого кода"]},
+           "stages": [{"id": "software:docs", "title": "Описание и примеры", "after": "software:tests", "evidence": ["reviewed_spec"], "todo": ["Дать новому человеку запустить пример за пять минут"]}]}}
+      ]
+    },
+    {
+      "id": "device_type", "weight": 88, "when": {"kind": ["firmware"]}, "place": "which", "mix": "blend", "implies_parent": true,
+      "text": "Что умеет устройство?",
+      "why": "Первое нажатие — главное умение. Отметьте всё, что подходит.",
+      "options": [
+        {"id": "sensor", "title": "Измеряет", "note": "датчики и показания", "hints": ["датчик*", "измеря*", "термометр*", "метеостанц*", "показани*"],
+         "effects": {"handy": ["снятие измерений со стенда"], "todo": {"firmware:bench_test": ["Сравнить с заведомо точным прибором"]},
+           "stages": [{"id": "firmware:calibration", "title": "Калибровка", "after": "firmware:firmware", "evidence": ["bench_log"], "todo": ["Записать поправки и их срок"]}]}},
+        {"id": "screen", "title": "Показывает", "note": "экран и кнопки", "hints": ["экран*", "диспле*", "часы", "часов", "индикатор*"],
+         "effects": {"todo": {"firmware:firmware": ["Прочитать экран с настоящего расстояния"]},
+           "stages": [{"id": "firmware:controls", "title": "Экран и управление", "after": "firmware:firmware", "evidence": ["photo_measurement"], "todo": ["Пройти все экраны кнопками устройства"]}]}},
+        {"id": "moves", "title": "Двигает", "note": "моторы, реле, свет", "hints": ["мотор*", "двигател*", "реле", "робот*", "сервопривод*", "ламп*"],
+         "effects": {"todo": {"firmware:hardware": ["Проверить питание мотора отдельно от платы"], "firmware:bench_test": ["Проверить, что при сбое всё останавливается само"]},
+           "stages": [{"id": "firmware:safe_stop", "title": "Безопасная остановка", "after": "firmware:firmware", "evidence": ["bench_log"], "todo": ["Выдернуть питание и связь на ходу и записать, что произошло"]}]}},
+        {"id": "battery", "title": "Работает от батареи", "note": "важен расход", "hints": ["батаре*", "аккумулятор*", "автономн*"],
+         "effects": {"needs": ["расчёт расхода батареи"], "todo": {"firmware:hardware": ["Посчитать расход во сне"]},
+           "stages": [{"id": "firmware:power", "title": "Расход батареи", "after": "firmware:firmware", "evidence": ["bench_log"], "todo": ["Измерить ток во сне и в работе"]}]}},
+        {"id": "network", "title": "Связь по сети", "note": "с телефоном или домом", "hints": ["wi-fi", "wifi", "вай-фай*", "bluetooth", "блютуз*", "по сети", "умн* дом*", "интернет*"],
+         "effects": {"handy": ["Home Assistant"], "todo": {"firmware:bench_test": ["Проверить, что делает устройство, когда сеть пропала и вернулась"]},
+           "stages": [{"id": "firmware:connection", "title": "Связь и обновление по воздуху", "after": "firmware:firmware", "evidence": ["bench_log"], "todo": ["Прервать обновление на середине: устройство должно ожить"]}]}}
+      ]
+    },
+    {
+      "id": "film_kind", "weight": 90, "when": {"kind": ["film"]}, "place": "which", "mix": "blend", "implies_parent": true,
+      "text": "Какой это фильм?",
+      "why": "Первое нажатие — основа. Остальное подмешивается: элементами или наравне.",
+      "options": [
+        {"id": "live", "title": "Съёмка", "note": "камера и люди", "words": ["съемк*", "снима* видео", "снима* фильм*", "снять видео", "снять фильм*"],
+         "usual": {"has:chars": 0.1, "has:three": 0.05, "has:sound": 0.8, "has:voice": 0.6, "has:made": 0.1, "has:beat": 0.1},
+         "effects": {"handy": ["цветокоррекция", "сведение звука"], "todo": {"film:footage": ["Составить список того, что нужно на площадке"]},
+           "stages": [{"id": "film:shoot_plan", "title": "Подготовка съёмки", "after": "film:storyboard", "todo": ["Записать место, свет, людей и запасной день"]}]}},
+        {"id": "animation", "title": "Анимация", "note": "персонажи и рендер", "words": ["мульт*", "анимационн*"], "hints": ["анимаци*"], "has": ["has:chars"], "signs": ["has:chars"],
+         "usual": {"has:chars": 0.97, "has:three": 0.6, "has:sound": 0.9, "has:voice": 0.5, "has:made": 0.5, "has:beat": 0.2},
+         "effects": {"mechanisms": ["inspector3d"], "handy": ["модель по картинке", "текстуры", "генерация движений персонажей"], "todo": {"film:footage": ["Проверить движение без красивого света"]},
+           "stages": [{"id": "film:characters", "title": "Персонажи и сцены", "after": "film:storyboard", "evidence": ["frame_review"], "todo": ["Проверить, что персонаж держит все нужные позы"]}],
+           "replaces": {"film:footage": "Анимация и рендер кадров"}}},
+        {"id": "clip", "title": "Клип", "note": "всё идёт от музыки", "words": ["клип*", "видеоклип*"], "has": ["has:beat"], "signs": ["has:beat"],
+         "usual": {"has:chars": 0.4, "has:three": 0.3, "has:sound": 0.95, "has:voice": 0.1, "has:made": 0.4, "has:beat": 0.98},
+         "effects": {"handy": ["сведение звука", "цветокоррекция"], "todo": {"film:storyboard": ["Разметить кадры по долям музыки"]},
+           "stages": [{"id": "film:music", "title": "Музыка и разметка ритма", "after": "film:concept", "evidence": ["audio_review"], "todo": ["Закончить музыку до раскадровки"]}]}},
+        {"id": "promo", "title": "Реклама или обзор", "note": "показать продукт", "words": ["реклам*", "трейлер*", "тизер*"], "hints": ["обзор*"],
+         "usual": {"has:chars": 0.15, "has:three": 0.3, "has:sound": 0.7, "has:voice": 0.6, "has:made": 0.4, "has:beat": 0.2},
+         "effects": {"handy": ["шрифты", "сведение звука"], "todo": {"film:editing": ["Проверить, понятно ли без звука"]},
+           "stages": [{"id": "film:message", "title": "Главная мысль и призыв", "after": "film:screenplay", "evidence": ["story_review"], "todo": ["Назвать одну мысль, которую запомнят"]}]}},
+        {"id": "short", "title": "Короткий ролик", "note": "одна мысль или шутка", "words": ["короткометраж*", "коротк* ролик*", "шортс*", "скетч*"],
+         "usual": {"has:chars": 0.2, "has:three": 0.1, "has:sound": 0.7, "has:voice": 0.5, "has:made": 0.3, "has:beat": 0.3},
+         "effects": {"handy": ["шрифты"], "todo": {"film:editing": ["Убрать всё, без чего ролик понятен"]}}},
+        {"id": "feature", "title": "Фильм", "note": "полная история", "words": ["полнометраж*", "документальн* фильм*"],
+         "usual": {"has:chars": 0.3, "has:three": 0.1, "has:sound": 0.97, "has:voice": 0.7, "has:made": 0.2, "has:beat": 0.1},
+         "effects": {"needs": ["цветокоррекция"], "handy": ["разбор сценария", "сведение звука"],
+           "todo": {"film:screenplay": ["Разбить историю на части по 10–15 минут"], "film:editing": ["Посмотреть целиком без остановок и записать, где скучно"]}}}
+      ]
+    },
+    {
+      "id": "has", "weight": 65, "when": {"kind": ["game", "software", "film"]}, "place": "facts", "multi": true,
+      "text": "Что в нём будет?",
+      "why": "Отметьте, что точно нужно. Мелко подписано, какой инструмент это добавит. Не уверены — пропустите.",
+      "options": [
+        {"id": "think", "title": "Ходы, над которыми думают"},
+        {"id": "solve", "title": "Задачи с решением", "words": ["задачк*"], "effects": {"needs": ["проверка, что каждая задача решается"]}},
+        {"id": "foe", "title": "Противник-компьютер", "words": ["противник*", "враг*", "враж*", "босс*", "монстр*"], "effects": {"needs": ["ИИ противника"]}},
+        {"id": "grow", "title": "Рост героя или хозяйства", "words": ["прокачк*"], "effects": {"needs": ["сохранения"]}},
+        {"id": "story", "title": "Разговоры и выбор", "words": ["диалог*", "квест*", "сюжет*"], "effects": {"needs": ["диалоги и квесты"]}},
+        {"id": "many", "title": "Несколько игроков", "words": ["вдвоем", "кооператив*", "мультиплеер*", "многопользовательск*"]},
+        {"id": "online", "title": "Игра по сети", "words": ["по сети", "онлайн*", "сетев*", "мультиплеер*", "многопользовательск*"], "effects": {"needs": ["игра по сети"]}},
+        {"id": "three", "title": "3D-модели", "words": ["3d", "3д", "трехмерн*"], "hints": ["blender", "блендер*"],
+         "effects": {"mechanisms": ["inspector3d"], "needs": ["3D-моделирование", "управление Blender"], "handy": ["текстуры", "модель по картинке", "проверка 3D-модели"]}},
+        {"id": "chars", "title": "Живые персонажи", "words": ["персонаж*", "геро*"], "effects": {"needs": ["анимация персонажей"], "handy": ["генерация движений персонажей"]}},
+        {"id": "sound", "title": "Звук и музыка", "words": ["музык*", "звук*"], "effects": {"needs": ["звук и музыка"], "handy": ["сведение звука"]}},
+        {"id": "levels", "title": "Уровни", "words": ["уровн*"], "effects": {"needs": ["построение уровней"]}},
+        {"id": "random", "title": "Каждый раз новая карта", "words": ["случайн*", "процедурн*", "рогалик*", "roguelike*"], "effects": {"needs": ["процедурная генерация"]}},
+        {"id": "beat", "title": "Картинка под музыку", "words": ["под музыку", "под трек"], "effects": {"needs": ["звук и музыка"]}},
+        {"id": "voice", "title": "Голос и субтитры", "words": ["голос*", "озвуч*", "субтитр*", "подкаст*", "закадров*"], "effects": {"needs": ["расшифровка речи"]}},
+        {"id": "made", "title": "Кадры, сделанные нейросетью", "words": ["нейросет*", "сгенерир*", "генерац* видео"], "effects": {"needs": ["генерация видео"], "handy": ["генерация изображений"]}},
+        {"id": "chat", "title": "Переписка с людьми", "words": ["переписк*", "разговор*"], "effects": {"needs": ["проверка диалогов бота"]}},
+        {"id": "accounts", "title": "Вход и личные данные", "words": ["аккаунт*", "регистрац*", "личн* кабинет*", "парол*", "оплат*"], "effects": {"needs": ["проверка кода на уязвимости"]}}
+      ]
+    },
+    {
+      "id": "platform", "weight": 60, "when": {"kind": ["game", "software"]}, "place": "facts", "multi": true,
+      "text": "Где это будет работать?",
+      "why": "От этого зависят сборка и проверка. Отметьте всё, что подходит.",
+      "options": [
+        {"id": "pc", "title": "Компьютер", "words": ["компьютер*", "пк", "windows", "linux", "macos"], "effects": {"mechanisms": ["release_check"]}},
+        {"id": "mobile", "title": "Телефон", "words": ["телефон*", "мобильн*", "смартфон*", "android", "андроид*", "ios", "айфон*", "iphone"],
+         "detected_by": ["software.android-app", "software.capacitor-app"], "effects": {"mechanisms": ["release_check"], "needs": ["сборка под мобильные"]}},
+        {"id": "web", "title": "Браузер", "words": ["браузер*", "веб"], "detected_by": ["software.web-frontend"], "effects": {"mechanisms": ["web_check"], "needs": ["проверка веб-интерфейса"]}},
+        {"id": "server", "title": "Сервер", "note": "свой, домашний или облачный", "words": ["сервер*"], "detected_by": ["software.docker"],
+         "effects": {"mechanisms": ["release_check"], "needs": ["развёртывание на сервер"]}},
+        {"id": "console", "title": "Консоль", "words": ["консол*", "playstation", "xbox", "switch"], "effects": {"mechanisms": ["release_check"], "needs": ["сборка под консоли"]}}
+      ]
+    },
+    {
+      "id": "engine", "weight": 90, "when": {"kind": ["game"]}, "implies_parent": true, "program": true,
+      "text": "На каком движке?",
+      "why": "От движка зависят сборка и то, чем агент управляет редактором.",
+      "options": [
+        {"id": "godot", "title": "Godot", "words": ["godot", "годот*"], "detected_by": ["game.godot"], "effects": {"mechanisms": ["engine_build"], "needs": ["редактор Godot", "управление Godot"]}},
+        {"id": "unity", "title": "Unity", "words": ["unity", "юнити"], "detected_by": ["game.unity"], "effects": {"mechanisms": ["engine_build"], "needs": ["редактор Unity", "управление Unity"]}},
+        {"id": "unreal", "title": "Unreal Engine", "words": ["unreal*", "анреал*"], "detected_by": ["game.unreal"],
+         "effects": {"mechanisms": ["engine_build"], "needs": ["редактор Unreal Engine", "управление Unreal Engine"]}},
+        {"id": "own", "title": "Свой или без движка", "words": ["свой движок", "своем движке"], "effects": {"mechanisms": ["test_run"]}}
+      ]
+    },
+    {
+      "id": "graphics", "weight": 80, "when": {"kind": ["game"]},
+      "text": "Какая будет графика?",
+      "why": "Для 3D нужны модели и анимация, для 2D — рисование и спрайты.",
+      "options": [
+        {"id": "pixel", "title": "2D, пиксель-арт", "words": ["пиксел*"], "effects": {"mechanisms": ["asset_workbench"], "needs": ["генерация изображений"], "handy": ["анимация из кадров"]}},
+        {"id": "drawn", "title": "2D, рисованная", "words": ["рисован*"], "effects": {"mechanisms": ["asset_workbench"], "needs": ["рисование", "генерация изображений"]}},
+        {"id": "stylized3d", "title": "3D, стилизованная", "words": ["стилизован*", "мультяшн*"], "has": ["has:three"],
+         "effects": {"mechanisms": ["asset_workbench", "inspector3d"], "needs": ["3D-моделирование"], "handy": ["текстуры"]}},
+        {"id": "real3d", "title": "3D, реалистичная", "words": ["реалистичн*"], "has": ["has:three"],
+         "effects": {"mechanisms": ["asset_workbench", "inspector3d"], "needs": ["3D-моделирование"], "handy": ["текстуры", "генерация движений персонажей"]}}
+      ]
+    },
+    {
+      "id": "strategy_type", "weight": 70, "when": {"genre": ["strategy"]}, "implies_parent": true,
+      "text": "Какая это стратегия?",
+      "why": "Для боёв в реальном времени нужен поиск пути для многих юнитов, для пошаговой — редактор правил.",
+      "options": [
+        {"id": "rts", "title": "В реальном времени", "words": ["в реальном времени", "rts"], "effects": {"needs": ["поиск пути для многих юнитов", "баланс юнитов и экономики"]}},
+        {"id": "turn", "title": "Пошаговая", "words": ["пошагов*"], "effects": {"needs": ["редактор правил", "ИИ противника"]}},
+        {"id": "city", "title": "Градостроительная", "words": ["градостро*", "строител* город*"], "effects": {"needs": ["симуляция ресурсов"]}},
+        {"id": "cards", "title": "Карточная", "words": ["карточн*"], "effects": {"needs": ["база карт и баланс колоды"]}}
+      ]
+    },
+    {
+      "id": "host", "weight": 90, "when": {"kind": ["plugin"]}, "multi": true,
+      "text": "К какой программе плагин?",
+      "why": "От неё зависит, как собрать плагин и где его проверять. Плагин работает в паре с другим — отметьте обе программы.",
+      "otherwise": {"needs": ["API программы-хозяина"]},
+      "options": [
+        {"id": "blender", "title": "Blender", "hints": ["blender", "блендер*"], "detected_by": ["plugin.blender-addon"], "effects": {"needs": ["управление Blender", "3D-моделирование"]}},
+        {"id": "button_deck", "title": "Пульт с кнопками (Stream Deck, Stream Dock)", "hints": ["stream deck", "stream dock", "стримдек*", "пульт*"], "detected_by": ["plugin.streamdeck"],
+         "effects": {"needs": ["API программы-хозяина"], "handy": ["проверка в Stream Deck"]}},
+        {"id": "cad_host", "title": "CAD-программа", "hints": ["solidworks", "солидворкс*", "компас*", "freecad", "cad"], "effects": {"needs": ["API программы-хозяина"]}},
+        {"id": "slicer", "title": "Слайсер для 3D-печати", "hints": ["слайсер*"], "effects": {"needs": ["API программы-хозяина"]}},
+        {"id": "browser", "title": "Браузер", "hints": ["браузер*", "chrome", "firefox"], "detected_by": ["plugin.browser-extension"], "effects": {"mechanisms": ["web_check"], "needs": ["браузерная автоматизация"]}},
+        {"id": "other_host", "title": "Другая программа", "hints": ["unity", "юнити", "godot", "unreal*", "vs code", "vscode"], "effects": {"needs": ["API программы-хозяина"]}}
+      ]
+    },
+    {
+      "id": "board", "weight": 90, "when": {"kind": ["firmware"]}, "implies_parent": true,
+      "text": "На каком микроконтроллере?",
+      "why": "От платы зависят сборка прошивки и способ загрузки на устройство.",
+      "otherwise": {"needs": ["сборка прошивки"]},
+      "options": [
+        {"id": "esp32", "title": "ESP32", "words": ["esp32*", "esp-32", "есп32"], "detected_by": ["firmware.esp-idf"], "effects": {"needs": ["сборка прошивки для ESP32"]}},
+        {"id": "stm32", "title": "STM32", "words": ["stm32*"], "effects": {"needs": ["сборка прошивки для STM32"]}},
+        {"id": "rp2040", "title": "RP2040", "words": ["rp2040", "raspberry pi pico", "pi pico"], "effects": {"needs": ["сборка прошивки для RP2040"]}},
+        {"id": "avr", "title": "Arduino (AVR)", "words": ["arduino*", "ардуино", "avr", "atmega*"], "effects": {"needs": ["сборка прошивки для AVR"]}},
+        {"id": "other_mcu", "title": "Другой"}
+      ]
+    },
+    {
+      "id": "bench", "weight": 80, "when": {"kind": ["firmware"]},
+      "text": "Будете проверять на стенде?",
+      "why": "Со стендом у проекта появится журнал испытаний: измерения, фото и итог.",
+      "options": [
+        {"id": "yes", "title": "Да, есть или будет стенд", "words": ["стенд*"], "effects": {"mechanisms": ["bench_log"], "needs": ["снятие измерений со стенда"]}},
+        {"id": "no", "title": "Нет, только на самом устройстве"}
+      ]
+    },
+    {
+      "id": "cad_tool", "weight": 90, "when": {"kind": ["cad"]}, "implies_parent": true, "program": true,
+      "text": "В какой CAD-программе?",
+      "why": "От неё зависит, какие файлы читать и чем их проверять.",
+      "otherwise": {"needs": ["модель корпуса или детали"]},
+      "options": [
+        {"id": "solidworks", "title": "SolidWorks", "words": ["solidworks", "солидворкс*"], "detected_by": ["cad.solidworks-models"], "effects": {"needs": ["работа с моделями SolidWorks"]}},
+        {"id": "kompas", "title": "КОМПАС-3D", "words": ["компас-3d", "компас-3д", "компас 3d"], "hints": ["компас*"], "effects": {"needs": ["работа с моделями КОМПАС-3D"]}},
+        {"id": "freecad", "title": "FreeCAD", "words": ["freecad"], "detected_by": ["cad.freecad"], "effects": {"needs": ["работа с моделями FreeCAD"]}},
+        {"id": "other_cad", "title": "Другая"}
+      ]
+    },
+    {
+      "id": "docs_standard", "weight": 80, "when": {"kind": ["cad"]},
+      "text": "Как оформлять чертежи?",
+      "why": "По ЕСКД добавится нормоконтроль: рамки, основная надпись, обозначения.",
+      "options": [
+        {"id": "eskd", "title": "По ЕСКД", "words": ["ескд", "гост*"], "detected_by": ["cad.eskd-documents"], "effects": {"needs": ["чертёж по ЕСКД", "нормоконтроль"]}},
+        {"id": "iso", "title": "По ISO", "words": ["iso"], "effects": {"needs": ["чертёж по ISO"]}},
+        {"id": "none", "title": "Без оформления, только модель"}
+      ]
+    },
+    {
+      "id": "print_tech", "weight": 90, "when": {"kind": ["print"]},
+      "text": "Какой технологией печатаете?",
+      "why": "От технологии зависят проверка модели и подготовка к печати.",
+      "otherwise": {"needs": ["слайсер с профилем принтера"]},
+      "options": [
+        {"id": "fdm", "title": "FDM, пластиковой нитью", "words": ["fdm", "пластик*", "pla", "petg"], "detected_by": ["print.gcode"], "effects": {"needs": ["слайсер с профилем принтера"]}},
+        {"id": "sla", "title": "SLA, смолой", "words": ["sla", "смол*", "фотополимер*"], "effects": {"needs": ["подготовка модели для смолы"]}},
+        {"id": "other_print", "title": "Другой"}
+      ]
+    }
+  ]
+}

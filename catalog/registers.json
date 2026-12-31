@@ -1,0 +1,299 @@
+{
+  "schema_version": "bb.registers/1",
+  "about": "How the items of a connected project's own registers (questions, decisions, ideas) are read from its files. Markup patterns and the words that mark a status live here, never in code. Regular expressions are case-insensitive. A status word is looked up in the status text and the earliest match wins (ties: first rule); a rule with kinds applies only to those kinds.",
+  "limits": {
+    "max_items_per_kind": 600,
+    "max_text_chars": 400,
+    "max_title_chars": 200,
+    "max_file_bytes": 2097152,
+    "max_directory_files": 400,
+    "max_status_text_chars": 200,
+    "max_options": 8,
+    "max_option_chars": 400,
+    "max_why_chars": 1200,
+    "max_topic_chars": 60,
+    "max_pictures": 12
+  },
+  "kinds": [
+    "questions",
+    "decisions",
+    "ideas"
+  ],
+  "default_status": {
+    "questions": "open",
+    "decisions": "other",
+    "ideas": "raw"
+  },
+  "item_heading": {
+    "questions": "^(?:Q|B|OQ|QUESTION|ВОПРОС|ISSUE|OPEN)[-_ ]?\\d+\\b",
+    "decisions": "^(?:ADR|D|DEC|DECISION|РЕШЕНИЕ)[-_ ]?\\d+\\b",
+    "ideas": "^(?:IDEA|ИДЕЯ)[-_ ]?\\d+\\b|^\\d{4}-\\d{2}-\\d{2}\\b"
+  },
+  "item_key": "^([A-Za-zА-Яа-я]{1,12}[-_ ]?\\d+)\\b",
+  "placeholder_title": "YYYY|ГГГГ|<[^>]+>|\\b(?:X{2,}|N{2,})\\b",
+  "status_line": "^[\\s>*_`-]*(?:status|статус|состояние|state)[\\s*_`]*[:：][\\s*_`]*(.+?)[\\s*_`]*$",
+  "answer_line": "^[\\s>*_`-]*(?:answer|ответ|resolution)[\\s*_`]*[:：][\\s*_`]*(.+?)\\s*$",
+  "date_line": "^[\\s>*_`-]*(?:date|дата|created|добавлено)[\\s*_`]*[:：][\\s*_`]*(.+?)[\\s*_`]*$",
+  "author_line": "^[\\s>*_`-]*(?:author|автор|asked by|by|от)[\\s*_`]*[:：][\\s*_`]*(.+?)[\\s*_`]*$",
+  "empty_anchor_line": "^\\s*(?:<\\s*a\\s+(?:id|name)\\s*=\\s*(?:\"[^\"]+\"|\\'[^\\']+\\')\\s*>\\s*</\\s*a\\s*>\\s*)+$",
+  "date_formats": [
+    {
+      "match": "(\\d{4})-(\\d{2})-(\\d{2})",
+      "order": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "match": "(\\d{2})\\.(\\d{2})\\.(\\d{4})",
+      "order": [
+        2,
+        1,
+        0
+      ]
+    }
+  ],
+  "meta_scan_lines": 14,
+  "answer_scan_lines": 60,
+  "status_words": [
+    {
+      "status": "superseded",
+      "match": "superseded|replaced|obsolete|deprecated|заменен|заменён|устарел"
+    },
+    {
+      "status": "deferred",
+      "match": "deferred|postponed|parked|later|отложен|отлож[еи]|позже"
+    },
+    {
+      "status": "closed",
+      "kinds": [
+        "questions",
+        "ideas"
+      ],
+      "match": "closed|resolved|done|fixed|rejected|declined|wontfix|won't|dropped|закрыт|решен|решён|выполнен|отклонен|отклонён|снят"
+    },
+    {
+      "status": "answered",
+      "kinds": [
+        "questions"
+      ],
+      "match": "answered|отвечен|есть ответ"
+    },
+    {
+      "status": "accepted",
+      "kinds": [
+        "decisions",
+        "ideas"
+      ],
+      "match": "accepted|approved|adopted|active|final|ratified|принят|утвержд|действу|одобрен|в силе"
+    },
+    {
+      "status": "closed",
+      "kinds": [
+        "decisions"
+      ],
+      "match": "closed|rejected|declined|withdrawn|закрыт|отклонен|отклонён"
+    },
+    {
+      "status": "proposed",
+      "kinds": [
+        "decisions",
+        "ideas"
+      ],
+      "match": "proposed|draft|proposal|under review|предложен|черновик|на рассмотрении"
+    },
+    {
+      "status": "open",
+      "match": "open|new|pending|todo|to do|blocked|in progress|waiting|открыт|нов[ао]|ожида|в работе|не решен|не решён"
+    },
+    {
+      "status": "raw",
+      "kinds": [
+        "ideas"
+      ],
+      "match": "raw|inbox|unsorted|сыра[яй]|необработан"
+    }
+  ],
+  "checkbox_status": {
+    " ": "open",
+    "x": "closed",
+    "X": "closed",
+    "~": "open",
+    "/": "open",
+    "!": "open",
+    "-": "closed",
+    "?": "open"
+  },
+  "decision_checkbox_status": {
+    " ": "proposed",
+    "x": "accepted",
+    "X": "accepted",
+    "-": "closed"
+  },
+  "section_status": [
+    {
+      "match": "superseded|replaced|заменен|заменён|устарел",
+      "status": "superseded"
+    },
+    {
+      "match": "deferred|postponed|отложен",
+      "status": "deferred"
+    },
+    {
+      "match": "closed|resolved|done|закрыт|решен|решён|выполнен",
+      "status": "closed"
+    },
+    {
+      "match": "answered|отвечен",
+      "status": "answered"
+    },
+    {
+      "match": "active|accepted|current|действу|принят|актуальн",
+      "status": "accepted"
+    },
+    {
+      "match": "proposed|draft|предложен|черновик",
+      "status": "proposed"
+    },
+    {
+      "match": "open|new|pending|открыт|нов|ожида",
+      "status": "open"
+    }
+  ],
+  "table": {
+    "status_column": "статус|status|состояни|state",
+    "title_columns": "title|название|тема|вопрос|решение|question|decision|idea|идея|о чём|summary|описание",
+    "id_columns": "^(?:id|№|#|номер|key)$"
+  },
+  "json_store": {
+    "list_keys": [
+      "questions",
+      "items",
+      "decisions",
+      "ideas",
+      "records"
+    ],
+    "fields": {
+      "id": [
+        "id",
+        "key",
+        "uid"
+      ],
+      "title": [
+        "title",
+        "name",
+        "question",
+        "summary",
+        "subject"
+      ],
+      "text": [
+        "context",
+        "text",
+        "body",
+        "description",
+        "details"
+      ],
+      "status": [
+        "status",
+        "state"
+      ],
+      "author": [
+        "author",
+        "asked_by",
+        "created_by",
+        "by"
+      ],
+      "date": [
+        "created_at",
+        "created",
+        "date",
+        "asked_at",
+        "at"
+      ],
+      "answer": [
+        "answer",
+        "resolution"
+      ],
+      "options": [
+        "options",
+        "choices",
+        "variants"
+      ],
+      "option_text": [
+        "text",
+        "title",
+        "label",
+        "name"
+      ],
+      "option_image": [
+        "image",
+        "picture",
+        "img"
+      ],
+      "recommended": [
+        "recommended",
+        "brief.recommended",
+        "suggested"
+      ],
+      "recommendation": [
+        "recommendation",
+        "brief.recommendation"
+      ],
+      "why": [
+        "why",
+        "brief.why",
+        "reason"
+      ],
+      "topic": [
+        "topic",
+        "brief.topic",
+        "category",
+        "area"
+      ],
+      "blocks": [
+        "blocks",
+        "blocking",
+        "brief.blocks"
+      ],
+      "images": [
+        "images",
+        "brief.images",
+        "pictures"
+      ],
+      "image_path": [
+        "path",
+        "src",
+        "file"
+      ],
+      "applied": [
+        "application",
+        "applied"
+      ],
+      "applied_text": [
+        "summary",
+        "text",
+        "what"
+      ],
+      "applied_files": [
+        "paths",
+        "files"
+      ]
+    }
+  },
+  "topics": {
+    "about": "What a topic word of a question means on the screen, in the order of the screen. A word that is not here is shown as it is written.",
+    "titles": {
+      "story": "Сюжет и персонажи",
+      "world": "Мир и места",
+      "props": "Предметы",
+      "motion": "Анимация и эффекты",
+      "look": "Стиль и картинка",
+      "sound": "Звук",
+      "rules": "Правила и баланс",
+      "ui": "Экраны",
+      "tools": "Инструменты и порядок",
+      "setup": "Подключение проекта"
+    }
+  }
+}

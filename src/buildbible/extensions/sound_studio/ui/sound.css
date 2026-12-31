@@ -1,0 +1,58 @@
+/* «Звуки и музыка»: the recording across the page, the request in the middle, the takes in a row. Common parts: kit.css. */
+.sn-app { display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 1500px; margin: 0 auto; padding: 14px 20px 32px; }
+.sn-app > * { width: 100%; }
+.sn-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sn-tools:not(:has(> :not([hidden]))) { display: none; }
+.sn-record > .k-panel-head > h2 { flex: 0 1 auto; }
+.sn-piece { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 2px 18px 14px; }
+.sn-piece label { display: inline-flex; align-items: center; gap: 7px; color: var(--graphite); }
+.sn-piece .k-input { width: 88px; min-height: 30px; padding: 3px 8px; font-variant-numeric: tabular-nums; }
+.sn-form { padding: 18px 20px; }
+[data-mode="make"] .sn-form { max-width: 920px; }
+.sn-kind { display: flex; justify-content: center; margin-bottom: 14px; }
+.sn-kind .k-seg > button { min-width: 150px; }
+.sn-prompt { display: block; field-sizing: content; max-height: 140px; padding-right: 108px; font-size: 1.02rem; line-height: 1.5; resize: none; }
+.sn-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 28px; margin-top: 16px; }
+.sn-line.is-end { justify-content: flex-end; gap: 12px; }
+.sn-length { flex: 0 1 280px; min-width: 180px; }
+.sn-run { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.sn-line.is-end .sn-run { flex: 0 1 auto; }
+.sn-line .sn-run:has(> .k-job) { flex: 1 1 100%; }
+.sn-run > p { flex: 0 1 auto; margin: 0; }
+.sn-run > .k-job { flex: 1 1 260px; }
+.sn-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 18px 34px; }
+.sn-group { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.sn-group > legend { margin-bottom: 12px; padding: 0; font-family: var(--font-ui); font-size: 1rem; font-weight: 600; }
+.sn-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.sn-group .k-seg { display: flex; }
+.sn-group .k-seg > button { padding-inline: 8px; }
+.sn-group .k-seg > button:disabled { opacity: .45; cursor: default; }
+.sn-results:empty { display: none; }
+.sn-said { margin-bottom: 10px; text-align: center; }
+.sn-remark { color: var(--signal); }
+.sn-takes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.sn-takes.is-1 { grid-template-columns: minmax(0, 720px); justify-content: center; }
+.sn-take { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 11px 14px; }
+.sn-take.is-shown { border-color: var(--link); background: linear-gradient(rgba(31, 71, 83, .5), rgba(31, 71, 83, .28)), var(--sheet); }
+.sn-take-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sn-take-head h3 { margin: 0; font-family: var(--font-ui); font-size: 1rem; font-weight: 600; }
+.sn-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.sn-edited { font-size: .9rem; }
+.sn-edited p { margin: 0 0 6px; line-height: 1.45; }
+.sn-edited table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sn-edited th { padding: 2px 18px 2px 0; color: var(--graphite); font-weight: 400; text-align: left; }
+.sn-edited td { padding: 2px 10px 2px 0; }
+.sn-before { margin-top: 16px; }
+.sn-before > summary { padding: 6px 0; color: var(--graphite); font-family: var(--font-ui); cursor: pointer; }
+@media (max-width: 700px) {
+  .sn-app { padding: 10px 10px 24px; gap: 12px; }
+  .sn-form { padding: 14px; }
+  .sn-record .k-wave:has(.k-wave-empty:not([hidden])) { padding-block-start: 10px; }
+  .sn-record .k-wave-field:has(.k-wave-empty:not([hidden])) { height: 100px; }
+  .sn-kind .k-seg, .sn-kind .k-seg > button { flex: 1 1 0; min-width: 0; }
+  .sn-prompt { padding-right: 12px; padding-bottom: 34px; }
+  .sn-length, .sn-run { flex-basis: 100%; }
+  .sn-tools { flex-basis: 100%; }
+  .sn-run > .k-btn.is-go { flex: 1 1 100%; }
+  .sn-run > p { flex: 1 1 100%; text-align: left; }
+}

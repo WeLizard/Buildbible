@@ -1,0 +1,53 @@
+/* The first steps of a newcomer (first-steps.js): five steps on the left, the picture of the installer on the right. */
+.fs-again { margin-top: 10px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fs-again:hover { color: var(--accent-hover); }
+#first-steps { display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 420px); gap: 12px 20px; justify-content: start; align-items: start; color: var(--paper); font-family: var(--font-ui); }
+#first-steps > :not(.fs-main, .fs-pic) { grid-column: 1 / -1; }
+.fs-main { min-width: 0; }
+/* Drawn on the sheet of the page, not laid on it: its dark ground gives way to the page, and its edges run out. */
+.fs-pic { position: sticky; top: 0; width: 100%; height: auto; pointer-events: none; mix-blend-mode: lighten;
+  mask-image: linear-gradient(90deg, transparent, #000 24%, #000 70%, transparent 98%), linear-gradient(transparent, #000 16%, #000 84%, transparent); mask-composite: intersect; }
+.fs-lead { max-width: 62ch; margin: 6px 0 20px; color: var(--paper-dim); font-size: 1.04rem; line-height: 1.55; }
+.fs-steps { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.fs-step { min-width: 0; border: 1px solid var(--line-soft); border-radius: var(--round-box); background: var(--sheet); }
+.fs-step.is-shown { border-color: var(--line-strong); }
+.fs-step h3 { margin: 0; font: inherit; }
+button.fs-head { display: grid; grid-template-columns: auto minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 4px 14px; width: 100%; padding: 13px 18px; border: 0; border-radius: var(--round-box); background: none; color: var(--paper); font: inherit; text-align: left; white-space: normal; cursor: pointer; }
+button.fs-head:hover { background: var(--sheet-up); }
+.fs-n { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line-strong); border-radius: 50%; color: var(--paper-dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+.is-shown .fs-n { border-color: var(--link); color: var(--link); }
+.is-done .fs-n { border-color: var(--ok); color: var(--ok); }
+.is-passed:not(.is-shown) .fs-title { color: var(--paper-dim); }
+.fs-title { font-size: 1.1rem; font-weight: 600; line-height: 1.35; }
+.fs-sum { justify-self: end; max-width: 100%; color: var(--graphite); font-size: .92rem; line-height: 1.35; text-align: right; overflow-wrap: anywhere; }
+.fs-hid { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fs-body { display: grid; gap: 12px; padding: 4px 18px 20px 62px; line-height: 1.55; }
+.fs-body p { max-width: 66ch; margin: 0; color: var(--paper-dim); overflow-wrap: anywhere; }
+.fs-body p.fs-dim, .fs-dim { color: var(--graphite); font-size: .94rem; }
+.fs-body p.fs-said { padding: 9px 12px; border-radius: var(--round); background: rgba(87, 212, 144, .1); color: var(--paper-dim); }
+.fs-path { display: flex; flex-wrap: wrap; gap: 2px 14px; } .fs-path b { color: var(--paper); font-weight: 600; } .fs-path span { color: var(--graphite); }
+.fs-folder { display: grid; gap: 8px; max-width: 580px; } .fs-folder label { color: var(--paper-dim); font-size: .94rem; }
+.fs-folder input { width: 100%; min-width: 0; min-height: 40px; }
+.fs-folder input:focus { outline: none; border-color: var(--paper-dim); box-shadow: 0 0 0 3px var(--focus-glow); }
+.fs-acts, .fs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fs-foot { margin-top: 20px; } .fs-foot .cx-warn { flex-basis: 100%; margin: 0; }
+.fs-acts button, .fs-foot button { min-height: 40px; }
+.fs-more { max-width: 66ch; border-top: 1px solid var(--line-soft); }
+.fs-more > summary { padding: 12px 0 0; color: var(--paper-dim); cursor: pointer; } .fs-more > summary span { color: var(--graphite); } .fs-more > summary:hover { color: var(--paper); }
+.fs-more > :not(summary) { margin-top: 10px; }
+.fs-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; } .fs-chips li { padding: 3px 10px; border-radius: 6px; background: var(--sheet-up); color: var(--paper-dim); font-size: .94rem; }
+.fs-choices { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; }
+.fs-choice { position: relative; display: grid; gap: 6px; align-content: start; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--round); }
+.fs-choice:hover { border-color: var(--chosen-edge); background: var(--sheet-up); }
+.fs-choice button { justify-self: start; padding: 0; border: 0; background: none; color: var(--link); font: 600 1.04rem/1.4 var(--font-ui); text-align: left; white-space: normal; cursor: pointer; }
+.fs-choice button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; } /* the whole card is the button */
+.fs-choice:has(button:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; } .fs-choice button:focus-visible { outline: none; }
+.fs-choice p { color: var(--paper-dim); font-size: .94rem; line-height: 1.45; }
+.fs-bar { width: min(420px, 100%); height: 6px; overflow: hidden; border-radius: 3px; background: var(--ink-deep); } .fs-bar i { display: block; width: 34%; height: 100%; border-radius: 3px; background: var(--link); animation: hm-pass 2.2s ease-in-out infinite alternate; }
+
+@media (max-width: 1180px) { #first-steps { grid-template-columns: minmax(0, 760px); } .fs-pic { display: none; } }
+@media (max-width: 620px) {
+  button.fs-head { grid-template-columns: auto minmax(0, 1fr); padding: 12px 14px; } .fs-sum { grid-column: 2; justify-self: start; text-align: left; }
+  .fs-body { padding: 2px 14px 18px; } .fs-acts button, .fs-foot button { flex: 1 1 auto; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .fs-bar i { animation: none; } }

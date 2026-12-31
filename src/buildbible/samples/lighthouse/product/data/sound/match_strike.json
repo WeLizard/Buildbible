@@ -1,0 +1,9 @@
+{
+ "id": "sound:match_strike",
+ "name": "Спичка",
+ "summary": "Чирк, вспышка, тихое потрескивание.",
+ "event": "Искра зажигает лампу или печку",
+ "distance": 5,
+ "purpose": "Самый важный звук дня.",
+ "audio": "audio/match_strike.mp3"
+}

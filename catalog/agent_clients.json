@@ -1,0 +1,364 @@
+{
+  "schema": "buildbible.agent_clients/1",
+  "about": "Программы-агенты, которые BuildBible ищет на компьютере и показывает в строке состояния. find — те же правила, что в catalog/programs.json (команда в PATH или привычное место установки; для macOS — файл внутри пакета программы). connect — BuildBible подключается к программе сама и полностью (навыки, MCP-сервер, hooks). mcp — программа держит список MCP-серверов в своём файле настроек: BuildBible записывает туда сервер проекта (file — где файл на каждой системе, ~ — домашняя папка; key — имя списка серверов в файле; form — как записан сервер: command_args или command_list). shares — программа работает с настройками другой записи. Запись без connect, mcp и shares только показывается. Порядок записей — порядок показа. actors — имена, под которыми агенты этой программы пишут в журнал проекта (agent:<имя> или agent:<имя>-<что угодно>); mark — значок программы в таймлайне: файл SVG из catalog/agent_marks и необязательный цвет #RRGGBB. Агент без значка подписывается начальными буквами имени.",
+  "clients": [
+    {
+      "id": "claude",
+      "title": "Claude Code",
+      "gives": "Агент в терминале и в редакторах",
+      "actors": [
+        "claude"
+      ],
+      "mark": {
+        "file": "claude.svg",
+        "color": "#D97757"
+      },
+      "connect": "claude",
+      "find": {
+        "commands": [
+          "claude"
+        ]
+      }
+    },
+    {
+      "id": "claude-desktop",
+      "title": "Claude Desktop",
+      "gives": "Приложение Claude для компьютера: чат и вкладка Code",
+      "shares": "claude",
+      "mcp": {
+        "file": {
+          "windows": "%APPDATA%/Claude/claude_desktop_config.json",
+          "darwin": "~/Library/Application Support/Claude/claude_desktop_config.json",
+          "linux": "~/.config/Claude/claude_desktop_config.json"
+        },
+        "key": "mcpServers"
+      },
+      "note": "Вкладка Code работает с настройками Claude Code: навыки, hooks и MCP-сервер проекта у них общие. Обычный чат читает собственный файл настроек — в него BuildBible записывает MCP-сервер проекта.",
+      "find": {
+        "commands": [
+          "claude-desktop"
+        ],
+        "paths": {
+          "windows": [
+            "%LOCALAPPDATA%/Microsoft/WindowsApps/claude-desktop.exe",
+            "%LOCALAPPDATA%/AnthropicClaude/app-*/claude.exe"
+          ],
+          "darwin": [
+            "/Applications/Claude.app/Contents/Info.plist"
+          ]
+        }
+      }
+    },
+    {
+      "id": "codex",
+      "title": "Codex",
+      "gives": "Агент в терминале и в приложении",
+      "actors": [
+        "codex"
+      ],
+      "mark": {
+        "file": "openai.svg"
+      },
+      "connect": "codex",
+      "find": {
+        "commands": [
+          "codex"
+        ]
+      }
+    },
+    {
+      "id": "cursor",
+      "title": "Cursor",
+      "gives": "Редактор кода с агентом и агент в терминале",
+      "actors": [
+        "cursor"
+      ],
+      "mark": {
+        "file": "cursor.svg"
+      },
+      "mcp": {
+        "file": {
+          "windows": "~/.cursor/mcp.json",
+          "darwin": "~/.cursor/mcp.json",
+          "linux": "~/.cursor/mcp.json"
+        },
+        "key": "mcpServers"
+      },
+      "find": {
+        "commands": [
+          "cursor-agent",
+          "cursor"
+        ],
+        "paths": {
+          "windows": [
+            "%LOCALAPPDATA%/Programs/cursor/Cursor.exe",
+            "%ProgramFiles%/cursor/Cursor.exe"
+          ],
+          "darwin": [
+            "/Applications/Cursor.app/Contents/Info.plist"
+          ]
+        }
+      }
+    },
+    {
+      "id": "vscode",
+      "title": "VS Code (GitHub Copilot)",
+      "gives": "Редактор кода; агент в нём — GitHub Copilot",
+      "actors": [
+        "vscode"
+      ],
+      "mark": {
+        "file": "githubcopilot.svg"
+      },
+      "mcp": {
+        "file": {
+          "windows": "%APPDATA%/Code/User/mcp.json",
+          "darwin": "~/Library/Application Support/Code/User/mcp.json",
+          "linux": "~/.config/Code/User/mcp.json"
+        },
+        "key": "servers"
+      },
+      "note": "Найден сам редактор: включён ли в нём агент, BuildBible не проверяет.",
+      "find": {
+        "commands": [
+          "code"
+        ],
+        "paths": {
+          "windows": [
+            "%LOCALAPPDATA%/Programs/Microsoft VS Code/Code.exe",
+            "%ProgramFiles%/Microsoft VS Code/Code.exe"
+          ],
+          "darwin": [
+            "/Applications/Visual Studio Code.app/Contents/Info.plist"
+          ]
+        }
+      }
+    },
+    {
+      "id": "copilot-cli",
+      "title": "GitHub Copilot CLI",
+      "gives": "Агент в терминале",
+      "actors": [
+        "copilot"
+      ],
+      "mark": {
+        "file": "githubcopilot.svg"
+      },
+      "find": {
+        "commands": [
+          "copilot"
+        ]
+      }
+    },
+    {
+      "id": "antigravity",
+      "title": "Antigravity",
+      "gives": "Редактор кода с агентами и агент в терминале",
+      "actors": [
+        "antigravity",
+        "neon"
+      ],
+      "mark": {
+        "file": "googlegemini.svg",
+        "color": "#8E75B2"
+      },
+      "mcp": {
+        "file": {
+          "windows": "~/.gemini/config/mcp_config.json",
+          "darwin": "~/.gemini/config/mcp_config.json",
+          "linux": "~/.gemini/config/mcp_config.json"
+        },
+        "key": "mcpServers"
+      },
+      "find": {
+        "commands": [
+          "agy",
+          "antigravity"
+        ],
+        "paths": {
+          "windows": [
+            "%LOCALAPPDATA%/Programs/Antigravity/Antigravity.exe"
+          ],
+          "darwin": [
+            "/Applications/Antigravity.app/Contents/Info.plist"
+          ]
+        }
+      }
+    },
+    {
+      "id": "gemini-cli",
+      "title": "Gemini CLI",
+      "gives": "Агент в терминале",
+      "actors": [
+        "gemini"
+      ],
+      "mark": {
+        "file": "googlegemini.svg",
+        "color": "#8E75B2"
+      },
+      "mcp": {
+        "file": {
+          "windows": "~/.gemini/settings.json",
+          "darwin": "~/.gemini/settings.json",
+          "linux": "~/.gemini/settings.json"
+        },
+        "key": "mcpServers"
+      },
+      "find": {
+        "commands": [
+          "gemini"
+        ]
+      }
+    },
+    {
+      "id": "windsurf",
+      "title": "Windsurf",
+      "gives": "Редактор кода с агентом",
+      "actors": [
+        "windsurf"
+      ],
+      "mark": {
+        "file": "windsurf.svg"
+      },
+      "mcp": {
+        "file": {
+          "windows": "~/.codeium/windsurf/mcp_config.json",
+          "darwin": "~/.codeium/windsurf/mcp_config.json",
+          "linux": "~/.codeium/windsurf/mcp_config.json"
+        },
+        "key": "mcpServers"
+      },
+      "find": {
+        "commands": [
+          "windsurf"
+        ],
+        "paths": {
+          "windows": [
+            "%LOCALAPPDATA%/Programs/Windsurf/Windsurf.exe",
+            "%ProgramFiles%/Windsurf/Windsurf.exe"
+          ],
+          "darwin": [
+            "/Applications/Windsurf.app/Contents/Info.plist"
+          ]
+        }
+      }
+    },
+    {
+      "id": "qoder",
+      "title": "Qoder",
+      "gives": "Редактор кода с агентом и агент в терминале",
+      "actors": [
+        "qoder"
+      ],
+      "mcp": {
+        "file": {
+          "windows": "~/.qoder/settings.json",
+          "darwin": "~/.qoder/settings.json",
+          "linux": "~/.qoder/settings.json"
+        },
+        "key": "mcpServers"
+      },
+      "find": {
+        "commands": [
+          "qodercli",
+          "qoder"
+        ],
+        "paths": {
+          "windows": [
+            "%LOCALAPPDATA%/Programs/Qoder/Qoder.exe"
+          ],
+          "darwin": [
+            "/Applications/Qoder.app/Contents/Info.plist"
+          ]
+        }
+      }
+    },
+    {
+      "id": "kiro",
+      "title": "Kiro",
+      "gives": "Редактор кода с агентом",
+      "actors": [
+        "kiro"
+      ],
+      "mcp": {
+        "file": {
+          "windows": "~/.kiro/settings/mcp.json",
+          "darwin": "~/.kiro/settings/mcp.json",
+          "linux": "~/.kiro/settings/mcp.json"
+        },
+        "key": "mcpServers"
+      },
+      "find": {
+        "commands": [
+          "kiro"
+        ],
+        "paths": {
+          "windows": [
+            "%LOCALAPPDATA%/Programs/Kiro/Kiro.exe"
+          ],
+          "darwin": [
+            "/Applications/Kiro.app/Contents/Info.plist"
+          ]
+        }
+      }
+    },
+    {
+      "id": "deepseek-harness",
+      "title": "DeepSeek Harness",
+      "gives": "Приложение с агентом",
+      "actors": [
+        "deepseek"
+      ],
+      "mark": {
+        "file": "deepseek.svg",
+        "color": "#4D6BFE"
+      },
+      "note": "MCP-серверы у неё задаются строками плагина в файле профиля, а не отдельным списком: такой файл BuildBible не правит.",
+      "find": {
+        "paths": {
+          "windows": [
+            "%LOCALAPPDATA%/Programs/DeepSeek Harness/DeepSeek Harness.exe"
+          ]
+        }
+      }
+    },
+    {
+      "id": "opencode",
+      "title": "OpenCode",
+      "gives": "Агент в терминале",
+      "actors": [
+        "opencode"
+      ],
+      "mark": {
+        "file": "opencode.svg"
+      },
+      "mcp": {
+        "file": {
+          "windows": "~/.config/opencode/opencode.json",
+          "darwin": "~/.config/opencode/opencode.json",
+          "linux": "~/.config/opencode/opencode.json"
+        },
+        "key": "mcp",
+        "form": "command_list"
+      },
+      "find": {
+        "commands": [
+          "opencode"
+        ]
+      }
+    },
+    {
+      "id": "aider",
+      "title": "Aider",
+      "gives": "Агент в терминале",
+      "actors": [
+        "aider"
+      ],
+      "find": {
+        "commands": [
+          "aider"
+        ]
+      }
+    }
+  ]
+}

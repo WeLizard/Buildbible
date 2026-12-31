@@ -1,0 +1,41 @@
+/* «Свои инструменты» (own-tools.js) and «Сообщить об ошибке BuildBible» (report-issue.js). Windows as in studio.css: .mb-dialog, .tg-dialog */
+nav.studio-nav .nav-report { width: 100%; background: none; text-align: left; white-space: normal; color: var(--graphite); font-size: .92rem; }
+:root:is([data-public-gateway="true"], [data-mobile-device="true"]) .nav-report { display: none; } /* a report tells of this computer: it is made here */
+.tp-care { color: var(--graphite); font-size: .92rem; max-width: 72ch; }
+.tp-folders { display: flex; flex-direction: column; border-top: 1px solid var(--line-soft); }
+.tp-folders > p { padding: 12px 0; }
+.tp-folder { display: flex; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.tp-folder > button { flex: 0 0 auto; }
+.tp-folder-tx { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tp-names { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.tp-tool { padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.tp-tool:hover { text-decoration: underline; }
+.tp-path { color: var(--graphite); font-size: .9rem; overflow-wrap: anywhere; }
+.tp-problem { color: var(--stop); overflow-wrap: anywhere; }
+.tp-dialog .tg-body > * { flex: 0 0 auto; }
+.tp-dialog .tg-body a { align-self: flex-start; color: var(--link); }
+.tp-report { width: min(1080px, 94vw); }
+.tp-report .tg-lead { max-width: 100ch; }
+.tp-report .tg-says:empty { flex-basis: 0; }
+.tp-kinds { align-self: flex-start; max-width: 100%; }
+.tp-kinds button { min-height: 36px; padding: 6px 16px; }
+.tp-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 14px 24px; }
+.tp-form { display: flex; flex-direction: column; gap: 12px; }
+.tp-form .tg-field textarea { field-sizing: content; min-height: calc(2lh + 22px); max-height: 14lh; }  /* grows with what is written */
+.tp-form .tg-field textarea[rows="3"] { min-height: calc(3lh + 22px); }
+.tp-seen { display: flex; flex-direction: column; gap: 8px; }
+.tp-seen h4 { margin: 0; font-size: 1rem; font-weight: 600; }
+.tp-text { margin: 0; padding: 12px 14px; max-height: 320px; overflow: auto; overflow-wrap: anywhere; background: var(--ink-bg); border: 1px solid var(--line);
+  border-radius: var(--round); font-size: .95rem; line-height: 1.5; }
+.tp-text > * + * { margin-top: 12px; }
+.tp-text p { white-space: pre-wrap; }
+.tp-text-title { display: block; font-size: 1.05rem; }
+.tp-text-part { color: var(--graphite); font-size: .87rem; }
+.tp-taken { color: var(--ok); }
+.tp-key { color: var(--signal); }
+.tp-key ~ .tp-text { max-height: 240px; } /* one line more above it, and what was taken out still stands in sight */
+.tp-go { display: inline-flex; align-items: center; min-height: 36px; padding: 7px 16px; border: 1px solid var(--link); border-radius: var(--round); background: var(--link); color: var(--ink-bg);
+  font-family: var(--font-ui); font-weight: 600; text-decoration: none; }
+.tp-go[aria-disabled="true"] { opacity: .5; cursor: default; }
+@media (max-width: 900px) { .tp-sides { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .tp-kinds { align-self: stretch; } .tp-kinds button { flex: 1 1 auto; padding-inline: 8px; } .tg-dialog .mb-dlg-actions .tp-go { flex: 1 1 100%; justify-content: center; } }

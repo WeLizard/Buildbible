@@ -1,0 +1,247 @@
+"""Reading a file of an effect: every value there and within its limits, whatever version it came from.
+
+The page does the same (``ui/effect.mjs``); the values, their limits and what they are when they are not given stand in one table for
+both, ``ui/format.mjs``: what follows «=» there is plain JSON.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import math
+import re
+from pathlib import Path
+from typing import Any, Dict, List
+
+_TABLE = (Path(__file__).resolve().parent / "ui" / "format.mjs").read_text(encoding="utf-8")
+FORMAT: Dict[str, Any] = json.loads(re.search(r"export const FORMAT = (\{.*?\n\});", _TABLE, re.S)[1])
+DRAWN = frozenset(FORMAT["drawn"])  # what is drawn by a formula and needs no picture
+OWN_FAMILY = "buildbible"
+NAME = re.compile(r"([a-z0-9_-]{1,40})\.vfx/1\.([0-4])")
+PICTURES = (".png", ".webp")
+
+
+def schema_of(family: str = "") -> str:
+    return f"{family or OWN_FAMILY}.vfx/1.{FORMAT['version']}"
+
+
+def family_of(schema: Any) -> str:
+    """Whose format a file is written in: the first word of its schema; '' for what is no effect."""
+    found = NAME.fullmatch(schema) if isinstance(schema, str) else None
+    return found[1] if found else ""
+
+
+def picture_fits(path: Any) -> bool:
+    """The path of a picture as a layer names it: inside the folder of pictures, PNG or WebP."""
+    return isinstance(path, str) and path.lower().endswith(PICTURES) and not re.search(r"^[\\/]|:", path) and ".." not in re.split(r"[\\/]", path)
+
+
+def instances(layer: Dict[str, Any]) -> int:
+    mode = layer["renderMode"]
+    return layer["orbitCount"] if mode == "orbit3d" else layer["particleCount"] if mode in ("burst3d", "mesh3d") else 1
+
+
+def _finite(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{name}: нужно число")
+    return value
+
+
+def _said(value: float) -> str:
+    return str(int(value)) if value == int(value) else str(value)
+
+
+def _layer(source: Dict[str, Any], duration: float, order: int) -> Dict[str, Any]:
+    one = dict(source)
+    called = one.get("name") or one["id"]
+
+    def refuse(words: str) -> None:
+        raise ValueError(f"Слой «{called}»: {words}")
+
+    for axis in ("x", "y"):  # the first versions had one place for the whole life of a layer
+        still = _finite(one.pop(axis), axis) if axis in one else 0
+        for end in ("Start", "End"):
+            one.setdefault(axis + end, still)
+    for key, (_, _, _, normal, least, most) in FORMAT["numbers"].items():
+        value = _finite(one.get(key, duration if key == "end" else order if key == "z" else normal), key)
+        if (least is not None and value < least) or (most is not None and value > most):
+            refuse(f"{key} — " + (f"не меньше {_said(least)}" if most is None else f"от {_said(least)} до {_said(most)}"))
+        if key in FORMAT["whole"]:
+            if value != int(value):
+                refuse(f"{key} — целое число")
+            value = int(value)
+        one[key] = value
+    if one["end"] <= one["start"] or one["end"] > duration:
+        refuse("начало раньше конца, конец не позже конца эффекта")
+    for key, allowed in FORMAT["choices"].items():
+        if key not in one or (key == "phase" and one[key] is None):
+            one[key] = allowed[0]
+        if one[key] not in allowed:
+            refuse(f"{key}: незнакомое значение «{one[key]}»")
+    for key, normal in FORMAT["flags"].items():
+        if not isinstance(one.setdefault(key, normal), bool):
+            refuse(f"{key} — да или нет")
+    one["tint"] = FORMAT["tint"] if one.get("tint") is None else one["tint"]
+    if not isinstance(one["tint"], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", one["tint"]):
+        refuse("цвет пишется как #RRGGBB")
+    one["asset"] = "" if one.get("asset") is None else one["asset"]
+    if not (one["renderMode"] in DRAWN and one["asset"] == "") and not picture_fits(one["asset"]):
+        refuse("нужна картинка PNG или WebP из папки спрайтов")
+    if "flow" in one:
+        _flow(one)
+    return one
+
+
+def _flow(layer: Dict[str, Any]) -> None:
+    """Typed links. Even disconnected nodes must be safe to reconnect later."""
+    graph, spec = layer["flow"], FORMAT["flow"]
+    if (layer["renderMode"] not in ("mesh3d", "burst3d") or not isinstance(graph, dict)
+            or set(graph) != {"version", "nodes", "output"} or graph["version"] != 1
+            or isinstance(graph["version"], bool) or not isinstance(graph["nodes"], list)
+            or len(graph["nodes"]) > spec["limit"]):
+        raise ValueError("Неверный граф частиц")
+    types = {"source": False, "life": True, "one": True, "random": True}
+    nodes = {}
+    for node in graph["nodes"]:
+        if not isinstance(node, dict):
+            raise ValueError("Нужна нода частиц")
+        ident, kind, params = node.get("id"), node.get("type"), node.get("params")
+        if (not isinstance(ident, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", ident)
+                or ident == "sink" or ident in types or not isinstance(kind, str) or kind not in spec["params"]
+                or not isinstance(node.get("enabled"), bool) or not isinstance(params, dict)):
+            raise ValueError("Неверный тип или идентификатор ноды")
+        nodes[ident] = node
+        types[ident] = kind in spec["signals"]
+        fields = spec["params"][kind]
+        keys = {"type", "id", "enabled", "drive", "params"}
+        if not types[ident]:
+            keys.add("from")
+        if set(node) != keys or set(params) != set(fields):
+            raise ValueError("Неверные поля ноды")
+        for key, allowed in fields.items():
+            value = params[key]
+            if isinstance(allowed, list):
+                if not allowed[0] <= _finite(value, key) <= allowed[1]:
+                    raise ValueError("Параметр ноды вне диапазона")
+            elif not isinstance(value, str) or not re.fullmatch(r"#[a-fA-F0-9]{6}", value):
+                raise ValueError("Неверный цвет ноды")
+    if not isinstance(graph["output"], str) or types.get(graph["output"]) is not False:
+        raise ValueError("Нет выхода частиц")
+    for ident, node in nodes.items():
+        if (not isinstance(node["drive"], str) or types.get(node["drive"]) is not True
+                or not types[ident] and (not isinstance(node["from"], str) or types.get(node["from"]) is not False)):
+            raise ValueError("Несовместимые порты нод")
+    for ident in nodes:
+        seen = set()
+        port = "drive" if types[ident] else "from"
+        while ident in nodes:
+            if ident in seen:
+                raise ValueError("Цикл в графе частиц")
+            seen.add(ident)
+            ident = nodes[ident][port]
+
+
+def _compile_cues(effect: Dict[str, Any]) -> None:
+    """Resolve the same layer timings as the editor, without recursive graph traversal."""
+    layers = {layer["id"]: layer for layer in effect["layers"]}
+    cues = effect.get("cues", [])
+    if not isinstance(cues, list) or len(cues) > len(layers):
+        raise ValueError("Неверный список связей слоёв")
+    incoming, outgoing = {}, {}
+    for cue in cues:
+        if not isinstance(cue, dict) or set(cue) != {"from", "to", "edge", "delay"}:
+            raise ValueError("Неверные поля связи")
+        a, b = cue["from"], cue["to"]
+        if not all(isinstance(k, str) and k in layers for k in (a, b)):
+            raise ValueError("Связь указывает на неизвестный слой")
+        if a == b or b in incoming or cue["edge"] not in ("start", "end"):
+            raise ValueError("Недопустимая связь слоёв")
+        _finite(cue["delay"], "Задержка")
+        incoming[b] = cue
+        outgoing.setdefault(a, []).append(b)
+    queue = [k for k in layers if k not in incoming]
+    while queue:
+        a = queue.pop()
+        for b in outgoing.get(a, []):
+            cue, layer = incoming.pop(b), layers[b]
+            start = layers[a][cue["edge"]] + cue["delay"]
+            end = max(0, start) + (layer["end"] - layer["start"])
+            if start < -1e-9 or end > effect["duration"] + 1e-9:
+                raise ValueError("Связанный слой за пределами эффекта")
+            layer["start"], layer["end"] = max(0, start), min(effect["duration"], end)
+            if layer["end"] <= layer["start"]:
+                raise ValueError("У связанного слоя нет длительности")
+            queue.append(b)
+    if incoming:
+        raise ValueError("Цикл связей слоёв")
+
+
+def read(source: Any) -> Dict[str, Any]:
+    """A file of an effect, any family and any version from 1.0 on, made whole and brought to the newest version. Unknown fields stay."""
+    family = family_of(source.get("schema")) if isinstance(source, dict) else ""
+    if not family:
+        raise ValueError("Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.4»")
+    effect, limits = copy.deepcopy(source), FORMAT["limits"]
+    least, most = limits["duration"]
+    effect["duration"] = duration = _finite(effect.get("duration", 1), "Длительность")
+    if not least <= duration <= most:
+        raise ValueError(f"Длительность эффекта — от {_said(least)} до {_said(most)} с")
+    layers = effect.get("layers")
+    if not isinstance(layers, list) or len(layers) > limits["layers"]:
+        raise ValueError(f"Слоёв — до {limits['layers']}")
+    for key in ("stage", "unity"):
+        if key in effect and not isinstance(effect[key], dict):
+            raise ValueError(f"{key}: здесь должны быть поля")
+    stage, engine = effect.setdefault("stage", {"background": "checker"}), effect.setdefault("unity", {"unitsPerStageUnit": 0.25})
+    if "pixel" in stage:
+        pixel = stage["pixel"]
+        if (not isinstance(pixel, dict) or pixel.get("height") not in (32, 64, 96, 128, 256)
+                or pixel.get("palette") not in ("original", "fire", "ice", "spell", "ash")):
+            raise ValueError("Проверьте размер и палитру пиксельного эффекта")
+    if "background" in stage and stage["background"] not in FORMAT["backgrounds"]:
+        raise ValueError("Незнакомый фон сцены")
+    if _finite(engine.get("unitsPerStageUnit", 0.25), "Размер в движке") <= 0:
+        raise ValueError("Размер в движке должен быть больше нуля")
+    if "pivot" in engine:
+        pivot = engine["pivot"]
+        if not isinstance(pivot, dict) or "x" not in pivot or "y" not in pivot:
+            raise ValueError("У точки опоры нужны x и y")
+        for axis in ("x", "y"):
+            _finite(pivot[axis], "Точка опоры")
+    ids: List[str] = []
+    for one in layers:
+        ident = one.get("id") if isinstance(one, dict) else None
+        if not isinstance(ident, str) or not ident.strip() or ident in ids:
+            raise ValueError("У слоя нет своего имени или оно повторяется")
+        ids.append(ident)
+    effect["layers"] = [_layer(one, duration, order) for order, one in enumerate(layers)]
+    if sum(instances(one) for one in effect["layers"]) > limits["instances"]:
+        raise ValueError(f"В эффекте больше {limits['instances']} частиц")
+    _compile_cues(effect)
+    effect["schema"] = schema_of(family)
+    return effect
+
+
+def lean(effect: Dict[str, Any]) -> Dict[str, Any]:
+    """The same effect without what goes without saying: ``read`` puts it back."""
+    def short(one: Dict[str, Any]) -> Dict[str, Any]:
+        normal = {**{key: said[3] for key, said in FORMAT["numbers"].items()}, **{key: allowed[0] for key, allowed in FORMAT["choices"].items()}, **FORMAT["flags"],
+                  "tint": FORMAT["tint"], "asset": "", "end": effect["duration"]}
+        return {key: value for key, value in one.items() if key not in normal or value != normal[key]}
+
+    return {**effect, "layers": [short(one) for one in effect["layers"]]}
+
+
+def same(one: Dict[str, Any], other: Dict[str, Any]) -> bool:
+    """Whether two effects play alike: names and the background of the stage do not count, nor does the last digit of a number."""
+    def heart(effect: Dict[str, Any]) -> str:
+        whole = read(effect)
+        fields = [*FORMAT["numbers"], *FORMAT["choices"], *FORMAT["flags"], "tint", "asset"]
+        layers = [{key: round(one[key], 5) + 0.0 if key in FORMAT["numbers"] else one[key] for key in fields if key != "phase"} for one in whole["layers"]]
+        pivot = whole["unity"].get("pivot")
+        for result, layer in zip(layers, whole["layers"]):
+            if "flow" in layer:
+                result["flow"] = layer["flow"]
+        return json.dumps([round(whole["duration"], 5) + 0.0, round(whole["unity"].get("unitsPerStageUnit", 0.25), 5) + 0.0,
+                           [round(pivot[a], 5) + 0.0 for a in ("x", "y")] if pivot else None, layers], sort_keys=True)
+
+    return heart(one) == heart(other)

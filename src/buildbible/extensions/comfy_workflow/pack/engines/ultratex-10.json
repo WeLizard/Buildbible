@@ -1,0 +1,83 @@
+{
+ "id": "ultratex-10",
+ "title": "UltraTex, 10 видов (ComfyUI на этом ПК)",
+ "slot": "model-texture-from-image",
+ "executor": "comfy-ui-workflow",
+ "runtime": "ultratex",
+ "about": "Бесплатно и без интернета: схема владельца «UltraTex — 2 Advanced 10 views PBR». Десять ракурсов: меньше непрокрашенных мест, но дольше и нужно больше видеопамяти.",
+ "settings": [
+  {
+   "key": "comfy_url",
+   "label": "URL сервера ComfyUI",
+   "placeholder": "http://127.0.0.1:8188"
+  }
+ ],
+ "body": {
+  "defaults": {
+   "comfy_url": "http://127.0.0.1:8188"
+  },
+  "required": [
+   "comfy_url"
+  ],
+  "workflow": "workflows/Текстуры и изображения для игры/UltraTex/UltraTex - 2 Advanced 10 views PBR.json",
+  "rank": 20,
+  "timeout": 3600,
+  "gpu": true,
+  "free_after": true,
+  "startup_timeout": 20,
+  "stage": "Текстуры UltraTex в ComfyUI",
+  "checks": {
+   "model": "single-uv"
+  },
+  "inputs": [
+   {
+    "node": 1,
+    "name": "image",
+    "value": "{{image}}"
+   },
+   {
+    "node": 2,
+    "name": "glb_path",
+    "value": "{{model}}"
+   },
+   {
+    "node": 2,
+    "name": "only_vertices_and_faces",
+    "value": false
+   },
+   {
+    "node": 14,
+    "name": "mesh_path",
+    "value": "{{model}}"
+   },
+   {
+    "node": 14,
+    "name": "uv_mode",
+    "value": "keep_existing"
+   },
+   {
+    "node": 26,
+    "name": "filename_prefix",
+    "value": "{{prefix}}"
+   }
+  ],
+  "seeds": [
+   18,
+   20,
+   24
+  ],
+  "outputs": {
+   "preview": 26
+  },
+  "siblings": {
+   "basecolor": [
+    26,
+    "_albedo.png"
+   ],
+   "orm": [
+    26,
+    "_orm.png"
+   ]
+  }
+ }
+}

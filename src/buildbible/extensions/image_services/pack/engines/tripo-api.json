@@ -1,0 +1,34 @@
+{
+ "id": "tripo-api",
+ "title": "Tripo API (платно, по ключу)",
+ "slot": "image-to-model",
+ "executor": "tripo-api",
+ "about": "Tripo v3.1 делает текстурированную модель по картинке. Платно: 40 кредитов Tripo за модель. Ключи — в переменных среды TRIPO_API_KEY, TRIPO_API_KEY_2… или в файле, указанном в настройках (строки TRIPO_API_KEY=tsk_…); BuildBible их не хранит и называет только номерами. Если ключ отказал до создания задания, берётся следующий. Запускает только владелец, Студия показывает цену перед запуском.",
+ "runtime": "tripo-api",
+ "settings": [
+  {
+   "key": "keys_file",
+   "label": "Файл с ключами (TRIPO_API_KEY=tsk_…)",
+   "placeholder": "<путь к .env вне репозитория>"
+  },
+  {
+   "key": "model",
+   "label": "Модель Tripo",
+   "placeholder": "tripo-v3.1"
+  }
+ ],
+ "body": {
+  "idle": ["seed", "image_left", "image_back", "image_right"],
+  "defaults": {
+   "model": "tripo-v3.1"
+  },
+  "files": [
+   "keys_file"
+  ],
+  "paid": {
+   "text": "40 кредитов Tripo за модель"
+  },
+  "faces": 5000,
+  "timeout": 900
+ }
+}

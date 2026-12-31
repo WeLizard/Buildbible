@@ -1,0 +1,10 @@
+{
+ "id": "material:cabin_floor",
+ "name": "Пол ёлочкой",
+ "summary": "Паркет в комнате смотрителя. Скрипит у печки.",
+ "repeat": 2.4,
+ "used_on": [
+  "place:room"
+ ],
+ "maps": "art/textures/cabin_floor"
+}

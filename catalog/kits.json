@@ -1,0 +1,105 @@
+{
+ "schema": "buildbible.kits/1",
+ "about": "Из чего состоит собранная вещь: полка и страница «Досье» показывают по этому списку, что есть и чего не хватает. for — виды вещей. Часть есть, если найден файл одной из ролей roles (роли — catalog/packages.json) или пройден шаг step. inside — часть видна внутри модели: модель без неё, хоть и сданная на этом шаге, за часть не считается. must — без неё комплект не собран; остальное показано как необязательное. wearable — не вид вещи, а строка таблицы карточки, у которой есть свои файлы: кепка, рюкзак. sheet.character и другие sheet. — лист для художника: какие картинки нужны от вещи этого вида, say — что на каждой нарисовать. Проект заменяет список своим видам в packages/kits.json спутника. names — как называется полка таких вещей; полки стоят в этом порядке.",
+ "names": {"character": "Персонажи", "prop": "Предметы", "set": "Окружение", "material": "Материалы", "effect": "Эффекты", "sound": "Звуки",
+  "voice": "Голоса", "music": "Музыка", "level": "Уровни", "action": "Движения", "scene": "Сцены", "shot": "Кадры", "ui": "Интерфейс",
+  "mechanic": "Механики", "system": "Системы", "text": "Тексты"},
+ "kits": [
+  {"for": ["character"], "parts": [
+   {"id": "concept", "group": "Образ", "title": "Концепт", "roles": ["concept"], "step": "concept", "must": true},
+   {"id": "front", "group": "Образ", "title": "Вид спереди", "roles": ["view.front"], "must": true},
+   {"id": "side", "group": "Образ", "title": "Вид сбоку", "roles": ["view.side", "view.left", "view.right"], "must": true},
+   {"id": "back", "group": "Образ", "title": "Вид сзади", "roles": ["view.back"], "must": true},
+   {"id": "mesh", "group": "Модель", "title": "Модель", "roles": ["mesh", "rig"], "step": "mesh", "must": true},
+   {"id": "basecolor", "group": "Карты", "title": "Цвет", "roles": ["maps.basecolor"], "step": "textures", "must": true},
+   {"id": "normal", "group": "Карты", "title": "Рельеф", "roles": ["maps.normal"]},
+   {"id": "roughness", "group": "Карты", "title": "Шероховатость", "roles": ["maps.roughness", "maps.orm"]},
+   {"id": "ao", "group": "Карты", "title": "Затенение", "roles": ["maps.ao", "maps.orm"]},
+   {"id": "metallic", "group": "Карты", "title": "Металл", "roles": ["maps.metallic", "maps.orm"]},
+   {"id": "height", "group": "Карты", "title": "Высоты", "roles": ["maps.height"]},
+   {"id": "emission", "group": "Карты", "title": "Свечение", "roles": ["maps.emission"]},
+   {"id": "rig", "group": "Движение", "title": "Скелет", "roles": ["rig"], "step": "rig", "inside": true, "must": true},
+   {"id": "face", "group": "Движение", "title": "Мимика", "roles": ["face", "shapes"]},
+   {"id": "clip", "group": "Движение", "title": "Движения", "roles": ["clip"]},
+   {"id": "voice", "group": "Движение", "title": "Голос", "roles": ["sound"]},
+   {"id": "in_engine", "group": "Готовая вещь", "title": "Собрано в движке", "step": "in_engine", "must": true},
+   {"id": "in_shot", "group": "Готовая вещь", "title": "Стоит в кадре", "step": "in_shot", "must": true}
+  ]},
+  {"for": ["prop", "set"], "parts": [
+   {"id": "concept", "group": "Образ", "title": "Концепт", "roles": ["concept"], "step": "concept", "must": true},
+   {"id": "front", "group": "Образ", "title": "Вид спереди", "roles": ["view.front"]},
+   {"id": "side", "group": "Образ", "title": "Вид сбоку", "roles": ["view.side", "view.left", "view.right"]},
+   {"id": "back", "group": "Образ", "title": "Вид сзади", "roles": ["view.back"]},
+   {"id": "top", "group": "Образ", "title": "Вид сверху", "roles": ["view.top"]},
+   {"id": "mesh", "group": "Модель", "title": "Модель", "roles": ["mesh", "rig"], "step": "mesh", "must": true},
+   {"id": "lod", "group": "Модель", "title": "Упрощённая модель", "roles": ["mesh.lod*"]},
+   {"id": "collider", "group": "Модель", "title": "Форма для столкновений", "roles": ["collider"]},
+   {"id": "basecolor", "group": "Карты", "title": "Цвет", "roles": ["maps.basecolor"], "step": "textures", "must": true},
+   {"id": "normal", "group": "Карты", "title": "Рельеф", "roles": ["maps.normal"]},
+   {"id": "roughness", "group": "Карты", "title": "Шероховатость", "roles": ["maps.roughness", "maps.orm"]},
+   {"id": "ao", "group": "Карты", "title": "Затенение", "roles": ["maps.ao", "maps.orm"]},
+   {"id": "metallic", "group": "Карты", "title": "Металл", "roles": ["maps.metallic", "maps.orm"]},
+   {"id": "height", "group": "Карты", "title": "Высоты", "roles": ["maps.height"]},
+   {"id": "emission", "group": "Карты", "title": "Свечение", "roles": ["maps.emission"]},
+   {"id": "joints", "group": "Движение", "title": "Подвижные части", "roles": ["rig"], "step": "joints"},
+   {"id": "sound", "group": "Движение", "title": "Звук", "roles": ["sound"]},
+   {"id": "in_engine", "group": "Готовая вещь", "title": "Собрано в движке", "step": "in_engine", "must": true},
+   {"id": "in_shot", "group": "Готовая вещь", "title": "Стоит в кадре", "step": "in_shot", "must": true}
+  ]},
+  {"for": ["wearable"], "parts": [
+   {"id": "concept", "group": "Образ", "title": "Картинка", "roles": ["concept"]},
+   {"id": "mesh", "group": "Модель", "title": "Модель", "roles": ["mesh"], "must": true},
+   {"id": "basecolor", "group": "Карты", "title": "Цвет", "roles": ["maps.basecolor"], "must": true},
+   {"id": "normal", "group": "Карты", "title": "Рельеф", "roles": ["maps.normal"], "must": true},
+   {"id": "roughness", "group": "Карты", "title": "Шероховатость", "roles": ["maps.roughness", "maps.orm"], "must": true},
+   {"id": "metallic", "group": "Карты", "title": "Металл", "roles": ["maps.metallic", "maps.orm"]},
+   {"id": "ao", "group": "Карты", "title": "Затенение", "roles": ["maps.ao", "maps.orm"]},
+   {"id": "height", "group": "Карты", "title": "Высоты", "roles": ["maps.height"]},
+   {"id": "emission", "group": "Карты", "title": "Свечение", "roles": ["maps.emission"]}
+  ]},
+  {"for": ["sheet.character"], "parts": [
+   {"id": "front", "group": "Виды", "title": "Вид спереди", "roles": ["view.front"], "must": true, "say": "В полный рост, строго прямо, без перспективы. Руки отведены от тела, чтобы были видны бока. Свет ровный, фон прозрачный или белый."},
+   {"id": "side", "group": "Виды", "title": "Вид сбоку", "roles": ["view.side", "view.left", "view.right"], "must": true, "say": "Строгий профиль: видна одна нога и одна рука. Рост и линии те же, что на виде спереди."},
+   {"id": "back", "group": "Виды", "title": "Вид сзади", "roles": ["view.back"], "must": true, "say": "Строго со спины, рост тот же, что спереди. Видны застёжки, швы и всё, что закрыто на других видах."},
+   {"id": "concept", "group": "Образ", "title": "В живой позе", "roles": ["concept"], "must": true, "say": "Поза и настроение, по которым облик узнают с первого взгляда. Это отдельный рисунок, из видов его не вырезают."},
+   {"id": "face", "group": "Образ", "title": "Лицо", "roles": ["sheet.face"], "say": "Голова крупно, по одной картинке на выражение: спокойное, радость, удивление, злость."},
+   {"id": "fabric", "group": "Ткань и детали", "title": "Ткань", "roles": ["sheet.fabric"], "say": "Кусок ткани крупно и без складок: плетение, рисунок, блеск. На каждую ткань своя картинка."},
+   {"id": "detail", "group": "Ткань и детали", "title": "Детали", "roles": ["sheet.detail"], "say": "Одна деталь крупно: пуговица, пряжка, шов, застёжка. Свет тот же, что на видах."}
+  ]},
+  {"for": ["sheet.prop", "sheet.set"], "parts": [
+   {"id": "front", "group": "Виды", "title": "Вид спереди", "roles": ["view.front"], "must": true, "say": "Предмет целиком, строго прямо, без перспективы. Свет ровный, фон прозрачный или белый."},
+   {"id": "side", "group": "Виды", "title": "Вид сбоку", "roles": ["view.side", "view.left", "view.right"], "must": true, "say": "Строго сбоку, в том же масштабе, что вид спереди."},
+   {"id": "back", "group": "Виды", "title": "Вид сзади", "roles": ["view.back"], "say": "Строго сзади, в том же масштабе. Нужен, если сзади есть что показать."},
+   {"id": "top", "group": "Виды", "title": "Вид сверху", "roles": ["view.top"], "say": "Строго сверху, в том же масштабе."},
+   {"id": "concept", "group": "Образ", "title": "На своём месте", "roles": ["concept"], "must": true, "say": "Предмет там, где он стоит: видно, какого он размера и как им пользуются."},
+   {"id": "fabric", "group": "Материал и детали", "title": "Материал", "roles": ["sheet.fabric"], "say": "Поверхность крупно: дерево, металл, ткань. На каждый материал своя картинка."},
+   {"id": "detail", "group": "Материал и детали", "title": "Детали", "roles": ["sheet.detail"], "say": "Одна деталь крупно: ручка, замок, стык, потёртость. Свет тот же, что на видах."}
+  ]},
+  {"for": ["material"], "parts": [
+   {"id": "concept", "group": "Образ", "title": "Образец", "roles": ["concept"], "step": "concept"},
+   {"id": "basecolor", "group": "Карты", "title": "Цвет", "roles": ["maps.basecolor"], "step": "maps", "must": true},
+   {"id": "normal", "group": "Карты", "title": "Рельеф", "roles": ["maps.normal"], "must": true},
+   {"id": "roughness", "group": "Карты", "title": "Шероховатость", "roles": ["maps.roughness", "maps.orm"], "must": true},
+   {"id": "ao", "group": "Карты", "title": "Затенение", "roles": ["maps.ao", "maps.orm"]},
+   {"id": "metallic", "group": "Карты", "title": "Металл", "roles": ["maps.metallic", "maps.orm"]},
+   {"id": "height", "group": "Карты", "title": "Высоты", "roles": ["maps.height"]},
+   {"id": "emission", "group": "Карты", "title": "Свечение", "roles": ["maps.emission"]},
+   {"id": "in_engine", "group": "Готовая вещь", "title": "Собрано в движке", "step": "in_engine", "must": true}
+  ]},
+  {"for": ["sound", "voice", "music"], "parts": [
+   {"id": "sound", "group": "Звук", "title": "Запись", "roles": ["sound"], "step": "variant", "must": true},
+   {"id": "mix", "group": "Звук", "title": "Сведено", "step": "mix", "must": true},
+   {"id": "clean", "group": "Звук", "title": "Очищено", "step": "clean", "must": true},
+   {"id": "cue", "group": "Звук", "title": "Метки", "roles": ["cue"]},
+   {"id": "in_engine", "group": "Готовая вещь", "title": "Звучит в движке", "step": "in_engine", "must": true},
+   {"id": "in_cut", "group": "Готовая вещь", "title": "Стоит в монтаже", "step": "in_cut", "must": true}
+  ]},
+  {"for": ["effect"], "parts": [
+   {"id": "effect", "group": "Эффект", "title": "Эффект", "roles": ["effect"], "step": "effect", "must": true},
+   {"id": "video", "group": "Эффект", "title": "Ролик", "roles": ["video", "preview"]},
+   {"id": "sound", "group": "Эффект", "title": "Звук", "roles": ["sound"]},
+   {"id": "binding", "group": "Готовая вещь", "title": "Привязан к событию", "step": "binding", "must": true},
+   {"id": "in_engine", "group": "Готовая вещь", "title": "Собрано в движке", "step": "in_engine", "must": true}
+  ]}
+ ]
+}

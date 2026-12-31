@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "buildbible-text-stats-example"
+version = "1.0.0"
+description = "Local BuildBible workbench example"
+
+[project.entry-points."buildbible.capability"]
+"local.text-stats.v1" = "bb_text_stats:operation"
+
+[tool.setuptools]
+py-modules = ["bb_text_stats", "bb_text_stats_run"]

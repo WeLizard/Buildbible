@@ -1,0 +1,78 @@
+{
+ "queue": "TASKS.md",
+ "ids": 4,
+ "items": {
+  "T5": {
+   "status": "open",
+   "title": "Боцман встречает пароход",
+   "line": 12,
+   "title_hash": "35408c4b7c72355bc9c0dfe404b39f02ff61388e6b22e88e79a5aafbd3d3592c",
+   "detail_hash": "dd76a5bd5c143d85a6f5f8a6d6021cb009400295dc1028e21d4629dee999baae",
+   "detail": "Выбегает на причал и показывает, откуда ждать корабль"
+  },
+  "T6": {
+   "status": "open",
+   "title": "Гроза над утёсом",
+   "line": 13,
+   "title_hash": "c07f065a7b8674ee01e1ee3886bffdc76c5d007ccbd6a18b1f8a7f324b1a58a0",
+   "detail_hash": "a2981180aabd347c09fa955e9a1bec37c060c65e89d5f766ce40b0205a93f7b0",
+   "detail": "Взмахи тяжёлые, крылья просвечивают на молнии"
+  },
+  "T8": {
+   "status": "open",
+   "title": "Лодка у причала",
+   "line": 15,
+   "title_hash": "a0400f7ad20152beafacbf438cbed0d9e58104fb6b59addc9b317b6ed3d309c5",
+   "detail_hash": "0ccf4e9da413b51ba8e916bfe91fca39c7689ccea88b6e2e12731251a1e89c6a",
+   "detail": "Чтобы хотелось в неё сесть"
+  },
+  "T10": {
+   "status": "open",
+   "title": "Луч в тумане",
+   "line": 20,
+   "title_hash": "e0585873d1dffe620f8bb98b6df93e94d78363091e2b45bd724a0c8c0c8cdfb1",
+   "detail_hash": "12e83a34d13ef3caf866d7322865b8f64337c0c8ba972cd1b14c083c46c5fcdc",
+   "detail": "С причала должно быть понятно, куда он светит"
+  },
+  "T11": {
+   "status": "open",
+   "title": "Комната смотрителя",
+   "line": 21,
+   "title_hash": "9b38829f04038be168fca4c2a40a732630ed6977e10df1b4d4d4e91a8d55c6d8",
+   "detail_hash": "f825593cb62a00204254e6f48bbd88dbf7dc3b5eb53cb35d89e8f69ecb92134a",
+   "detail": "Сейчас пусто. Нужен дом, в котором живут две зимы"
+  },
+  "T13": {
+   "status": "open",
+   "title": "Прибой снаружи и внутри",
+   "line": 26,
+   "title_hash": "afba215d162f366e0caf2b81def711ce1d5d1bc2ae4c05bb0cb1b039d1a43fdf",
+   "detail_hash": "5ed35099429ec794cc448e0b3f73a6cfa5319358e53cf5828009b3573457ae1d",
+   "detail": "За дверью маяка тише и глуше"
+  },
+  "T14": {
+   "status": "open",
+   "title": "Сцена «Первый огонь»",
+   "line": 30,
+   "title_hash": "e70174b70e79b2bfa10eab2784ae349e232e32d439a468bcd8e5f3cc76b6c6b3",
+   "detail_hash": "04a618699cc5f281bb28cdf92a9cfb264b2d1d2afe6882ed9b6033fe178c007d",
+   "detail": "От спички до луча на воде — без слов"
+  },
+  "T15": {
+   "status": "open",
+   "title": "Ада сходит на берег",
+   "line": 31,
+   "title_hash": "c42d375c3ddee936b55bed1f7de5d386be6a264725ae7431d9a7534d424afbd4",
+   "detail_hash": "3768229cd6b38dc78de8cfbf4fd37570416f23209955b33fe6c4c3617915f92d",
+   "detail": "Первая встреча с Искрой на причале"
+  },
+  "T16": {
+   "status": "open",
+   "title": "Масло на исходе",
+   "line": 32,
+   "title_hash": "da037987973c1cfc16d7f41be31c3cfeaf5ff77042315a2ecebd05d5859fd022",
+   "detail_hash": "9ecbb0199a3cc34e5b659e33e823d0cf225adcd946330ff143c3dcb16cfef7ff",
+   "detail": "Огонь в фонаре ниже, когда масла мало. Цифр не показываем"
+  }
+ }
+}

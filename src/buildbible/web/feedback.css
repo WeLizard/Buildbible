@@ -1,0 +1,135 @@
+/* Feedback follows the existing BuildBible drawing sheet palette. */
+#view-feedback {
+  color: var(--paper);
+  color-scheme: dark;
+  padding: 24px 28px;
+  overflow-y: auto;
+}
+#feedback-body {
+  display: grid;
+  gap: 12px;
+}
+.fb-filters,.fb-form-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(168px,1fr));
+  gap:10px;
+  align-items:end;
+}
+.fb-filters { padding: 10px 0; }
+.fb-filters > .fb-row { flex-wrap:nowrap;margin:0; }
+.fb-field {
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-width:0;
+  color:var(--paper-dim);
+  font-size:.86rem;
+}
+#view-feedback input:not([type="checkbox"]),
+#view-feedback textarea,
+#view-feedback select {
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  font:inherit;
+  color:var(--paper);
+  background:var(--ink-deep);
+  border:1px solid var(--line);
+  padding:8px 10px;
+  border-radius:5px;
+}
+#view-feedback input::placeholder,#view-feedback textarea::placeholder {color:var(--graphite);}
+#view-feedback input:focus-visible,#view-feedback textarea:focus-visible,#view-feedback select:focus-visible {
+  outline:2px solid var(--link);
+  outline-offset:1px;
+}
+#view-feedback textarea {resize:vertical;}
+.fb-detail,.fb-observation,.fb-decision,.fb-history {
+  padding:14px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  margin:8px 0;
+  min-width:0;
+  overflow-wrap:anywhere;
+  background:var(--sheet);
+}
+.fb-detail {background:var(--ink-bg);margin-top:0;}
+.fb-observation,.fb-history {border-color:var(--line-soft);}
+.fb-detail h3 {font-size:1.04rem;color:var(--paper);margin-bottom:5px;}
+.fb-create details,.fb-filters+details {margin:8px 0;padding:8px 10px;border:1px dashed var(--line);border-radius:4px;}
+#view-feedback summary {cursor:pointer;color:var(--link);}
+.fb-columns {
+  display:grid;
+  grid-template-columns:minmax(230px,0.8fr) minmax(320px,1.3fr);
+  gap:16px;
+  align-items:start;
+}
+.fb-list {min-width:0;display:grid;gap:7px;}
+#view-feedback .fb-card {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  align-items:flex-start;
+  text-align:left;
+  width:100%;
+  padding:13px;
+  line-height:1.4;
+  color:var(--paper);
+  background:var(--sheet);
+  border:1px solid var(--line);
+  border-left:3px solid var(--line-strong);
+  border-radius:5px;
+  font:inherit;
+  cursor:pointer;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#view-feedback .fb-card strong {font-weight:650;}
+#view-feedback .fb-card:hover {background:var(--sheet-up);border-color:var(--link);}
+#view-feedback .fb-card.fb-selected {
+  background:var(--bg-card-active);
+  border-color:var(--link);
+  border-left-color:var(--signal);
+  box-shadow:0 0 0 1px var(--link);
+}
+#view-feedback .fb-card .cx-muted,#view-feedback .cx-muted {color:var(--paper-dim);font-size:.84rem;}
+.fb-summary,.fb-row,.fb-candidates {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:5px 0;}
+.fb-summary {background:var(--sheet);border:1px solid var(--line);padding:11px 12px;border-radius:5px;}
+.fb-summary>strong {color:var(--paper);margin-right:12px;}
+.fb-chip {display:inline-block;padding:3px 8px;border-radius:4px;border:1px solid var(--line-strong);color:var(--paper-dim);font-size:.79rem;background:var(--ink-deep);}
+.fb-card[data-status="NEW"] .fb-chip {color:var(--signal);border-color:var(--signal);}
+.fb-card[data-status="TRIAGE"] .fb-chip {color:var(--link);}
+.fb-fact,.fb-clarification {white-space:pre-wrap;margin:6px 0;}
+.fb-clarification {border-left:2px solid var(--line-strong);padding-left:9px;color:var(--paper-dim);}
+.fb-notice {overflow-wrap:anywhere;color:var(--paper-dim);}
+.fb-notice:not(:empty) {padding:5px 0;}
+.fb-history span {margin-left:8px;}
+.fb-observation textarea {margin-top:8px;}
+.fb-merge[hidden],.fb-split-option[hidden] {display:none;}
+@media(max-width:850px) {.fb-columns {grid-template-columns:minmax(0,1fr);}}
+
+
+#fb-create > .fb-form-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+#fb-create > .fb-form-grid > label:has(#fb-create-title) {grid-column:span 2}
+#fb-create > .fb-form-grid > label:has(#fb-create-actual) {grid-column:1/-1}
+@media(max-width:850px) {
+  #view-feedback {padding:16px}
+  #fb-create > .fb-form-grid {grid-template-columns:minmax(0,1fr)}
+  #fb-create > .fb-form-grid > label:has(#fb-create-title) {grid-column:auto}
+}
+
+#view-feedback .fb-proposal {margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);}
+#view-feedback .fb-proposal fieldset {border:1px solid var(--line);max-height:180px;overflow:auto;}
+#view-feedback .fb-proposal summary {font-weight:600;cursor:pointer;}
+#view-feedback .fb-proposal textarea {width:100%;}
+
+#view-feedback .fb-rec-card {padding:10px;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:var(--ink-bg);}
+#view-feedback .fb-rec-card p {margin:5px 0;}
+#view-feedback .fb-rec-card button {max-width:100%;overflow-wrap:anywhere;}
+
+#view-feedback .fb-decision[hidden]{display:none;}
+
+#view-feedback .fb-report {padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--sheet);}
+#view-feedback .fb-report>summary {font-weight:600;}
+#view-feedback .fb-report[open]>summary {margin-bottom:10px;}
+#view-feedback .fb-save {justify-content:flex-end;}

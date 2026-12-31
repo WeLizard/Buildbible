@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Кликабельный макет Студии BuildBible (10–11.12.2026): конвейер по восьми механизмам, решения только в «Ждут меня», вещь — своей страницей.
+     Данные выдуманы и зашиты в data.js. Стиль — как в живой Студии (src/buildbible/web/studio.css). -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BuildBible Studio — макет</title>
+<script>document.write(`<link rel="stylesheet" href="mock.css?${Date.now()}">`)</script>
+</head>
+<body>
+<header class="studio-header" id="hdr"></header>
+<div class="mb" id="mb" data-mark="V-90: каждая ячейка открывается"></div>
+<div class="layout">
+  <nav class="side" id="side"></nav>
+  <main class="main" id="main"></main>
+</div>
+<div id="layer"></div>
+<script>document.write(`<script src="data.js?${Date.now()}"><\/script><script src="mock.js?${Date.now()}"><\/script>`)</script>
+</body>
+</html>

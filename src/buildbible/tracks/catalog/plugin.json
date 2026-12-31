@@ -1,0 +1,258 @@
+{
+  "schema_version": "bb.track/1",
+  "id": "plugin",
+  "title": "Расширения программ",
+  "description": "Плагин для выбранной программы: контракт API, реализация, пакет, проверка в точной версии программы-хозяина и отдельное решение о публикации.",
+  "intent_tags": ["plugin", "addon", "extension", "плагин", "надстройка", "расширение", "дополнение"],
+  "packs": ["doc_core", "code_app"],
+  "agent_roles": ["plugin_engineer", "host_test_engineer", "release_reviewer"],
+  "skills": [],
+  "evidence_labels": {
+    "owner_decision": "Решение владельца",
+    "document": "Документ",
+    "api_review": "Разбор API",
+    "host_version_record": "Запись о версии программы-хозяина",
+    "code_diff": "Изменения кода",
+    "test_report": "Отчёт о тестах",
+    "build_log": "Журнал сборки",
+    "package_checksums": "Контрольные суммы пакета",
+    "host_screenshot": "Снимок экрана в программе-хозяине",
+    "host_test_log": "Журнал проверки в программе-хозяине",
+    "release_record": "Запись о выпуске",
+    "owner_acceptance": "Приёмка владельцем",
+    "handoff_record": "Запись о передаче дел"
+  },
+  "output_labels": {
+    "plugin_requirements": "Требования к плагину",
+    "host_contract": "Договорённости с программой-хозяином",
+    "compatibility_matrix": "Таблица совместимости",
+    "plugin_source": "Исходники плагина",
+    "plugin_package": "Пакет плагина",
+    "package_manifest": "Описание пакета",
+    "host_test_report": "Отчёт о проверке в программе-хозяине",
+    "release_record": "Запись о выпуске",
+    "accepted_plugin_package": "Принятый пакет плагина"
+  },
+  "stages": [
+    {
+      "id": "requirements", "title": "Задача пользователя и границы расширения",
+      "words": ["требовани*", "requirements"],
+      "todo": ["Записать, чего программа без него не умеет"],
+      "passed_hints": [
+        {"file": "README*", "label": "описание задачи расширения (README, требования)"},
+        {"file": "*requirements*.md", "label": "описание задачи расширения (README, требования)"},
+        {"file": "spec*.md", "label": "описание задачи расширения (README, требования)"},
+        {"file": "*требован*", "label": "описание задачи расширения (README, требования)"}
+      ],
+      "requires": [], "outputs": ["plugin_requirements"],
+      "evidence_types": ["owner_decision", "document"],
+      "needs": ["описание пользовательского сценария и критериев готовности"]
+    },
+    {
+      "id": "host_api", "title": "API и совместимость программы-хозяина",
+      "words": ["совместимост*", "host api", "compatibility"],
+      "from_size": 2,
+      "todo": ["Назвать версии программы, где он обязан работать"],
+      "passed_hints": [
+        {"file": "manifest.json", "label": "манифест расширения для программы-хозяина"},
+        {"file": "plugin.json", "label": "манифест расширения для программы-хозяина"},
+        {"file": "*.uplugin", "label": "манифест расширения для программы-хозяина"},
+        {"file": "blender_manifest.toml", "label": "манифест расширения для программы-хозяина"},
+        {"file": "plugin.xml", "label": "манифест расширения для программы-хозяина"},
+        {"file": "*.vsixmanifest", "label": "манифест расширения для программы-хозяина"},
+        {"file": "*.plugin.json", "label": "манифест расширения для программы-хозяина"},
+        {"file": "*.addon.json", "label": "манифест расширения для программы-хозяина"},
+        {"json_key": {"file": "package.json", "key": "engines.vscode"}, "label": "манифест расширения для программы-хозяина"},
+        {"contains": {"glob": "__init__.py", "regex": "^bl_info\\s*="}, "label": "манифест расширения для программы-хозяина"}
+      ],
+      "weak_hints": [
+        {"file": "*compatib*", "label": "заметки о совместимости"}
+      ],
+      "requires": ["requirements"], "outputs": ["host_contract", "compatibility_matrix"],
+      "evidence_types": ["api_review", "host_version_record"],
+      "needs": ["проверка поддерживаемого API и жизненного цикла расширения", "фиксация целевых версий и требуемых разрешений"]
+    },
+    {
+      "id": "implementation", "title": "Реализация расширения",
+      "words": ["реализаци*", "реализовать", "рефакторинг*", "implementation", "refactor*"],
+      "todo": ["Довести одну кнопку до одного полезного дела"],
+      "passed_hints": [
+        {"file": "*.py", "label": "исходный код расширения"},
+        {"file": "*.js", "label": "исходный код расширения"},
+        {"file": "*.ts", "label": "исходный код расширения"},
+        {"file": "*.tsx", "label": "исходный код расширения"},
+        {"file": "*.cs", "label": "исходный код расширения"},
+        {"file": "*.cpp", "label": "исходный код расширения"},
+        {"file": "*.lua", "label": "исходный код расширения"},
+        {"file": "*.java", "label": "исходный код расширения"},
+        {"file": "*.kt", "label": "исходный код расширения"},
+        {"file": "*.go", "label": "исходный код расширения"},
+        {"file": "*.rs", "label": "исходный код расширения"}
+      ],
+      "requires": ["host_api"], "outputs": ["plugin_source"],
+      "evidence_types": ["code_diff", "test_report"],
+      "needs": ["реализация операций через поддерживаемый API", "тестирование ошибок и работы без необязательных сервисов"]
+    },
+    {
+      "id": "package", "title": "Упаковка и проверка состава",
+      "words": ["упаковк*", "сборка пакет*", "сборка установщик*", "установщик*", "packaging", "installer", "wheel"],
+      "from_size": 2,
+      "todo": ["Поставить из пакета, а не из папки с кодом"],
+      "passed_hints": [
+        {"file": "*.vsix", "label": "собранный пакет расширения"},
+        {"file": "*.xpi", "label": "собранный пакет расширения"},
+        {"file": "*.crx", "label": "собранный пакет расширения"},
+        {"file": "*.oxt", "label": "собранный пакет расширения"},
+        {"file": "*.unitypackage", "label": "собранный пакет расширения"},
+        {"file": "*.rbz", "label": "собранный пакет расширения"},
+        {"file": "*.mcaddon", "label": "собранный пакет расширения"},
+        {"file": "*.mcpack", "label": "собранный пакет расширения"},
+        {"contains": {"glob": ".github/workflows/*.yml", "regex": "(?i)vsce package|web-ext build|upload-artifact"}, "label": "сборка пакета в CI"},
+        {"contains": {"glob": ".github/workflows/*.yaml", "regex": "(?i)vsce package|web-ext build|upload-artifact"}, "label": "сборка пакета в CI"}
+      ],
+      "weak_hints": [
+        {"json_key": {"file": "manifest.json", "key": "version"}, "label": "версия в манифесте"},
+        {"json_key": {"file": "package.json", "key": "version"}, "label": "версия в манифесте"}
+      ],
+      "requires": ["implementation"], "outputs": ["plugin_package", "package_manifest"],
+      "evidence_types": ["build_log", "package_checksums"],
+      "needs": ["сборка пакета с согласованной версией и метаданными", "проверка ресурсов и контрольных сумм поставки"]
+    },
+    {
+      "id": "host_test", "title": "Проверка пакета в программе-хозяине",
+      "words": ["проверка в программ*", "живая проверка", "приёмка в программ*", "qualification", "host test*"],
+      "todo": ["Пройти работу целиком в настоящей программе"],
+      "passed_hints": [
+        {"file": "**/tests/**", "label": "тесты расширения"},
+        {"file": "*.test.*", "label": "тесты расширения"},
+        {"file": "*.spec.*", "label": "тесты расширения"},
+        {"file": "test_*.py", "label": "тесты расширения"},
+        {"file": "**/e2e/**", "label": "тесты расширения"}
+      ],
+      "weak_hints": [
+        {"file": ".github/workflows/*.yml", "label": "автоматические проверки (CI)"},
+        {"file": ".github/workflows/*.yaml", "label": "автоматические проверки (CI)"}
+      ],
+      "requires": ["package"], "outputs": ["host_test_report"],
+      "evidence_types": ["host_screenshot", "host_test_log"],
+      "needs": ["установка в чистое испытательное окружение выбранной версии", "проверка сценария, перезапуска и отключения или повторного включения"]
+    },
+    {
+      "id": "publication", "title": "Согласование публикации и поставка",
+      "words": ["публикаци*", "опубликовать", "релиз*", "publication", "publish*", "release*"],
+      "from_size": 2,
+      "todo": ["Выложить пакет с описанием"],
+      "passed_hints": [
+        {"contains": {"glob": "CHANGELOG*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "HISTORY*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "RELEASES*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "NEWS.md", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": ".github/workflows/*.yml", "regex": "(?i)vsce publish|ovsx publish|web-ext sign|npm publish|gh release create|softprops/action-gh-release"}, "label": "публикация в CI"},
+        {"contains": {"glob": ".github/workflows/*.yaml", "regex": "(?i)vsce publish|ovsx publish|web-ext sign|npm publish|gh release create|softprops/action-gh-release"}, "label": "публикация в CI"}
+      ],
+      "weak_hints": [
+        {"file": "CHANGELOG*", "label": "файл истории изменений"}
+      ],
+      "requires": ["host_test"], "outputs": ["release_record"],
+      "evidence_types": ["owner_decision", "release_record"],
+      "needs": ["отдельное разрешение владельца и согласование распространения", "публикация или согласованная приватная поставка проверенного пакета"]
+    },
+    {
+      "id": "closeout", "title": "Приёмка поставки и передача",
+      "words": ["закрытие проекта", "передача клиент*"],
+      "from_size": 3,
+      "todo": ["Принять поставку"],
+      "passed_hints": [
+        {"file": "*closeout*", "label": "итоговый отчёт или передача"},
+        {"file": "*close-out*", "label": "итоговый отчёт или передача"},
+        {"file": "*final*report*", "label": "итоговый отчёт или передача"},
+        {"file": "*итогов*отч*", "label": "итоговый отчёт или передача"},
+        {"file": "*project*handover*", "label": "итоговый отчёт или передача"}
+      ],
+      "requires": ["publication"], "outputs": ["accepted_plugin_package"],
+      "evidence_types": ["owner_acceptance", "handoff_record"],
+      "needs": ["передача пакета, исходников, совместимости и инструкции восстановления"],
+      "accepted_by": "owner", "terminal": true
+    }
+  ],
+  "conveyor": {
+    "title": "Из чего состоит плагин",
+    "parts": [
+      {
+        "id": "features",
+        "title": "Возможности",
+        "note": "что плагин добавляет программе"
+      },
+      {
+        "id": "ui",
+        "title": "Интерфейс",
+        "note": "панели, кнопки, настройки"
+      },
+      {
+        "id": "host",
+        "title": "Проверка в программе",
+        "note": "работает внутри хозяина",
+        "station": "product"
+      },
+      {
+        "id": "release",
+        "title": "Выпуск",
+        "note": "пакет и публикация",
+        "station": "release"
+      }
+    ],
+    "kinds": [
+      {
+        "id": "feature",
+        "title": "Возможность",
+        "part": "features",
+        "stage": "implementation",
+        "steps": [
+          {
+            "id": "task",
+            "title": "Задача"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "tests",
+            "title": "Тесты"
+          },
+          {
+            "id": "in_host",
+            "title": "Проверка в программе",
+            "stage": "host_test",
+            "look": "В самой программе-хозяине, на настоящем файле: результат виден и отменяется."
+          }
+        ]
+      },
+      {
+        "id": "panel",
+        "title": "Панель или настройка",
+        "part": "ui",
+        "stage": "implementation",
+        "steps": [
+          {
+            "id": "sketch",
+            "title": "Эскиз"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "in_host",
+            "title": "Проверка в программе",
+            "stage": "host_test",
+            "look": "В программе-хозяине: панель открывается, читается и не мешает работе."
+          }
+        ]
+      }
+    ],
+    "station_labels": {
+      "product": "В программе-хозяине"
+    }
+  }
+}

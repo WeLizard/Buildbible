@@ -1,0 +1,248 @@
+{
+ "schema": "buildbible.conveyor-sources/1",
+ "sources": [
+  {
+   "id": "heroes",
+   "kind": "character",
+   "files": "data/hero/*.json",
+   "name": [
+    "{card>name}",
+    "{name}"
+   ],
+   "steps": {
+    "concept": [
+     {
+      "files": "{card>..}/concept/*.jpg"
+     }
+    ],
+    "mesh": [
+     {
+      "files": "{card>..}/models/*.glb"
+     }
+    ]
+   },
+   "card": {
+    "also": [
+     "{card}"
+    ],
+    "key": "{id}",
+    "cover": [
+     "{card>..}/cover.jpg"
+    ],
+    "fields": {
+     "summary": "card>summary",
+     "purpose": "card>purpose",
+     "look": "card>look",
+     "tags": "card>tags",
+     "aliases": "card>aliases",
+     "status": "card>status",
+     "story": "card>story",
+     "personality": "card>personality",
+     "habits": "card>habits",
+     "routine": "card>routine",
+     "wants": "card>wants",
+     "fears": "card>fears",
+     "principles": "card>principles",
+     "height": "card>height",
+     "build": "card>build",
+     "abilities": "card>abilities",
+     "moves": "card>moves",
+     "voice": "card>voice",
+     "passport": "card>passport",
+     "haunts": "card>haunts",
+     "senses": "card>senses",
+     "relations": {
+      "from": "card>relations",
+      "names": {
+       "with": "hero:{value}"
+      }
+     },
+     "wear": "card>wear",
+     "model": "{card>..}/models/*.glb",
+     "concept": "{card>..}/concept/*.jpg",
+     "views": "{card>..}/views/*.webp"
+    }
+   },
+   "row_files": {
+    "wear": [
+     "{card>..}/accessories/{value>id}.*"
+    ]
+   }
+  },
+  {
+   "id": "props",
+   "kind": "prop",
+   "files": "data/prop/*.json",
+   "name": [
+    "{card>name}",
+    "{name}"
+   ],
+   "steps": {
+    "concept": [
+     {
+      "files": "{card>..}/cover.jpg"
+     }
+    ],
+    "mesh": [
+     {
+      "files": "{card>..}/models/*.glb"
+     }
+    ]
+   },
+   "card": {
+    "also": [
+     "{card}"
+    ],
+    "key": "{id}",
+    "cover": [
+     "{card>..}/cover.jpg"
+    ],
+    "fields": {
+     "summary": "card>summary",
+     "purpose": "card>purpose",
+     "look": "card>look",
+     "tags": "card>tags",
+     "size": "card>size",
+     "mass": "card>mass",
+     "carry": "card>carry",
+     "grips": "card>grips",
+     "can_do": "card>can_do",
+     "states": "card>states",
+     "made_of": "card>made_of",
+     "sounds": "card>sounds",
+     "stands": "card>stands",
+     "whose": "card>whose",
+     "model": "{card>..}/models/*.glb",
+     "concept": "{card>..}/cover.jpg",
+     "views": "{card>..}/views/*.webp"
+    }
+   }
+  },
+  {
+   "id": "places",
+   "kind": "level",
+   "files": "data/place/*.json",
+   "name": [
+    "{card>name}",
+    "{name}"
+   ],
+   "steps": {
+    "plan": [
+     {
+      "files": "{card>..}/cover.jpg"
+     }
+    ]
+   },
+   "card": {
+    "also": [
+     "{card}"
+    ],
+    "key": "{id}",
+    "cover": [
+     "{card>..}/cover.jpg"
+    ],
+    "fields": {
+     "summary": "card>summary",
+     "purpose": "card>purpose",
+     "look": "card>look",
+     "tags": "card>tags",
+     "size": "card>size",
+     "area": "card>area",
+     "entrances": "card>entrances",
+     "inside": "card>inside",
+     "light": "card>light",
+     "concept": "{card>..}/concept/*.jpg"
+    }
+   }
+  },
+  {
+   "id": "events",
+   "kind": "event",
+   "files": "data/event/*.json",
+   "name": [
+    "{card>name}",
+    "{name}"
+   ],
+   "steps": {
+    "idea": [
+     {
+      "files": "{card>..}/cover.jpg"
+     }
+    ]
+   },
+   "card": {
+    "also": [
+     "{card}"
+    ],
+    "key": "{id}",
+    "cover": [
+     "{card>..}/cover.jpg"
+    ],
+    "fields": {
+     "summary": "card>summary",
+     "purpose": "card>purpose",
+     "look": "card>look",
+     "tags": "card>tags",
+     "concept": "{card>..}/cover.jpg"
+    }
+   }
+  },
+  {
+   "id": "sounds",
+   "kind": "sound",
+   "files": "data/sound/*.json",
+   "name": "{name}",
+   "steps": {
+    "variant": [
+     {
+      "files": "{audio}"
+     }
+    ]
+   },
+   "card": {
+    "key": "{id}",
+    "fields": {
+     "summary": "summary",
+     "purpose": "purpose",
+     "event": "event",
+     "distance": "distance",
+     "audio": "{audio}"
+    }
+   }
+  },
+  {
+   "id": "materials",
+   "kind": "material",
+   "files": "data/material/*.json",
+   "name": "{name}",
+   "steps": {
+    "tile": [
+     {
+      "files": "{maps}/*_basecolor.jpg"
+     }
+    ],
+    "maps": [
+     {
+      "files": "{maps}/*_normal.jpg"
+     }
+    ]
+   },
+   "card": {
+    "key": "{id}",
+    "cover": [
+     "{maps}/{stem}_basecolor.jpg"
+    ],
+    "fields": {
+     "summary": "summary",
+     "repeat": "repeat",
+     "used_on": {
+      "from": "used_on",
+      "names": "{value}"
+     },
+     "textures": "{maps}/*.jpg"
+    }
+   }
+  }
+ ],
+ "described_by": "agent:writer"
+}

@@ -1,0 +1,24 @@
+{
+ "id": "kimodo-full",
+ "title": "Kimodo полный (текст → движение)",
+ "slot": "text-to-motion",
+ "executor": "motion-adapter",
+ "about": "Движение человека по тексту, в том числе цепочка шагов с переходами. Полная модель с лёгким чтением текста: второй вариант того же движения, если первый не подошёл.",
+ "runtime": "kimodo-full",
+ "settings": [
+  {"key": "python", "label": "Python окружения Kimodo", "placeholder": "<путь к python.exe>"},
+  {"key": "code", "label": "Папка с кодом Kimodo", "placeholder": "<путь к папке>"},
+  {"key": "model", "label": "Модель движения (папка)", "placeholder": "<путь к папке>"},
+  {"key": "text", "label": "Модель текста (папка)", "placeholder": "<путь к папке>"},
+  {"key": "adapter", "label": "Адаптер модели текста (папка)", "placeholder": "<путь к папке>"}
+ ],
+ "body": {
+  "adapter": "kimodo-full",
+  "required": ["python", "code", "model", "text", "adapter"],
+  "files": ["python"],
+  "dirs": ["code", "model", "text", "adapter"],
+  "needs": ["numpy", "PIL"],
+  "defaults": {"steps": 100, "guidance": [2.0, 2.0]},
+  "rank": 40
+ }
+}

@@ -1,0 +1,20 @@
+{
+  "containers": ["assets", "art", "content", "media", "data", "sourceart", "res", "public", "game", "графика", "ресурсы"],
+  "nested": ["assets", "content", "res"],
+  "ignore": ["player", "validation", "review", "coverage_audit", "reports", "screenshots", "archive", "old", "backup", "cache", "temp", "tmp", "vendor", "node_modules", "plugins", "packages", "library", "thirdparty", "third_party", "packs", "samples", "examples", "bin", "obj", "dist", "build", "generated", "drafts", "tests", "checks", "test", "references", "refs", "video_refs", "previews", "renders", "exports", "raw", "rgbmocap", "архив", "черновики"],
+  "groups": [
+    [["sound"], "sound", ["audio", "sound", "sounds", "sfx", "звуки", "звук", "аудио"]],
+    [["music", "sound"], "sound", ["music", "музыка"]],
+    [["voice", "sound"], "sound", ["voices", "voice", "voiceover", "озвучка"]],
+    [["material"], "maps.*", ["materials", "textures", "текстуры", "материалы"]],
+    [["action"], "clip", ["animation", "animations", "clips", "анимации"]],
+    [["ui"], "concept", ["ui", "interface", "интерфейс"]],
+    [["effect"], "effect", ["vfx", "effects", "эффекты"]],
+    [["scene", "shot"], "video", ["scenes", "сцены"]],
+    [["shot", "scene"], "video", ["shots", "кадры"]],
+    [["level", "shot"], "plan", ["plans", "планы"]],
+    [["prop"], "mesh", ["props", "предметы"]],
+    [["character"], "mesh", ["characters", "персонажи"]],
+    [["text", "scene"], "script", ["screenplays", "сценарии"]]
+  ]
+}

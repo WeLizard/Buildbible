@@ -1,0 +1,239 @@
+{
+  "schema_version": "bb.track/1",
+  "id": "cad",
+  "title": "Конструирование и документация",
+  "description": "Детали и сборки: требования, модель, документы, проверка и передача. Стандарты оформления задаются требованиями проекта; ЕСКД — один из вариантов.",
+  "intent_tags": ["cad", "чертёж", "чертеж", "конструирование", "нормоконтроль", "drawing", "drafting"],
+  "packs": ["doc_core"],
+  "agent_roles": ["design_engineer", "documentation_engineer", "standards_reviewer"],
+  "skills": [],
+  "evidence_labels": {
+    "owner_decision": "Решение владельца",
+    "document": "Документ",
+    "model_revision": "Версия модели",
+    "dimension_check": "Проверка размеров",
+    "drawing": "Чертёж",
+    "review_checklist": "Чек-лист проверки",
+    "review_decision": "Решение по проверке",
+    "delivery_record": "Запись о передаче",
+    "owner_acceptance": "Приёмка владельцем",
+    "handoff_record": "Запись о передаче дел"
+  },
+  "output_labels": {
+    "design_requirements": "Требования к изделию",
+    "cad_model": "CAD-модель",
+    "drawing_set": "Комплект чертежей",
+    "specification": "Спецификация",
+    "reviewed_design_package": "Проверенный пакет проекта",
+    "delivery_package": "Пакет к передаче",
+    "accepted_design_package": "Принятый пакет проекта"
+  },
+  "stages": [
+    {
+      "id": "requirements", "title": "Назначение, ограничения и нормы",
+      "words": ["требовани*", "техническое задание", "нормы", "requirements"],
+      "todo": ["Записать размеры, которые нельзя менять"],
+      "passed_hints": [
+        {"file": "*requirements*.md", "label": "требования и техническое задание"},
+        {"file": "spec*.md", "label": "требования и техническое задание"},
+        {"file": "*требован*", "label": "требования и техническое задание"},
+        {"file": "*техническ*задан*", "label": "требования и техническое задание"},
+        {"file": "тз*.md", "label": "требования и техническое задание"},
+        {"file": "тз*.pdf", "label": "требования и техническое задание"},
+        {"file": "тз*.docx", "label": "требования и техническое задание"}
+      ],
+      "weak_hints": [
+        {"file": "README*", "label": "описание (README)"}
+      ],
+      "requires": [], "outputs": ["design_requirements"],
+      "evidence_types": ["owner_decision", "document"],
+      "needs": ["определение назначения, допусков и условий работы", "выбор стандартов конструкторской документации"]
+    },
+    {
+      "id": "model", "title": "Модель детали или сборки",
+      "words": ["модель", "модели", "моделировани*", "3d-модел*", "model", "modeling"],
+      "todo": ["Проверить пересечения деталей"],
+      "passed_hints": [
+        {"file": "*.step", "label": "модели деталей и сборок"},
+        {"file": "*.stp", "label": "модели деталей и сборок"},
+        {"file": "*.iges", "label": "модели деталей и сборок"},
+        {"file": "*.igs", "label": "модели деталей и сборок"},
+        {"file": "*.sldprt", "label": "модели деталей и сборок"},
+        {"file": "*.sldasm", "label": "модели деталей и сборок"},
+        {"file": "*.ipt", "label": "модели деталей и сборок"},
+        {"file": "*.iam", "label": "модели деталей и сборок"},
+        {"file": "*.f3d", "label": "модели деталей и сборок"},
+        {"file": "*.fcstd", "label": "модели деталей и сборок"},
+        {"file": "*.x_t", "label": "модели деталей и сборок"},
+        {"file": "*.catpart", "label": "модели деталей и сборок"},
+        {"file": "*.catproduct", "label": "модели деталей и сборок"},
+        {"file": "*.scad", "label": "модели деталей и сборок"},
+        {"file": "*.m3d", "label": "модели деталей и сборок"},
+        {"file": "*.a3d", "label": "модели деталей и сборок"},
+        {"file": "*.prt", "label": "модели деталей и сборок"}
+      ],
+      "requires": ["requirements"], "outputs": ["cad_model"],
+      "evidence_types": ["model_revision", "dimension_check"],
+      "needs": ["параметрическое моделирование или проверка существующей модели", "проверка единиц, размеров и сопряжений"]
+    },
+    {
+      "id": "drawings", "title": "Чертежи и конструкторская документация",
+      "words": ["чертёж*", "чертеж*", "спецификаци*", "drawing*"],
+      "from_size": 2,
+      "todo": ["Проверить, что по чертежу можно сделать без вопросов"],
+      "passed_hints": [
+        {"file": "*.dwg", "label": "чертежи и спецификации"},
+        {"file": "*.dxf", "label": "чертежи и спецификации"},
+        {"file": "*.slddrw", "label": "чертежи и спецификации"},
+        {"file": "*.idw", "label": "чертежи и спецификации"},
+        {"file": "*.cdw", "label": "чертежи и спецификации"},
+        {"file": "*.catdrawing", "label": "чертежи и спецификации"},
+        {"file": "**/drawings/**", "label": "чертежи и спецификации"},
+        {"file": "*.spw", "label": "чертежи и спецификации"},
+        {"file": "*specification*", "label": "чертежи и спецификации"},
+        {"file": "*спецификац*", "label": "чертежи и спецификации"},
+        {"file": "*чертеж*", "label": "чертежи и спецификации"},
+        {"file": "*чертёж*", "label": "чертежи и спецификации"}
+      ],
+      "requires": ["model"], "outputs": ["drawing_set", "specification"],
+      "evidence_types": ["drawing", "document"],
+      "needs": ["оформление чертежей по выбранным нормам, включая ЕСКД при необходимости", "согласование свойств модели, обозначений и спецификации"]
+    },
+    {
+      "id": "standards_review", "title": "Проверка комплекта и нормоконтроль",
+      "words": ["нормоконтрол*", "ескд", "проверка комплект*", "standards"],
+      "from_size": 2,
+      "todo": ["Свериться с нормами оформления"],
+      "passed_hints": [
+        {"file": "*нормоконтрол*", "label": "нормоконтроль и замечания"},
+        {"file": "*замечани*", "label": "нормоконтроль и замечания"},
+        {"file": "*review*.md", "label": "нормоконтроль и замечания"},
+        {"file": "*checklist*", "label": "нормоконтроль и замечания"},
+        {"file": "*remarks*", "label": "нормоконтроль и замечания"}
+      ],
+      "requires": ["drawings"], "outputs": ["reviewed_design_package"],
+      "evidence_types": ["review_checklist", "review_decision"],
+      "needs": ["проверка полноты комплекта и соответствия согласованным нормам", "устранение замечаний с сохранением ревизий"]
+    },
+    {
+      "id": "delivery", "title": "Изготовление или передача комплекта",
+      "words": ["выдача", "передача комплект*", "изготовлени*", "delivery"],
+      "todo": ["Измерить готовую деталь"],
+      "passed_hints": [
+        {"file": "**/delivery/**", "label": "комплект для передачи"},
+        {"file": "**/issued/**", "label": "комплект для передачи"},
+        {"file": "**/release/**", "label": "комплект для передачи"},
+        {"file": "*transmittal*", "label": "комплект для передачи"},
+        {"file": "*комплект*", "label": "комплект для передачи"}
+      ],
+      "requires": ["standards_review"], "outputs": ["delivery_package"],
+      "evidence_types": ["delivery_record"],
+      "needs": ["подготовка согласованных форматов для изготовителя или системы управления данными", "подтверждение передачи либо изготовленного результата по заданию"]
+    },
+    {
+      "id": "closeout", "title": "Приёмка и закрытие этапа",
+      "words": ["закрытие проекта", "архив проекта"],
+      "from_size": 3,
+      "todo": ["Принять комплект"],
+      "passed_hints": [
+        {"file": "*closeout*", "label": "акт приёмки или итоговый отчёт"},
+        {"file": "*close-out*", "label": "акт приёмки или итоговый отчёт"},
+        {"file": "*final*report*", "label": "акт приёмки или итоговый отчёт"},
+        {"file": "*итогов*отч*", "label": "акт приёмки или итоговый отчёт"},
+        {"file": "*project*handover*", "label": "акт приёмки или итоговый отчёт"},
+        {"file": "*акт*при*мк*", "label": "акт приёмки или итоговый отчёт"}
+      ],
+      "requires": ["delivery"], "outputs": ["accepted_design_package"],
+      "evidence_types": ["owner_acceptance", "handoff_record"],
+      "needs": ["приёмка владельцем и сохранение исходников, документов и истории"],
+      "accepted_by": "owner", "terminal": true
+    }
+  ],
+  "conveyor": {
+    "title": "Из чего состоит изделие",
+    "parts": [
+      {
+        "id": "parts",
+        "title": "Детали",
+        "note": "модели и чертежи"
+      },
+      {
+        "id": "assemblies",
+        "title": "Сборки",
+        "note": "детали вместе"
+      },
+      {
+        "id": "check",
+        "title": "Проверка по нормам",
+        "note": "размеры, допуски, стандарты",
+        "station": "product"
+      },
+      {
+        "id": "release",
+        "title": "Выдача",
+        "note": "чертежи и файлы заказчику",
+        "station": "release"
+      }
+    ],
+    "kinds": [
+      {
+        "id": "part",
+        "title": "Деталь",
+        "part": "parts",
+        "stage": "model",
+        "steps": [
+          {
+            "id": "requirements",
+            "title": "Требования",
+            "stage": "requirements"
+          },
+          {
+            "id": "model",
+            "title": "Модель"
+          },
+          {
+            "id": "drawing",
+            "title": "Чертёж",
+            "stage": "drawings"
+          },
+          {
+            "id": "review",
+            "title": "Проверка по нормам",
+            "stage": "standards_review",
+            "look": "По нормам и чертежу: размеры, допуски и обозначения на месте."
+          }
+        ]
+      },
+      {
+        "id": "assembly",
+        "title": "Сборка",
+        "part": "assemblies",
+        "stage": "model",
+        "steps": [
+          {
+            "id": "layout",
+            "title": "Компоновка"
+          },
+          {
+            "id": "model",
+            "title": "Модель"
+          },
+          {
+            "id": "drawing",
+            "title": "Чертёж",
+            "stage": "drawings"
+          },
+          {
+            "id": "review",
+            "title": "Проверка по нормам",
+            "stage": "standards_review",
+            "look": "По нормам: детали собираются без пересечений, зазоры по чертежу."
+          }
+        ]
+      }
+    ],
+    "station_labels": {
+      "product": "Проверка по нормам"
+    }
+  }
+}

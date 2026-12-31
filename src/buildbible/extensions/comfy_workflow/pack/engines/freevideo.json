@@ -1,0 +1,71 @@
+{
+ "id": "freevideo",
+ "title": "FreeVideo (MiniMax H3)",
+ "slot": "image-to-video",
+ "executor": "comfy-workflow",
+ "about": "Граф FreeVideo на ComfyUI, обычно на втором ПК; ComfyAgent будит его, если он спит.",
+ "runtime": "freevideo",
+ "settings": [
+  {
+   "key": "comfy_url",
+   "label": "URL сервера ComfyUI",
+   "placeholder": "http://127.0.0.1:8188"
+  },
+  {
+   "key": "agent_url",
+   "label": "URL ComfyAgent (пробуждение)",
+   "placeholder": "http://host:8189"
+  },
+  {
+   "key": "token_file",
+   "label": "Файл токена ComfyAgent",
+   "placeholder": "<путь к json/txt>"
+  },
+  {
+   "key": "first_frame",
+   "label": "Опорный кадр по умолчанию (.png)",
+   "placeholder": "<путь к изображению>"
+  },
+  {
+   "key": "size",
+   "label": "Размер видео (WxH; с опорным кадром — его пропорция на эту площадь)",
+   "placeholder": "768x768"
+  },
+  {
+   "key": "prompt_prefix",
+   "label": "Начало каждого промпта",
+   "placeholder": ""
+  },
+  {
+   "key": "prompt_suffix",
+   "label": "Конец каждого промпта",
+   "placeholder": ""
+  }
+ ],
+ "body": {
+  "graph": "graphs/freevideo.json",
+  "required": [
+   "comfy_url"
+  ],
+  "files": [
+   "token_file"
+  ],
+  "size": {
+   "default": "768x768",
+   "align": 64,
+   "follow_image": true
+  },
+  "seconds": {
+   "minimum": 1,
+   "maximum": 10,
+   "round": 2
+  },
+  "verbatim": [
+   "[Shot 1]",
+   "integrated_multimodal_description:"
+  ],
+  "startup_timeout": 240,
+  "timeout": 2400,
+  "stage": "Генерация видео FreeVideo"
+ }
+}

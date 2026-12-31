@@ -1,0 +1,4 @@
+interface:
+  display_name: "Дизайн BuildBible"
+  short_description: "Макеты, компоновка и проверка экранов Студии"
+  default_prompt: "Используй $buildbible-design для проверки экрана Студии по макету и пожеланиям владельца."

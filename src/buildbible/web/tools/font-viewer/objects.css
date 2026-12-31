@@ -1,0 +1,132 @@
+.fv-tabs, .fo-actions, .fo-inline, .fo-head, .fo-tools, .fo-project {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.fv-tabs { gap: 6px; padding: 8px clamp(8px, 2vw, 22px); }
+.fv-tab {
+  min-height: 34px;
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--sheet);
+  color: var(--paper-dim);
+  font: inherit;
+  cursor: pointer;
+}
+.fv-tab:hover { border-color: var(--line-strong); color: var(--paper); }
+.fv-tab[aria-selected="true"] { border-color: var(--chosen-edge); background: var(--chosen); color: var(--link); }
+.tp-main[hidden], .fo [hidden], .fo[hidden] { display: none; }
+.fo { padding: 0 clamp(8px, 2vw, 22px) 20px; }
+.fo-actions { gap: 6px; }
+.fo-mobile-label, #fo-sheet-select, .fo-display > summary { display: none; }
+.fo-project { min-height: 48px; margin-bottom: 10px; }
+.fo-status, .fo-note { color: var(--graphite); font-size: .85rem; margin: 0; overflow-wrap: anywhere; }
+.fo-status:empty { display: none; }
+.fo-status[data-error="true"] { color: var(--bad, #ef898d); }
+.fo-work {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(128px, .75fr) minmax(0, 3fr) minmax(250px, 1.15fr);
+  gap: 12px;
+}
+.fo-work > section { min-width: 0; overflow: hidden; }
+.fo-head { min-height: 44px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
+.fo-head h2 { font: 600 1rem var(--font-ui); color: var(--paper); margin: 0; overflow-wrap: anywhere; }
+.fo-head h2 span { color: var(--graphite); font-size: .85em; font-variant-numeric: tabular-nums; }
+.fo-sheets > .fo-note, .fo-inspector > .fo-note { padding: 12px; }
+.fo-sheets .fo-list { max-height: 30rem; overflow: auto; padding: 8px; }
+.fo-sheets .fo-list:empty { padding: 0; }
+.fo-list { display: grid; align-content: start; gap: 5px; }
+.fo-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--round);
+  background: var(--ink-bg);
+  padding: 5px 8px;
+  color: var(--paper);
+  font: inherit;
+  font-size: .88rem;
+  cursor: pointer;
+}
+.fo-item:hover, .fo-item[aria-pressed="true"] { border-color: var(--chosen-edge); }
+.fo-item[aria-pressed="true"] { background: var(--chosen); color: var(--link); }
+.fo-item > span { min-width: 0; overflow-wrap: anywhere; }
+.fo-item > small { color: var(--graphite); flex: 0 0 auto; }
+.fo-sheets .fo-item > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fo-tools { padding: 7px 10px; border-block-end: 1px solid var(--line-soft); }
+.fo-tools .k-btn, .fo-action-grid .k-btn { min-height: 32px; padding: 3px 8px; }
+.fo-tools .k-btn.is-sign { width: 32px; }
+.fo-inline { gap: 5px; font-size: .86rem; }
+.fo-inline > .k-input { width: auto; min-height: 32px; padding: 4px 8px; }
+.fo-number { min-width: 3.6em; text-align: center; color: var(--graphite); font-variant-numeric: tabular-nums; }
+.fo-viewport {
+  position: relative;
+  min-height: 280px;
+  height: clamp(330px, calc(100dvh - 200px), 810px);
+  display: grid;
+  grid-template-columns: max-content;
+  justify-content: safe center;
+  align-items: safe center;
+  overflow: auto;
+  background: var(--ink-bg);
+}
+.fo-viewport:has(.fo-empty:not([hidden])) { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.fo-viewport.is-over { outline: 2px solid var(--link); outline-offset: -2px; }
+.fo-viewport canvas { background: white; display: block; cursor: crosshair; touch-action: none; }
+.fo-viewport canvas.is-pan { cursor: grab; }
+.fo-empty { max-width: 38ch; padding: 20px; text-align: center; }
+.fo-empty b { display: block; color: var(--paper); font-size: 1.08rem; }
+.fo-empty p { font-size: .95rem; line-height: 1.5; color: var(--graphite); }
+#fo-drawing { border-block: 1px solid var(--line-soft) 0; align-items: start; }
+#fo-hint { flex: 1 1 14rem; }
+#fo-inspector { display: grid; gap: 10px; padding: 10px 12px; }
+.fo-action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.fo-action-grid .k-btn { white-space: normal; }
+.fo-object-list { max-height: 290px; overflow: auto; }
+.fo-export { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.fo-export .k-btn { min-height: 33px; padding: 5px 10px; }
+.fo-export a { color: var(--link); font-size: .9rem; }
+.fo-dialog {
+  box-sizing: border-box;
+  width: min(96vw, 540px);
+  padding: 18px;
+  color: var(--paper);
+}
+.fo-dialog::backdrop { background: rgba(2, 8, 16, .72); }
+.fo-dialog form { display: grid; gap: 14px; }
+.fo-dialog form > h2 { margin: 0; font: 600 1.15rem var(--font-ui); }
+.fo-import-controls { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fo-dialog form .fo-actions { justify-content: flex-end; }
+
+@media (max-width: 1050px) {
+  .fo-work { grid-template-columns: minmax(0, 1fr) minmax(242px, .62fr); }
+  .fo-sheets { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; }
+  .fo-sheets .fo-head { border-bottom: 0; }
+  .fo-sheets .fo-list { display: flex; flex-wrap: wrap; flex: 1 1 17rem; max-height: 130px; }
+  .fo-sheets .fo-list > * { width: auto; max-width: 100%; }
+}
+@media (max-width: 660px) {
+  .fo-work { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .fo-viewport { height: clamp(260px, 42dvh, 500px); min-height: 0; }
+  .fo-sheets .fo-list, .fo-wide-label { display: none; }
+  .fo-mobile-label { display: inline; }
+  .fo-sheets { gap: 0; }
+  .fo-sheets .fo-head { flex: 0 1 auto; }
+  #fo-sheet-select { display: block; min-height: 34px; margin: 0 8px 8px; padding: 4px 8px; max-width: calc(100% - 16px); }
+  .fo-display { position: relative; }
+  .fo-display > summary { display: list-item; cursor: pointer; color: var(--link); font-size: .88rem; padding: 6px 0; }
+  .fo-display[open] { flex: 1 1 100%; }
+  .fo-status { font-size: .79rem; }
+  .fo-project .k-btn { padding-inline: 8px; }
+  .fo-list .fo-item { min-height: 36px; }
+  .fo-import-controls { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,57 @@
+/* Font viewer: two samples set in the chosen files, a control sheet, viewing effects. */
+.is-inside .tp-head, .is-inside .fv-tabs { display: none; }
+#panelViewer {
+  grid-template: "files preview settings" auto "files proofs settings" auto "note note note" auto /
+    minmax(180px, .75fr) minmax(0, 3fr) minmax(220px, 1fr);
+  align-items: start;
+  padding: 12px clamp(8px, 2vw, 22px) 28px;
+  gap: 12px;
+}
+.fv-files { grid-area: files; }
+.fv-files > .tp-grid2 { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.fv-files .tp-drop { align-items: flex-start; justify-content: flex-start; text-align: left; overflow-wrap: anywhere; }
+.fv-preview { grid-area: preview; }
+.fv-settings { grid-area: settings; }
+.fv-proofs { grid-area: proofs; }
+.fv-view-note { grid-area: note; }
+.fv-preview-tools { margin-bottom: 12px; }
+.fv-preview > .tp-note { margin-top: 8px; }
+.fv-samples { display: grid; gap: 12px; }
+.fv-samples:has(#compareBox:not(.tp-hidden)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); }
+.fv-samples > div { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.fv-samples h2 { overflow-wrap: anywhere; }
+.fv-settings .fv-controls { align-items: stretch; gap: 8px; }
+.fv-settings .fv-controls label:has(input[type=range]) { flex: 1 1 100%; }
+.fv-settings .fv-controls input[type=range] { flex: 1 1 0; width: auto; min-width: 40px; }
+.fv-settings .fv-controls span { text-align: end; }
+.fv-controls label { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--graphite); font-size: .9rem; }
+.fv-controls input[type=range] { width: 120px; }
+.fv-controls span { min-width: 3.2em; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.fv-files input[type=file] { width: 100%; color: transparent; font-size: 0; }
+.fv-files input[type=file]::file-selector-button { margin: 0; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: var(--sheet-up); color: var(--paper); font: .82rem var(--font-ui); }
+.tp-drop input[type=file]:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.fv-toggles { margin-top: 14px; }
+
+.fv-sample, .fv-proof { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 6px;
+  background: var(--sample-bg, #0d1525); color: var(--sample-ink, #f2ebd8); letter-spacing: 0; }
+.fv-sample { min-height: 240px; padding: 26px; border: 1px solid var(--line); font-size: 63px; line-height: 1.36; }
+.fv-a, .fv-proof { font-family: "BuildBiblePreviewA", serif; }
+.fv-b { font-family: "BuildBiblePreviewB", serif; }
+.fv-proof { min-height: 150px; padding: 18px; font-size: 36px; line-height: 1.4; }
+.fv-proof-name { margin-bottom: 6px; }
+/* before a file is chosen the sample is a plain hint, not a specimen */
+.fv-sample.is-empty, .fv-proof.is-empty { display: flex; align-items: center; justify-content: center; text-align: center;
+  font: 1rem/1.5 var(--font-text) !important; letter-spacing: 0 !important; color: var(--graphite) !important; }
+body.fv-glow .fv-sample:not(.is-empty), body.fv-glow .fv-proof:not(.is-empty) {
+  text-shadow: 0 0 7px var(--glow-color, #65e9f3), 0 0 17px var(--glow-color, #65e9f3); }
+
+@media (max-width: 1000px) {
+  #panelViewer { grid-template: "files files" "preview settings" "proofs proofs" "note note" / minmax(0, 1fr) minmax(220px, .65fr); }
+  .fv-files > .tp-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 660px) {
+  #panelViewer { grid-template: "files" "preview" "settings" "proofs" "note" / minmax(0, 1fr); }
+  .fv-sample { padding: 12px; min-height: 148px; }
+  .fv-files .tp-drop { padding: 8px; min-height: 0; }
+  .fv-preview-tools button { padding-inline: 8px; }
+}

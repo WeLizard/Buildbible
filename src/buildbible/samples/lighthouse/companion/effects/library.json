@@ -1,0 +1,60 @@
+{
+ "schema": "buildbible.effects/1",
+ "roots": null,
+ "own": {
+  "ogon_lampy": {
+   "versions": [
+    {
+     "v": 1,
+     "by": "agent:artist",
+     "at": "2026-12-25T07:12:00+00:00"
+    }
+   ],
+   "from": "recipe::FireBloom",
+   "title": "Огонь лампы",
+   "name": "ogon_lampy",
+   "home": ""
+  },
+  "tuman_s_morya": {
+   "versions": [
+    {
+     "v": 1,
+     "by": "agent:artist",
+     "at": "2026-12-25T07:12:00+00:00"
+    }
+   ],
+   "from": "recipe::ColdBreath",
+   "title": "Туман с моря",
+   "name": "tuman_s_morya",
+   "home": ""
+  },
+  "bryzgi_priboya": {
+   "versions": [
+    {
+     "v": 1,
+     "by": "agent:artist",
+     "at": "2026-12-25T07:12:00+00:00"
+    }
+   ],
+   "from": "recipe::WetShake",
+   "title": "Брызги прибоя",
+   "name": "bryzgi_priboya",
+   "home": ""
+  },
+  "iskry_ot_spichki": {
+   "versions": [
+    {
+     "v": 1,
+     "by": "agent:artist",
+     "at": "2026-12-25T07:12:00+00:00"
+    }
+   ],
+   "from": "recipe::GoldenSparks",
+   "title": "Искры от спички",
+   "name": "iskry_ot_spichki",
+   "home": ""
+  }
+ },
+ "pictures": {},
+ "updated_at": "2026-12-25T07:12:00+00:00"
+}

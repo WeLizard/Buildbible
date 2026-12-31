@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макет: мастер собирает инструменты и маршрут</title>
+<!-- Макет к разделу 4.8 docs/plan/MODULES_AND_WIZARD.md (карточка V-149). Ничего не сохраняет и не обращается к Студии.
+     Данные в скрипте — пример содержания, а не каталог: настоящие живут в catalog/wizard.json и tracks/catalog. -->
+<style>
+:root {
+  --ink-deep:#0b1722; --ink-bg:#0f1e2b; --sheet:#15283a; --sheet-up:#1c3349; --line:#2e4a62; --line-soft:#223a4f;
+  --line-strong:#5b7c98; --paper:#e9eff4; --paper-dim:#c3d1dd; --graphite:#94aabd; --ok:#5cc48c; --link:#8cc4ef; --signal:#f2a93b;
+  --font-ui:"Bahnschrift","DIN 2014","Barlow","Segoe UI",system-ui,sans-serif;
+  --font-text:"Segoe UI",system-ui,Roboto,Arial,sans-serif;
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--ink-bg); color:var(--paper); font:16px/1.5 var(--font-text); }
+button, input { font:inherit; color:inherit; }
+button { cursor:pointer; }
+:focus-visible { outline:2px solid var(--link); outline-offset:2px; }
+.page { max-width:1320px; margin:0 auto; padding:24px clamp(14px,3vw,36px) 60px; }
+.mock { font-family:var(--font-ui); color:var(--graphite); font-size:.92rem; margin:0 0 18px; }
+h1 { font:600 2rem/1.15 var(--font-ui); margin:0 0 6px; }
+.lead { color:var(--graphite); margin:0 0 20px; max-width:70ch; }
+.cols { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:36px; align-items:start; }
+.phrase { width:100%; background:var(--ink-deep); border:1px solid var(--line-strong); border-radius:4px; padding:13px 16px; font-size:1.1rem; }
+.examples { display:flex; flex-wrap:wrap; gap:4px 16px; margin:8px 0 0; font-size:.92rem; color:var(--graphite); }
+.link { background:none; border:0; padding:0; color:var(--link); text-align:left; text-decoration:underline; text-underline-offset:3px; }
+section.q { border-top:1px solid var(--line); margin-top:26px; padding-top:20px; }
+h2 { font:600 1.3rem/1.2 var(--font-ui); margin:0 0 4px; }
+.why { color:var(--graphite); margin:0 0 14px; font-size:.95rem; max-width:64ch; }
+.opts { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr)); gap:10px; }
+.opt { display:flex; flex-direction:column; gap:3px; text-align:left; background:var(--sheet); border:1px solid var(--line); border-radius:4px; padding:11px 14px; }
+.opt:hover { background:var(--sheet-up); border-color:var(--paper-dim); }
+.opt .n { font:600 1.05rem/1.25 var(--font-ui); display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.opt .d { color:var(--graphite); font-size:.88rem; line-height:1.35; }
+.opt .role { font:.8rem var(--font-ui); border:1px solid currentColor; border-radius:3px; padding:0 6px; white-space:nowrap; }
+.opt.base { border-color:var(--paper); background:var(--sheet-up); }
+.opt.add { border-color:var(--link); background:var(--sheet-up); }
+.opt.add .role { color:var(--link); }
+.mix { list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.mix li { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+.mix .t { font-family:var(--font-ui); min-width:9em; }
+.seg { display:inline-flex; border:1px solid var(--line-strong); border-radius:4px; overflow:hidden; }
+.seg button { background:none; border:0; padding:5px 12px; font-family:var(--font-ui); font-size:.95rem; color:var(--graphite); }
+.seg button + button { border-left:1px solid var(--line-strong); }
+.seg button[aria-pressed=true] { background:var(--paper); color:var(--ink-deep); }
+.size { margin-top:12px; } .size .seg { display:flex; } .size .seg button { flex:1; padding:9px 8px; }
+.side-col { display:flex; flex-direction:column; gap:18px; }
+.box { background:var(--sheet); border:2px solid var(--line-strong); padding:18px 20px 20px; }
+.heard { margin:14px 0 0; min-height:1.5em; color:var(--paper-dim); }
+.heard b { color:var(--paper); font-weight:600; }
+.ans { margin:18px 0 0; } .ans button { background:var(--sheet); border:1px solid var(--line-strong); border-radius:4px; padding:12px 22px; font:600 1.1rem var(--font-ui); }
+.big { background:var(--paper) !important; color:var(--ink-deep); border-color:var(--paper) !important; }
+.has { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr)); gap:10px; }
+.has button { display:grid; grid-template-columns:18px 1fr; gap:2px 10px; text-align:left; background:var(--sheet); border:1px solid var(--line); border-radius:4px; padding:10px 14px; }
+.has button:hover { background:var(--sheet-up); border-color:var(--paper-dim); }
+.has i { width:16px; height:16px; margin-top:3px; border:2px solid var(--line-strong); border-radius:3px; }
+.has [aria-pressed=true] { border-color:var(--ok); background:var(--sheet-up); } .has [aria-pressed=true] i { background:var(--ok); border-color:var(--ok); }
+.has .n { font:600 1.02rem/1.3 var(--font-ui); } .has .d { grid-column:2; color:var(--graphite); font-size:.86rem; line-height:1.35; }
+.like { margin:12px 0 0; color:var(--graphite); }
+.shelf { margin-top:14px; } .shelf h3 { font:600 1rem var(--font-ui); margin:0 0 4px; display:flex; gap:8px; align-items:baseline; }
+.shelf h3 small { font-weight:400; color:var(--graphite); }
+.shelf ul { list-style:none; margin:0; padding:0; }
+.shelf li { padding:5px 0 5px 24px; position:relative; line-height:1.35; }
+.shelf li::before { content:""; position:absolute; left:3px; top:11px; width:10px; height:10px; border-radius:50%; border:2px solid var(--graphite); }
+.shelf.now li::before { background:var(--ok); border-color:var(--ok); }
+.shelf.get li::before { border-color:var(--signal); } .shelf.get h3 { color:var(--signal); }
+.shelf.none li::before { border-radius:0; height:2px; border-width:1px; top:15px; }
+.shelf.may li { padding-left:0; } .shelf.may li::before { display:none; }
+.shelf.may label { display:flex; gap:9px; align-items:baseline; cursor:pointer; } .shelf.may input { flex:none; accent-color:var(--ok); }
+.shelf .w { color:var(--graphite); font-size:.88rem; }
+.empty { color:var(--graphite); margin:10px 0 0; }
+.done { color:var(--ok); margin:12px 0 0; }
+.route h2 { display:flex; justify-content:space-between; gap:10px; align-items:baseline; flex-wrap:wrap; }
+.route h2 span { font-size:.95rem; font-weight:400; color:var(--graphite); }
+.line { list-style:none; margin:14px 0 0; padding:0; }
+.st { position:relative; padding:0 0 14px 30px; }
+.st::before { content:""; position:absolute; left:8px; top:12px; bottom:-12px; width:2px; background:var(--line-strong); }
+.st:last-child::before { display:none; }
+.st > .dot { position:absolute; left:1px; top:4px; width:16px; height:16px; border:2px solid var(--paper-dim); border-radius:50%; background:var(--ink-bg); }
+.st.side { padding-left:62px; }
+.st.side > .dot { left:33px; border-color:var(--link); }
+.st.side::after { content:""; position:absolute; left:9px; top:11px; width:24px; height:2px; background:var(--link); }
+.st.end > .dot { border-radius:3px; }
+.st .head { display:flex; gap:10px; align-items:baseline; }
+.st .name { background:none; border:0; padding:0; text-align:left; font:1.05rem/1.3 var(--font-ui); flex:1; }
+.st .name:hover { text-decoration:underline; text-underline-offset:3px; }
+.st .x { background:none; border:0; color:var(--graphite); font-size:.85rem; padding:0 2px; opacity:.75; }
+.st .x:hover { color:var(--paper); opacity:1; }
+.st .from { color:var(--link); font-size:.85rem; }
+.st .plain { color:var(--graphite); font-size:.85rem; }
+.st ul { margin:6px 0 4px; padding:0 0 0 18px; color:var(--paper-dim); font-size:.93rem; }
+.st li.new::marker { color:var(--link); }
+.st li.new i { font-style:normal; color:var(--link); font-size:.85rem; }
+.off { margin-top:4px; font-size:.9rem; color:var(--graphite); display:flex; flex-wrap:wrap; gap:4px 14px; }
+.own { display:flex; gap:8px; margin-top:12px; }
+.own input { flex:1; min-width:0; background:var(--ink-bg); border:1px solid var(--line); border-radius:4px; padding:7px 10px; }
+.own button { background:none; border:1px solid var(--line-strong); border-radius:4px; padding:7px 14px; font-family:var(--font-ui); white-space:nowrap; }
+@media (max-width:900px) { .cols { grid-template-columns:minmax(0,1fr); gap:24px; } }
+@media (max-width:480px) { h1 { font-size:1.6rem; } .size .seg { flex-direction:column; } .size .seg button + button { border-left:0; border-top:1px solid var(--line-strong); } }
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="mock">Макет. Можно нажимать, ничего не сохраняется.</p>
+  <h1>Новый проект</h1>
+  <p class="lead">Напишите, что делаете, или отметьте карточки. Инструменты и маршрут собираются сразу.</p>
+  <div class="cols">
+    <div>
+      <input class="phrase" id="phrase" type="text" aria-label="Проект одной фразой" placeholder="Например: стратегия с элементами головоломки">
+      <div class="examples" id="examples"></div>
+      <p class="heard" id="heard" role="status"></p>
+      <section class="q"><h2>Что вы делаете?</h2>
+        <p class="why">Первое нажатие — основа. Если в проекте есть и другие части, отметьте их тоже.</p>
+        <div class="opts" id="dirs"></div></section>
+      <section class="q" id="kindBox"><h2 id="kindQ"></h2>
+        <p class="why">Первое нажатие — основа. Остальное подмешивается: элементами или наравне.</p>
+        <div class="opts" id="kinds"></div><p class="like" id="like"></p><ul class="mix" id="mix"></ul></section>
+      <section class="q" id="hasBox"><h2>Что в нём будет?</h2>
+        <p class="why">Отметьте, что точно нужно. Мелко подписано, какой инструмент это добавит. Не уверены — пропустите.</p>
+        <div class="has" id="has"></div></section>
+    </div>
+    <div class="side-col">
+      <aside class="box" aria-label="Инструменты"><h2>Инструменты</h2><div id="kit"></div></aside>
+      <aside class="box route" aria-label="Маршрут">
+        <h2>Маршрут <span id="count"></span></h2>
+        <div class="size"><div class="seg" id="size"></div></div>
+        <ol class="line" id="line"></ol>
+        <div class="off" id="off"></div>
+        <form class="own" id="own"><input aria-label="Свой этап" placeholder="Свой этап"><button>Добавить</button></form>
+      </aside>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  // s: [id, title, from which size it appears, what to do]
+  const DIRS = {
+    game: { t: 'Игра', d: 'правила, уровни, сборка', q: 'Какая это игра?', s: [
+      ['idea', 'Игровой замысел', 1, ['Записать, что игрок делает снова и снова', 'Записать, чего в игре точно не будет']],
+      ['proto', 'Прототип ключевой механики', 1, ['Собрать главное действие без графики', 'Дать поиграть одному человеку']],
+      ['slice', 'Играбельный вертикальный срез', 2, ['Одно место от начала до конца, как в готовой игре']],
+      ['assets', 'Персонажи, окружение и ассеты', 2, ['Проверить каждую вещь с игровой камеры']],
+      ['join', 'Интеграция механик и контента', 3, ['Пройти игру целиком в сборке']],
+      ['test', 'Тестирование игрового опыта', 1, ['Посмотреть, как играет человек, который не знает правил']],
+      ['polish', 'Полировка', 3, ['Сравнить записи до и после']],
+      ['ship', 'Сборка и публикация', 2, ['Собрать выпуск и поставить его на чистый компьютер']],
+      ['end', 'Приёмка и архив', 3, ['Принять игру и сохранить исходники']]],
+      k: {
+        strategy: { t: 'Стратегия', d: 'думает и отдаёт приказы', do: { proto: ['Собрать один ход: приказ, ответ противника, итог'], test: ['Выбирал ли игрок между несколькими хорошими ходами'] }, st: ['slice', 'Баланс сил и ресурсов', ['Сыграть десять партий подряд и записать, что побеждает всегда']] },
+        puzzle: { t: 'Головоломка', d: 'ищет решение задачи', do: { proto: ['Проверить одну задачу на клетках: понятна ли цель без подсказки'], test: ['Отметить, где застряли, и нашли ли решение, о котором вы не думали'] }, st: ['slice', 'Набор задач с проверкой решения', ['Проверить, что каждая задача решается', 'Расставить задачи от простой к сложной']] },
+        action: { t: 'Драка и экшен', d: 'бьёт, уклоняется, целится', do: { proto: ['Один удар и ответ на него: чувствуется ли попадание'], test: ['Понимал ли игрок, почему проиграл'] }, st: ['proto', 'Удары, попадания и отклик', ['Настроить задержки и отклик на настоящем управлении']] },
+        platform: { t: 'Платформер', d: 'прыгает и бежит', do: { proto: ['Прыжок и камера в пустой комнате'], test: ['Где игрок падал не по своей вине'] }, st: ['proto', 'Прыжок, разбег и камера', ['Подобрать прыжок до того, как строить уровни']] },
+        rpg: { t: 'Ролевая', d: 'растит героя, выбирает', do: { proto: ['Один разговор с выбором, который что-то меняет'], test: ['Заметил ли игрок последствия выбора'] }, st: ['slice', 'Диалоги, задания и рост героя', ['Пройти все ветки: ни одна не ведёт в тупик']] },
+        surv: { t: 'Выживание и хозяйство', d: 'добывает, строит, запасает', do: { proto: ['Один день: добыл, потратил, хватило или нет'], test: ['Когда стало скучно собирать'] }, st: ['slice', 'Ресурсы, крафт и смена дня', ['Посчитать, откуда ресурс берётся и куда уходит']] },
+        versus: { t: 'Соперничество', d: 'играет против людей или вместе', do: { proto: ['Сыграть вдвоём на одном компьютере'], test: ['Записать, как часто побеждает каждая сторона'] }, st: ['slice', 'Равные шансы сторон', ['Двадцать матчей с записью победителя']] } } },
+    soft: { t: 'Программа', d: 'сервис, бот, утилита', q: 'Какая это программа?', s: [
+      ['idea', 'Цель продукта', 1, ['Записать, кто пользуется и что получает']],
+      ['need', 'Требования и ограничения', 2, ['Перечислить случаи, без которых выпускать нельзя']],
+      ['arch', 'Архитектура', 3, ['Решить, что с чем и как разговаривает']],
+      ['make', 'Реализация', 1, ['Довести один сценарий до работающего экрана']],
+      ['test', 'Тесты и пользовательский сценарий', 1, ['Пройти главный сценарий на настоящих данных']],
+      ['build', 'Сборка и версия', 3, ['Собрать одинаково дважды']],
+      ['ship', 'Выпуск', 2, ['Выложить и проверить, что можно вернуться назад']],
+      ['run', 'Эксплуатация и отзывы', 3, ['Видеть ошибки раньше пользователей']],
+      ['end', 'Передача и завершение', 3, ['Принять результат']]],
+      k: {
+        service: { t: 'Веб-сервис', d: 'работает на сервере', do: { test: ['Открыть с телефона и с компьютера'] }, st: ['make', 'Данные и резервная копия', ['Восстановить данные из копии хотя бы раз']] },
+        bot: { t: 'Бот', d: 'отвечает в переписке', do: { need: ['Записать пять настоящих разговоров'], test: ['Написать боту не то, чего он ждёт'] }, st: ['make', 'Диалоги бота', ['Пройти каждый разговор до конца и с ошибкой посередине']] },
+        desk: { t: 'Настольная программа', d: 'ставится на компьютер', do: { test: ['Запустить на чистом компьютере'] }, st: ['test', 'Установка и обновление', ['Обновить старую версию без потери настроек']] },
+        lib: { t: 'Библиотека или утилита', d: 'ею пользуются программы', do: { need: ['Написать пример вызова до самого кода'] }, st: ['test', 'Описание и примеры', ['Новый человек запускает пример за пять минут']] } } },
+    dev: { t: 'Устройство', d: 'плата и прошивка', q: 'Что умеет устройство?', s: [
+      ['idea', 'Замысел устройства и план испытаний', 1, ['Записать, что измерить, чтобы сказать «работает»']],
+      ['scheme', 'Схема и компоненты', 1, ['Собрать на макетной плате']],
+      ['make', 'Прошивка', 1, ['Главная функция работает на настоящей плате']],
+      ['bench', 'Испытательный стенд', 3, ['Сделать проверку повторяемой']],
+      ['test', 'Испытания на устройстве', 1, ['Записать измерения и фото']],
+      ['ship', 'Установка проверенной версии', 2, ['Прошить и записать версию']],
+      ['end', 'Приёмка и передача', 3, ['Принять устройство']]],
+      k: {
+        sensor: { t: 'Измеряет', d: 'датчики и показания', do: { test: ['Сравнить с заведомо точным прибором'] }, st: ['make', 'Калибровка', ['Записать поправки и их срок']] },
+        screen: { t: 'Показывает', d: 'экран и кнопки', do: { make: ['Прочитать экран с настоящего расстояния'] }, st: ['make', 'Экран и управление', ['Пройти все экраны кнопками устройства']] },
+        batt: { t: 'Работает от батареи', d: 'важен расход', do: { scheme: ['Посчитать расход во сне'] }, st: ['make', 'Расход батареи', ['Измерить ток во сне и в работе']] },
+        net: { t: 'Связь по сети', d: 'с телефоном или домом', do: { test: ['Пропала сеть и вернулась: что делает устройство'] }, st: ['make', 'Связь и обновление по воздуху', ['Прервать обновление на середине: устройство должно ожить']] } },
+      part: [['make', 'Прошивка: главная функция на плате', ['Проверить на настоящей плате']]] },
+    film: { t: 'Фильм или ролик', d: 'съёмка, анимация, монтаж', q: 'Какой это фильм?', s: [
+      ['idea', 'Идея и формат', 1, ['Одна фраза, о чём это']],
+      ['script', 'Сценарий', 2, ['Прочитать вслух с часами']],
+      ['board', 'Раскадровка', 2, ['Все кадры на одном листе']],
+      ['animatic', 'Аниматик', 3, ['Посмотреть ролик из набросков в нужном темпе']],
+      ['make', 'Съёмка или генерация', 1, ['Снять самый трудный кадр первым']],
+      ['cut', 'Черновой монтаж', 1, ['Показать человеку без объяснений']],
+      ['sound', 'Звук и сведение', 2, ['Послушать на телефоне и в наушниках']],
+      ['color', 'Цвет и финальный монтаж', 3, ['Соседние кадры не спорят']],
+      ['ship', 'Просмотр и выпуск', 2, ['Проверить файл там, где его будут смотреть']],
+      ['end', 'Приёмка и архив', 3, ['Сохранить исходники']]],
+      k: {
+        live: { t: 'Съёмка', d: 'камера и люди', do: { make: ['Список того, что нужно на площадке'] }, st: ['board', 'Подготовка съёмки', ['Место, свет, люди, запасной день']] },
+        anim: { t: 'Анимация', d: 'персонажи и рендер', re: { make: 'Анимация и рендер кадров' }, do: { make: ['Проверить движение без красивого света'] }, st: ['board', 'Персонажи и сцены', ['Персонаж держит все нужные позы']] },
+        clip: { t: 'Клип', d: 'всё идёт от музыки', do: { board: ['Разметить кадры по долям музыки'] }, st: ['idea', 'Музыка и разметка ритма', ['Готовая музыка до раскадровки']] },
+        promo: { t: 'Реклама или обзор', d: 'показать продукт', do: { cut: ['Понятно ли без звука'] }, st: ['script', 'Главная мысль и призыв', ['Назвать одну мысль, которую запомнят']] } },
+      part: [['make', 'Ролик: сценарий и кадры', ['Показать главное за первые секунды']]] },
+    plug: { t: 'Плагин', d: 'к другой программе', s: [
+      ['idea', 'Задача и границы', 1, ['Записать, что программа без него не умеет']],
+      ['need', 'Совместимость с программой', 2, ['Назвать версии, где он обязан работать']],
+      ['make', 'Реализация', 1, ['Одна кнопка делает одно дело']],
+      ['build', 'Упаковка', 2, ['Поставить из пакета, а не из папки с кодом']],
+      ['test', 'Проверка в программе', 1, ['Пройти работу целиком в настоящей программе']],
+      ['ship', 'Поставка', 2, ['Выложить пакет с описанием']],
+      ['end', 'Приёмка', 3, ['Принять поставку']]],
+      part: [['make', 'Плагин: проверка в чужой программе', ['Поставить пакет и пройти работу целиком']]] },
+    cad: { t: 'Деталь или сборка', d: 'модель и чертежи', s: [
+      ['idea', 'Назначение и ограничения', 1, ['Записать размеры, которые нельзя менять']],
+      ['make', 'Модель', 1, ['Проверить пересечения деталей']],
+      ['draw', 'Чертежи и документация', 2, ['По чертежу можно сделать без вопросов']],
+      ['test', 'Проверка комплекта', 2, ['Свериться с нормами оформления']],
+      ['ship', 'Изготовление или передача', 1, ['Измерить готовую деталь']],
+      ['end', 'Приёмка', 3, ['Принять комплект']]],
+      part: [['make', 'Корпус: модель под реальные размеры', ['Снять размеры с готовой платы или детали', 'Оставить место под провода и винты']]] },
+    print: { t: '3D-печать', d: 'готовая деталь', s: [
+      ['idea', 'Требования к детали', 1, ['Записать нагрузку и посадки']],
+      ['make', 'Подготовка модели', 1, ['Проверить толщину стенок']],
+      ['slice', 'Слайсинг', 2, ['Сохранить профиль рядом с деталью']],
+      ['print', 'Печать экземпляра', 1, ['Сфотографировать первый экземпляр']],
+      ['post', 'Обработка', 3, ['Снять поддержки, обработать поверхность']],
+      ['test', 'Замер и осмотр', 1, ['Сравнить размеры с моделью']],
+      ['end', 'Приёмка', 3, ['Принять деталь']]],
+      part: [['make', 'Печать и примерка', ['Напечатать узкое место отдельно', 'Примерить до печати целиком']]] }
+  };
+  DIRS.game.part = [['make', 'Игра: прототип главного действия', ['Дать поиграть одному человеку']]];
+  DIRS.soft.part = [['make', 'Приложение: экран и связь', ['Пройти путь от нажатия до ответа']]];
+  // Parts follow each other in the order they are made: the model of a case before its print.
+  const MADE = ['dev', 'cad', 'print', 'soft', 'plug', 'game', 'film'];
+  const SIZES = [['Проба'], ['Для себя'], ['Для людей']];
+  // What a project may have, named so that no tool has to be known.
+  const FACTS = { game: 'Игра', think: 'Ходы, над которыми думают', solve: 'Задачи с решением', foe: 'Противник-компьютер', grow: 'Рост героя или хозяйства', story: 'Разговоры и выбор', many: 'Несколько игроков',
+    three: '3D-модели', chars: 'Живые персонажи', sound: 'Звук и музыка', video: 'Видео', beat: 'Картинка под музыку', device: 'Плата', batt: 'Работа от батареи', net: 'Связь по сети', body: 'Деталь в руках', print: '3D-печать', draw: 'Чертежи',
+    host: 'Дополнение', web: 'Работа в браузере', server: 'Работа круглые сутки на сервере', chat: 'Переписка с людьми', app: 'Программа с окном' };
+  // Portraits: how likely each fact is; what is not named is unlikely. sign: facts that make it a part of any mix.
+  const FACES = {
+    strategy: { d: 'game', k: 'strategy', sign: ['think', 'foe'], p: { game: 1, think: .97, foe: .92, solve: .3, grow: .5, story: .3, many: .3, three: .5, chars: .5, sound: .8 } },
+    puzzle: { d: 'game', k: 'puzzle', sign: ['solve'], p: { game: 1, think: .92, solve: 1, foe: .1, grow: .1, story: .2, three: .4, chars: .3, sound: .7 } },
+    action: { d: 'game', k: 'action', p: { game: 1, think: .04, foe: .9, chars: .98, three: .7, sound: .95, many: .5, grow: .3, story: .3, solve: .1 } },
+    platform: { d: 'game', k: 'platform', p: { game: 1, think: .06, foe: .5, chars: .97, three: .4, sound: .9, solve: .4, grow: .2, story: .2, many: .2 } },
+    rpg: { d: 'game', k: 'rpg', sign: ['story', 'grow'], p: { game: 1, story: .97, grow: .95, foe: .85, chars: .97, three: .7, sound: .9, think: .5, solve: .3, many: .2 } },
+    farm: { d: 'game', k: 'surv', sign: ['grow'], notWith: ['strategy', 'rpg'], p: { game: 1, grow: .98, think: .5, foe: .3, chars: .8, three: .5, sound: .8, story: .3, many: .3, solve: .1 } },
+    party: { d: 'game', k: 'versus', sign: ['many'], p: { game: 1, many: .98, foe: .4, chars: .8, three: .5, sound: .9, think: .3, solve: .2 } },
+    service: { d: 'soft', k: 'service', sign: ['web', 'server'], p: { web: .97, server: .95, app: .3, chat: .1 } },
+    bot: { d: 'soft', k: 'bot', sign: ['chat'], p: { chat: .98, server: .95, web: .2, app: .1 } },
+    desk: { d: 'soft', k: 'desk', sign: ['app'], p: { app: .98, web: .2, server: .2, sound: .1, three: .1 } },
+    plugin: { d: 'plug', sign: ['host'], p: { host: .98, web: .2, three: .3, app: .2 } },
+    gadget: { d: 'dev', sign: ['device'], p: { device: 1, batt: .5, net: .6, body: .7, print: .6, app: .4, draw: .2, three: .5 } },
+    part: { d: 'cad', sign: ['body'], p: { body: 1, print: .4, draw: .7, three: .8 } },
+    printed: { d: 'print', sign: ['print'], p: { body: 1, print: 1, three: .9, draw: .1 } },
+    cartoon: { d: 'film', k: 'anim', sign: ['video', 'chars'], p: { video: 1, chars: .97, three: .6, sound: .9, beat: .2 } },
+    clip: { d: 'film', k: 'clip', sign: ['beat'], p: { video: 1, beat: .98, sound: .9, chars: .4, three: .3 } },
+    promo: { d: 'film', k: 'promo', p: { video: 1, sound: .7, chars: .15, three: .3, beat: .2, story: .05 } } };
+  // Tools: [name, where, state, fact that makes it needed, portraits it is merely handy for, note]. state: here | get | none.
+  const TOOLS = [
+    ['Движок игры и управление им', 'программа', 'here', 'game'], ['ИИ противника', 'skill', 'here', 'foe'], ['Диалоги и выбор', 'skill', 'here', 'story'],
+    ['Blender и управление им', 'программа', 'here', 'three'], ['Анимация персонажа', 'раздел BuildBible', 'here', 'chars'], ['Звуки и музыка', 'раздел BuildBible', 'here', 'sound'],
+    ['Просмотр и оценка', 'раздел BuildBible', 'here', 'video'], ['Монтаж командами', 'skill', 'get', 'video', null, 'бесплатно'], ['Слайсер', 'программа', 'here', 'print'],
+    ['Сборка прошивки', 'программа', 'get', 'device', null, 'бесплатно'], ['Проверка экрана в браузере', 'сервер для агента', 'get', 'web', null, 'бесплатно'],
+    ['Проверка, что каждая задача решается', '', 'none', 'solve'], ['Выкладка на сервер', '', 'none', 'server'], ['Проверка разговоров бота', '', 'none', 'chat'], ['Чертежи и нормоконтроль', '', 'none', 'draw'], ['Измерение расхода батареи', '', 'none', 'batt'],
+    ['Текстуры', 'раздел BuildBible', 'here', null, ['strategy', 'action', 'platform', 'rpg', 'farm', 'party', 'cartoon'], 'если модели свои'], ['Модель по картинке', 'раздел BuildBible', 'here', null, ['strategy', 'action', 'rpg', 'farm', 'party', 'cartoon', 'part', 'printed', 'gadget'], 'черновик модели за минуты'],
+    ['План мира', 'раздел BuildBible', 'here', null, ['strategy', 'rpg', 'farm'], 'карта сверху'], ['Лицо из видео', 'раздел BuildBible', 'here', null, ['cartoon', 'rpg'], 'мимика с камеры'], ['Сохранения', 'skill', 'here', null, ['strategy', 'rpg', 'farm', 'puzzle', 'platform'], 'когда игру бросают и возвращаются'],
+    ['Сжать видео', 'раздел BuildBible', 'here', null, ['cartoon', 'clip', 'promo'], 'для отправки'], ['Справка по библиотекам', 'сервер для агента', 'get', null, ['service', 'bot', 'desk', 'plugin'], 'запросы уходят в интернет'], ['Просмотр моделей', 'раздел BuildBible', 'here', null, ['part', 'printed', 'gadget'], 'в общем окне']];
+  // [word stem, portrait, more facts]
+  const WORDS = [['многопольз', null, ['many']], ['музык', null, ['sound']], ['стратег', 'strategy'], ['головолом', 'puzzle'], ['пазл', 'puzzle'], ['драк', 'action'], ['экшен', 'action'], ['файтинг', 'action'], ['шутер', 'action'], ['платформер', 'platform'], ['ролев', 'rpg'], ['рпг', 'rpg'], ['выживан', 'farm'], ['ферм', 'farm'], ['хозяйств', 'farm'], ['вдво', 'party'],
+    ['сервис', 'service'], ['сайт', 'service'], ['бот', 'bot'], ['приложен', 'desk'], ['программ', 'desk'], ['плагин', 'plugin'], ['дополнен', 'plugin'], ['микроконтролл', 'gadget'], ['устройств', 'gadget'], ['прибор', 'gadget'], ['прошив', 'gadget'], ['датчик', 'gadget'], ['термометр', 'gadget'], ['часы', 'gadget'],
+    ['батаре', null, ['batt']], ['корпус', 'part'], ['детал', 'part'], ['чертеж', 'part', ['draw']], ['чертёж', 'part', ['draw']], ['печат', 'printed'], ['мультфильм', 'cartoon'], ['анимац', 'cartoon'], ['клип', 'clip'], ['реклам', 'promo'], ['обзор', 'promo'], ['игр', null, ['game']], ['ролик', null, ['video']], ['фильм', null, ['video']]];
+  const EXAMPLES = ['стратегия с элементами головоломки', 'часы от батареи в печатном корпусе с приложением', 'веб-сервис и бот', 'мультфильм-клип под музыку'];
+
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, ...kids) => {
+    const n = document.createElement(tag); if (cls) n.className = cls;
+    kids.flat().forEach(k => k != null && n.append(k)); return n;
+  };
+  const S = { dir: null, parts: [], kind: null, adds: {}, size: 1, cut: new Set(), own: [], open: null,
+    facts: {}, by: {}, fixed: null, want: new Set(), linked: false };
+  const lower = t => /^[А-ЯЁ][а-яё]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+  const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 > 20) ? b : c;
+
+  function clearDir() { S.kind = null; S.adds = {}; S.cut.clear(); S.open = null; }
+  function pickDir(id) {
+    if (S.dir === id) { S.dir = S.parts.shift() || null; clearDir(); if (!S.dir) { S.facts = {}; S.by = {}; S.want.clear(); } }
+    else if (!S.dir) { S.dir = id; clearDir(); }
+    else if (S.parts.includes(id)) S.parts = S.parts.filter(p => p !== id);
+    else S.parts = [...S.parts, id].sort((a, b) => MADE.indexOf(a) - MADE.indexOf(b));
+    draw();
+  }
+  function pickKind(id) {
+    if (S.kind === id) { S.kind = Object.keys(S.adds)[0] || null; if (S.kind) delete S.adds[S.kind]; }
+    else if (!S.kind) S.kind = id;
+    else if (S.adds[id]) delete S.adds[id];
+    else S.adds[id] = 'some';
+    draw();
+  }
+  // Portraits stay behind the scenes: they read the phrase, put the usual things first and name what the ticks look like.
+  const pr = (f, q) => Math.min(.97, Math.max(.03, FACES[f].p[q] || 0));
+  function belief(dir) {
+    const w = {}; let sum = 0;
+    Object.keys(FACES).filter(f => FACES[f].d === dir && FACES[f].k).forEach(f => {
+      let v = 1; Object.entries(S.facts).forEach(([q, a]) => { v *= a * pr(f, q) + (1 - a) * (1 - pr(f, q)); });
+      w[f] = v; sum += v;
+    });
+    return Object.entries(w).map(([f, v]) => [f, v / sum]).sort((a, b) => b[1] - a[1]);
+  }
+  const chosen = () => Object.values(FACES).filter(F => F.d === S.dir ? !F.k || F.k === S.kind || S.adds[F.k] : S.parts.includes(F.d) && !F.k);
+  const signs = F => [...(F.sign || []), ...Object.keys(F.p).filter(q => F.p[q] === 1)];
+  // The first thing named is the base; every other portrait whose signs are in the phrase joins the mix.
+  function settle(main) {
+    const M = FACES[main];
+    S.dir = M.d; S.kind = M.k || null;
+    Object.entries(FACES).forEach(([f, F]) => {
+      if (f === main || (F.notWith || []).includes(main) || !F.sign || !F.sign.every(q => S.facts[q]) || F.sign.every(q => (M.sign || []).includes(q))) return;
+      if (F.d === M.d) { if (F.k && F.k !== S.kind) S.adds[F.k] = Math.min(...F.sign.map(q => S.facts[q])) < 1 ? 'some' : 'equal'; }
+      else if (!S.parts.includes(F.d)) S.parts.push(F.d);
+    });
+    if (S.dir === 'dev') ['batt', 'net'].forEach(k => { if (S.facts[k]) { if (S.kind) S.adds[k] = 'equal'; else S.kind = k; } });
+    if (S.dir === 'print') S.parts = S.parts.filter(p => p !== 'cad');
+    S.parts.sort((a, b) => MADE.indexOf(a) - MADE.indexOf(b));
+  }
+  // A chosen card brings its own signs; they leave together with it. Ticks of the person stay.
+  const common = d => { const F = Object.values(FACES).filter(f => f.d === d); return Object.keys(F[0].p).filter(q => F.every(f => f.p[q] === 1)); };
+  function sync() {
+    Object.keys(S.facts).forEach(q => { if (S.by[q] !== 'owner') delete S.facts[q]; });
+    [...[S.dir, ...S.parts].filter(Boolean).map(common), ...chosen().map(signs)].forEach(list => list.forEach(q => { if (!S.facts[q] && S.by[q] !== 'off') { S.facts[q] = 1; S.by[q] = 'card'; } }));
+    if (S.dir === 'dev') ['batt', 'net'].forEach(k => { if (S.kind === k || S.adds[k]) { S.facts[k] = 1; S.by[k] = 'card'; } });
+  }
+  function hear(text) {
+    const low = text.toLowerCase(), hits = [];
+    Object.assign(S, { dir: null, parts: [], facts: {}, by: {}, linked: false, own: [] }); S.want.clear(); clearDir();
+    WORDS.forEach(([w, f, more]) => { const m = new RegExp('(^|[^а-яё])' + w).exec(low); if (m) hits.push({ at: m.index, f, more }); });
+    hits.sort((a, b) => a.at - b.at);
+    hits.forEach(h => {
+      const a = /элемент|немного|чуть/.test(low.slice(0, h.at)) ? .75 : 1;
+      [...(h.f ? signs(FACES[h.f]) : []), ...(h.more || [])].forEach(q => { if (!S.facts[q]) { S.facts[q] = a; S.by[q] = 'owner'; } });
+    });
+    const main = (hits.find(h => h.f) || {}).f;
+    if (main) settle(main);
+    else if (S.facts.game) S.dir = 'game';
+    else if (S.facts.video) S.dir = 'film';
+    draw();
+    const box = $('heard'); box.replaceChildren();
+    if (!text.trim()) return;
+    if (!S.dir) { box.append('Знакомых слов нет. Фраза останется в описании проекта, остальное отметьте ниже.'); return; }
+    const K = DIRS[S.dir].k || {}, extra = [...Object.entries(S.adds).map(([id, l]) => lower(K[id].t) + (l === 'some' ? ' (элементы)' : '')), ...S.parts.map(p => lower(DIRS[p].t))];
+    box.append('Понято так: ', el('b', '', [lower(DIRS[S.dir].t) + (S.kind ? `, ${lower(K[S.kind].t)}` : ''), ...extra].join(' + ')), '. Поправить можно карточками.');
+  }
+  const button = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
+
+  // Only what decides something is shown: a tool, or the kind while it is not chosen. The usual things go first.
+  function drawHas() {
+    const faces = S.kind || !DIRS[S.dir]?.k ? chosen() : Object.values(FACES).filter(F => F.d === S.dir || (S.parts.includes(F.d) && !F.k));
+    const rate = q => Math.max(0, ...faces.map(F => F.p[q] || 0)), own = new Set(chosen().flatMap(F => Object.keys(F.p).filter(q => F.p[q] === 1)));
+    const list = Object.keys(FACTS).filter(q => !own.has(q) && !['game', 'video', 'device', 'host'].includes(q) && !(S.dir === 'dev' && ['batt', 'net'].includes(q)))
+      .filter(q => (S.facts[q] || rate(q) >= .2) && (TOOLS.some(t => t[3] === q) || !S.kind && DIRS[S.dir].k)).sort((a, b) => rate(b) - rate(a));
+    const at = document.activeElement && $('has').contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    $('hasBox').hidden = !S.dir || !list.length;
+    $('has').replaceChildren(...list.map(q => {
+      const why = TOOLS.filter(t => t[3] === q).map(t => lower(t[0])), on = !!S.facts[q];
+      const b = el('button', '', el('i'), el('span', 'n', FACTS[q]), el('span', 'd', why.length ? why.join(', ') : 'подскажет, какой это проект'));
+      b.type = 'button'; b.dataset.id = q; b.setAttribute('aria-pressed', String(on));
+      b.onclick = () => { if (on) { delete S.facts[q]; S.by[q] = 'off'; } else { S.facts[q] = 1; S.by[q] = 'owner'; } S.linked = false; draw(); }; return b;
+    }));
+    if (at) $('has').querySelector(`[data-id="${at}"]`)?.focus();
+    // No kind chosen, but something ticked: name what it looks like.
+    const ticked = Object.keys(S.facts).filter(q => S.by[q] === 'owner' && FACTS[q] && !['game', 'video', 'device'].includes(q)).length;
+    const like = !S.kind && ticked && S.dir ? belief(S.dir).slice(0, 2).filter(([, v]) => v > .1).map(([f]) => FACES[f]) : [];
+    const name = F => lower(DIRS[S.dir].k[F.k].t), take = (F, more) => button('link', more ? `${name(F)} + ${name(more)}` : name(F), () => { S.kind = F.k; if (more) S.adds[more.k] = 'some'; draw(); });
+    const both = like.length === 2 && like.every(F => F.sign && S.facts[F.sign[0]]), offer = [...like.map(F => take(F)), ...(both ? [take(...like)] : [])];
+    $('like').replaceChildren(...(offer.length ? ['По отмеченному похоже на: ', ...offer.flatMap((b, i) => [i ? (i === offer.length - 1 ? ' или ' : ', ') : '', b])] : []));
+  }
+  // Needed: its fact was confirmed. Handy: only usual for such a project. Nothing lands in "needed" by a guess.
+  function drawKit() {
+    const yes = t => t[3] && S.facts[t[3]] >= .75, faces = Object.entries(FACES).filter(([, F]) => F.d === S.dir ? F.k === undefined || F.k === S.kind || S.adds[F.k] : S.parts.includes(F.d)).map(([f]) => f);
+    const need = TOOLS.filter(yes), now = need.filter(t => t[2] === 'here'), get = need.filter(t => t[2] === 'get'), none = need.filter(t => t[2] === 'none');
+    const may = S.dir ? TOOLS.filter(t => t[4] && t[4].some(f => faces.includes(f))) : [];
+    const row = t => el('li', '', t[0], el('span', 'w', t[1] ? ` — ${t[1]}${t[5] ? ', ' + t[5] : ''}` : ''));
+    const shelf = (cls, title, note, list, make) => list.length ? el('div', 'shelf ' + cls, el('h3', '', title, el('small', '', note)), el('ul', '', list.map(make || row))) : null;
+    const picked = may.filter(t => S.want.has(t[0])).length, n = now.length + picked;
+    const all = [shelf('now', 'Подключу', 'нужно и уже есть на компьютере', now), shelf('get', 'Нужно поставить', 'спрошу одно согласие на всё', get),
+      shelf('may', 'Пригодится', 'отметьте, что взять', may, t => {
+        const box = el('input'); box.type = 'checkbox'; box.checked = S.want.has(t[0]);
+        box.onchange = () => { box.checked ? S.want.add(t[0]) : S.want.delete(t[0]); S.linked = false; drawKit(); };
+        return el('li', '', el('label', '', box, el('span', '', t[0], el('span', 'w', ` — ${t[5]}`))));
+      }), shelf('none', 'Пока нечем', 'поищу готовое и предложу', none)].filter(Boolean);
+    if (!all.length) { $('kit').replaceChildren(el('p', 'empty', S.dir ? 'Отметьте вид или что будет в проекте: инструменты появятся здесь.' : 'Появятся, как только отметите, что делаете.')); return; }
+    const go = n + get.length ? el('div', 'ans', button('big', [n && `Подключить ${n}`, get.length && `${n ? 'поставить' : 'Поставить'} ${get.length}`].filter(Boolean).join(' и '), () => { S.linked = true; drawKit(); })) : null;
+    $('kit').replaceChildren(...[...all, go, S.linked ? el('p', 'done', 'Здесь Студия подключит всё и проверит, что каждый инструмент отвечает. Макет ничего не подключает.') : null].filter(Boolean));
+  }
+
+  function route() {
+    if (!S.dir) return [];
+    const D = DIRS[S.dir], K = D.k || {}, rows = [];
+    const picked = [...(S.kind ? [[S.kind, 'base']] : []), ...Object.entries(S.adds)];
+    // An item for a stage the chosen size leaves out moves to the nearest later stage that stays.
+    const shown = D.s.filter(s => s[2] <= S.size + 1).map(s => s[0]);
+    const order = D.s.map(s => s[0]);
+    const home = id => shown.find(x => order.indexOf(x) >= order.indexOf(id)) || shown[shown.length - 1];
+    D.s.forEach(([id, title, lvl, what]) => {
+      if (shown.includes(id)) {
+        const row = { id, title, todo: what.map(t => ({ t })), end: id === 'end' };
+        picked.forEach(([k]) => {
+          if (K[k].re && K[k].re[id]) { row.was = title; row.title = K[k].re[id]; row.from = K[k].t; }
+          Object.entries(K[k].do || {}).forEach(([at, list]) => { if (home(at) === id) list.forEach(t => row.todo.push({ t, from: K[k].t })); });
+        });
+        rows.push(row);
+      }
+      picked.forEach(([k, role]) => {
+        if (K[k].st[0] === id && role !== 'some' && S.size > 0) rows.push({ id: 'k:' + k, title: K[k].st[1], todo: K[k].st[2].map(t => ({ t })), side: true, from: K[k].t });
+      });
+      if (id === 'make' || (id === 'slice' && S.dir === 'game')) {
+        S.parts.forEach(p => (DIRS[p].part || []).forEach(([, t, w]) => rows.push({ id: 'p:' + p, title: t, todo: w.map(x => ({ t: x })), side: true, from: DIRS[p].t })));
+        if (S.parts.length) rows.push({ id: 'together', title: 'Всё вместе в первый раз', todo: [{ t: 'Соединить части и записать, что не сошлось' }], from: 'несколько частей' });
+      }
+    });
+    if (S.dir === 'game' && S.size === 0 && S.parts.length) { // the short game route has no slice to hang the parts on
+      const at = rows.findIndex(r => r.id === 'proto') + 1;
+      rows.splice(at, 0, ...S.parts.flatMap(p => DIRS[p].part.map(([, t, w]) => ({ id: 'p:' + p, title: t, todo: w.map(x => ({ t: x })), side: true, from: DIRS[p].t }))));
+      const seen = new Set(); for (let i = rows.length - 1; i >= 0; i--) { if (seen.has(rows[i].id)) rows.splice(i, 1); else seen.add(rows[i].id); }
+    }
+    S.own.forEach((t, i) => rows.splice(rows.length && rows[rows.length - 1].end ? rows.length - 1 : rows.length, 0, { id: 'own:' + i, title: t, todo: [], from: 'ваш этап' }));
+    return rows;
+  }
+
+  function cards(host, data, base, isAdd, pick) {
+    const focus = document.activeElement && host.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    host.replaceChildren(...Object.entries(data).map(([id, o]) => {
+      const role = id === base ? 'основа' : isAdd(id) ? 'добавлено' : null;
+      const b = el('button', 'opt' + (id === base ? ' base' : isAdd(id) ? ' add' : ''), el('span', 'n', o.t, role && el('span', 'role', role)), el('span', 'd', o.d));
+      b.type = 'button'; b.dataset.id = id; b.setAttribute('aria-pressed', role ? 'true' : 'false');
+      b.onclick = () => { $('heard').replaceChildren(); S.linked = false; pick(id); }; return b;
+    }));
+    if (focus) host.querySelector(`[data-id="${focus}"]`)?.focus();
+  }
+
+  function draw() {
+    sync();
+    cards($('dirs'), DIRS, S.dir, id => S.parts.includes(id), pickDir);
+    const D = S.dir && DIRS[S.dir], K = D && D.k;
+    $('kindBox').hidden = !K;
+    if (K) {
+      $('kindQ').textContent = D.q;
+      cards($('kinds'), K, S.kind, id => !!S.adds[id], pickKind);
+      $('mix').replaceChildren(...Object.entries(S.adds).map(([id, level]) => {
+        const seg = el('span', 'seg', ...[['some', 'элементы'], ['equal', 'наравне']].map(([v, t]) => {
+          const b = el('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', String(level === v)); b.onclick = () => { S.adds[id] = v; draw(); }; return b;
+        }));
+        const swap = el('button', 'link', 'сделать основой'); swap.type = 'button';
+        swap.onclick = () => { const old = S.kind; delete S.adds[id]; S.kind = id; if (old) S.adds[old] = level; draw(); };
+        return el('li', '', el('span', 't', K[id].t), seg, swap);
+      }));
+    }
+    $('size').replaceChildren(...SIZES.map(([t], i) => {
+      const b = el('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', String(S.size === i)); b.onclick = () => { S.size = i; draw(); }; return b;
+    }));
+    const all = route(), rows = all.filter(r => !S.cut.has(r.id));
+    $('count').textContent = rows.length ? `${rows.length} ${plural(rows.length, 'этап', 'этапа', 'этапов')}` : '';
+    $('line').replaceChildren(...(rows.length ? rows.map(r => {
+      const extra = r.todo.filter(x => x.from).length, open = S.open === r.id;
+      const name = el('button', 'name', r.title); name.type = 'button'; name.setAttribute('aria-expanded', String(open));
+      name.onclick = () => { S.open = open ? null : r.id; draw(); };
+      const x = el('button', 'x', 'убрать'); x.type = 'button'; x.setAttribute('aria-label', `Убрать этап: ${r.title}`);
+      x.onclick = () => { S.cut.add(r.id); draw(); };
+      const note = r.was ? el('div', 'from', `вместо «${r.was}»: ${lower(r.from)}`) : r.from ? el('div', 'from', r.from === 'ваш этап' ? r.from : `из ответа: ${lower(r.from)}`)
+        : extra && !open ? el('div', 'from', `+${extra} ${plural(extra, 'дело', 'дела', 'дел')} из ваших ответов`) : null;
+      const list = open ? (r.todo.length ? el('ul', '', r.todo.map(i => el('li', i.from ? 'new' : '', i.t, i.from && el('i', '', ` — ${lower(i.from)}`)))) : el('div', 'plain', 'Что сделать, впишете сами.')) : null;
+      return el('li', 'st' + (r.side ? ' side' : '') + (r.end ? ' end' : ''), el('span', 'dot'), el('div', 'head', name, x), note, list);
+    }) : [el('li', 'empty', 'Появится вместе с инструментами.')]));
+    $('off').replaceChildren(...all.filter(r => S.cut.has(r.id)).map(r => {
+      const b = el('button', 'link', `вернуть «${r.title}»`); b.type = 'button'; b.onclick = () => { S.cut.delete(r.id); draw(); }; return b;
+    }));
+    $('own').hidden = !rows.length;
+    document.querySelector('.size').hidden = !rows.length;
+    drawHas(); drawKit();
+  }
+
+  $('phrase').addEventListener('input', e => hear(e.target.value));
+  $('own').addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input'); if (i.value.trim()) { S.own.push(i.value.trim().slice(0, 80)); i.value = ''; draw(); } });
+  $('examples').append('Попробуйте:', ...EXAMPLES.map(t => { const b = el('button', 'link', t); b.type = 'button'; b.onclick = () => { $('phrase').value = t; hear(t); }; return b; }));
+  $('phrase').value = EXAMPLES[0]; hear(EXAMPLES[0]);
+}());
+</script>
+</body>
+</html>

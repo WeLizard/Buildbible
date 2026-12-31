@@ -1,0 +1,74 @@
+/* Layer triggers share the timeline's place under the editable scene. */
+.ef-cues {
+  display: flex;
+  flex: 0 1 196px;
+  flex-direction: column;
+  min-height: 144px;
+  overflow: hidden;
+}
+.ef-cue-form { display: grid; flex: none; gap: 5px; padding: 6px 12px; border-bottom: 1px solid var(--line-soft); }
+.ef-cue-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ef-cue-row .k-input { width: auto; min-width: 0; max-width: 100%; min-height: 27px; padding: 2px 6px; font-size: .82rem; }
+.ef-cue-row .k-btn { min-height: 27px; }
+.ef-cue-row select[aria-label="Слой-источник"], .ef-cue-row select[aria-label="Слой-получатель"] { max-width: min(185px, 42%); }
+.ef-cue-row label { display: inline-flex; gap: 5px; align-items: center; }
+.ef-cue-row label .k-input { width: 65px; font-variant-numeric: tabular-nums; }
+.ef-cues .ef-cue-empty, .ef-cues .ef-cue-notice { flex: none; margin: 0; padding: 4px 12px; }
+.ef-cue-notice { color: var(--signal); }
+.ef-cue-board {
+  flex: 1 1 auto;
+  min-height: 74px;
+  min-width: 0;
+  overflow: auto;
+  background: radial-gradient(circle, var(--line-soft) 1px, transparent 1px) 0 0 / 14px 14px, var(--ink-bg);
+}
+.ef-cue-surface { position: relative; }
+.ef-cue-wires { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.ef-cue-line, .ef-cue-preview { fill: none; stroke: var(--link); stroke-width: 2; }
+.ef-cue-line.is-chosen { stroke: var(--signal); stroke-width: 3; }
+.ef-cue-preview { stroke-dasharray: 4 3; }
+.ef-cue-hit { fill: none; stroke: transparent; stroke-width: 13; pointer-events: stroke; cursor: pointer; }
+.ef-cue-hit:hover { stroke: var(--chosen); }
+.ef-cue-node {
+  box-sizing: border-box;
+  position: absolute;
+  width: 176px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 0 48px 0 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--sheet);
+}
+.ef-cue-name {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  text-align: left;
+  cursor: pointer;
+}
+.ef-cue-name strong, .ef-cue-name small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ef-cue-name strong { font-size: .82rem; font-weight: 600; }
+.ef-cue-name small { color: var(--graphite); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.ef-cue-node .ef-cue-out, .ef-cue-node .ef-cue-input {
+  position: absolute;
+  min-height: 25px;
+  padding: 0 3px;
+  color: var(--link);
+  font-size: .74rem;
+  transform: translateY(-50%);
+}
+.ef-cue-node .ef-cue-input { left: 2px; top: 31px; min-width: 24px; }
+.ef-cue-node .ef-cue-out { right: 2px; min-width: 40px; touch-action: none; }
+.ef-cue-out[data-edge="start"] { top: 16px; }
+.ef-cue-out[data-edge="end"] { top: 46px; }
+.ef-cue-node .is-bound, .ef-cue-node .ef-cue-out[aria-pressed="true"] { border-color: var(--chosen-edge); background: var(--chosen); }
+
+@media (max-width: 1040px) {
+  .ef-cues { flex: 0 0 auto; min-height: 185px; max-height: 250px; }
+}

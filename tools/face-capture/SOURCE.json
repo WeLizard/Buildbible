@@ -1,0 +1,34 @@
+{
+  "integrated": [
+    "Original React App and camera, 52 blendshape panel, head pose visualizer, calibration, settings, recording, jitter graph",
+    "local models and wasm",
+    "Six optical inspection maps, face-clipped preview, neutral calibration and PNG export, optional ARKit/OpenXR fusion, and a continuous 3D tongue mesh"
+  ],
+  "adaptation": "BuildBible tool page (tab «Живой захват» of «Лицо из видео»): served by BuildBible, actions through /api/workbench/tools/face-capture/action; frames go to Faceit only at 127.0.0.1:9001; takes saved as project tracks; GLR/Expression Mapper files downloaded by BuildBible with SHA-256 check; real GLR tongue indices from the GNM head (the archive's 663..728 were wrong); no cloud login, Google Drive, PWA or CDN; anatomical left/right and repeated neutral fix kept",
+  "archives": [
+    {
+      "archive": "faceit-mocap-bridge---android-face-cap.zip",
+      "sha256": "b853958b51b70a7810b70594708da73c0e4893db0f4b3a1408755001d8c26d6e",
+      "note": "first version, adapted into the game's Bible"
+    },
+    {
+      "archive": "faceit-mocap-bridge---android-face-cap.zip (2026-12-19)",
+      "sha256": "54c3ebde25803c978950c8983f9baca0cdd1cf05d2db7702957964e011087ff",
+      "note": "update: GLR v4 engine (729 points incl. tongue), 68 OpenXR panel and export, 3D head viewport, export schema"
+    },
+    {
+      "archive": "faceit-mocap-bridge---android-face-cap (1).zip (2026-12-26)",
+      "sha256": "8b517fa3a8e7948a3407bb8512b24ed5b1f882085d89f9017f165fcf187ddf30",
+      "note": "Imported only changes in the seven React and TypeScript sources compared to the 2026-12-19 archive. Optical maps and fusion are opt-in. Fusion uses a captured optical baseline. The established tongueOut evidence and GLR precedence, renderer's local PNG head texture, session pause, and loopback transport are preserved."
+    }
+  ],
+  "skipped_from_update": [
+    "Expression Mapper live call with made-up coefficients (needs GNM fitting, not done)",
+    "upstream reverts of amplitude, tongue evidence and neutral fixes",
+    "arbitrary target host",
+    "Google Drive export",
+    "PWA manifest and service worker",
+    "native-score bypass of tongue protrusion evidence and fabricated camera tongue outline",
+    "artifacts, packaged tracker and duplicate runtime assets"
+  ]
+}

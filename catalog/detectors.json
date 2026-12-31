@@ -1,0 +1,824 @@
+{
+  "schema": "buildbible.detectors/1",
+  "about": "Признаки компонентов проекта для проводника (P.1). Данные, а не код: ядро только сопоставляет сигналы. Компонент не выбирает маршрут — suggests_tracks лишь подсказка владельцу.",
+  "detectors": [
+    {
+      "id": "software.python-package",
+      "title": "Python-пакет",
+      "signals": [
+        {
+          "file": "pyproject.toml",
+          "strong": true
+        },
+        {
+          "file": "setup.py",
+          "strong": true
+        },
+        {
+          "file": "setup.cfg"
+        },
+        {
+          "file": "requirements*.txt"
+        }
+      ],
+      "needs": [
+        "сборка и тесты Python"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.node-package",
+      "title": "Пакет Node.js",
+      "signals": [
+        {
+          "file": "package.json",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "сборка и тесты Node.js"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.web-service-python",
+      "title": "Веб-сервис на Python",
+      "signals": [
+        {
+          "contains": {
+            "glob": "*.py",
+            "regex": "^\\s*(from|import)\\s+(fastapi|flask|django|aiohttp)\\b"
+          },
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "requirements*.txt",
+            "regex": "(?i)^\\s*(fastapi|flask|django|aiohttp)\\b"
+          }
+        },
+        {
+          "contains": {
+            "glob": "pyproject.toml",
+            "regex": "(?i)\\b(fastapi|flask|django|aiohttp)\\b"
+          }
+        }
+      ],
+      "needs": [
+        "запуск и проверка веб-сервиса"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.telegram-bot",
+      "title": "Telegram-бот",
+      "signals": [
+        {
+          "contains": {
+            "glob": "*.py",
+            "regex": "^\\s*(from|import)\\s+(aiogram|telegram|telebot)\\b"
+          },
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "requirements*.txt",
+            "regex": "(?i)^\\s*(aiogram|python-telegram-bot|pytelegrambotapi)\\b"
+          }
+        },
+        {
+          "contains": {
+            "glob": "pyproject.toml",
+            "regex": "(?i)\\b(aiogram|python-telegram-bot|pytelegrambotapi)\\b"
+          }
+        }
+      ],
+      "needs": [
+        "проверка бота в Telegram"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.docker",
+      "title": "Контейнер Docker",
+      "signals": [
+        {
+          "file": "Dockerfile",
+          "strong": true
+        },
+        {
+          "file": "docker-compose.yml"
+        },
+        {
+          "file": "docker-compose.yaml"
+        },
+        {
+          "file": "compose.yml"
+        },
+        {
+          "file": "compose.yaml"
+        }
+      ],
+      "needs": [
+        "сборка контейнера"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.github-actions",
+      "title": "CI на GitHub Actions",
+      "signals": [
+        {
+          "file": ".github/workflows/*.yml",
+          "strong": true
+        },
+        {
+          "file": ".github/workflows/*.yaml",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "CI"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.android-app",
+      "title": "Android-приложение",
+      "signals": [
+        {
+          "file": "AndroidManifest.xml",
+          "strong": true
+        },
+        {
+          "file": "build.gradle"
+        },
+        {
+          "file": "build.gradle.kts"
+        }
+      ],
+      "needs": [
+        "сборка APK",
+        "проверка на устройстве или эмуляторе"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.qt-desktop",
+      "title": "Настольное приложение на Qt",
+      "signals": [
+        {
+          "contains": {
+            "glob": "*.py",
+            "regex": "^\\s*(from|import)\\s+(PySide6|PySide2|PyQt5|PyQt6)\\b"
+          },
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "requirements*.txt",
+            "regex": "(?i)^\\s*(pyside6|pyside2|pyqt5|pyqt6)\\b"
+          }
+        }
+      ],
+      "needs": [
+        "проверка настольного интерфейса"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.dotnet",
+      "title": "Проект .NET",
+      "signals": [
+        {
+          "file": "*.csproj",
+          "strong": true
+        },
+        {
+          "file": "*.sln"
+        }
+      ],
+      "needs": [
+        "сборка .NET"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.web-frontend",
+      "title": "Веб-интерфейс (React, Vue, Svelte)",
+      "signals": [
+        {
+          "json_key": {
+            "file": "package.json",
+            "key": "dependencies.react"
+          },
+          "strong": true
+        },
+        {
+          "json_key": {
+            "file": "package.json",
+            "key": "dependencies.vue"
+          },
+          "strong": true
+        },
+        {
+          "json_key": {
+            "file": "package.json",
+            "key": "dependencies.svelte"
+          },
+          "strong": true
+        },
+        {
+          "file": "vite.config.*"
+        }
+      ],
+      "needs": [
+        "сборка фронтенда",
+        "проверка в браузере"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.web-service-node",
+      "title": "Веб-сервер на Node.js (Express, Fastify, Koa, Hono, NestJS)",
+      "signals": [
+        {"json_key": {"file": "package.json", "key": "dependencies.express"}, "strong": true},
+        {"json_key": {"file": "package.json", "key": "dependencies.fastify"}, "strong": true},
+        {"json_key": {"file": "package.json", "key": "dependencies.koa"}, "strong": true},
+        {"json_key": {"file": "package.json", "key": "dependencies.hono"}, "strong": true},
+        {"json_key": {"file": "package.json", "key": "dependencies.@nestjs/core"}, "strong": true}
+      ],
+      "needs": [
+        "проверка веб-интерфейса"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.capacitor-app",
+      "title": "Мобильная обёртка Capacitor",
+      "signals": [
+        {"file": "capacitor.config.json", "strong": true},
+        {"file": "capacitor.config.ts", "strong": true}
+      ],
+      "needs": [
+        "сборка под мобильные"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "cad.solidworks-models",
+      "title": "Модели SolidWorks",
+      "signals": [
+        {
+          "file": "*.SLDPRT",
+          "strong": true
+        },
+        {
+          "file": "*.SLDASM",
+          "strong": true
+        },
+        {
+          "file": "*.SLDDRW",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "открытие и проверка моделей SolidWorks"
+      ],
+      "suggests_tracks": [
+        "cad"
+      ]
+    },
+    {
+      "id": "cad.solidworks-automation",
+      "title": "Автоматизация SolidWorks",
+      "signals": [
+        {
+          "contains": {
+            "glob": "*.py",
+            "regex": "SldWorks\\.Application|\\bswconst\\b|swDocumentTypes_e"
+          },
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "*.cs",
+            "regex": "SolidWorks\\.Interop"
+          },
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "*.bas",
+            "regex": "(?i)\\bSldWorks\\b"
+          }
+        },
+        {
+          "file": "*.swp"
+        }
+      ],
+      "needs": [
+        "SolidWorks API",
+        "проверка в живом SolidWorks"
+      ],
+      "suggests_tracks": [
+        "cad",
+        "plugin"
+      ]
+    },
+    {
+      "id": "cad.kicad",
+      "title": "Схема и плата KiCad",
+      "signals": [
+        {
+          "file": "*.kicad_pro",
+          "strong": true
+        },
+        {
+          "file": "*.kicad_sch"
+        },
+        {
+          "file": "*.kicad_pcb"
+        }
+      ],
+      "needs": [
+        "схема и плата"
+      ],
+      "suggests_tracks": [
+        "firmware"
+      ]
+    },
+    {
+      "id": "cad.freecad",
+      "title": "Модели FreeCAD",
+      "signals": [
+        {
+          "file": "*.FCStd",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "открытие моделей FreeCAD"
+      ],
+      "suggests_tracks": [
+        "cad"
+      ]
+    },
+    {
+      "id": "cad.exchange-models",
+      "title": "Обменные модели STEP и IGES",
+      "signals": [
+        {
+          "file": "*.step"
+        },
+        {
+          "file": "*.stp"
+        },
+        {
+          "file": "*.iges"
+        },
+        {
+          "file": "*.igs"
+        }
+      ],
+      "needs": [
+        "просмотр обменных моделей"
+      ],
+      "suggests_tracks": [
+        "cad",
+        "print"
+      ]
+    },
+    {
+      "id": "cad.eskd-documents",
+      "title": "Документы по ЕСКД",
+      "signals": [
+        {"file": "*.cdw"},
+        {"file": "*.spw"},
+        {"file": "*.frw"}
+      ],
+      "needs": [
+        "оформление по ЕСКД"
+      ],
+      "suggests_tracks": [
+        "cad"
+      ]
+    },
+    {
+      "id": "firmware.platformio",
+      "title": "Прошивка на PlatformIO",
+      "signals": [
+        {
+          "file": "platformio.ini",
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "*.ini",
+            "regex": "^\\[env:"
+          }
+        }
+      ],
+      "needs": [
+        "сборка прошивки",
+        "загрузка прошивки на плату"
+      ],
+      "suggests_tracks": [
+        "firmware"
+      ]
+    },
+    {
+      "id": "firmware.arduino",
+      "title": "Скетч Arduino",
+      "signals": [
+        {
+          "file": "*.ino",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "сборка прошивки",
+        "загрузка прошивки на плату"
+      ],
+      "suggests_tracks": [
+        "firmware"
+      ]
+    },
+    {
+      "id": "firmware.esp-idf",
+      "title": "Прошивка на ESP-IDF",
+      "signals": [
+        {
+          "file": "sdkconfig",
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "CMakeLists.txt",
+            "regex": "idf_component_register"
+          }
+        }
+      ],
+      "needs": [
+        "сборка прошивки ESP-IDF"
+      ],
+      "suggests_tracks": [
+        "firmware"
+      ]
+    },
+    {
+      "id": "firmware.klipper-config",
+      "title": "Конфигурация принтера Klipper",
+      "signals": [
+        {
+          "contains": {
+            "glob": "*.cfg",
+            "regex": "^\\[mcu(\\s[^\\]]*)?\\]"
+          },
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "*.cfg",
+            "regex": "^\\[printer\\]"
+          }
+        }
+      ],
+      "needs": [
+        "конфигурация Klipper",
+        "проверка на принтере"
+      ],
+      "suggests_tracks": [
+        "print",
+        "firmware"
+      ]
+    },
+    {
+      "id": "iot.home-assistant",
+      "title": "Home Assistant",
+      "signals": [
+        {
+          "contains": {
+            "glob": "configuration.yaml",
+            "regex": "^homeassistant:"
+          },
+          "strong": true
+        },
+        {
+          "file": "**/custom_components/*/manifest.json",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "Home Assistant"
+      ],
+      "suggests_tracks": [
+        "software"
+      ]
+    },
+    {
+      "id": "print.mesh-models",
+      "title": "Модели для печати (STL, 3MF)",
+      "signals": [
+        {
+          "file": "*.stl"
+        },
+        {
+          "file": "*.3mf"
+        }
+      ],
+      "needs": [
+        "проверка модели под печать"
+      ],
+      "suggests_tracks": [
+        "print"
+      ]
+    },
+    {
+      "id": "print.gcode",
+      "title": "G-code",
+      "signals": [
+        {
+          "file": "*.gcode",
+          "strong": true
+        },
+        {
+          "file": "*.bgcode",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "слайсер с профилем принтера"
+      ],
+      "suggests_tracks": [
+        "print"
+      ]
+    },
+    {
+      "id": "print.slicer-profiles",
+      "title": "Профили слайсера",
+      "signals": [
+        {
+          "contains": {
+            "glob": "*.ini",
+            "regex": "^\\s*(layer_height|first_layer_height)\\s*="
+          }
+        },
+        {
+          "contains": {
+            "glob": "*.json",
+            "regex": "\\\"filament_type\\\"\\s*:"
+          }
+        }
+      ],
+      "needs": [
+        "слайсер с профилем принтера"
+      ],
+      "suggests_tracks": [
+        "print"
+      ]
+    },
+    {
+      "id": "plugin.streamdeck",
+      "title": "Плагин Stream Deck",
+      "signals": [
+        {
+          "file": "**/*.sdPlugin/manifest.json",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "проверка в Stream Deck"
+      ],
+      "suggests_tracks": [
+        "plugin"
+      ]
+    },
+    {
+      "id": "plugin.blender-addon",
+      "title": "Дополнение Blender",
+      "signals": [
+        {
+          "file": "blender_manifest.toml",
+          "strong": true
+        },
+        {
+          "contains": {
+            "glob": "*.py",
+            "regex": "^bl_info\\s*="
+          },
+          "strong": true
+        }
+      ],
+      "needs": [
+        "проверка в Blender"
+      ],
+      "suggests_tracks": [
+        "plugin"
+      ],
+      "checks": [
+        {
+          "title": "Манифест дополнения проверен самим Blender",
+          "argv": ["blender", "--factory-startup", "--command", "extension", "validate", "{folder}"],
+          "on_signal": 0
+        }
+      ]
+    },
+    {
+      "id": "plugin.vscode-extension",
+      "title": "Расширение VS Code",
+      "signals": [
+        {
+          "json_key": {
+            "file": "package.json",
+            "key": "engines.vscode"
+          },
+          "strong": true
+        }
+      ],
+      "needs": [
+        "проверка в VS Code"
+      ],
+      "suggests_tracks": [
+        "plugin"
+      ]
+    },
+    {
+      "id": "plugin.browser-extension",
+      "title": "Расширение браузера",
+      "signals": [
+        {
+          "contains": {
+            "glob": "manifest.json",
+            "regex": "\\\"manifest_version\\\"\\s*:"
+          },
+          "strong": true
+        }
+      ],
+      "needs": [
+        "проверка в браузере"
+      ],
+      "suggests_tracks": [
+        "plugin"
+      ]
+    },
+    {
+      "id": "game.unity",
+      "title": "Проект Unity",
+      "signals": [
+        {
+          "file": "**/ProjectSettings/ProjectVersion.txt",
+          "strong": true
+        },
+        {
+          "file": "*.unity"
+        }
+      ],
+      "needs": [
+        "редактор Unity"
+      ],
+      "suggests_tracks": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.godot",
+      "title": "Проект Godot",
+      "signals": [
+        {
+          "file": "project.godot",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "редактор Godot"
+      ],
+      "suggests_tracks": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.unreal",
+      "title": "Проект Unreal",
+      "signals": [
+        {
+          "file": "*.uproject",
+          "strong": true
+        }
+      ],
+      "needs": [
+        "редактор Unreal"
+      ],
+      "suggests_tracks": [
+        "game"
+      ]
+    },
+    {
+      "id": "3d.blender-files",
+      "title": "Файлы Blender",
+      "signals": [
+        {
+          "file": "*.blend"
+        }
+      ],
+      "needs": [
+        "Blender"
+      ],
+      "suggests_tracks": [
+        "game",
+        "film"
+      ]
+    },
+    {
+      "id": "3d.gltf-assets",
+      "title": "3D-ассеты (glTF, FBX)",
+      "signals": [
+        {
+          "file": "*.glb"
+        },
+        {
+          "file": "*.gltf"
+        },
+        {
+          "file": "*.fbx"
+        }
+      ],
+      "needs": [
+        "просмотр 3D-ассетов"
+      ],
+      "suggests_tracks": [
+        "game"
+      ]
+    },
+    {
+      "id": "film.video-edit",
+      "title": "Монтажный проект",
+      "signals": [
+        {
+          "file": "*.kdenlive"
+        },
+        {
+          "file": "*.prproj"
+        },
+        {
+          "file": "*.drp"
+        },
+        {
+          "file": "*.veg"
+        }
+      ],
+      "needs": [
+        "видеоредактор"
+      ],
+      "suggests_tracks": [
+        "film"
+      ]
+    },
+    {
+      "id": "music.daw-project",
+      "title": "Проект музыкального редактора",
+      "signals": [
+        {
+          "file": "*.als"
+        },
+        {
+          "file": "*.flp"
+        },
+        {
+          "file": "*.rpp"
+        },
+        {
+          "file": "*.cpr"
+        }
+      ],
+      "needs": [
+        "музыкальный редактор"
+      ],
+      "suggests_tracks": []
+    }
+  ]
+}

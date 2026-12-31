@@ -1,0 +1,25 @@
+{
+ "id": "comfy-upscale",
+ "title": "Real-ESRGAN (ComfyUI на этом ПК)",
+ "slot": "picture-upscale",
+ "executor": "comfy-workflow",
+ "about": "Бесплатно и без интернета: модель увеличения в локальном ComfyUI, несколько секунд. Подойдёт любая модель ×4 из папки upscale_models: её имя пишется в настройках. Если ComfyUI не запущен, запустите его и повторите.",
+ "runtime": "comfy-upscale",
+ "settings": [
+  {"key": "comfy_url", "label": "URL сервера ComfyUI", "placeholder": "http://127.0.0.1:8188"},
+  {"key": "model", "label": "Модель увеличения ×4", "placeholder": "realesr-general-x4v3.pth"}
+ ],
+ "body": {
+  "graph": "graphs/upscale.json",
+  "required": ["comfy_url"],
+  "defaults": {"comfy_url": "http://127.0.0.1:8188", "model": "realesr-general-x4v3.pth"},
+  "listed": {"model": "UpscaleModelLoader.model_name"},
+  "enlarge": {"by": 4, "wrap": 32, "pixels": 4194304},
+  "heavy": {"ram_gb": 3, "vram_gb": 2},
+  "free_after": true,
+  "startup_timeout": 20,
+  "timeout": 600,
+  "stage": "Увеличиваю",
+  "rank": 10
+ }
+}

@@ -1,0 +1,30 @@
+# Local run artifacts and snapshots
+artifacts/
+/.studio-cache/
+/backups/
+
+# Owner's drop folder: agent-generated disk inventories contain private project paths
+# and names that belong to the owner's machine, never to this repository.
+/inbox/
+
+# External checkouts are acquired separately at documented revisions.
+/external/*
+!/external/README.md
+
+# Local environments, credentials and generated caches
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+.pytest_cache/
+.buildbible_state/
+/.buildbible/
+
+# Python build artifacts
+*.egg-info/

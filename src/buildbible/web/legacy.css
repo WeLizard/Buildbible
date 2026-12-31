@@ -1,0 +1,94 @@
+/* Compact the retained project screens without changing their independent project selector. */
+.legacy-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.legacy-title-row .section-title { margin-bottom: 0; }
+.legacy-project-context {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--chosen-edge);
+  border-radius: var(--round);
+  background: var(--chosen);
+  color: var(--paper);
+  font-size: .86rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.legacy-page-heading { margin-bottom: 8px; }
+.legacy-page-heading .section-title { margin-bottom: 0; }
+
+.legacy-stubs { margin: 0 0 12px; }
+.legacy-stubs[open] { padding-bottom: 2px; }
+.legacy-stubs > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  color: var(--paper-dim);
+  cursor: pointer;
+  font-size: .9rem;
+}
+.legacy-stubs > summary::before { content: '▸'; color: var(--link); }
+.legacy-stubs[open] > summary::before { content: '▾'; }
+.legacy-stubs > summary:hover,
+.legacy-stubs > summary:focus-visible { border-color: var(--link); color: var(--paper); }
+.legacy-stubs > summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.legacy-stubs:has(.sb-place[hidden]) { display: none; }
+.legacy-stubs .sb-place { margin: 8px 0 0; }
+
+/* Catalog controls stay visible, but use less space before the results. */
+#view-catalog .cat-toolbar { gap: 9px; margin-bottom: 14px; padding: 10px 12px 12px; }
+#view-catalog .cat-toolbar-top { gap: 8px 12px; }
+#view-catalog .cat-facets { gap: 8px 18px; padding-top: 9px; }
+#view-catalog .cat-facet { gap: 7px; }
+#view-catalog button.cat-f { padding: 5px 8px; font-size: .88rem; }
+
+/* Keep dense maintenance screens readable while reducing repeated empty space. */
+#view-machine-tools .mt-filters { gap: 8px; padding: 9px 0; }
+#view-machine-tools .mt-item { gap: 6px 16px; padding-top: 10px; padding-bottom: 10px; }
+#view-machine-tools .mt-list { border-top: 1px solid var(--line-soft); }
+#view-feedback #feedback-body { gap: 8px; }
+#view-feedback .fb-filters { gap: 7px 9px; padding: 6px 0; }
+#view-feedback .fb-summary { padding: 8px 10px; }
+#view-feedback .fb-card { padding: 9px 10px; gap: 3px; }
+#view-feedback .fb-detail,
+#view-feedback .fb-observation,
+#view-feedback .fb-decision,
+#view-feedback .fb-history { padding: 10px 12px; }
+
+@media (max-width: 600px) {
+  .legacy-project-context { font-size: .84rem; }
+  .legacy-stubs > summary { min-height: 36px; }
+  #view-catalog .cat-toolbar { padding: 8px; margin-bottom: 10px; }
+  #view-catalog .cat-facets { gap: 7px 10px; padding-top: 7px; }
+  #view-machine-tools .mt-item { padding-right: 2px; }
+  #view-feedback { padding: 14px 12px; }
+  #view-feedback .fb-filters > .fb-row { flex-wrap: wrap; }
+}
+
+.legacy-heading-actions, .legacy-heading-actions > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.legacy-heading-actions { margin-bottom: 12px; }
+.legacy-heading-actions .section-desc { max-width: 62ch; }
+#objects-grid .card-body { margin-block: 6px; overflow-wrap: anywhere; }
+.object-ids { color: var(--graphite); font-size: .9rem; overflow-wrap: anywhere; }
+.object-ids summary { color: var(--link); cursor: pointer; }
+.object-ids[open] { user-select: text; cursor: text; }
+.object-ids code { white-space: normal; }

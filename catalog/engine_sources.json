@@ -1,0 +1,24 @@
+{
+ "schema": 1,
+ "about": "Чья модель или служба стоит за движком инструмента: автор, лицензия, платно ли. По этому файлу и каталогу программ собирается docs/PROGRAMS.md (tools/programs_doc.py).",
+ "checked_at": "2026-12-31",
+ "sources": [
+  {"engines": ["flux2-klein"], "title": "FLUX.2 Klein 9B", "source": "https://huggingface.co/black-forest-labs/FLUX.2-klein-9B", "license": "FLUX Non-Commercial License: не для продажи результатов без отдельного разрешения; младшая модель Klein 4B — Apache-2.0", "gives": "картинка по словам и по образцу", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["wan22"], "title": "Wan 2.2", "source": "https://github.com/Wan-Video/Wan2.2", "license": "Apache-2.0", "gives": "ролик из картинки", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["freevideo"], "title": "MiniMax H3 (FreeVideo)", "source": "https://huggingface.co/MiniMaxAI/MiniMax-H3", "license": "MiniMax H3 Community License", "gives": "ролик из картинки", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["comfy-3d-game", "comfy-3d-solid", "comfy-3d-solid-2k"], "title": "TRELLIS.2", "source": "https://github.com/microsoft/TRELLIS.2", "license": "MIT; у моделей, которые он берёт с собой, свои условия", "gives": "объёмная модель из картинки", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["ultratex-6", "ultratex-10"], "title": "UltraTex", "catalog": "ultratex", "gives": "текстуры модели по картинке", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["comfy-upscale"], "title": "Real-ESRGAN", "source": "https://github.com/xinntao/Real-ESRGAN", "license": "BSD-3-Clause", "gives": "увеличение картинки", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["kimodo", "kimodo-full", "kimodo-piece"], "title": "Kimodo", "source": "https://github.com/nv-tlabs/kimodo", "license": "код Apache-2.0, веса — NVIDIA Open Model License", "gives": "движение человека по словам и опорным позам", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["gemx"], "title": "GEM-X", "source": "https://github.com/NVlabs/GEM-X", "license": "код Apache-2.0; условия весов — на странице автора", "gives": "движение из ролика", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["bricks-piece"], "title": "MotionBricks", "source": "https://github.com/NVlabs/motionbricks", "license": "своя лицензия автора: прочитайте на его странице", "gives": "переход между позами", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["unimate", "unimate-3", "unimate-piece"], "title": "UniMate", "source": "https://github.com/Friedrich-M/UniMate", "license": "MIT", "gives": "движение по словам на своём скелете", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["rgbmocap", "rgbmocap-flow", "two-view"], "title": "RGB MoCap", "source": "https://github.com/toyxyz/toyxyz_RGBMocap", "license": "своя лицензия автора; модель тела SMPL-X закрыта для коммерческой работы без договора", "gives": "движение тела, кистей и лица из ролика", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["sam3d-comfy"], "title": "SAM 3D Body", "source": "https://github.com/facebookresearch/sam-3d-body", "license": "SAM License", "gives": "поза и движение тела из ролика", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["newton-cloth"], "title": "Newton", "source": "https://github.com/newton-physics/newton", "license": "Apache-2.0", "gives": "расчёт ткани", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["ajian-motion"], "title": "Ajian Motion", "source": "https://github.com/Ajian-Motion/ajian-motion", "license": "MIT; у полного комплекта и проигрывателя свои ограничения (NOTICE.md)", "gives": "редактируемые жесты", "cost": "бесплатно, на своём компьютере"},
+  {"engines": ["codex-image"], "title": "Codex", "source": "https://openai.com/codex/", "license": "условия OpenAI", "gives": "картинка по словам и образцам", "cost": "нужна подписка ChatGPT"},
+  {"engines": ["gemini-image"], "title": "Gemini API", "source": "https://ai.google.dev/", "license": "условия Google", "gives": "картинка по словам и образцам", "cost": "платно, по вашему ключу"},
+  {"engines": ["tripo-api"], "title": "Tripo API", "source": "https://platform.tripo3d.ai/", "license": "условия Tripo", "gives": "объёмная модель из картинки", "cost": "платно, по вашему ключу"}
+ ]
+}

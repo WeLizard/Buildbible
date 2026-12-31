@@ -1,0 +1,36 @@
+{
+ "id": "procedural-motion",
+ "title": "Движение по рецепту",
+ "about": "Походка, жесты по времени и восстановление движения из поз человека. Для режима gesture события задают время, длительность и сторону самого персонажа.",
+ "inputs": [],
+ "outputs": [
+  "motion_glb",
+  "sheet_png",
+  "checks_json",
+  "recipe_json",
+  "motion_json",
+  "motion_bvh"
+ ],
+ "labels": {
+  "motion_glb": "Клип движения GLB",
+  "sheet_png": "Лист кадров",
+  "checks_json": "Проверка движения",
+  "recipe_json": "Редактируемый рецепт",
+  "motion_json": "Исходное движение Ajian",
+  "motion_bvh": "Движение тела BVH"
+ },
+ "params": {
+  "recipe_json": {
+   "type": "string",
+   "title": "Рецепт движения",
+   "max_length": 950000,
+   "default": "{\"mode\":\"gesture\",\"label\":\"Приветствие\",\"seconds\":4,\"events\":[{\"kind\":\"shift\",\"at\":0.25,\"duration\":3.35,\"side\":\"right\",\"amount\":0.042},{\"kind\":\"wave\",\"at\":0.75,\"duration\":2.25,\"side\":\"right\",\"cycles\":2,\"size\":0.68,\"yaw\":0},{\"kind\":\"nod\",\"at\":1.25,\"duration\":0.8,\"amount\":12,\"cycles\":1}]}"
+  }
+ },
+ "gpu": false,
+ "ai": false,
+ "roles": {
+  "motion_glb": "clip",
+  "sheet_png": "preview"
+ }
+}

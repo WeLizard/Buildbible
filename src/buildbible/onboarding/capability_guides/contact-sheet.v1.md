@@ -1,0 +1,1 @@
+Import one to four PNG files as separate asset revisions. Supply first, then second, third and fourth in display order. Choose columns. The sheet uses the first image's aspect ratio for every tile. Read sheet from the job preview.

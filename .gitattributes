@@ -1,0 +1,7 @@
+# Preserve source-document bytes and checksums across Windows/Linux clones.
+*.md -text
+*.html -text
+*.sha256 -text
+*.zip binary
+/.gitignore -text
+/.gitattributes -text

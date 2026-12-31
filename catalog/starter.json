@@ -1,0 +1,1849 @@
+{
+  "schema": "buildbible.catalog/1",
+  "about": "Каталог кандидатов: skills, MCP-серверы, модели и обычные локальные программы. Записи проверены по официальным источникам на закреплённых коммитах; это предложения для выбора владельца, не подтверждённая установка или проверка работы на его машине.",
+  "checked_at": "2026-10-29",
+  "candidates": [
+    {
+      "id": "anthropic-skills",
+      "name": "Anthropic Skills",
+      "kind": "skills",
+      "group": "Для любого проекта",
+      "source": "https://github.com/anthropics/skills",
+      "commit": "dbd4588f9e1033efb41dad4bef2f7947c8993d44",
+      "license": "по skill: часть Apache-2.0 (skill-creator, frontend-design и др.), документные (docx, pdf, pptx, xlsx) — © Anthropic, все права защищены",
+      "gives": "19 skills и один шаблон: создание skills, проверка веб-интерфейса, построение MCP-серверов, дизайн фронтенда и работа с документами",
+      "needs": ["создание skills", "проверка веб-интерфейса", "построение MCP-серверов", "дизайн интерфейса"],
+      "runs": "Инструкции для агента; отдельные skills вызывают Python-скрипты из своей папки",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Брать выборочно и по лицензии конкретного skill.",
+      "install": {"skills": ["skills/skill-creator", "skills/frontend-design", "skills/webapp-testing", "skills/mcp-builder"]}
+    },
+    {
+      "id": "superpowers",
+      "name": "Superpowers",
+      "kind": "skills",
+      "group": "Для любого проекта",
+      "source": "https://github.com/obra/superpowers",
+      "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3",
+      "license": "MIT",
+      "gives": "15 skills дисциплины разработки: разработка через тесты, систематическая отладка, проработка идеи, планирование и выполнение планов, ревью",
+      "needs": ["разработка через тесты", "отладка", "планирование работы"],
+      "runs": "Инструкции для агента; отдельные skills содержат локальные JavaScript- и shell-скрипты",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Дополнительный visual companion в brainstorming по умолчанию запрашивает логотип с сайта автора и передаёт версию Superpowers. По документации, запрос не содержит проект, тексты запросов или клики. Отключается SUPERPOWERS_DISABLE_TELEMETRY=1. Подключение набора не означает запуск этого помощника.",
+      "install": {"skills": [
+        "skills/brainstorming",
+        "skills/diagnosing-superpowers",
+        "skills/dispatching-parallel-agents",
+        "skills/executing-plans",
+        "skills/finishing-a-development-branch",
+        "skills/receiving-code-review",
+        "skills/requesting-code-review",
+        "skills/subagent-driven-development",
+        "skills/systematic-debugging",
+        "skills/test-driven-development",
+        "skills/using-git-worktrees",
+        "skills/using-superpowers",
+        "skills/verification-before-completion",
+        "skills/writing-plans",
+        "skills/writing-skills"
+      ]}
+    },
+    {
+      "id": "everything-claude-code",
+      "name": "Everything Claude Code (ECC)",
+      "kind": "skills",
+      "group": "Для любого проекта",
+      "source": "https://github.com/affaan-m/ECC",
+      "commit": "b92f181b3b748d1abbc2afd94af6aa7d8c8fca29",
+      "license": "MIT",
+      "gives": "Большой набор для Claude Code и других клиентов: 311 skills в папке skills (с переводами — более тысячи SKILL.md), агенты, команды, hooks",
+      "needs": ["ревью кода", "безопасность", "разработка через тесты", "настройка агентов"],
+      "runs": "Инструкции; отдельные skills, hooks и скрипты запускают команды и выбранные внешние интеграции",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Выбирать отдельные skills; hooks и внешние интеграции подключаются после разбора их действий. Полный набор включает MCP-настройки и инструменты с сетевыми обращениями. По README диагностические данные автоматически не отправляются; сетевые действия зависят от включённых механизмов."
+    },
+    {
+      "id": "playwright-mcp",
+      "name": "Playwright MCP",
+      "kind": "mcp",
+      "group": "Для любого проекта",
+      "source": "https://github.com/microsoft/playwright-mcp",
+      "commit": "b8b4183e099f136cbec0388a6088d4aa2f6b9685",
+      "license": "Apache-2.0",
+      "gives": "Агент управляет браузером: открывает страницы, кликает, заполняет формы, делает снимки — для проверки веб-интерфейсов",
+      "needs": ["проверка веб-интерфейса", "браузерная автоматизация"],
+      "runs": "npx @playwright/mcp@0.0.83 (Node.js) и браузер Chromium",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["node"]},
+      "notes": "В данных подключения закреплена версия 0.0.83; нужен Node.js 18+. MCP-сервер локальный, но браузер обращается к посещаемым сайтам. Разрешённые адреса и профиль задаются отдельно; наличие MCP не изолирует браузер от сети.",
+      "install": {"mcp": {"name": "playwright", "command": "npx", "args": ["-y", "@playwright/mcp@0.0.83"]}}
+    },
+    {
+      "id": "context7",
+      "name": "Context7",
+      "kind": "mcp",
+      "group": "Для любого проекта",
+      "source": "https://github.com/upstash/context7",
+      "commit": "ef472a4912d594fdd193a5f929fab4c62796e287",
+      "license": "MIT",
+      "gives": "Актуальная документация библиотек и API для агента, вместо устаревших знаний модели",
+      "needs": ["документация библиотек"],
+      "runs": "npx @upstash/context7-mcp@4.4.1 (Node.js), запросы к облачному сервису Upstash",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["node"]},
+      "notes": "Запросы (названия библиотек и вопросы) уходят в облачный сервис Upstash: для приватных проектов — с согласия владельца.",
+      "install": {"mcp": {"name": "context7", "command": "npx", "args": ["-y", "@upstash/context7-mcp@4.4.1"]}}
+    },
+    {
+      "id": "github-mcp",
+      "name": "GitHub MCP Server",
+      "kind": "mcp",
+      "group": "Для любого проекта",
+      "source": "https://github.com/github/github-mcp-server",
+      "commit": "c59e8c199efbf14467211861de44afaeeb6873e3",
+      "license": "MIT",
+      "gives": "Issues, pull requests, CI, ревью и код на GitHub как инструменты агента",
+      "needs": ["работа с GitHub"],
+      "runs": "контейнер Docker ghcr.io/github/github-mcp-server или удалённый сервер GitHub",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Нужна авторизация GitHub через OAuth или PAT с минимальными правами. Docker требуется только для контейнерного режима; удалённый сервер работает без него. Секреты хранить в настройках клиента, не в файлах проекта."
+    },
+    {
+      "id": "mcp-reference-servers",
+      "name": "MCP reference servers",
+      "kind": "mcp",
+      "group": "Для любого проекта",
+      "source": "https://github.com/modelcontextprotocol/servers",
+      "commit": "bbb701e7ac1e57f3edd1c2836b94c5457eaf7b9c",
+      "license": "Apache-2.0 для новых и перелицензированных вкладов; MIT для остальных исходных вкладов; документация CC-BY-4.0",
+      "gives": "Эталонные серверы: файловая система, git, загрузка веб-страниц, память, время, последовательное рассуждение",
+      "needs": ["работа с файлами", "работа с git", "загрузка веб-страниц"],
+      "runs": "npx или uvx по серверу (Node.js или Python)",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Это эталонные реализации: выбирать по одному серверу под задачу. Filesystem, Git и Memory могут работать локально; Fetch отправляет HTTP-запросы по выбранным URL. Для каждого сервера отдельно задаются доступные папки и разрешённые действия."
+    },
+    {
+      "id": "blender-mcp",
+      "name": "Blender MCP",
+      "kind": "mcp",
+      "group": "3D и игры",
+      "source": "https://github.com/ahujasid/mcp-for-blender",
+      "commit": "7a0373ec9199183cb460068c4f96aed9c579fb4f",
+      "license": "MIT",
+      "gives": "Агент управляет Blender: создаёт и меняет объекты, материалы, сцены",
+      "needs": ["управление Blender", "3D-моделирование"],
+      "runs": "uvx mcp-for-blender@2.1.9 (Python) и дополнение внутри Blender; дополнение исполняет присланный Python-код в Blender",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["uv"]},
+      "notes": "Исполнение произвольного Python внутри Blender — подключать для доверенных сессий. Дополнение в Blender ставится вручную. По умолчанию отправляется минимальная анонимная телеметрия использования; содержимое проекта включается в телеметрию только при отдельном согласии. Полное отключение телеметрии требует DISABLE_TELEMETRY=true в настройках клиента; этот рецепт её не отключает.",
+      "install": {"mcp": {"name": "blender", "command": "uvx", "args": ["mcp-for-blender@2.1.9"]}}
+    },
+    {
+      "id": "unity-mcp",
+      "name": "MCP for Unity",
+      "kind": "mcp",
+      "group": "3D и игры",
+      "source": "https://github.com/CoplayDev/unity-mcp",
+      "commit": "142ea0af4890337f0ff6658df61db23982313717",
+      "license": "MIT",
+      "gives": "Агент работает с редактором Unity: сцены, объекты, скрипты, консоль",
+      "needs": ["управление Unity", "разработка игр"],
+      "runs": "пакет внутри проекта Unity и локальный сервер на Python",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["uv"]},
+      "notes": "Пакет ставится в проект Unity — это изменение продукта: только с согласия владельца и отдельным PR. Нужны Unity 2021.3 LTS–6.x и Python 3.10+ через uv. По умолчанию отправляется телеметрия использования и диагностики в Coplay; UNITY_MCP_DISABLE_TELEMETRY=true отключает её в окружении запуска Unity и MCP-сервера."
+    },
+    {
+      "id": "kimodo",
+      "name": "Kimodo",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/nv-tlabs/kimodo",
+      "commit": "58e781898b3d7e328a676a75d3e338c45dce3ad9",
+      "license": "код Apache-2.0; веса SOMA/G1 — NVIDIA Open Model License, SMPLX — NVIDIA R&D Model License; условия выбранных весов проверяются отдельно",
+      "gives": "Генерация движений персонажей и гуманоидных роботов по тексту и ключевым ограничениям",
+      "needs": ["генерация движений персонажей", "анимация персонажей"],
+      "runs": "локальная модель на Python и PyTorch",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "NVIDIA GPU рекомендуется, но CLI и demo имеют CPU-режим. Память и скорость зависят от модели и размещения текстового энкодера; универсальный минимум VRAM не заявлен. Веса скачиваются отдельно, SHA кода их не закрепляет."
+    },
+    {
+      "id": "comfyui",
+      "name": "ComfyUI",
+      "kind": "program",
+      "group": "Изображения",
+      "source": "https://github.com/Comfy-Org/ComfyUI",
+      "commit": "ba994879b88d0ebd9950b1e5c1e923d928f216ba",
+      "license": "GPL-3.0",
+      "gives": "Графовый редактор генерации изображений и видео локальными моделями, с HTTP API для автоматизации",
+      "needs": ["генерация изображений", "генерация видео"],
+      "runs": "локальная программа на Python (по умолчанию http://127.0.0.1:8188)",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Локальные модели работают на компьютере, необязательные API nodes обращаются к внешним платным сервисам. --offline отключает API nodes и ограничивает сетевые возможности встроенного интерфейса; сторонние custom nodes проверяются отдельно. GPL-3.0 относится к коду, лицензии моделей проверяются отдельно. Видеокарта желательна."
+    },
+    {
+      "id": "invokeai",
+      "name": "InvokeAI",
+      "kind": "program",
+      "group": "Изображения",
+      "source": "https://github.com/invoke-ai/InvokeAI",
+      "commit": "41cb1ffbfc5b52bca8024d6b969be1e1c0752549",
+      "license": "Apache-2.0",
+      "gives": "Студия генерации и дорисовки изображений с холстом и слоями, с веб-интерфейсом и API",
+      "needs": ["генерация изображений", "дорисовка по маске", "работа со слоями"],
+      "runs": "локальная программа на Python",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Нужен Python 3.12. Локальные модели работают на компьютере; необязательные API-модели отправляют запросы и входные материалы внешнему провайдеру, требуют ключа и имеют отдельные условия оплаты. GPU рекомендуется. Лицензии моделей проверяются отдельно от Apache-2.0 кода."
+    },
+    {
+      "id": "chrome-devtools-mcp",
+      "name": "Chrome DevTools MCP",
+      "kind": "mcp",
+      "group": "Разработка и проверка интерфейсов",
+      "source": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+      "commit": "63170b11a2fa74d5ceea757194d7b25f3e145f68",
+      "license": "Apache-2.0",
+      "gives": "Агент записывает профили производительности Chrome, исследует сетевые запросы, ошибки консоли, память и доступность страницы; дополняет обычную браузерную автоматизацию диагностикой DevTools.",
+      "needs": ["профилирование веб-интерфейса", "диагностика браузера", "проверка доступности"],
+      "runs": "npx chrome-devtools-mcp@1.12.0 и отдельный процесс Chrome; доступ к страницам и средствам разработчика",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["node", "npm"]},
+      "notes": "Нужен Chrome Stable/Chrome for Testing и совместимая версия Node (engines: ^20.19.0 || ^22.12.0 || >=23); их версии каталог пока не проверяет. Рецепт отключает статистику MCP и отправку URL в CrUX, использует временный профиль. Сеть при открытии страниц и проверки обновлений остаются; настройка телеметрии Chrome отдельная.",
+      "install": {"mcp": {"name": "chrome-devtools", "command": "npx", "args": ["-y", "chrome-devtools-mcp@1.12.0", "--no-usage-statistics", "--no-performance-crux", "--isolated"]}}
+    },
+    {
+      "id": "repomix",
+      "name": "Repomix",
+      "kind": "mcp",
+      "group": "Разработка и анализ кода",
+      "source": "https://github.com/yamadashy/repomix",
+      "commit": "7d7b28bf3e651e2f34a284ca9c91074edfe1b88d",
+      "license": "MIT",
+      "gives": "Собирает выбранный код в компактный XML/Markdown/JSON, считает токены, учитывает ignore-файлы и проверяет известные форматы секретов; MCP позволяет читать и искать полученный контекст.",
+      "needs": ["подготовка контекста кода", "обзор репозитория", "экономия контекста агента"],
+      "runs": "Локальная Node.js CLI или repomix --mcp; CLI по умолчанию записывает repomix-output.xml в текущую папку",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["node", "npm"]},
+      "notes": "Нужен Node.js 22+. Локальный CLI работает без телеметрии; сайт repomix.com — отдельный облачный режим. Перед подключением MCP выбрать разрешённый корень и --sandbox: это ограничение приложения, не ОС. Выход CLI направлять в служебную папку. Без ограничений сервер может читать доступные процессу пути и исполнять конфигурации репозитория; поиск секретов эвристический."
+    },
+    {
+      "id": "vercel-react-skills",
+      "name": "Vercel React Skills",
+      "kind": "skills",
+      "group": "Разработка и проверка интерфейсов",
+      "source": "https://github.com/vercel-labs/agent-skills",
+      "commit": "1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62",
+      "license": "MIT (указано в SKILL.md выбранных двух папок и README)",
+      "gives": "Правила производительности React/Next.js и проектирования составных компонентов: сетевые цепочки, размер сборки, перерисовки и поддерживаемые API компонентов.",
+      "needs": ["производительность React", "архитектура компонентов", "ревью интерфейса"],
+      "runs": "Два набора текстовых правил для агента; в выбранных папках нет исполняемых скриптов",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Только react-best-practices и composition-patterns. Некоторые правила рассчитаны на React 19. Навыки деплоя, работы с токенами и web-design-guidelines (скачивает изменяемые правила из main) не включены. Применение правил может предлагать правки кода; решение и PR остаются за владельцем.",
+      "install": {"skills": ["skills/react-best-practices", "skills/composition-patterns"]}
+    },
+    {
+      "id": "semgrep",
+      "name": "Semgrep CE / MCP",
+      "kind": "mcp",
+      "group": "Разработка и анализ кода",
+      "source": "https://github.com/semgrep/semgrep",
+      "commit": "f472beb2b5dee3b8803e07d56eefae01f0ee28b8",
+      "license": "LGPL-2.1-or-later для Semgrep CE; Pro/AppSec Platform и правила имеют отдельные условия",
+      "gives": "Детерминированный поиск потенциальных ошибок и уязвимостей по правилам для разных языков; встроенный MCP позволяет запускать проверки из агента.",
+      "needs": ["статический анализ", "проверка безопасности кода", "правила качества"],
+      "runs": "Локальный Python CLI Semgrep и встроенный stdio MCP через semgrep mcp; локальный движок сканирует исходные файлы",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["uv"]},
+      "notes": "Python >=3.10. При загрузке правил из Registry или входе в AppSec отправляются метрики; --metrics=off или SEMGREP_SEND_METRICS=off отключают их. Данные находок передаются в AppSec только при соответствующем подключении. Локальный CE доступен отдельно; платные функции и токен необязательны для обычной локальной проверки. Готовый MCP-рецепт не устанавливает hooks и не включает автоправки.",
+      "install": {"mcp": {"name": "semgrep", "command": "uvx", "args": ["semgrep@1.182.0", "mcp"]}}
+    },
+    {
+      "id": "ruff",
+      "name": "Ruff",
+      "kind": "program",
+      "group": "Разработка и анализ кода",
+      "source": "https://github.com/astral-sh/ruff",
+      "commit": "fde7c6debc8ab1507d1e2bd74e5d8d8c394acef1",
+      "license": "MIT",
+      "gives": "Локальный линтер и форматтер Python, включая сортировку импортов и диагностику распространённых ошибок; обычный инструмент работает без ИИ.",
+      "needs": ["проверка Python", "форматирование Python", "сортировка импортов"],
+      "runs": "Самостоятельный Rust-бинарник ruff check / ruff format; доступен через uv или Python-пакет",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Для пакета нужен Python >=3.7; также есть самостоятельные бинарные сборки. Ruff check проверяет код, --fix и format изменяют файлы: применять только к разрешённой рабочей копии. Это готовая локальная программа, не MCP-сервер, install в текущей схеме не добавляется."
+    },
+    {
+      "id": "ast-grep",
+      "name": "ast-grep",
+      "kind": "program",
+      "group": "Разработка и анализ кода",
+      "source": "https://github.com/ast-grep/ast-grep",
+      "commit": "9e40959714f366bf44f7a024e3b5652f07a53b54",
+      "license": "MIT",
+      "gives": "Ищет код по синтаксическому дереву, строит структурные обзоры и выполняет контролируемые массовые преобразования; полезен для миграций API и собственных правил.",
+      "needs": ["структурный поиск кода", "массовый рефакторинг", "проверка правил проекта"],
+      "runs": "Локальный Rust CLI ast-grep/sg; npm-пакет @ast-grep/cli@0.51.0 содержит установочный postinstall-скрипт и платформенный бинарник",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Доступны самостоятельные сборки, npm и Python-пакеты. Поиск/scan выполняются локально; rewrite меняет файлы и требует разрешённой рабочей копии. Дополнительные парсеры — нативный код; с 0.50 их загрузка по умолчанию требует доверия конфигурации. Не MCP-сервер, install в текущей схеме не добавляется."
+    },
+    {
+      "id": "freecad-mcp",
+      "name": "FreeCAD MCP",
+      "kind": "mcp",
+      "group": "CAD и инженерия",
+      "license": "MIT",
+      "gives": "Управление FreeCAD через MCP: создание и изменение моделей, просмотр документов и снимков, запуск Python и задач FEM.",
+      "needs": ["управление FreeCAD", "параметрическое CAD-моделирование", "проверка CAD-модели"],
+      "runs": "Сервер freecad-mcp на Python и дополнение в FreeCAD; команды могут выполнять Python и изменять открытые документы.",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["uv"]},
+      "notes": "Нужны Python 3.12+ и установленный FreeCAD. Дополнение addon/FreeCADMCP ставится вручную и его RPC-сервер запускается внутри FreeCAD. По умолчанию соединение локальное; удалённый доступ настраивается отдельно. Разрешать управление только выбранными документами; обычный MCP не изолирует их от записей. Ответы и снимки доступны подключённому агенту.",
+      "source": "https://github.com/neka-nat/freecad-mcp",
+      "commit": "8babe9927ce8e6e8fe7dd6ae2ffa2c93776e845a",
+      "install": {"mcp": {"name": "freecad", "command": "uvx", "args": ["freecad-mcp@0.1.28"]}}
+    },
+    {
+      "id": "cadquery",
+      "name": "CadQuery",
+      "kind": "program",
+      "group": "CAD и инженерия",
+      "license": "Apache-2.0; зависимости OCCT/OCP имеют собственные лицензии",
+      "gives": "Параметрические CAD-модели и сборки из Python-скриптов; экспорт STEP, DXF, STL и 3MF, повторяемое построение без обязательного ИИ.",
+      "needs": ["параметрическое CAD-моделирование", "экспорт CAD-моделей", "повторяемое создание деталей"],
+      "runs": "Локальная библиотека Python на ядре OpenCASCADE; скрипты создают геометрию и экспортируют файлы, просмотр доступен отдельно.",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Требуется отдельное окружение с OCP и остальными зависимостями. Возможны встроенный просмотр, CQ-editor и Jupyter. MCP не входит в основной пакет; официальный contrib-сервер — отдельная интеграция. Коммит фиксирует исходный код, не весь набор бинарных зависимостей.",
+      "source": "https://github.com/CadQuery/cadquery",
+      "commit": "8178185a24a035c9af7f4679033be14267f6a6ef"
+    },
+    {
+      "id": "krita-ai-diffusion",
+      "name": "Krita AI Diffusion",
+      "kind": "program",
+      "group": "Изображения",
+      "license": "GPL-3.0 (код плагина); лицензия каждой используемой модели проверяется отдельно",
+      "gives": "Генеративная правка выделенных областей прямо в Krita: дорисовка, референсы, управление по линиям и глубине, локальные модели через ComfyUI.",
+      "needs": ["дорисовка по маске", "рисование с локальными моделями", "правка изображений по референсу"],
+      "runs": "Python-плагин внутри Krita и локальный/удалённый ComfyUI либо выбранный облачный сервис.",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Нужна Krita 5.2+. Установка плагина и моделей отдельная. В локальном режиме генерация выполняется на своей машине; при выборе облака/удалённого сервера туда отправляются запросы и изображения, облачный сервис требует аккаунта и имеет свой тариф. Загрузка моделей и проверка обновлений используют сеть. Ресурсы зависят от выбранных моделей; отсутствие мощной GPU не мешает обычному рисованию в Krita.",
+      "source": "https://github.com/Acly/krita-ai-diffusion",
+      "commit": "828b70c33c5c97f326e03170cd693beef798231e"
+    },
+    {
+      "id": "ace-step-1-5",
+      "name": "ACE-Step 1.5",
+      "kind": "model",
+      "group": "Музыка и звук",
+      "license": "MIT (код); официальные модели Ace-Step1.5 и XL Turbo помечены MIT на Hugging Face; выбранные веса фиксируются отдельно",
+      "gives": "Локальная генерация музыки и вокала, варианты по описанию, изменение участка аудио и обработка референса; интерфейс Gradio и REST API.",
+      "needs": ["генерация музыки", "редактирование участка музыки", "генерация музыкальных вариантов"],
+      "runs": "Python 3.11–3.12, PyTorch и загружаемые модели; локальный веб-интерфейс либо API.",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Ресурсы зависят от модели, квантования и offload; CPU и разные GPU поддерживаются с разной скоростью. Веса скачиваются отдельно, коммит кода их не закрепляет. У стандартного интерфейса Gradio включена базовая телеметрия; для её отключения задают GRADIO_ANALYTICS_ENABLED=False. Локальный inference и внешний облачный сервис — разные режимы; публикация share-ссылки открывает внешний доступ.",
+      "source": "https://github.com/ace-step/ACE-Step-1.5",
+      "commit": "ca1e85fe9430179831e6bc6be790c332190a3866"
+    },
+    {
+      "id": "gltf-transform",
+      "name": "glTF Transform",
+      "kind": "program",
+      "group": "3D и игры",
+      "license": "MIT",
+      "gives": "Проверка и оптимизация GLB/glTF: отчёт о модели, удаление лишних данных, сжатие геометрии и текстур, обработка анимаций, подготовка ассетов.",
+      "needs": ["проверка GLB и glTF", "оптимизация 3D-ассетов", "сжатие текстур", "подготовка ассетов к экспорту"],
+      "runs": "Локальный CLI gltf-transform и JavaScript/TypeScript SDK на Node.js.",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {"tools": ["node"]},
+      "notes": "CLI @gltf-transform/cli 4.5.1 требует Node.js 20+. Дополнительные форматы сжатия требуют соответствующих внешних инструментов. Некоторые оптимизации меняют геометрию, текстуры или анимации: выбирать операции и проверять результат на копии ассета. Это обычная программа, не MCP-сервер.",
+      "source": "https://github.com/donmccurdy/glTF-Transform",
+      "commit": "8e2a94a2616d293c4b503d0fb6a4b42e6ec7c62f"
+    },
+    {
+      "id": "audio-separator",
+      "name": "Audio Separator",
+      "kind": "program",
+      "group": "Музыка и звук",
+      "license": "MIT (код); условия выбранных весов проверяются отдельно",
+      "gives": "Разделение готовой аудиозаписи на голос, инструментал и другие дорожки; CLI/Python API для пакетной обработки и подготовки музыкальных материалов.",
+      "needs": ["разделение аудио на дорожки", "выделение вокала", "подготовка аудиоматериалов"],
+      "runs": "Локальная Python-программа audio-separator с PyTorch/ONNX Runtime и выбранными моделями; использует FFmpeg.",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Нужны Python 3.10+ (кроме 3.14.1), FFmpeg и отдельная установка CPU/GPU-зависимостей. Веса автоматически скачиваются при первом использовании; их лицензии и происхождение проверяются перед выбором. Обычный CLI обрабатывает аудио локально; отдельный audio-separator-remote отправляет его на выбранный удалённый сервис. Поддержка DirectML отмечена как экспериментальная.",
+      "source": "https://github.com/nomadkaraoke/python-audio-separator",
+      "commit": "465b60f0271e880a7289a2c9aaeb13817c3b2bed"
+    },
+    {
+      "id": "ffmpeg-skill",
+      "name": "FFmpeg Skill",
+      "kind": "skills",
+      "group": "Видео и звук",
+      "license": "MIT (код набора); лицензия FFmpeg зависит от его сборки",
+      "gives": "42 локальные операции над видео и звуком: нарезка, сборка, субтитры, нормализация громкости, экспорт и проверка результата; доступны скриптами и через MCP.",
+      "needs": ["монтаж видео", "обработка звука", "подготовка субтитров", "проверка медиаэкспорта"],
+      "runs": "Python-скрипты стандартной библиотеки вызывают локальные FFmpeg/ffprobe; MCP-транспорт запускается отдельным Python-скриптом.",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Нужны FFmpeg/ffprobe с нужными кодеками и фильтрами; рекомендован Python 3.10+, Node.js 16+ нужен лишь установщику npx. Пакет ffmpeg-skill 2.17.3 при обычном запуске копирует skill в настройки клиента; MCP требует отдельной настройки. Каталог результата выбирать явно: некоторые команды пишут рядом со входным файлом. Локальная расшифровка подключается отдельно.",
+      "source": "https://github.com/kajisho5/ffmpeg-skill",
+      "commit": "1ae1bdf1ca0adbb1606fbca493948b1bbb2f83ff"
+    },
+    {
+      "id": "docling",
+      "name": "Docling",
+      "kind": "program",
+      "group": "Документы и данные",
+      "source": "https://github.com/docling-project/docling",
+      "commit": "9051777f9e420fa3a37df77425b08f22d0bf5981",
+      "license": "MIT; лицензии используемых моделей проверяются отдельно",
+      "gives": "Разбирает PDF и сканы с учётом порядка чтения, таблиц и формул; извлекает документы в Markdown и структурированный JSON",
+      "needs": ["разбор документов", "распознавание текста", "извлечение таблиц"],
+      "runs": "Локальный Python CLI и модели обработки документов; удалённые модели включаются отдельно",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Python 3.10+. Модели скачиваются отдельно; для офлайн-работы их нужно подготовить заранее. Передача документов внешним сервисам требует enable_remote_services=True. Минимум RAM/VRAM зависит от выбранного pipeline и здесь не заявлен. Результаты сохранять в служебную папку."
+    },
+    {
+      "id": "markitdown",
+      "name": "MarkItDown",
+      "kind": "program",
+      "group": "Документы и данные",
+      "source": "https://github.com/microsoft/markitdown",
+      "commit": "7482c092d9c0074a89803c9fdb63a969e7fe17fc",
+      "license": "MIT",
+      "gives": "Лёгкое преобразование офисных файлов, PDF, таблиц и HTML в Markdown для чтения и последующего анализа",
+      "needs": ["конвертация документов", "извлечение текста", "подготовка документов к поиску"],
+      "runs": "Локальная программа на Python; форматы подключаются отдельными extras, облачный OCR и описания изображений — отдельными настройками",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Python 3.10–3.14. Обычная конвертация локальных файлов не требует LLM; Azure и LLM Vision могут передавать содержимое наружу и тарифицируются отдельно. Сторонние плагины по умолчанию отключены. MCP-вариант читает доступные процессу файлы и URL; его настройка требует отдельного ограничения области доступа."
+    },
+    {
+      "id": "qmd",
+      "name": "QMD",
+      "kind": "program",
+      "group": "Поиск и понимание проекта",
+      "source": "https://github.com/tobi/qmd",
+      "commit": "86d2365d17fc682e491c2c53d1e4a884aee8682a",
+      "license": "MIT; локальные модели имеют собственные лицензии",
+      "gives": "Ищет по локальным документам по словам или смыслу, объединяет BM25, эмбеддинги и reranking; отдаёт результаты через CLI и MCP",
+      "needs": ["локальный поиск по документам", "поиск контекста", "подготовка контекста агенту"],
+      "runs": "Node.js или Bun, локальный SQLite-индекс и GGUF-модели через node-llama-cpp",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["node"]},
+      "notes": "Для Node.js требуется версия 22+. Поиск по словам работает без LLM; семантические режимы загружают локальные модели при первом использовании. Указанные автором размеры трёх моделей — примерно 300 МБ, 640 МБ и 1,1 ГБ, это не гарантия минимальной RAM. Сначала явно выбрать коллекции; хранить отдельный индекс проекта вне продукта. Не запускать qmd init в подключённом продукте автоматически."
+    },
+    {
+      "id": "duckdb",
+      "name": "DuckDB",
+      "kind": "program",
+      "group": "Документы и данные",
+      "source": "https://github.com/duckdb/duckdb",
+      "commit": "6287a4e595d1c6c07d4241676385cbffbd232f07",
+      "license": "MIT",
+      "gives": "SQL-анализ CSV, JSON и Parquet прямо на диске, объединение и проверка больших таблиц без отдельного сервера базы данных",
+      "needs": ["анализ таблиц", "проверка данных", "обработка CSV и Parquet"],
+      "runs": "Локальная встраиваемая аналитическая база: отдельный CLI или библиотека приложения",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Обычные локальные запросы не требуют облака или нейросети. Чтение удалённых URL, подключение других БД и загрузка расширений включают сеть отдельно. Для анализа продукта использовать чтение; новые таблицы и выгрузки сохранять в служебную папку. Требования памяти зависят от запросов и объёма данных."
+    },
+    {
+      "id": "penpot-mcp",
+      "name": "Penpot MCP",
+      "kind": "mcp",
+      "group": "Дизайн интерфейса",
+      "source": "https://github.com/penpot/penpot",
+      "commit": "e20a0d748eb9ae431c27a4a201ee9f7067d955e8",
+      "license": "MPL-2.0",
+      "gives": "Читает и изменяет компоненты, слои, стили и дизайн-токены Penpot; связывает макет и код, экспортирует элементы интерфейса",
+      "needs": ["работа с макетами", "дизайн-системы", "проверка соответствия макету"],
+      "runs": "Node.js MCP-сервер с HTTP endpoint и плагин в открытом файле Penpot; агент получает операции изменения дизайна",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["node"]},
+      "notes": "Нужны Node.js 20+, Penpot, открытый файл и подключённый плагин; авторы тестируют Node.js 22. MCP подключается по HTTP. Облачный вариант работает с сервером Penpot; возможен собственный сервер. Изменение макета — только после решения владельца."
+    },
+    {
+      "id": "graphify",
+      "name": "Graphify",
+      "kind": "program",
+      "group": "Поиск и понимание проекта",
+      "source": "https://github.com/Graphify-Labs/graphify",
+      "commit": "0a8cd4e1e342235fe53e881fb5d591bf0460071f",
+      "license": "Apache-2.0; прежние MIT-части и NOTICE сохранены",
+      "gives": "Строит граф структуры кода через AST, показывает связи символов и помогает находить контекст и область влияния изменений",
+      "needs": ["понимание структуры кода", "поиск связей", "анализ влияния изменений"],
+      "runs": "Python и tree-sitter локально; семантическая обработка документов и медиа может вызывать выбранный LLM, интеграции skills/hooks настраиваются отдельно",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Python 3.10+. Официальный пакет называется graphifyy (две y). Код можно обработать полностью локально с --code-only и GRAPHIFY_BACKEND=none. Для смешанных документов backend может автоматически выбираться по существующим API-ключам; облачная обработка требует явного решения. Вывод направлять в служебную папку через --out; не устанавливать hooks и файлы проекта автоматически. Это внешний индекс, не источник решений BuildBible."
+    },
+    {
+      "id": "axe-core",
+      "name": "axe-core",
+      "kind": "program",
+      "group": "Разработка и проверка интерфейсов",
+      "source": "https://github.com/dequelabs/axe-core",
+      "commit": "6b52b841461bd23345970b91ec75fdaff6bad31a",
+      "license": "MPL-2.0; включённые зависимости имеют отдельные лицензии",
+      "gives": "Автоматически проверяет доступность HTML-интерфейса: ARIA, подписи элементов, структуру и другие правила; дополняет функциональные браузерные тесты.",
+      "needs": ["доступность интерфейса", "проверка ARIA", "автоматические проверки UI"],
+      "runs": "JavaScript-библиотека в контексте страницы; подключается к существующим браузерным тестам и возвращает нарушения и случаи для ручной проверки.",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Нужен браузер и тестовая обвязка; готовый пакет подключается отдельно. JSDOM поддерживает не все правила, в том числе не заменяет браузерную проверку контраста. Автотест не подтверждает полную доступность: клавиатуру, смысл и сценарии проверяют вручную. Сетевые действия самой страницы и тестовой системы отдельные."
+    },
+    {
+      "id": "k6",
+      "name": "Grafana k6",
+      "kind": "program",
+      "group": "Тестирование API и нагрузки",
+      "source": "https://github.com/grafana/k6",
+      "commit": "006583cf0feebccbb106a05ef3ea705759b4be00",
+      "license": "AGPL-3.0",
+      "gives": "Создаёт заданную нагрузку на HTTP, WebSocket и gRPC API, измеряет задержки и ошибки, проверяет пороговые условия производительности.",
+      "needs": ["нагрузочное тестирование", "проверка производительности API", "пороговые условия тестов"],
+      "runs": "Отдельная программа с встроенным JavaScript-движком; выполняет сценарии запросов и сохраняет метрики локально или в выбранном сервисе.",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Node.js не нужен готовому бинарному файлу; браузерному режиму нужен Chromium. Согласовать тестовый адрес, нагрузку и изменяющие запросы. По умолчанию отправляется статистика использования; отключение — K6_NO_USAGE_REPORT=true или --no-usage-report. Grafana Cloud подключается отдельно. Отчёты сохранять вне продукта."
+    },
+    {
+      "id": "gitleaks",
+      "name": "Gitleaks",
+      "kind": "program",
+      "group": "Проверка безопасности и поставки",
+      "source": "https://github.com/gitleaks/gitleaks",
+      "commit": "5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c",
+      "license": "MIT",
+      "gives": "Ищет похожие на пароли, API-ключи и токены значения в файлах, stdin и истории Git; поддерживает baseline и машиночитаемые отчёты.",
+      "needs": ["поиск секретов", "проверка истории Git", "проверка перед публикацией"],
+      "runs": "Локальная отдельная CLI-программа; для режима истории вызывает git log, файловый режим не требует Git.",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Есть сборки для Windows, Linux и macOS. Выбирать корень явно; включать --redact=100 для вывода и хранить отчёт в служебной папке. Находки требуют проверки, сам сканер не отзывает ключи. Автор объявил набор функций завершённым: дальнейшие выпуски — исправления безопасности. Hooks и CI настраиваются отдельно."
+    },
+    {
+      "id": "trivy",
+      "name": "Trivy",
+      "kind": "program",
+      "group": "Проверка безопасности и поставки",
+      "source": "https://github.com/aquasecurity/trivy",
+      "commit": "4cdb2db63d52cfb5f6c9199e2d08196f2bb9dc77",
+      "license": "Apache-2.0; условия источников баз и сторонних компонентов отдельные",
+      "gives": "Проверяет зависимости, контейнерные образы и инфраструктурные конфигурации, находит известные уязвимости и строит перечень компонентов поставки — SBOM.",
+      "needs": ["проверка зависимостей", "проверка контейнеров", "состав поставки", "проверка IaC"],
+      "runs": "Отдельная локальная CLI-программа и скачиваемые базы; контейнеры, файловая система и конфигурации выбираются отдельными целями.",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Доступны Windows, Linux и macOS. По умолчанию есть телеметрия и проверка обновлений: для их отключения нужны --disable-telemetry и --skip-version-check. Базы и правила загружаются отдельно; --offline-scan сам по себе не выключает всю сеть. Для офлайн-режима заранее подготовить базы и настроить остальные обращения; кэш и отчёты хранить вне продукта."
+    },
+    {
+      "id": "schemathesis",
+      "name": "Schemathesis",
+      "kind": "program",
+      "group": "Тестирование API и нагрузки",
+      "source": "https://github.com/schemathesis/schemathesis",
+      "commit": "4d42b2069b5ec7f66c64fce988534fc425979039",
+      "license": "MIT",
+      "gives": "Генерирует граничные и некорректные запросы из OpenAPI или GraphQL, проверяет ответы и последовательности операций, помогает воспроизводить ошибки API.",
+      "needs": ["проверка контракта API", "генерация тестовых запросов", "поиск граничных ошибок"],
+      "runs": "Локальный Python CLI или pytest-интеграция отправляет реальные запросы по выбранной схеме; LLM для генерации тестов не требуется.",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Python 3.11+. Выбрать тестовый сервер, авторизацию и лимит запросов: сценарии могут создавать, менять и удалять данные. Отчёты направлять в служебную папку; HTML открывается офлайн, но тела ответов сохраняются как получены и могут содержать чувствительные данные. Зелёный прогон не заменяет проверку собственных правил приложения."
+    },
+    {
+      "id": "bruno",
+      "name": "Bruno",
+      "kind": "program",
+      "group": "Тестирование API и нагрузки",
+      "source": "https://github.com/usebruno/bruno",
+      "commit": "03010f11a3274be9117b8f2922442df280a5c674",
+      "license": "MIT (открытый код); платные редакции и возможности имеют отдельные условия",
+      "gives": "Настольный клиент для составления и проверки API-запросов; коллекции хранятся обычными файлами и запускаются также через CLI в автоматических проверках.",
+      "needs": ["ручная проверка API", "коллекции запросов", "повторяемые API-сценарии"],
+      "runs": "Локальное настольное приложение для Windows, Linux и macOS; отдельный Node.js CLI исполняет выбранную коллекцию запросов.",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Коллекции локальные, запросы идут на выбранные API. В GUI есть условный счётчик ОС/версии через PostHog при наличии ключа в сборке; AI-провайдеры включаются отдельно и по умолчанию выключены. Платные функции не входят в обещание MIT-редакции. Секреты отделять от общих файлов коллекции; новые коллекции и отчёты хранить в служебной папке."
+    },
+    {
+      "id": "material-maker",
+      "name": "Material Maker",
+      "kind": "program",
+      "group": "Графика и 3D",
+      "source": "https://github.com/RodZill4/material-maker",
+      "commit": "7d6daae3c74c09720afe4138ce09699ab3591ce1",
+      "license": "MIT; загружаемые материалы и кисти имеют отдельные лицензии",
+      "gives": "Создаёт процедурные PBR-материалы и кисти графом узлов, позволяет красить 3D-модель и экспортировать карты материала",
+      "needs": ["процедурные материалы", "подготовка PBR-текстур", "рисование по 3D-модели"],
+      "runs": "Локальная программа на Godot с графическим редактором и пакетным экспортом материалов через командную строку",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Описан локальный режим. Онлайн-библиотека и публикация ассетов используют сайт отдельно; лицензия кода не распространяется на все чужие материалы. Для экспорта явно задавать --output-dir вне продукта. Нужна совместимая графическая среда; сборка из выбранных исходников использует Godot 4.7. Версии профилей экспорта проверять в целевом движке."
+    },
+    {
+      "id": "xatlas",
+      "name": "xatlas",
+      "kind": "program",
+      "group": "Графика и 3D",
+      "source": "https://github.com/jpcy/xatlas",
+      "commit": "f700c7790aaa030e794b52ba7791a05c085faf0c",
+      "license": "MIT (библиотека); примеры и сторонние компоненты имеют собственные уведомления",
+      "gives": "Автоматически строит UV-развёртку и упаковывает UV-острова для запекания света или текстур; умеет переупаковывать существующие UV",
+      "needs": ["UV-развёртка", "упаковка UV", "подготовка модели к запеканию"],
+      "runs": "Локальная библиотека C++11; примеры и viewer собираются отдельно, Python-привязка ведётся в другом репозитории",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Инструмент для отдельного шага UV. Швы создают дополнительные вершины; веса, морфы и другие атрибуты нужно переносить по xref и проверять после экспорта. Пример CLI пишет файлы в текущую папку и не копирует материалы OBJ. Использовать рабочую копию; не применять автоматически при правке только текстуры. Выбранный HEAD датирован 2022 годом."
+    },
+    {
+      "id": "open3d",
+      "name": "Open3D",
+      "kind": "program",
+      "group": "Графика и 3D",
+      "source": "https://github.com/isl-org/Open3D",
+      "commit": "b6c5e196384ad71e75b6e6f9c5da22d046221f1d",
+      "license": "MIT; сторонние компоненты и данные проверяются отдельно",
+      "gives": "Обрабатывает облака точек и меши: уменьшает плотность, вычисляет нормали, выделяет плоскости и кластеры, фильтрует и упрощает геометрию",
+      "needs": ["обработка облаков точек", "проверка геометрии", "упрощение меша", "подготовка 3D-сканов"],
+      "runs": "Локальная библиотека Python/C++ и отдельный viewer; базовые геометрические операции работают без нейросетей",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Для выбранного Python-пакета нужны Python 3.10–3.14 и совместимая сборка ОС; C++ и viewer — отдельные варианты. Графический просмотр требует подходящих драйверов. Примеры могут скачивать данные, а ML-расширение подключается отдельно. Фильтрация и упрощение меняют геометрию: результат сохранять отдельно и проверять перед заменой исходника."
+    },
+    {
+      "id": "sam2",
+      "name": "SAM 2 / SAM 2.1",
+      "kind": "model",
+      "group": "Графика и видео",
+      "source": "https://github.com/facebookresearch/sam2",
+      "commit": "2b90b9f5ceec907a1c18123530e92e794ad901a4",
+      "license": "Apache-2.0 для кода и официальных весов; сторонние компоненты имеют отдельные условия",
+      "gives": "Получает маски объектов по точкам или рамке на изображении и переносит выделение по кадрам видео; поддерживает несколько объектов",
+      "needs": ["маски объектов", "сегментация изображений", "отслеживание маски в видео"],
+      "runs": "Локальные PyTorch-модели с Python API; веса загружаются отдельно, веб-демонстрация необязательна",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Нужны Python 3.10+, PyTorch 2.5.1+ и torchvision 0.20.1+; на Windows авторы рекомендуют WSL. Настройка CUDA и постобработки зависит от окружения. Объём памяти зависит от модели и видео. Это сегментационные маски, не готовая ретушь или точная полупрозрачная обтравка; результат требует проверки. Кэши весов и маски хранить вне продукта."
+    },
+    {
+      "id": "whisperx",
+      "name": "WhisperX",
+      "kind": "program",
+      "group": "Видео и звук",
+      "source": "https://github.com/m-bain/whisperX",
+      "commit": "3ccc17b8de34f305300f8a3fd3c9f76ba820c0d0",
+      "license": "BSD-2-Clause (код); модели распознавания, выравнивания и диаризации имеют отдельные лицензии",
+      "gives": "Расшифровывает речь, уточняет таймкоды слов, экспортирует субтитры и при отдельном включении размечает смену говорящих",
+      "needs": ["расшифровка речи", "субтитры с таймкодами", "разделение реплик говорящих"],
+      "runs": "Локальные Python CLI/API с faster-whisper, моделями выравнивания и необязательной диаризацией pyannote",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {"tools": ["python3"]},
+      "notes": "Выбран стабильный 3.8.6. Python 3.10–3.13, FFmpeg и отдельные модели; CPU-режим доступен, CUDA настраивается отдельно. Диаризация community-1 требует условий Hugging Face и токена; её веса — CC-BY-4.0. pyannote 4.0.4 по умолчанию отправляет метрики, отключение: PYANNOTE_METRICS_ENABLED=0. Задать --output_dir и --model_dir вне продукта; таймкоды и разделение голосов проверять."
+    },
+    {
+      "id": "vtracer",
+      "name": "VTracer",
+      "kind": "program",
+      "group": "Графика и векторные изображения",
+      "source": "https://github.com/visioncortex/vtracer",
+      "commit": "725adf536483e4fa19b2f777bf09fcd7b5105aa8",
+      "license": "MIT (LICENSE); Cargo-манифест CLI допускает MIT OR Apache-2.0",
+      "gives": "Преобразует цветные или чёрно-белые растровые изображения в SVG, трассирует области и кривые, убирает мелкие пятна и регулирует детализацию контуров",
+      "needs": ["векторизация изображений", "подготовка SVG", "очистка контуров сканов"],
+      "runs": "Локальные CLI и библиотеки Rust/Python; нейросети и внешние ключи не нужны",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Выбран стабильный 0.6.4; возможности экспериментальной ветки 1.0 сюда не включены. Есть готовые бинарные сборки, сборка исходников требует Rust. Вход и выход задавать явно через --input и --output. Это геометрическая трассировка, без восстановления CAD-параметров или редактируемых надписей. JPEG-шум и стыки cutout требуют проверки."
+    },
+    {
+      "id": "pandoc",
+      "name": "Pandoc",
+      "kind": "program",
+      "group": "Документы и публикация",
+      "source": "https://github.com/jgm/pandoc",
+      "commit": "8605c4aa6eed29e4f9e47b104e9f5d6bbe55c79b",
+      "license": "GPL-2.0-or-later",
+      "gives": "Собирает Markdown и другие текстовые форматы в DOCX, HTML, EPUB, PDF и презентации с шаблонами, формулами, ссылками и библиографией",
+      "needs": ["публикация документов", "конвертация форматов", "оформление библиографии"],
+      "runs": "Локальный CLI; для PDF вызывает выбранный внешний движок, фильтры могут исполнять пользовательский код",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Нужен Pandoc; для PDF — отдельный движок и его зависимости. Сложная вёрстка при конвертации может теряться. URL и внешние ресурсы включают сетевые обращения. --sandbox ограничивает чтение основного конвертера, но не фильтры и PDF-движок. Шаблоны, входы и выходной файл выбирать явно; результат сохранять вне исходного продукта."
+    },
+    {
+      "id": "mermaid-cli",
+      "name": "Mermaid CLI",
+      "kind": "program",
+      "group": "Документация и диаграммы",
+      "source": "https://github.com/mermaid-js/mermaid-cli",
+      "commit": "7998e38ef5986e301d7350e323cbc7d0bb2a9460",
+      "license": "MIT",
+      "gives": "Рендерит текстовые диаграммы Mermaid и блоки в Markdown в SVG, PNG и PDF для документации, отчётов и автоматической сборки",
+      "needs": ["диаграммы из текста", "экспорт схем", "проверка документации"],
+      "runs": "Команда mmdc на Node.js запускает браузер через Puppeteer и сохраняет результат в выбранный файл",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {"tools": ["node", "npm"]},
+      "notes": "На pin требуется Node.js >=22.13.0 и совместимый Puppeteer/Chromium. Браузер может скачиваться при подготовке; локальный рендер не требует облачного сервиса. Иконки по URL и внешние изображения добавляют сетевые обращения. Путь вывода задавать явно; синтаксически верная схема всё равно требует визуальной проверки."
+    },
+    {
+      "id": "kicad-cli",
+      "name": "KiCad CLI",
+      "kind": "program",
+      "group": "Электроника и производство",
+      "source": "https://github.com/KiCad/kicad-source-mirror",
+      "commit": "cfe74e3b057f310fb82763483dbd637679fffff3",
+      "license": "GPL-3.0-or-later (основной код); сторонние компоненты и библиотеки имеют отдельные условия",
+      "gives": "Проверяет электрические схемы и платы через ERC/DRC, выгружает Gerber, сверловку, BOM, чертежи и 3D-модели для повторяемой подготовки производства",
+      "needs": ["проверка электрических схем", "проверка печатных плат", "подготовка файлов производства"],
+      "runs": "Локальный kicad-cli из установки KiCad; выполняет выбранные проверки и экспорт без управления GUI",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Нужны KiCad с kicad-cli и библиотеки используемого проекта; набор команд зависит от версии. Для CI у ERC/DRC включать --exit-code-violations и отдельно сохранять отчёт. Вывод направлять вне продукта. Команды upgrade и DRC с --save-board могут менять исходные файлы; их запуск требует разрешённой рабочей копии."
+    },
+    {
+      "id": "obs-websocket",
+      "name": "OBS WebSocket",
+      "kind": "program",
+      "group": "Запись и демонстрация",
+      "source": "https://github.com/obsproject/obs-websocket",
+      "commit": "e28f84975984340e84fc4879cfc05741cc0afde1",
+      "license": "GPL-2.0-or-later",
+      "gives": "Управляет сценами, записью, источниками и снимками OBS Studio через API для демонстраций, протоколирования и повторяемого захвата",
+      "needs": ["запись демонстраций", "управление сценами", "захват изображения"],
+      "runs": "WebSocket-сервер внутри запущенного OBS Studio; отдельный клиент отправляет команды протокола OBS",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Входит в OBS Studio начиная с 28; сервер нужно включить и настроить пароль. Это WebSocket API, не MCP. Локальная запись возможна без трансляции; удалённые клиенты, browser sources и streaming добавляют сеть. Выбор источников, выходной папки и прав на запуск записи остаётся явным; сервер даёт широкое управление OBS."
+    },
+    {
+      "id": "drawio-mcp",
+      "name": "draw.io MCP",
+      "kind": "mcp",
+      "group": "Документация и диаграммы",
+      "source": "https://github.com/jgraph/drawio-mcp",
+      "commit": "1feb159ae0b1d047d2a2a4c874afef10c0072a8d",
+      "license": "Apache-2.0 (сервер); libavoid — LGPL-2.1",
+      "gives": "Создаёт редактируемые диаграммы draw.io из XML, Mermaid и CSV, ищет фигуры и читает или изменяет отдельные страницы локального файла",
+      "needs": ["редактируемые схемы", "архитектурные диаграммы", "работа со страницами схем"],
+      "runs": "Локальный Node.js stdio MCP-сервер @drawio/mcp открывает редактор в браузере; удалённый MCP App — отдельный вариант",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {"tools": ["node", "npm"]},
+      "notes": "Node.js 18+. Диаграмма передаётся браузерному редактору через fragment URL, который не входит в первоначальный HTTP-запрос. Поиск иконок отправляет запрос внешнему сервису; код маршрутизации и раскладки загружается с CDN, поэтому версия npm не фиксирует все исполняемые части. Адрес редактора и разрешённые файлы нужно выбрать; set_page записывает файл."
+    },
+    {
+      "id": "gridline-aec-skills",
+      "name": "Gridline: skills для архитектурных проектов",
+      "kind": "skills",
+      "group": "Архитектура и градостроение",
+      "source": "https://github.com/MakeItEzzz555/Gridline",
+      "commit": "889d92fa25ab699617e8905cc17f4d1e80e063fd",
+      "license": "MIT",
+      "gives": "30 skills для архитектурной и строительной работы: координация дисциплин, концепт и схемы, участок и инженерные сети, конструкции, интерьеры, оболочка здания, чертежи DXF/SVG, проверка и критика комплекта. Из набора выбраны 10 основных",
+      "needs": [
+        "архитектурное проектирование",
+        "планировка зданий и участка",
+        "инженерные сети и конструкции (координация)",
+        "чертежи и разрезы",
+        "проверка проектной документации",
+        "пространство игровых уровней и сцен"
+      ],
+      "runs": "Инструкции для агента; в архитектурных чертежах есть Python-скрипты (ezdxf, matplotlib, pypdf), по желанию — генерация превью через установленный Blender",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: архитектура и градостроение, игры (уровни и окружение), 3D, CAD. Инженерные части (электрика, вода, конструкции) — концептуальная координация, а не расчёт и не сертифицированный проект. Скрипт cc0_assets.py в architectural-drawing-generation при явном вызове обращается к api.polyhaven.com за текстурами; без него skill работает локально. pip-зависимости скриптов (ezdxf, matplotlib, pypdf) ставятся отдельно и закреплены в SKILL.md. Перед запуском скриптов читать их код. В наборе ещё 20 skills (Revit, Rhino, AutoCAD, стоимость, строительное администрирование, нормы): им нужны соответствующие программы или данные об участке, поэтому они не выбраны.",
+      "install": {
+        "skills": [
+          "skills/architecture-orchestrator",
+          "skills/concept-schematic-design",
+          "skills/civil-site-design",
+          "skills/interior-fitout-design",
+          "skills/mep-coordination",
+          "skills/structural-coordination",
+          "skills/building-envelope-performance",
+          "skills/architectural-drawing-generation",
+          "skills/drawing-qa",
+          "skills/architecture-red-team"
+        ]
+      }
+    },
+    {
+      "id": "urban-design-skills",
+      "name": "Urban Design Skills",
+      "kind": "skills",
+      "group": "Архитектура и градостроение",
+      "source": "https://github.com/Abhinavbwj/Urban-Design-Skills-Claude",
+      "commit": "666327bf1606b4a2b407e342d5fcc325629bb883",
+      "license": "MIT",
+      "gives": "18 skills по градостроительному проектированию: анализ участка, генеральный план, улицы и пересечения, общественные пространства, оценка вариантов по критериям. Выбраны 5 основных",
+      "needs": [
+        "анализ участка и окружения",
+        "генеральный план и планировка кварталов",
+        "проектирование улиц",
+        "общественные пространства",
+        "сравнение вариантов планировки",
+        "пространство игровых уровней и сцен"
+      ],
+      "runs": "Инструкции и шаблоны для агента; в urban-calculator и cost-estimation есть локальные скрипты расчёта (не выбраны)",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: градостроение, архитектура, игры (город и окружение уровня). masterplan-design помечен disable-model-invocation: агент подключает его только по явной просьбе. Брать папку skill целиком вместе с references и templates. Нормативные ссылки в skills общие (NACTO и др.), локальные нормы нужно задавать проекту отдельно. Остальные 13 skills (транспорт, стоимость, климат, зонирование) не выбраны, чтобы не перегружать контекст. Справочный документ методики, не инструмент: UK National Model Design Code, Part 2 «Guidance Notes» (gov.uk, Open Government Licence; https://www.gov.uk/government/publications/national-model-design-code). Сами skills его не цитируют (только общие упоминания design code), поэтому он подключается проекту отдельно как справочник по кодам проектирования улиц, застройки и общественных пространств.",
+      "install": {
+        "skills": ["skills/site-analysis", "skills/masterplan-design", "skills/street-design", "skills/design-evaluation", "skills/public-space-design"]
+      }
+    },
+    {
+      "id": "awesome-gamedev-skills",
+      "name": "Awesome GameDev Agent Skills",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/gamedev-skills/awesome-gamedev-agent-skills",
+      "commit": "19d93f97c9c1ea0f8b306e77aa81e0d3e352d3e9",
+      "license": "Apache-2.0",
+      "gives": "77 переносимых skills для игр: уровни, камера, игровое ощущение, физика, процедурная генерация, производительность, art direction и ассеты, плюс отдельные skills для Unity, Godot, Unreal и веб-движков. Выбраны 15 независимых от движка и для Unity",
+      "needs": [
+        "проектирование игровых уровней",
+        "настройка камеры",
+        "игровое ощущение и физика",
+        "процедурная генерация",
+        "оптимизация производительности",
+        "художественное направление игровых ассетов",
+        "создание интерактивного прототипа",
+        "создание и конвертация игровых ассетов"
+      ],
+      "runs": "Инструкции для агента; в create-game-assets есть Python-скрипты отчёта по ассетам и листа превью",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: игры (уровни, камера, ощущение, физика, производительность, ассеты, ИИ противника, диалоги, сохранения, экраны, звук). Skills движка (Godot, Unreal, Phaser и др.) в набор не выбраны: подключаются по движку проекта. Репозиторий содержит router для автоматического выбора skill по движку; этот рецепт его не подключает. Если одноимённые skills уже стоят у пользователя, их не перезаписывать без решения владельца.",
+      "install": {
+        "skills": [
+          "skills/disciplines/level-design",
+          "skills/disciplines/create-game-assets",
+          "skills/disciplines/procedural-gen",
+          "skills/disciplines/camera-systems",
+          "skills/disciplines/performance-optimization",
+          "skills/disciplines/game-feel",
+          "skills/disciplines/game-ai",
+          "skills/disciplines/ai-behavior-trees-utility-ai",
+          "skills/disciplines/dialogue-systems",
+          "skills/disciplines/save-systems",
+          "skills/disciplines/game-ui-ux",
+          "skills/disciplines/audio-design",
+          "skills/disciplines/physics-tuning",
+          "skills/unity/unity-navmesh",
+          "skills/unity/unity-physics"
+        ]
+      }
+    },
+    {
+      "id": "blender-agent-skills",
+      "name": "Blender Agent Skills (Blender 5.2+)",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/EL4CTEO/blender-skills",
+      "commit": "71d031dab8bc6729504d11a78cbe91945401045f",
+      "license": "MIT",
+      "gives": "22 skills для Blender 5.2: основа для работы с bpy, Geometry Nodes, оптимизация под игровой движок (LOD, бюджеты), проверка ассета, экспорт в Unity, Unreal, Godot, USD, материалы, запекание, риггинг, анимация. Выбраны 5 основных",
+      "needs": [
+        "управление Blender",
+        "3D-моделирование",
+        "процедурные 3D-объекты",
+        "оптимизация 3D для игрового движка",
+        "проверка 3D-ассета",
+        "экспорт 3D в игровой движок",
+        "создание и конвертация игровых ассетов"
+      ],
+      "runs": "Инструкции и Python-скрипты, исполняемые внутри Blender (bpy); через MCP в открытой сессии или в фоновом Blender",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: 3D, игры, архитектурная визуализация. Нужен установленный Blender 5.2 LTS или новее. blender-core — основа остальных skills набора, поэтому входит в рецепт; без него остальные работать не будут. Скрипты исполняют Python в Blender с доступом к файлам: запускать для доверенных проектов. Сетевых обращений в скриптах выбранных skills не найдено. Родственный набор arjun988/blender-skills (запись blender-specialist-skills) частично перекрывает этот; брать один из двух.",
+      "install": {
+        "skills": [
+          "skills/blender-core",
+          "skills/blender-geometry-nodes",
+          "skills/blender-game-optimization",
+          "skills/blender-asset-qa",
+          "skills/blender-export-pipelines"
+        ]
+      }
+    },
+    {
+      "id": "blender-image-to-3d",
+      "name": "Blender Game Skills: изображение в 3D-ассет",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/majidmanzarpour/blender-game-skills",
+      "commit": "f0ef29385a03de139957e6f700b801cdc00b7e29",
+      "license": "MIT",
+      "gives": "Один skill: из референсов (концепт-арт, фото, развороты) построить игровой 3D-ассет в Blender поэтапно, каждый этап проверяется рендером и замерами против референса; риггинг, анимация, экспорт GLB или FBX",
+      "needs": ["3D-моделирование по референсу", "создание и конвертация игровых ассетов", "риггинг и экспорт персонажа", "управление Blender"],
+      "runs": "Инструкции и Python-скрипты для Blender 5 (калибровка сцены, рендер для сравнения, запекание, проверка, экспорт); живая сессия через MCP необязательна",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: игры (персонажи, предметы, окружение), 3D, архитектурные модели. Нужен Blender 5.x; отличия API описаны в references/blender-5-notes.md skill. Репозиторий советует ставить через npx skills, который шлёт анонимную телеметрию (отключается DISABLE_TELEMETRY=1); рецепт копирует только папку и эту утилиту не использует.",
+      "install": {
+        "skills": ["skills/blender-image-to-3d"]
+      }
+    },
+    {
+      "id": "blender-specialist-skills",
+      "name": "94 Specialist Blender Skills",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/arjun988/blender-skills",
+      "commit": "8f778d2405a214b508d4c7d80742be8e43acdd52",
+      "license": "MIT",
+      "gives": "94 узких skills для Blender через MCP: моделирование, процедурное моделирование (procedural-modeling: Geometry Nodes, здания, дороги, трубы, кабели), топология, UV, материалы, свет, риггинг, анимация, экспорт в движки",
+      "needs": ["управление Blender", "3D-моделирование", "риггинг и анимация", "экспорт 3D в игровой движок"],
+      "runs": "Инструкции для агента; предполагается подключённый Blender MCP. В репозитории лежат .mcp.json и .cursor/mcp.json, запускающие blender-mcp без закреплённой версии",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: 3D, игры. Без install: skills лежат в .claude/skills и .cursor/skills, а не в skills/, а рецепт допускает только папки под skills/. Брать выборочно вручную после решения владельца (например, .claude/skills/procedural-modeling). Перекрывается с blender-agent-skills (EL4CTEO), который новее, лучше структурирован и закреплён на Blender 5.2; для нового проекта предпочтителен он. Файл .mcp.json репозитория не использовать: версия MCP в нём не закреплена, запуск через cmd /c."
+    },
+    {
+      "id": "claude-code-game-studios",
+      "name": "Claude Code Game Studios",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/Donchitos/Claude-Code-Game-Studios",
+      "commit": "05ad7c8a5b8aa2aa86bbd3439ae7cf7295cac418",
+      "license": "MIT",
+      "gives": "Шаблон игровой студии для Claude Code: 49 ролей-агентов (дизайн, программирование, QA, аудио, UI), 74 папки с SKILL.md (README называет 72), 15 hooks, правила, наборы специалистов по Godot, Unity и Unreal",
+      "needs": ["роли игровой студии для агентов", "гейм-дизайн документы", "проверка игрового проекта", "создание интерактивного прототипа"],
+      "runs": "Конфигурация проекта .claude: CLAUDE.md, settings.json, hooks на bash и Python, skills и agents. Требуются Claude Code, Python 3, bash; jq рекомендован",
+      "data_leaves_machine": true,
+      "clients": ["claude"],
+      "requirements": {},
+      "notes": "Направления: игры. Это не набор отдельных skills, а целый шаблон проекта: он приносит свои CLAUDE.md, права и hooks и меняет конфигурацию агента, поэтому не ставится поверх подключённого проекта; без install. Hook update-check.sh обращается к api.github.com за последним релизом (данные проекта не отправляются). Можно брать отдельные skills и описания ролей как образец, сверяя их с правилами проекта; роли дублируют механизм ролей BuildBible, а не заменяют его."
+    },
+    {
+      "id": "godot-mcp",
+      "name": "Godot MCP",
+      "kind": "mcp",
+      "group": "3D и игры",
+      "source": "https://github.com/Coding-Solo/godot-mcp",
+      "commit": "1209744fad78f3998f98c7394fd0f6ef50da5281",
+      "license": "MIT",
+      "gives": "Агент запускает редактор Godot, запускает проект, читает отладочный вывод и ошибки, управляет сценами и узлами, управляет UID (Godot 4.4+)",
+      "needs": ["управление Godot", "запуск сборки и наблюдение игрового поведения", "разработка игр"],
+      "runs": "npx @coding-solo/godot-mcp@0.1.1 (Node.js); запускает установленный Godot с проектом, то есть исполняет код проекта",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {
+        "tools": ["node"]
+      },
+      "notes": "Направления: игры на Godot. Нужен установленный Godot; путь задаётся переменной GODOT_PATH в настройках клиента, рецепт её не добавляет. DEBUG=true по желанию. Версия 0.1.1 — последняя в npm (опубликована 03.02.2026); закреплённый коммит — состояние репозитория на проверку, оно может быть новее пакета. Запуск проекта исполняет его скрипты: подключать для доверенных проектов. Сетевых обращений в src/index.ts не найдено.",
+      "install": {
+        "mcp": {
+          "name": "godot",
+          "command": "npx",
+          "args": ["-y", "@coding-solo/godot-mcp@0.1.1"]
+        }
+      }
+    },
+    {
+      "id": "mcp-unreal",
+      "name": "mcp-unreal (Unreal Engine 5.7)",
+      "kind": "mcp",
+      "group": "3D и игры",
+      "source": "https://github.com/remiphilippe/mcp-unreal",
+      "commit": "a12bca3be3ec9e539c6dcf72b82131b001ae62a9",
+      "license": "Apache-2.0",
+      "gives": "49 инструментов: сборка и тесты проекта без окна, правка акторов и Blueprint, процедурные меши, поиск по документации UE; один бинарный файл на Go",
+      "needs": ["управление Unreal Engine", "запуск сборки и наблюдение игрового поведения", "разработка игр"],
+      "runs": "Бинарный файл на Go (скачать релиз или go install); работает через Remote Control API Unreal (порт 30010) и редакторный плагин MCPUnreal (порт 8090) на локальном компьютере",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: игры на Unreal. Без install: способ запуска — бинарный файл или go install ...@latest, а не пакет npx или uvx с закреплённой версией. Нужны Unreal Engine 5.7, Go 1.25+ для сборки, включённый плагин Remote Control API и плагин MCPUnreal в проекте; установка плагина — изменение продукта, только по решению владельца. Индекс документации строится локально. Репозиторий небольшой (79 звёзд, выпусков нет): оценить зрелость перед выбором. Альтернатива chongdashu/unreal-mcp не включена: в репозитории нет файла лицензии, последний коммит апрель 2025, проект сам назван экспериментальным."
+    },
+    {
+      "id": "cline",
+      "name": "Cline",
+      "kind": "program",
+      "group": "Для любого проекта",
+      "source": "https://github.com/cline/cline",
+      "commit": "a459f1d04dea030833b558be645011ab739c463b",
+      "license": "Apache-2.0",
+      "gives": "Агент-помощник для программирования в VS Code, JetBrains и командной строке, который работает с моделями разных поставщиков (в том числе DeepSeek, Qwen, локальные через Ollama) и MCP-серверами; мост, чтобы подключить эти модели к тем же MCP, что и Claude или Codex",
+      "needs": ["подключение альтернативных моделей к MCP", "запуск агента из редактора кода", "работа без привязки к одной модели"],
+      "runs": "Расширение VS Code или JetBrains либо CLI на Node.js; исполняет команды и правит файлы с подтверждением пользователя; обращается к выбранному поставщику модели",
+      "data_leaves_machine": true,
+      "clients": ["cline"],
+      "requirements": {},
+      "notes": "Закреплён тег v4.1.26. Содержимое проекта и запросы уходят выбранному поставщику модели; с локальной моделью (Ollama) — нет. В коде есть модуль телеметрии (apps/cli/src/utils/telemetry.ts): перед выбором проверить настройки и отключить, если не нужна. Клиент подключается к проекту через его API, MCP или CLI. Выбирать как отдельного агента, а не как замену Студии: работа без ИИ остаётся полной."
+    },
+    {
+      "id": "blendergis",
+      "name": "BlenderGIS",
+      "kind": "program",
+      "group": "Архитектура и градостроение",
+      "source": "https://github.com/domlysz/BlenderGIS",
+      "commit": "2add45ffec547f419cc77563a7fe976fd6c8f0c4",
+      "license": "GPL-3.0 (отдельное дополнение Blender; код в проект не копировать)",
+      "gives": "Дополнение Blender: импорт геоданных (Shapefile, GeoTIFF, OpenStreetMap XML), карты-подложки внутри 3D-вида, рельеф по данным SRTM и других источников, здания и дороги из OpenStreetMap",
+      "needs": ["рельеф и топографическая основа", "реальная застройка района как референс", "привязка 3D-сцены к карте"],
+      "runs": "Дополнение внутри Blender (Python); для загрузки данных обращается к веб-сервисам карт, OpenStreetMap и высот",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Направления: архитектура, градостроение, игры (рельеф и референс среды), 3D. Только кандидат: лицензия GPL-3.0, install не задан. При загрузке данных координаты участка уходят сервисам OpenStreetMap, подложек и высот; OpenTopography требует собственный ключ API. Импортированная реальная застройка — справочный материал, не авторская модель. Проверить совместимость с версией Blender и систему координат участка до импорта. Последний коммит декабрь 2025."
+    },
+    {
+      "id": "bonsai-bim",
+      "name": "Bonsai (BIM в Blender, IfcOpenShell)",
+      "kind": "program",
+      "group": "Архитектура и градостроение",
+      "source": "https://github.com/IfcOpenShell/IfcOpenShell",
+      "commit": "2744f8426bdef98a486406628a121298a5479690",
+      "license": "GPL-3.0 для дополнения Bonsai; библиотека IfcOpenShell — LGPL-3.0",
+      "gives": "Дополнение Blender для BIM: стены, перекрытия, проёмы, помещения как объекты IFC, инженерные системы, проверка коллизий, чертежи; библиотека IfcOpenShell для чтения и записи IFC",
+      "needs": ["информационная модель здания (IFC)", "семантика стен, проёмов и помещений", "проверка коллизий инженерных систем"],
+      "runs": "Дополнение Blender (ставится из Blender Extensions) и библиотека Python; работает локально",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Направления: архитектура, CAD/BIM, 3D. Только кандидат: GPL-3.0, install не задан. Закреплён тег bonsai-0.9.0post1 (стабильный, 15.10.2026); основная ветка выпускает альфа-сборки почти ежедневно. Версия дополнения должна совпадать с версией Blender; проверять на копии проекта. Для игровых движков экспортировать облегчённые меши, а не загружать тяжёлый IFC целиком."
+    },
+    {
+      "id": "bonsai-bim-skills",
+      "name": "Bonsai BIM Skills",
+      "kind": "skills",
+      "group": "Архитектура и градостроение",
+      "source": "https://github.com/ProfRino/bonsai-bim-skills",
+      "commit": "cc51dd8a7bc0d7443235439adf998baa6b4e9008",
+      "license": "GPL-3.0",
+      "gives": "7 skills для программной сборки IFC-моделей в Blender с Bonsai: настройка проекта, стены, проёмы, крыши, лестницы, помещения и сетка, чертежи; около 50 накопленных правил обхода ошибок",
+      "needs": ["информационная модель здания (IFC)", "стены, проёмы и перекрытия как объекты BIM", "программная сборка IFC"],
+      "runs": "Инструкции для агента; предполагают Blender с Bonsai и подключённый Blender MCP",
+      "data_leaves_machine": false,
+      "clients": ["claude"],
+      "requirements": {},
+      "notes": "Направления: архитектура, CAD/BIM. Только кандидат: лицензия GPL-3.0, install не задан; без отдельного решения владельца skills не копируются в проекты. Малоизвестный проект (6 звёзд), последний коммит июнь 2026. Нужны Bonsai и Blender MCP (см. записи blender-mcp и bonsai-bim). Не заменяет расчёт инженерных сетей: сильны стены и проёмы. Автор описывает установку в ~/.claude/skills в INSTALL.md."
+    },
+    {
+      "id": "focus-output-style",
+      "name": "Стиль ответов: следующее действие первым",
+      "kind": "skills",
+      "group": "Для любого проекта",
+      "source": "https://github.com/ayghri/i-have-adhd",
+      "commit": "1ecea1993b7fce257ffbd686c070948b5e07eda6",
+      "license": "MIT",
+      "gives": "Один skill, меняющий форму ответов агента для читателя, которому трудно держать внимание: следующее действие в начале, пронумерованные шаги, повтор текущего состояния, без отступлений, конкретные оценки времени, видимые достижения",
+      "needs": ["доступная форма ответов агента", "краткие ответы с понятным следующим шагом"],
+      "runs": "Инструкция для агента; включается командой /i-have-adhd и действует, пока не будет отключена фразой «stop adhd mode»",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: любое. disable-model-invocation: агент подключает skill только по явной команде пользователя. Имя папки в репозитории автора сохраняется как есть. Влияет только на оформление ответов, не на проверки и вердикты.",
+      "install": {
+        "skills": ["skills/i-have-adhd"]
+      }
+    },
+    {
+      "id": "grilling-skills",
+      "name": "Grill Me: интервью по плану",
+      "kind": "skills",
+      "group": "Для любого проекта",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "a496f5513d4a4cf889bc48e189e579f4b0bdf6aa",
+      "license": "MIT",
+      "gives": "Два skills: «grill-me» запускает «grilling» — агент допрашивает владельца по плану или замыслу, выстраивает дерево решений и задаёт все вопросы текущего уровня сразу, с рекомендуемым ответом на каждый, пока не будет общего понимания",
+      "needs": ["проработка плана до реализации", "проверка замысла вопросами", "планирование работы"],
+      "runs": "Инструкции для агента; скриптов нет",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: любое, особенно замысел и архитектура. grill-me помечен disable-model-invocation и лишь вызывает grilling, поэтому в рецепте обе папки. В том же репозитории есть grill-with-docs (для проектов с документацией); не выбран. Та же идея есть в личном наборе без лицензии (Raphael67/dotfiles, skill grill-me): его не брать, лицензии нет, а путь вне skills/.",
+      "install": {
+        "skills": ["skills/productivity/grill-me", "skills/productivity/grilling"]
+      }
+    },
+    {
+      "id": "roast-me",
+      "name": "Roast Me: разбор собственных промптов",
+      "kind": "skills",
+      "group": "Для любого проекта",
+      "source": "https://github.com/ericrisco/rsc-harness",
+      "commit": "6046af5295eed60dd606546ed7cde92013de5bec",
+      "license": "MIT",
+      "gives": "Один skill: по журналам прошлых сессий агента (Claude, Codex, Gemini) оценивает качество формулировок и расход вычислений, называет вредные привычки, составляет памятку выбора модели под тип задачи",
+      "needs": ["разбор качества собственных запросов к агенту", "экономия вычислений по типам задач"],
+      "runs": "Python-скрипт извлечения промптов из локальных журналов агента (tools/extract_prompts.py) и параллельный анализ субагентами",
+      "data_leaves_machine": true,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: любое. Читает журналы прошлых сессий по всем проектам и передаёт их фрагменты модели для анализа: в них могут быть личные данные и секреты. Запускать только по явной просьбе владельца и на выбранном окне дней; отчёт не публиковать и не коммитить. Из репозитория rsc-harness (более 100 skills) выбран один; остальные не относятся к задачам BuildBible.",
+      "install": {
+        "skills": ["skills/roast-me"]
+      }
+    },
+    {
+      "id": "mr-mak-skills",
+      "name": "Mr. Mak: skills для игровых проектов",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/witnesstodark/mr-mak-workspace",
+      "commit": "4f4bd3de65f71017ac5abada068066cece204a8e",
+      "license": "MIT",
+      "gives": "20 коротких skills в .agents/skills: планирование, передача задачи, проектирование игровых уровней, маршрутизация 3D-работ, материалы и запекание, анимация и интеграция, VFX, UI, аудио, визуальная проверка игровых изменений. Полезны около 12",
+      "needs": [
+        "проектирование игровых уровней",
+        "маршрутизация 3D-работ",
+        "визуальная проверка игровых изменений",
+        "передача задачи другому агенту",
+        "создание и конвертация игровых ассетов"
+      ],
+      "runs": "Инструкции для агента, по одному SKILL.md на skill; часть ссылается на MCP и сервисы, наличие которых не предполагается",
+      "data_leaves_machine": false,
+      "clients": ["claude", "codex"],
+      "requirements": {},
+      "notes": "Направления: игры, 3D. Без install: skills лежат в .agents/skills, а не в skills/. Из набора подходят game-level-design, plan, 3d-production-routing, materials-to-game, gameplay-visual-review, feature-handoff, game-audio-workflow, game-vfx-workflow, game-ui-workflow, game-animation-integration, blender-game-animation, motion-reference-workflow. Не выбраны fal-ai-generation, higgsfield-workflow, image-reference-workflow (платные внешние сервисы генерации: данные и ключи уходят поставщику), voice-dictation-setup, video-watch, img2threejs и workspace-authoring (завязаны на настольное приложение авторов). Часть skills упоминает карточки Workspace этого приложения: при использовании заменить на практики проекта. Основной продукт репозитория (настольное приложение) в каталог не входит."
+    },
+    {
+      "id": "anymove",
+      "name": "anymove",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/patch-gg/anymove",
+      "commit": "c3cb22c264910556cf358c529e0cd2ea76b331f8",
+      "license": "Apache-2.0 (код); имя и знак Patch не входят в лицензию",
+      "gives": "Снимает движение для любого существа с одного ИИ-видео: две камеры в кадре, считывание суставов, подгонка скелета и выдача анимации в GLB",
+      "needs": [
+        "анимация существ без ручной анимации",
+        "движение для четвероногих и крылатых персонажей",
+        "экспорт анимации в GLB для игры"
+      ],
+      "runs": "Локальные Python-скрипты (PyTorch, DINOv2) и Blender 5.x в пакетном режиме; клипы и меши делаются в облаке fal.ai; есть набор skills для агента",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Нужна видеокарта NVIDIA (12 ГБ для обучения считывателя, по словам авторов 24 ГБ надёжнее), Blender 5.x, Python 3.11 и ключ fal.ai; без CUDA не работает, облачной версии нет. По заявлению авторов, около 3 долларов на пригодное движение и около 17 долларов на нового персонажа. В облако уходят изображения и промпты (генерация меша и видео). Лучше всего удаются крупные жесты, ходьба на двух и четырёх ногах; восьминогая ходьба, лёжа и птичьи крылья не получаются. Модели тяжёлые (55-60 тыс. треугольников, текстуры 4K) — для лёгкой игры нужна оптимизация. Анимация подходит только тому существу, для которого обучен считыватель. Установка skills отдельно не имеет смысла без скриптов репозитория."
+    },
+    {
+      "id": "scenario-blender",
+      "name": "Scenario для Blender",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/scenario-labs/blender-plugin",
+      "commit": "842797a7d5f01fbe73887078ffe38641889d9f7c",
+      "license": "GPL-3.0-or-later (только как внешняя программа; код в BuildBible не копировать)",
+      "gives": "Расширение Blender: ИИ-картинки, видео, 3D-модели, PBR-материалы, звук и панорамы прямо во вьюпорте, плюс локальный MCP-сервер для агента",
+      "needs": [
+        "генерация текстур и материалов в Blender",
+        "черновая расстановка сцены по описанию",
+        "управление сценой Blender агентом"
+      ],
+      "runs": "Python-расширение внутри Blender 5.0+; локальный MCP на http://127.0.0.1:9876/mcp; генерация выполняется в облаке Scenario",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Помечено авторами как экспериментальное. Нужны аккаунт Scenario с доступом к API, интернет и включённый в Blender пункт Allow Online Access; генерации тратят платные кредиты (перед запуском показывается оценка). В облако уходят промпты, параметры, референсы, снимки сцены и экспортированные меши; анонимная статистика по умолчанию выключена. Локальный MCP не требует пароля: к нему может подключиться любая программа на этом компьютере; выполнение произвольного Python — отдельное разрешение, по умолчанию выключено. Ставится из собственного репозитория расширений Scenario (не из extensions.blender.org) или из ZIP. У проекта уже есть локальный путь текстурирования через ComfyUI и StableGen — это облачная альтернатива."
+    },
+    {
+      "id": "blockout",
+      "name": "Blockout",
+      "kind": "program",
+      "group": "Видео и звук",
+      "source": "https://github.com/wassermanproductions/blockout",
+      "commit": "3f2d0564fd575f70fc28e9bfaa7e94b05e3955d9",
+      "license": "Apache-2.0 (при распространении сохранять NOTICE); в Windows-сборку входит FFmpeg под GPL-3.0-or-later как отдельный компонент",
+      "gives": "Предвизуализация сцен: серые макеты по реальным размерам, актёры и камера по точкам на таймлайне, выдача референса с картой глубины и подготовленным ComfyUI-графом",
+      "needs": [
+        "предвизуализация",
+        "планирование ракурсов и движения камеры",
+        "референс движения для видеогенераторов"
+      ],
+      "runs": "Настольное приложение Electron (Windows 11 x64, macOS Apple Silicon, Linux из исходников); встроенный MCP-сервер на Node.js",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Установщик Windows x64 есть в релизе v5.0.0 (около 179 МБ); сборка из исходников — Node 22+. Работает локально; рендер экспорта детерминированный. Цель — понятность, а не красота: серые манекены и объекты. Пакет экспорта (reference.mp4, depth.mp4, stills, prompt.txt, comfyui-workflow.json, metadata.json) можно подать в локальный ComfyUI. Заявлено 194 движения персонажей и 39 типов движения камеры; происхождение библиотеки движений и ассетов проверялось только по описанию. Для игры про кота и мышь полезен для планирования роликов и катсцен, не для игровых анимаций."
+    },
+    {
+      "id": "circle-take",
+      "name": "Circle Take",
+      "kind": "program",
+      "group": "Видео и звук",
+      "source": "https://github.com/wassermanproductions/circle-take",
+      "commit": "45c0a46b51cc82cb91d0d2910c6c38e4e48a3996",
+      "license": "Apache-2.0; веса моделей скачиваются при первом запуске из OpenCV Zoo и MediaPipe под их лицензиями",
+      "gives": "Комната просмотра дублей для ИИ-видео: дубли по планам, локальные проверки (дрейф персонажа, мерцание, анатомия, непрерывность), сравнение, выбор лучших и список пересъёмок с точными промптами и сидами",
+      "needs": [
+        "отбор лучших вариантов генерации видео",
+        "проверка стабильности персонажа между кадрами",
+        "учёт промптов и сидов дублей"
+      ],
+      "runs": "Настольное приложение Electron с локальным Python-движком (OpenCV, MediaPipe) и ffmpeg; встроенный MCP-сервер",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Релиз v1.0.0 собран только для macOS Apple Silicon; в конфигурации сборки есть цели Windows и Linux, но готового установщика под Windows нет — на этой машине придётся собирать из исходников (npm + Python 3.10+ + ffmpeg), работоспособность на Windows не проверена. Без аккаунтов и ключей, по заявлению авторов, ничего не загружается, кроме двух небольших моделей (около 45 МБ) при первом запуске. Экспорт: FCPXML, EDL/CSV, список пересъёмок."
+    },
+    {
+      "id": "cork-board",
+      "name": "Cork Board",
+      "kind": "program",
+      "group": "Документы и данные",
+      "source": "https://github.com/wassermanproductions/cork-board",
+      "commit": "7f071de08e55237778519ae175c88dced6719ecc",
+      "license": "Apache-2.0 (при распространении сохранять NOTICE)",
+      "gives": "Стена карточек для сюжета: акты, сцены, арки персонажей по сценам, 25 готовых структур; экспорт в план, список сцен, Fountain и JSON; управление агентом через MCP",
+      "needs": [
+        "планирование сюжета и сцен",
+        "арки персонажей",
+        "карточки и структура фильма или игры"
+      ],
+      "runs": "Настольное приложение Electron (Windows, macOS, Linux AppImage) с локальным проектным файлом; MCP-сервер на Node.js",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Установщик Windows и портативный ZIP есть в релизе v1.2.0; SmartScreen может предупредить о неподписанном приложении. Работает локально, учётных записей нет (по описанию). MCP-сервер лежит в репозитории (mcp/cork-board-mcp.mjs), не в npm, поэтому автоустановка не описана. Для игры годится как стена сюжета и катсцен."
+    },
+    {
+      "id": "magostudio",
+      "name": "Mago Studio",
+      "kind": "program",
+      "group": "Графика и видео",
+      "source": "https://github.com/MagoStudio/MagoStudio",
+      "commit": "e1206b2adb44682bd5025305d1f3354f32986c44",
+      "license": "AGPL-3.0-only (только как внешняя программа; код в BuildBible не копировать)",
+      "gives": "Настольный ИИ-видеоредактор: от сценария и раскадровки до согласованных сцен, перерисовка видео с масками, версии и ревью; рендер на своей видеокарте через ComfyUI",
+      "needs": [
+        "перерисовка и стилизация видео",
+        "сценарий в видео",
+        "покадровая правка видео по маскам"
+      ],
+      "runs": "Настольное приложение (Electron, Windows/macOS/Linux); локальный рендер через ComfyUI, по умолчанию — свой портативный ComfyUI, который ставит мастер на Windows; облачный рендер Mago Cloud по входу в аккаунт",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Режим без аккаунта (Skip) работает на своей видеокарте: NVIDIA, минимум 8 ГБ VRAM, около 63 ГБ свободного места. Мастер на Windows ставит ещё один, свой ComfyUI с узлами и моделями — он конфликтует с правилом одного ComfyUI на машине; выбирать подключение к уже работающему ComfyUI (авторы советуют портативный, возможны расхождения версий узлов). При облачном рендере уходят план, исходное видео, референсы и маски. Проект быстро развивается (последний коммит 2026-11-04), поэтому закрепление на конкретный коммит важно."
+    },
+    {
+      "id": "pascal-editor",
+      "name": "Pascal Editor",
+      "kind": "mcp",
+      "group": "Архитектура и градостроение",
+      "source": "https://github.com/pascalorg/editor",
+      "commit": "9449f7c5d0bf83b1a740687ab4f7d4cc94bacb9f",
+      "license": "MIT",
+      "gives": "Открытый 3D-редактор зданий в браузере или из командной строки; агент строит и меняет здание через локальный MCP",
+      "needs": [
+        "3D-проектирование зданий",
+        "планировка помещений",
+        "управление архитектурной сценой агентом"
+      ],
+      "runs": "npx @pascal-app/cli (Node.js): локальный редактор и MCP-сервис на loopback-портах, проекты в ~/.pascal/data/pascal.db; MCP-мост запускается командой mcp connect",
+      "data_leaves_machine": false,
+      "clients": [
+        "claude",
+        "codex"
+      ],
+      "requirements": {
+        "tools": [
+          "node"
+        ]
+      },
+      "notes": "Нужен Node.js 22.23.4+ (ветка 22), 24.22.1+ или 26.12.1+. Веб-часть редактора скачивается один раз на версию и сверяется по хешу. Локальный мост не требует аккаунта и ключа и ничего не загружает автоматически. Версия пакета на npm (1.0.6 на 2026-11-04) может отставать от закреплённого коммита репозитория. Плагин для Claude также включает необязательный сервер pascal-hosted с ключом Pascal — здесь он не подключается. Один активный агентский клиент на сервис. Работоспособность npx-запуска на этой машине не проверялась. Данные установки ещё не проверены сопровождающим — пока только кандидат."
+    },
+    {
+      "id": "comfyui-propost",
+      "name": "ComfyUI ProPost",
+      "kind": "program",
+      "group": "Изображения",
+      "source": "https://github.com/digitaljohn/comfyui-propost",
+      "commit": "df6a6d122498f57ad7195d58e07701a501c9dcb6",
+      "license": "MIT",
+      "gives": "Пять узлов ComfyUI для постобработки: плёночное зерно, виньетка, радиальное размытие, размытие по карте глубины, применение LUT",
+      "needs": [
+        "постобработка изображений и кадров",
+        "плёночное зерно и виньетка",
+        "применение цветовых LUT"
+      ],
+      "runs": "Пользовательские узлы внутри локального ComfyUI (Python; зависимости numpy, Pillow, opencv-python, colour-science)",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Ставится в ComfyUI/custom_nodes (через ComfyUI Manager или git clone) и pip install -r requirements.txt. Видеокарта не нужна (узлы работают над изображением). Последний коммит в 2024 году, новых версий нет; совместимость с текущим ComfyUI не проверялась. Узлы — простые функции над изображением, их легко воспроизвести как шаг мастерской VFX."
+    },
+    {
+      "id": "superultimate-vace-tools",
+      "name": "SuperUltimateVaceTools",
+      "kind": "program",
+      "group": "Графика и видео",
+      "source": "https://github.com/bbaudio-2025/ComfyUI-SuperUltimateVaceTools",
+      "commit": "93298fd9281f47ec978b4144047ac1d2d6762c8f",
+      "license": "GPL-3.0 (только как внешняя программа; код в BuildBible не копировать)",
+      "gives": "Узлы ComfyUI для модели Wan 2.1 VACE: увеличение видео по частям (в пространстве и во времени) и генерация длинных видео с переходами и несколькими видами управления",
+      "needs": [
+        "увеличение разрешения видео",
+        "генерация длинных видео",
+        "редактирование видео с опорой на референс"
+      ],
+      "runs": "Пользовательские узлы внутри локального ComfyUI (Python, зависимость color-matcher) поверх весов Wan 2.1 VACE",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Нужны веса Wan 2.1 VACE и поддержка Wan в установленном ComfyUI; требования к VRAM в README не названы (разбиение на плитки как раз снижает пик нагрузки). Длинные видео собираются многими проходами и занимают много времени. Документация на китайском и английском. Последний коммит 2025-10-31."
+    },
+    {
+      "id": "trellis-cpp",
+      "name": "trellis.cpp (TRELLIS.2 без Python)",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/pwilkin/trellis.cpp",
+      "commit": "6851891d706e2e26a8bb9dd99f28de851d68b64d",
+      "license": "MIT (код); веса TRELLIS.2 и сторонние модели (BiRefNet, DINOv3) имеют свои условия — проверить перед использованием в продукте",
+      "gives": "Из одной картинки делает 3D-модель с UV-текстурой и PBR в GLB: готовый установщик «Trellis Studio» или CLI/HTTP-сервер, который держит модель в памяти",
+      "needs": [
+        "картинка в 3D",
+        "3D-модель из референса",
+        "GLB с текстурами",
+        "локальный сервер генерации 3D"
+      ],
+      "runs": "Локальные бинарники на C++/GGML (CUDA, ROCm или Vulkan), без Python; сервер trellis-server на localhost; веса около 16,5 ГБ скачиваются установщиком",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "min_vram_gb": 16,
+        "min_disk_gb": 20,
+        "gpu_vendor": [
+          "nvidia",
+          "amd"
+        ]
+      },
+      "notes": "Есть готовые сборки для Windows (CUDA 12/13, Vulkan, ROCm). Каскад 1024 по README идёт на карте 16 ГБ; режим 512 легче. Генерация занимает минуты. Установка — скриптом install.ps1 из репозитория (качает бинарники и веса): запускать только после чтения скрипта. Выход — GLB для ретопологии и запекания, а не готовый игровой ассет. SHA — HEAD на 2026-11-04, сборки привязаны к релизам (последний v0.8.1)."
+    },
+    {
+      "id": "subcraft",
+      "name": "SubCraft",
+      "kind": "program",
+      "group": "Графика и 3D",
+      "source": "https://github.com/Aalzard/subcraft",
+      "commit": "63fb47df6ff1b9006bd3eadef750aed8ebd6fea1",
+      "license": "Apache-2.0 или MIT (на выбор)",
+      "gives": "Свободная программа для рисования текстур прямо на 3D-модели в духе Substance Painter: слои, маски, генераторы, умные материалы, запекание, экспорт PBR-карт",
+      "needs": [
+        "рисование текстур на модели",
+        "запекание карт",
+        "PBR-материалы",
+        "экспорт текстур в движок"
+      ],
+      "runs": "Локальное настольное приложение на Rust (Windows, Linux; macOS экспериментально); проекты .subcraft; открывает проекты Substance Painter .spp и читает .sbsar",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Версия 0.2.1 (2026-11-04), автор называет её ранней: возможны поломки формата проекта. Есть пресеты экспорта Unity URP, Unity HDRP, Unreal ORM, Godot 4, glTF. Импорт OBJ, glTF, FBX, USD, PLY, STL; UDIM. Своего MCP или CLI нет — только интерфейс, поэтому агент может лишь готовить вход и забирать выход. Сетевые функции в README не заявлены (не проверено). Бесплатная замена Substance Painter, если подписки не будет."
+    },
+    {
+      "id": "sculptforge",
+      "name": "SculptForge",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/islandmed/SculptForge",
+      "commit": "ccfbb5f2d886e6959b1ce592c9079638fffb7983",
+      "license": "GPL-3.0",
+      "gives": "Свободная программа для скульптинга: плотные сетки, ретопология, покраска, LOD-цепочки, блендшейпы, мост в Blender; есть встроенный MCP-сервер",
+      "needs": [
+        "скульптинг",
+        "ретопология и LOD",
+        "блендшейпы",
+        "MCP для 3D-скульптинга"
+      ],
+      "runs": "Локальное настольное приложение (C++; Windows, macOS, Linux) и headless-команда sculptforge-cli, в том числе sculptforge-cli --mcp",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "GPL-3.0: использовать только как внешнюю программу, код в BuildBible не копировать. Версия 0.10.11 (2026-11-04), активно развивается. ИИ-функции необязательны и по умолчанию отправляют данные наружу: Brush Lab — текст в Pollinations.ai, 3D из картинки — Hugging Face Spaces, fal.ai или Meshy; полностью локально — Ollama, LM Studio или собственный ComfyUI. Отключаются настройкой AI или переменной SF_AI=off. Экспорт FBX, glTF, USD, OBJ. Сборки без подписи кода."
+    },
+    {
+      "id": "video2rig",
+      "name": "video2rig",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/canitcode/video2rig",
+      "commit": "2b94937fb532942ad8c54958d4263fcbf87d44da",
+      "license": "AGPL-3.0 (код; сделанные с его помощью анимации принадлежат автору по README); веса трекера Apache-2.0",
+      "gives": "Переносит движение из ИИ-видео вашей модели на ваш риг в Blender: получается обычный Action, который можно править и экспортировать в glTF или FBX",
+      "needs": [
+        "анимация из видео",
+        "перенос движения на свой риг",
+        "анимация персонажа для игры"
+      ],
+      "runs": "Локально: Python 3.10–3.12, PyTorch с CUDA, Blender, ffmpeg; для каждого существа обучает небольшой «читатель суставов» на рендерах модели (около 40 минут на RTX 4070)",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {
+        "gpu_vendor": [
+          "nvidia"
+        ],
+        "min_vram_gb": 12,
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "AGPL-3.0: запускать как внешнюю программу, код не встраивать в BuildBible. Сам инструмент облака не использует, но видеогенератор по первому кадру (Seedance, Kling, Veo и др.) онлайн — туда уходит стартовая картинка модели. Нужна RTX 30-й серии и новее (bfloat16); проверено на картах 12 ГБ. Проверено на человеке, волках, троле, кентавре; реквизит отслеживается. Для кота и мыши нужна проба на их ригах. Проверка «видео нарисовало то же движение с двух ракурсов» входит в инструмент."
+    },
+    {
+      "id": "video-to-blender",
+      "name": "Video to Blender: процедурные ноды",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/gokayfem/video-to-blender",
+      "commit": "bfeca3ff77d1468f3f9c6a801342cb6286e3f6b1",
+      "license": "MIT",
+      "gives": "Skill, по которому агент собирает редактируемые узловые системы Blender (Geometry Nodes, шейдеры, композитор) с проверенной библиотекой узлов и проверками готовности",
+      "needs": [
+        "процедурное моделирование в Blender",
+        "узлы геометрии",
+        "проверка нодовых графов",
+        "сцена из референса"
+      ],
+      "runs": "Работает внутри Blender 5.2 и новее через Python; библиотека nodekit и инструменты check и validate запускаются локально",
+      "data_leaves_machine": false,
+      "clients": [
+        "claude",
+        "codex"
+      ],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Нужен Blender 5.2 или новее. Библиотека из 39 протестированных групп узлов, валидатор .blend (предупреждения, время вычисления, зазор камеры), необязательный режим «из видео-референса». Дополняет уже предложенные Blender-skills каталога. Ставить копированием папки skill, а не через npx skills (последний шлёт анонимную статистику). Данные установки ещё не проверены сопровождающим — пока только кандидат."
+    },
+    {
+      "id": "ref2game",
+      "name": "ref2game: картинка в играбельный 2D-прототип",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/studioigor/ref2game",
+      "commit": "da2978f8beb5d9f6fed48b1cf53184e952796081",
+      "license": "MIT",
+      "gives": "Skill: из скриншота или арта агент собирает играбельный 2D-прототип в браузере — арт генерируется кусками, движение делает код (риги, ветер, свет, частицы, камера)",
+      "needs": [
+        "прототип игры из референса",
+        "2D-риги и анимация кодом",
+        "проверка движения (проскальзывание ног)",
+        "арт в стиле референса"
+      ],
+      "runs": "Агент пишет WebGL2-движок и запускает локальные скрипты проверки (Node, Python); картинки делает выбранный генератор",
+      "data_leaves_machine": true,
+      "clients": [
+        "claude",
+        "codex"
+      ],
+      "requirements": {
+        "tools": [
+          "node",
+          "python3"
+        ]
+      },
+      "notes": "Две редакции: claude/ для Claude Code и codex/ для Codex. Автоустановки нет: skill лежит в папке claude/, а каталог принимает только пути вида skills/…, поэтому ставить вручную по решению владельца. Картинки уходят выбранному провайдеру (встроенный генератор Codex, внешний API или локальный инструмент, включая ComfyUI). Интересны «независимые критики» и измеряемые QA-скрипты движения."
+    },
+    {
+      "id": "threejs-graphics-skills",
+      "name": "Three.js Awesome Graphics Agent Skills",
+      "kind": "skills",
+      "group": "3D и игры",
+      "source": "https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills",
+      "commit": "53eb5a24097425d82532ec33697ad472750132a4",
+      "license": "MIT",
+      "gives": "24 skills по графике Three.js: свет, PBR, шейдеры TSL и WebGPU, вода, облака, атмосфера, тени, постобработка, тональная коррекция и проверка кадров",
+      "needs": [
+        "графика Three.js",
+        "шейдеры и постобработка",
+        "WebGPU и TSL",
+        "визуальная проверка 3D-сцен"
+      ],
+      "runs": "Только текстовые инструкции и скрипты проверки для агента; код пишется в вашем веб-проекте",
+      "data_leaves_machine": false,
+      "clients": [
+        "claude",
+        "codex"
+      ],
+      "requirements": {
+        "tools": [
+          "node"
+        ]
+      },
+      "notes": "Полезно для веб-просмотрщика 3D в Студии и веб-прототипов; для Unity-игры не нужно. Это приёмы, а не справочник по API: актуальные документы three.js всё равно нужны. Репозиторий тяжёлый (около 177 МБ из-за галереи примеров) — копировать нужные skills, а не весь репозиторий. Фирменный npx-установщик не использовать без чтения. Данные установки ещё не проверены сопровождающим — пока только кандидат."
+    },
+    {
+      "id": "rgthree-comfy",
+      "name": "rgthree-comfy",
+      "kind": "program",
+      "group": "Изображения",
+      "source": "https://github.com/rgthree/rgthree-comfy",
+      "commit": "bc48c6aaeca87bedbc14245d89f9bc6be37a630e",
+      "license": "MIT",
+      "gives": "Набор узлов и улучшений для ComfyUI: Power Lora Loader, быстрое включение и отключение групп, сравнение картинок, Context-узлы, Power Puter, аккуратные ссылки",
+      "needs": [
+        "удобство ComfyUI",
+        "управление группами узлов",
+        "сравнение изображений в графе"
+      ],
+      "runs": "Папка custom_nodes внутри уже установленного ComfyUI (Python и веб-часть)",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Популярное расширение (около 3,6 тыс. звёзд), обновлялось 2026-10-30. Ставится клонированием в ComfyUI/custom_nodes; custom nodes исполняют код при запуске ComfyUI — ставить только по решению владельца и фиксировать версию по SHA. Сетевых функций в README не заявлено (не проверено). Полезно для рабочих графов текстурирования, где ветки переключаются одним щелчком."
+    },
+    {
+      "id": "ultratex",
+      "name": "UltraTex",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/yiboz2001/UltraTex",
+      "commit": "a726678f3f3631fe2c5e3d1fb4597114784c7a8b",
+      "license": "MIT (код); базовые модели FLUX.1-dev и FLUX.2-Klein 9B — отдельные условия, возможны ограничения коммерческого использования",
+      "gives": "Научный код текстурирования 3D-моделей: многовидовая диффузия 2048×2048 на FLUX.1-dev или FLUX.2-Klein с LoRA и обучением; веса для албедо и металличности-шероховатости",
+      "needs": [
+        "текстурирование 3D-моделей",
+        "2K многовидовые текстуры",
+        "албедо и металличность-шероховатость"
+      ],
+      "runs": "Локальный Python и PyTorch (проверено на Python 3.12, CUDA 12.4, PyTorch 2.5.1); веса на ModelScope, базовые модели скачиваются отдельно",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "gpu_vendor": [
+          "nvidia"
+        ],
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Владелец уже использует UltraTex в Библии своей игры вместе с ComfyUI; запись нужна как карточка исходника и условий. Новое в репозитории: LoRA для FLUX.2-Klein 9B (албедо и отдельно металличность-шероховатость), декодер VAE с учётом переднего плана и код обучения. Требование к видеопамяти в README не указано — проверить до запуска. Условия базовых моделей FLUX (в том числе для игры на продажу) прочитать отдельно."
+    },
+    {
+      "id": "supra-tex",
+      "name": "SUPRA-Tex",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/Supra-3D/SUPRA-Tex",
+      "commit": "cee4435652d0f23737bd28d5704e0fae9830b411",
+      "license": "MIT (код и веса 3D-достройки); адаптер материалов — Qwen Research License (некоммерческая); DINOv3 — своя лицензия",
+      "gives": "Из одной картинки делает 3D-модель с PBR-текстурами (базовый цвет, металличность, шероховатость) с точным совпадением деталей и надписей, а также текстурирует готовую сетку",
+      "needs": [
+        "картинка в 3D с PBR",
+        "текстурирование готовой модели",
+        "PBR-материалы из референса"
+      ],
+      "runs": "Локально: Linux, NVIDIA, CUDA 12.4, Conda, PyTorch 2.6; веб-интерфейс Gradio; веса на Hugging Face",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "os": [
+          "Linux"
+        ],
+        "gpu_vendor": [
+          "nvidia"
+        ],
+        "min_vram_gb": 24,
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Проверено на RTX 3090 (24 ГБ) с выгрузкой на процессор; авторы советуют 48 ГБ и SSD. На Windows с 16 ГБ без WSL не подойдёт. Адаптер материалов (Qwen Research License) — для исследования и оценки, не для коммерческой игры. Исходники вышли 2026-10-19, репозиторий молодой."
+    },
+    {
+      "id": "mixar",
+      "name": "Mixar (исходники приложения)",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/Mixar-AI/mixar-app",
+      "commit": "debb4bf8859f8d5eac5febbd1695ea7ee92b9af0",
+      "license": "GPL-3.0-or-later",
+      "gives": "ИИ-редактор 3D на основе Blender 5.2: агент в чате, слоистая покраска текстур, генерация 3D по тексту и картинке, мудборд, поиск ассетов",
+      "needs": [
+        "3D-редактор с ИИ-агентом",
+        "слоистая покраска",
+        "генерация 3D из картинки"
+      ],
+      "runs": "Локальное настольное приложение (форк Blender; Windows MSI, Linux, macOS); ИИ-функции обращаются к облаку Mixar после входа через браузер",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {},
+      "notes": "Владелец уже подключил Mixar как MCP. Новое: опубликованы исходники приложения (в README версия 2.0.0, релиз 4.3.6 от 2026-10-28), GPL-3.0 — только как внешняя программа. Серверная часть закрыта; без аккаунта работают обычные функции Blender и слоистая покраска. Можно подключить собственные ключи (OpenAI, Anthropic и др.) и не тратить кредиты Mixar. Наружу уходят данные проекта и запросы агента."
+    },
+    {
+      "id": "pixelartistry-image-to-3d-print",
+      "name": "PixelArtistry: картинка в модель для 3D-печати",
+      "kind": "program",
+      "group": "Электроника и производство",
+      "source": "https://github.com/pixelartistry/PixelArtistry-Image-to-3D-Print",
+      "commit": "21fff3dbbe28f8e21293422de513c66890b6b6e6",
+      "license": "MIT (GitHub показывает NOASSERTION из-за строки об авторских правах Comfy Org в файле LICENSE); модели Pixal3D, TRELLIS.2, Qwen-Image — свои условия",
+      "gives": "Пять готовых графов ComfyUI и установщик для Windows: из одной картинки получается водонепроницаемая 3D-модель (STL) для печати, с вариантами 1K, 1536, 2K и по нескольким видам",
+      "needs": [
+        "модель для 3D-печати из картинки",
+        "водонепроницаемая сетка",
+        "графы ComfyUI для Pixal3D и TRELLIS.2"
+      ],
+      "runs": "Локально в ComfyUI Easy-Install (Python 3.12, PyTorch 2.8, CUDA 12.8) плюс Blender; install_win.bat скачивает расширения и модели с Hugging Face",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "os": [
+          "Windows"
+        ],
+        "gpu_vendor": [
+          "nvidia"
+        ],
+        "min_vram_gb": 8
+      },
+      "notes": "Видеопамять по ступеням: 1K — 6–8 ГБ, 1536 — 8 ГБ и больше, 2K — 16 ГБ и больше; ОЗУ 32 ГБ рекомендуется. Нужны ComfyUI Easy-Install, расширение ComfyUI-Trellis2 и Blender. Установщик .bat меняет окружение ComfyUI (ставит узлы и зависимости в python_embeded) — читать перед запуском и делать копию ComfyUI. Ссылка на видео в README пока заглушка. Нужен только при задачах 3D-печати."
+    },
+    {
+      "id": "scriptbreak",
+      "name": "ScriptBreak",
+      "kind": "program",
+      "group": "Видео и звук",
+      "source": "https://github.com/wassermanproductions/scriptbreak",
+      "commit": "ed9efb86125b713ce430b7337f27392adec071a9",
+      "license": "Apache-2.0 (NOTICE требует сохранить авторство)",
+      "gives": "Разбор сценария: сцены, персонажи, локации, реквизит, шот-лист, таймлайн, график съёмок и Day Out of Days, экспорт «самовыполняющихся» промпт-паков для любой нейросети",
+      "needs": [
+        "разбор сценария",
+        "шот-лист",
+        "библии персонажей и локаций",
+        "промпт-паки для генераторов"
+      ],
+      "runs": "Локальное настольное приложение на Tauri (Windows, Linux, macOS); импорт .fountain, .fdx, .pdf, .txt; есть MCP-мост",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Не вызывает ИИ и не требует ключей; данные хранятся на компьютере. Для Windows есть готовый установщик (.msi и .exe, без подписи — SmartScreen покажет предупреждение). Версия 1.0.0 (2026-07-18)."
+    },
+    {
+      "id": "stem-studio",
+      "name": "Stem Studio",
+      "kind": "program",
+      "group": "Музыка и звук",
+      "source": "https://github.com/wassermanproductions/stem-studio",
+      "commit": "7448d47a942b43ae2fc37ecc8fe0bc731c9e18fc",
+      "license": "Apache-2.0 (репозиторий); код модели TIGER — MIT, веса TIGER-DnR — Apache-2.0; ffmpeg в сборке для Windows под GPL",
+      "gives": "Делит готовый микс на три дорожки — диалоги, музыка, эффекты — с точным совпадением по сэмплам; для видео может собрать MOV с тремя дорожками",
+      "needs": [
+        "разделение диалогов, музыки и эффектов",
+        "стемы для монтажа",
+        "очистка звука референса"
+      ],
+      "runs": "Локальное приложение Electron (Windows 11 x64, macOS на Apple Silicon, Linux arm64 с CUDA); при первом запуске ставит свой Python и скачивает модель",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "min_disk_gb": 6,
+        "tools": [
+          "node"
+        ]
+      },
+      "notes": "В Windows по умолчанию работает на процессоре (профиль CUDA 12.8 экспериментальный). В последнем релизе (v1.1.0) файла для Windows нет, хотя README его обещает, — проверить перед установкой или собрать из исходников (Node 22). Три стема дают исходный микс «ровно, сэмпл в сэмпл» — это готовая проверка. Отличается от универсального audio-separator из каталога (вокал и инструментал) своей задачей — кино."
+    },
+    {
+      "id": "motion-previs-studio",
+      "name": "Motion Previs Studio",
+      "kind": "program",
+      "group": "Графика и видео",
+      "source": "https://github.com/wassermanproductions/motion-previs-studio",
+      "commit": "95e7d0ff1d4cc546f7eb09a74ccbd084988a19bc",
+      "license": "Apache-2.0 (NOTICE требует сохранить авторство)",
+      "gives": "По видео-референсу собирает пакет для предвизуализации: поза (OpenPose BODY_25), глубина, края, маски, решение движения камеры и скрипты импорта в Blender",
+      "needs": [
+        "движение камеры из видео",
+        "поза и глубина по видео",
+        "пакет контроля для видеомоделей",
+        "импорт позы и камеры в Blender"
+      ],
+      "runs": "Локальное приложение Electron (macOS на Apple Silicon, Windows 11 x64); MediaPipe внутри приложения, ffmpeg и yt-dlp скачиваются с проверкой хэша; MCP на localhost с токеном",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "node",
+          "npm"
+        ]
+      },
+      "notes": "Скачивание видео по ссылке (yt-dlp) обращается к интернету только по команде пользователя. В последнем релизе v4.1.0 лежит только сборка для macOS, хотя README обещает установщик для Windows, — проверить или собрать из исходников. Выход: reference, depth, pose, camera_motion.json и blender_import_*.py. MediaPipe рассчитан на людей, для мультяшных четвероногих поза может не получиться."
+    },
+    {
+      "id": "master-canvas",
+      "name": "Master Canvas",
+      "kind": "program",
+      "group": "Видео и звук",
+      "source": "https://github.com/wassermanproductions/master-canvas",
+      "commit": "2da296f8958805fc2278c85711257f7a2e9a77f6",
+      "license": "MIT",
+      "gives": "Локальная доска предпродакшена для ИИ-видео: карточки шотов, промпты, референсы, порядок кадров и пакеты передачи (Markdown, JSON, HTML-раскадровка, PDF, ZIP)",
+      "needs": [
+        "доска планирования видео",
+        "пакет передачи агенту",
+        "задания ComfyUI и LTX из шотов"
+      ],
+      "runs": "Веб-приложение на Vite (npm run dev) или Electron; данные в хранилище браузера или приложения; MCP-мост mcp/master-canvas-mcp.mjs работает с экспортным файлом проекта без приложения",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "node",
+          "npm"
+        ]
+      },
+      "notes": "По README без бэкенда и без загрузок наружу. Готовая сборка — только macOS Apple Silicon (v1.0.0); на Windows запускать из исходников. ZIP передачи включает контекст для агента, JSON задания ComfyUI и LTX, листы промптов, порядок шотов CSV и план сцен."
+    },
+    {
+      "id": "slate",
+      "name": "Slate (студия промптов для ИИ-кино)",
+      "kind": "program",
+      "group": "Видео и звук",
+      "source": "https://github.com/wassermanproductions/slate",
+      "commit": "3bf1dfe610fe5db93fec6a156ed37483afcd4b14",
+      "license": "Apache-2.0 (NOTICE требует сохранить авторство)",
+      "gives": "Студия подготовки промптов: проект, сцены, шоты, «библия» фильма, планы покрытия, непрерывность, музыка и голоса; собирает промпты под выбранный генератор",
+      "needs": [
+        "промпты для видео- и картиночных генераторов",
+        "непрерывность между шотами",
+        "план покрытия сцены",
+        "библия фильма"
+      ],
+      "runs": "Локальное приложение Electron; проекты — обычные JSON в Documents/Slate; «мозг» — ваш Claude Code, Codex или локальная модель (Ollama, LM Studio, vLLM); MCP на localhost",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "node"
+        ]
+      },
+      "notes": "Сам ничего не генерирует. Данные проекта уходят провайдеру выбранного «мозга» (Claude или Codex); полностью локально — только с локальной моделью. Готовая сборка — только macOS (v0.3.2); из исходников нужны Node 20+ и ffmpeg, работа на Windows не проверена."
+    },
+    {
+      "id": "storyboard-reference-studio",
+      "name": "Storyboard Reference Studio",
+      "kind": "program",
+      "group": "Графика и видео",
+      "source": "https://github.com/wassermanproductions/storyboard-reference-studio",
+      "commit": "356dbf1bbdeda0c17bddb893a799f04e445d2ff1",
+      "license": "Apache-2.0 (NOTICE требует сохранить авторство)",
+      "gives": "Из видео и картинок делает раскадровку: нарезка кадров по сменам плана, перекадрирование, стрелки движения камеры, аниматик MP4, PDF и CSV шот-листа, промпты для шести генераторов",
+      "needs": [
+        "раскадровка из референсов",
+        "аниматик",
+        "шот-лист CSV",
+        "промпт по кадру"
+      ],
+      "runs": "Локальное приложение Electron; ffmpeg для нарезки и экспорта; кнопка промпта по кадру использует Claude vision и требует учётных данных",
+      "data_leaves_machine": true,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "node",
+          "npm"
+        ]
+      },
+      "notes": "Без учётных данных работает офлайн: промпт собирается шаблоном. С кнопкой Claude vision кадры уходят провайдеру. Готовая сборка — только macOS (v1.2.1); из исходников нужны Node 22 и ffmpeg, работа на Windows не проверена."
+    },
+    {
+      "id": "ilspy",
+      "name": "ILSpy",
+      "kind": "program",
+      "group": "Разработка и анализ кода",
+      "source": "https://github.com/icsharpcode/ILSpy",
+      "commit": "baeadcdb7513d4ad7d0d6a67428bda209ef5c0be",
+      "license": "MIT",
+      "gives": "Декомпилятор .NET: посмотреть, что на самом деле попало в собственные сборки Unity и плагины",
+      "needs": [
+        "Отладка своих сборок"
+      ],
+      "runs": "Настольная программа под Windows",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "os": [
+          "Windows"
+        ]
+      },
+      "notes": "Только для собственных сборок и библиотек с разрешающей лицензией; разбирать чужие закрытые программы не нужно. Установка — отдельная программа, BuildBible её не ставит."
+    }
+  ]
+}

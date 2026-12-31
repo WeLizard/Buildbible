@@ -1,0 +1,25 @@
+{
+ "id": "bricks-piece",
+ "title": "MotionBricks (соединить без слов)",
+ "slot": "motion-piece",
+ "executor": "motion-piece",
+ "about": "Для людей. Слова не нужны: тело само переходит от позы до отрезка к позе после него. Считает процессор, за секунды. Отрезок — от 0,5 до 2 секунд.",
+ "runtime": "motion-bricks",
+ "settings": [
+  {"key": "python", "label": "Python с numpy и onnxruntime", "placeholder": "<путь к python.exe>"},
+  {"key": "model", "label": "Модель MotionBricks для тела SOMA (.onnx)", "placeholder": "<путь к файлу>"}
+ ],
+ "body": {
+  "maker": "motionbricks",
+  "kind": "human",
+  "skeleton": "soma30",
+  "words": false,
+  "whole": true,
+  "gpu": false,
+  "required": ["python", "model"],
+  "files": ["python", "model"],
+  "defaults": {"margin": 4, "most": 72, "least": 14, "takes": 1, "threads": 4},
+  "timeout": 600,
+  "rank": 20
+ }
+}

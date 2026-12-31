@@ -1,0 +1,68 @@
+{
+ "schema": "motion-figures/v1",
+ "figures": [
+  {
+   "id": "man",
+   "title": "Мужчина",
+   "group": "Люди",
+   "height": 1.8,
+   "file": "figures/man.glb"
+  },
+  {
+   "id": "woman",
+   "title": "Женщина",
+   "group": "Люди",
+   "height": 1.68,
+   "file": "figures/woman.glb"
+  },
+  {
+   "id": "fox",
+   "title": "Зверь-гуманоид",
+   "group": "Звери",
+   "height": 1.2,
+   "file": "figures/fox.glb"
+  },
+  {
+   "id": "dog",
+   "title": "Собака",
+   "group": "Звери",
+   "height": 0.75,
+   "file": "figures/dog.glb"
+  },
+  {
+   "id": "cat",
+   "title": "Кошка",
+   "group": "Звери",
+   "height": 0.56,
+   "file": "figures/cat.glb"
+  },
+  {
+   "id": "mouse",
+   "title": "Мышь",
+   "group": "Звери",
+   "height": 0.097,
+   "file": "figures/mouse.glb"
+  },
+  {
+   "id": "eagle",
+   "title": "Орёл",
+   "group": "Птицы",
+   "height": 1.26,
+   "file": "figures/eagle.glb"
+  },
+  {
+   "id": "wyvern",
+   "title": "Виверна",
+   "group": "Фантастика",
+   "height": 3.23,
+   "file": "figures/wyvern.glb"
+  },
+  {
+   "id": "spider",
+   "title": "Паук",
+   "group": "Насекомые и пауки",
+   "height": 0.18,
+   "file": "figures/spider.glb"
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+name: Ошибка / Bug
+description: Работает не так, как написано или как было раньше. Something is broken.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Заявку увидят все. Уберите имена, названия своих проектов, пути на диске, ключи и личные картинки. Проще всего собрать её в самой программе: внизу меню «Сообщить об ошибке BuildBible».
+        Нашли уязвимость? Не описывайте её здесь: напишите только, что нашли, и мы договоримся, как передать подробности.
+        *Everybody sees this. Leave out names, your projects, paths, keys and private pictures. English is fine.*
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось / What happened
+      placeholder: Нажал «Сделать файл», а кнопка осталась серой
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Что вы делали перед этим / Steps
+      placeholder: По шагам, чтобы можно было повторить
+  - type: textarea
+    id: expected
+    attributes:
+      label: Чего вы ждали / What you expected
+  - type: textarea
+    id: system
+    attributes:
+      label: Версия и система / Version and system
+      description: Программа заполняет это сама. Если пишете вручную — версия BuildBible, Windows, Linux или macOS.
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Проверка / Check
+      options:
+        - label: Прочитал текст и картинки целиком, личного в них нет. / I read it all, nothing private is left.
+          required: true

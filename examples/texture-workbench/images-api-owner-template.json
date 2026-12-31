@@ -1,0 +1,7 @@
+{
+  "id": "owner-images-edit",
+  "kind": "images_edit",
+  "base_url": "https://api.openai.com/v1",
+  "model": "REPLACE_WITH_OWNER_SELECTED_IMAGE_MODEL",
+  "api_key_env": "BUILDBIBLE_IMAGE_API_KEY"
+}

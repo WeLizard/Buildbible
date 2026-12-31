@@ -1,0 +1,1101 @@
+{
+  "mode": "existing",
+  "schema_version": "bb.project_setup/1",
+  "answers": {
+    "kind": {
+      "option": "game"
+    },
+    "has": {
+      "options": [
+        "story",
+        "three",
+        "chars",
+        "sound",
+        "levels"
+      ]
+    },
+    "platform": {
+      "option": "pc"
+    },
+    "engine": {
+      "option": "own"
+    },
+    "graphics": {
+      "option": "stylized3d"
+    }
+  },
+  "given": {
+    "kind": {
+      "option": "game"
+    },
+    "engine": {
+      "option": "own"
+    },
+    "graphics": {
+      "option": "stylized3d"
+    },
+    "has": {
+      "options": [
+        "story",
+        "three",
+        "chars",
+        "sound",
+        "levels"
+      ]
+    },
+    "platform": {
+      "option": "pc"
+    }
+  },
+  "phrase": "Маленькая добрая игра на вечер: лисица держит огонь маяка и приводит корабли домой",
+  "trail": [
+    {
+      "id": "kind",
+      "text": "Что вы делаете?",
+      "answer": "Игра",
+      "own": false,
+      "later": false,
+      "found": [],
+      "filled": false
+    },
+    {
+      "id": "position",
+      "text": "Где проект сейчас?",
+      "answer": "пока не знаю",
+      "own": false,
+      "later": true,
+      "auto": false,
+      "found": []
+    },
+    {
+      "id": "has",
+      "text": "Что в нём будет?",
+      "answer": "Разговоры и выбор, 3D-модели, Живые персонажи, Звук и музыка, Уровни",
+      "own": false,
+      "later": false,
+      "found": [],
+      "filled": false
+    },
+    {
+      "id": "platform",
+      "text": "Где это будет работать?",
+      "answer": "Компьютер",
+      "own": false,
+      "later": false,
+      "found": [],
+      "filled": false
+    },
+    {
+      "id": "engine",
+      "text": "На каком движке?",
+      "answer": "Свой или без движка",
+      "own": false,
+      "later": false,
+      "found": [],
+      "filled": false
+    },
+    {
+      "id": "graphics",
+      "text": "Какая будет графика?",
+      "answer": "3D, стилизованная",
+      "own": false,
+      "later": false,
+      "found": [],
+      "filled": false
+    }
+  ],
+  "assembled": {
+    "tracks": [
+      {
+        "id": "game",
+        "title": "Разработка игры"
+      }
+    ],
+    "route": [
+      {
+        "id": "game:vision",
+        "title": "Игровой замысел",
+        "terminal": false,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Записать, что игрок делает снова и снова"
+          },
+          {
+            "text": "Записать, чего в игре точно не будет"
+          }
+        ],
+        "place": "after"
+      },
+      {
+        "id": "game:mechanic_prototype",
+        "title": "Прототип ключевой механики",
+        "terminal": false,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Собрать главное действие без графики"
+          },
+          {
+            "text": "Дать поиграть одному человеку"
+          }
+        ],
+        "place": "after"
+      },
+      {
+        "id": "game:vertical_slice",
+        "title": "Играбельный вертикальный срез",
+        "terminal": false,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Довести одно место от начала до конца, как в готовой игре"
+          }
+        ],
+        "place": "after"
+      },
+      {
+        "id": "game:asset_pipeline",
+        "title": "Персонажи, окружение и ассеты",
+        "terminal": false,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Проверить каждую вещь с игровой камеры"
+          }
+        ],
+        "place": "after"
+      },
+      {
+        "id": "game:integration",
+        "title": "Интеграция механик и контента",
+        "terminal": false,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Пройти игру целиком в сборке"
+          }
+        ],
+        "place": "after"
+      },
+      {
+        "id": "game:playtesting",
+        "title": "Тестирование игрового опыта",
+        "terminal": false,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Посмотреть, как играет человек, который не знает правил"
+          }
+        ],
+        "place": "after"
+      },
+      {
+        "id": "game:polish",
+        "title": "Полировка",
+        "terminal": false,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Сравнить записи до и после"
+          }
+        ],
+        "place": "after"
+      },
+      {
+        "id": "game:shipping",
+        "title": "Сборка и публикация",
+        "terminal": false,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Собрать выпуск и поставить его на чистый компьютер"
+          }
+        ],
+        "place": "after"
+      },
+      {
+        "id": "game:closeout",
+        "title": "Приёмка итогового игрового продукта и архива",
+        "terminal": true,
+        "track": "game",
+        "side": false,
+        "from": "",
+        "todo": [
+          {
+            "text": "Принять игру и сохранить исходники"
+          }
+        ],
+        "place": "after"
+      }
+    ],
+    "mechanisms": [
+      {
+        "id": "playtests",
+        "title": "Плейтесты: сценарий и запись",
+        "kind": "journal",
+        "from": "Игра",
+        "on": true
+      },
+      {
+        "id": "inspector3d",
+        "title": "3D-просмотр моделей",
+        "kind": "screen",
+        "from": "3D-модели",
+        "on": true
+      },
+      {
+        "id": "release_check",
+        "title": "Сборка выпуска как проверка",
+        "kind": "check",
+        "from": "Компьютер",
+        "on": true
+      },
+      {
+        "id": "test_run",
+        "title": "Автотесты как проверка",
+        "kind": "check",
+        "from": "Свой или без движка",
+        "on": true
+      },
+      {
+        "id": "asset_workbench",
+        "title": "Мастерская ассетов",
+        "kind": "workbench",
+        "from": "3D, стилизованная",
+        "on": true
+      }
+    ],
+    "needs": [
+      {
+        "need": "диалоги и квесты",
+        "from": "Разговоры и выбор"
+      },
+      {
+        "need": "3D-моделирование",
+        "from": "3D-модели"
+      },
+      {
+        "need": "управление Blender",
+        "from": "3D-модели"
+      },
+      {
+        "need": "анимация персонажей",
+        "from": "Живые персонажи"
+      },
+      {
+        "need": "звук и музыка",
+        "from": "Звук и музыка"
+      },
+      {
+        "need": "построение уровней",
+        "from": "Уровни"
+      }
+    ],
+    "resources": [
+      {
+        "kind": "mechanic",
+        "title": "Механика",
+        "steps": [
+          {
+            "id": "idea",
+            "title": "Идея"
+          },
+          {
+            "id": "prototype",
+            "title": "Прототип"
+          },
+          {
+            "id": "playtest",
+            "title": "Проба игроком"
+          },
+          {
+            "id": "balance",
+            "title": "Баланс"
+          },
+          {
+            "id": "in_game",
+            "title": "В игре"
+          }
+        ],
+        "roles": [],
+        "tools": [],
+        "role_titles": {},
+        "role_steps": {},
+        "inputs": {}
+      },
+      {
+        "kind": "event",
+        "title": "Событие, гэг",
+        "steps": [
+          {
+            "id": "idea",
+            "title": "Задумка"
+          },
+          {
+            "id": "staging",
+            "title": "Постановка"
+          },
+          {
+            "id": "in_game",
+            "title": "В игре"
+          },
+          {
+            "id": "playtest",
+            "title": "Проба игроком"
+          }
+        ],
+        "roles": [],
+        "tools": [],
+        "role_titles": {},
+        "role_steps": {},
+        "inputs": {}
+      },
+      {
+        "kind": "system",
+        "title": "Система (код)",
+        "steps": [
+          {
+            "id": "task",
+            "title": "Задача"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "tests",
+            "title": "Тесты"
+          },
+          {
+            "id": "in_game",
+            "title": "В игре"
+          }
+        ],
+        "roles": [],
+        "tools": [],
+        "role_titles": {},
+        "role_steps": {},
+        "inputs": {}
+      },
+      {
+        "kind": "level",
+        "title": "Уровень",
+        "steps": [
+          {
+            "id": "plan",
+            "title": "План"
+          },
+          {
+            "id": "blockout",
+            "title": "Болванка"
+          },
+          {
+            "id": "traversal",
+            "title": "Проходимость"
+          },
+          {
+            "id": "dressing",
+            "title": "Наполнение"
+          },
+          {
+            "id": "light",
+            "title": "Свет"
+          },
+          {
+            "id": "playtest",
+            "title": "Проба игроком"
+          }
+        ],
+        "roles": [
+          "mesh",
+          "maps.*",
+          "plan"
+        ],
+        "tools": [
+          "models",
+          "mesh-check",
+          "textures",
+          "projection",
+          "dossier"
+        ],
+        "role_titles": {
+          "mesh": "Модель",
+          "maps.*": "Карта",
+          "plan": "План"
+        },
+        "role_steps": {
+          "mesh": "blockout",
+          "maps.*": "dressing",
+          "plan": "plan"
+        },
+        "inputs": {
+          "models": [
+            "mesh"
+          ],
+          "mesh-check": [
+            "mesh"
+          ],
+          "textures": [
+            "mesh",
+            "maps.*"
+          ],
+          "projection": [
+            "mesh"
+          ],
+          "dossier": [
+            "plan"
+          ]
+        }
+      },
+      {
+        "kind": "character",
+        "title": "Персонаж",
+        "steps": [
+          {
+            "id": "concept",
+            "title": "Концепт"
+          },
+          {
+            "id": "mesh",
+            "title": "Сетка"
+          },
+          {
+            "id": "retopo_uv",
+            "title": "Ретопология и развёртка"
+          },
+          {
+            "id": "textures",
+            "title": "Текстуры"
+          },
+          {
+            "id": "rig",
+            "title": "Риг"
+          },
+          {
+            "id": "in_engine",
+            "title": "Проверка в движке"
+          }
+        ],
+        "roles": [
+          "concept",
+          "view.*",
+          "sheet.*",
+          "mesh",
+          "mesh.high",
+          "mesh.lod*",
+          "collider",
+          "rig",
+          "maps.*",
+          "worn.mesh",
+          "worn.*",
+          "physics"
+        ],
+        "tools": [
+          "dossier",
+          "image-3d",
+          "models",
+          "mesh-check",
+          "textures",
+          "projection",
+          "motion-studio",
+          "face"
+        ],
+        "role_titles": {
+          "concept": "Концепт",
+          "view.*": "Вид",
+          "sheet.*": "Лист для художника:",
+          "mesh": "Модель",
+          "mesh.high": "Подробная модель для запекания",
+          "mesh.lod*": "Упрощённая модель",
+          "collider": "Форма для столкновений",
+          "rig": "Модель со скелетом",
+          "maps.*": "Карта",
+          "worn.mesh": "Модель снимаемой вещи",
+          "worn.*": "Снимаемая вещь:",
+          "physics": "Физика частей"
+        },
+        "role_steps": {
+          "concept": "concept",
+          "view.*": "concept",
+          "sheet.*": "concept",
+          "mesh": "mesh",
+          "mesh.high": "mesh",
+          "mesh.lod*": "mesh",
+          "collider": "mesh",
+          "rig": "rig",
+          "maps.*": "textures",
+          "worn.mesh": "mesh",
+          "worn.*": "textures",
+          "physics": "rig"
+        },
+        "inputs": {
+          "dossier": [
+            "concept"
+          ],
+          "image-3d": [
+            "concept",
+            "view.*",
+            "sheet.*",
+            "mesh"
+          ],
+          "models": [
+            "mesh",
+            "mesh.high",
+            "mesh.lod*",
+            "collider",
+            "rig",
+            "worn.mesh"
+          ],
+          "mesh-check": [
+            "mesh",
+            "mesh.high",
+            "mesh.lod*",
+            "collider",
+            "rig",
+            "worn.mesh"
+          ],
+          "textures": [
+            "mesh",
+            "maps.*",
+            "worn.mesh",
+            "worn.*"
+          ],
+          "projection": [
+            "mesh"
+          ],
+          "motion-studio": [
+            "rig"
+          ],
+          "face": [
+            "rig"
+          ]
+        }
+      },
+      {
+        "kind": "prop",
+        "title": "Предмет, техника",
+        "steps": [
+          {
+            "id": "concept",
+            "title": "Концепт"
+          },
+          {
+            "id": "mesh",
+            "title": "Сетка"
+          },
+          {
+            "id": "uv",
+            "title": "Развёртка"
+          },
+          {
+            "id": "textures",
+            "title": "Текстуры"
+          },
+          {
+            "id": "joints",
+            "title": "Шарниры"
+          },
+          {
+            "id": "in_engine",
+            "title": "Проверка в движке"
+          }
+        ],
+        "roles": [
+          "concept",
+          "view.*",
+          "sheet.*",
+          "mesh",
+          "mesh.high",
+          "mesh.lod*",
+          "collider",
+          "rig",
+          "maps.*",
+          "physics"
+        ],
+        "tools": [
+          "dossier",
+          "image-3d",
+          "models",
+          "mesh-check",
+          "textures",
+          "projection",
+          "motion-studio"
+        ],
+        "role_titles": {
+          "concept": "Концепт",
+          "view.*": "Вид",
+          "sheet.*": "Лист для художника:",
+          "mesh": "Модель",
+          "mesh.high": "Подробная модель для запекания",
+          "mesh.lod*": "Упрощённая модель",
+          "collider": "Форма для столкновений",
+          "rig": "Модель со скелетом",
+          "maps.*": "Карта",
+          "physics": "Физика частей"
+        },
+        "role_steps": {
+          "concept": "concept",
+          "view.*": "concept",
+          "sheet.*": "concept",
+          "mesh": "mesh",
+          "mesh.high": "mesh",
+          "mesh.lod*": "mesh",
+          "collider": "mesh",
+          "rig": "joints",
+          "maps.*": "textures",
+          "physics": "joints"
+        },
+        "inputs": {
+          "dossier": [
+            "concept"
+          ],
+          "image-3d": [
+            "concept",
+            "view.*",
+            "sheet.*",
+            "mesh"
+          ],
+          "models": [
+            "mesh",
+            "mesh.high",
+            "mesh.lod*",
+            "collider",
+            "rig"
+          ],
+          "mesh-check": [
+            "mesh",
+            "mesh.high",
+            "mesh.lod*",
+            "collider",
+            "rig"
+          ],
+          "textures": [
+            "mesh",
+            "maps.*"
+          ],
+          "projection": [
+            "mesh"
+          ],
+          "motion-studio": [
+            "mesh"
+          ]
+        }
+      },
+      {
+        "kind": "material",
+        "title": "Материал",
+        "steps": [
+          {
+            "id": "concept",
+            "title": "Образец"
+          },
+          {
+            "id": "tile",
+            "title": "Плитка"
+          },
+          {
+            "id": "maps",
+            "title": "Карты поверхности"
+          },
+          {
+            "id": "in_engine",
+            "title": "На поверхности в сцене"
+          }
+        ],
+        "roles": [
+          "concept",
+          "maps.*"
+        ],
+        "tools": [
+          "dossier",
+          "textures"
+        ],
+        "role_titles": {
+          "concept": "Концепт",
+          "maps.*": "Карта"
+        },
+        "role_steps": {
+          "concept": "concept",
+          "maps.*": "tile"
+        },
+        "inputs": {
+          "dossier": [
+            "concept"
+          ],
+          "textures": [
+            "concept",
+            "maps.*"
+          ]
+        }
+      },
+      {
+        "kind": "action",
+        "title": "Действие (анимация)",
+        "steps": [
+          {
+            "id": "brief",
+            "title": "Задание"
+          },
+          {
+            "id": "motion",
+            "title": "Движение"
+          },
+          {
+            "id": "polish",
+            "title": "Доводка"
+          },
+          {
+            "id": "secondary",
+            "title": "Вторичное: лицо, одежда, волосы"
+          },
+          {
+            "id": "on_thing",
+            "title": "Проверка на вещи"
+          },
+          {
+            "id": "in_engine",
+            "title": "В движке"
+          }
+        ],
+        "roles": [
+          "clip",
+          "face",
+          "physics",
+          "video"
+        ],
+        "tools": [
+          "dossier",
+          "motion-studio",
+          "models",
+          "mesh-check",
+          "face",
+          "video-gif"
+        ],
+        "role_titles": {
+          "clip": "Движение",
+          "face": "Дорожка лица",
+          "physics": "Физика частей",
+          "video": "Ролик"
+        },
+        "role_steps": {
+          "clip": "motion",
+          "face": "motion",
+          "physics": "secondary",
+          "video": "motion"
+        },
+        "inputs": {
+          "dossier": [
+            "clip",
+            "video"
+          ],
+          "motion-studio": [
+            "clip"
+          ],
+          "models": [
+            "clip"
+          ],
+          "mesh-check": [
+            "clip"
+          ],
+          "face": [
+            "face",
+            "video"
+          ],
+          "video-gif": [
+            "video",
+            "preview"
+          ]
+        }
+      },
+      {
+        "kind": "effect",
+        "title": "Эффект",
+        "steps": [
+          {
+            "id": "brief",
+            "title": "Задание"
+          },
+          {
+            "id": "effect",
+            "title": "Эффект"
+          },
+          {
+            "id": "binding",
+            "title": "Привязка к событию"
+          },
+          {
+            "id": "in_engine",
+            "title": "В движке"
+          }
+        ],
+        "roles": [
+          "concept",
+          "sound",
+          "effect",
+          "video"
+        ],
+        "tools": [
+          "dossier",
+          "textures",
+          "sound-fx",
+          "effects",
+          "video-gif"
+        ],
+        "role_titles": {
+          "concept": "Концепт",
+          "sound": "Звук",
+          "effect": "Эффект",
+          "video": "Ролик"
+        },
+        "role_steps": {
+          "concept": "brief",
+          "sound": "effect",
+          "effect": "effect",
+          "video": "effect"
+        },
+        "inputs": {
+          "dossier": [
+            "concept",
+            "sound",
+            "effect",
+            "video"
+          ],
+          "textures": [
+            "concept",
+            "effect"
+          ],
+          "sound-fx": [
+            "sound"
+          ],
+          "effects": [
+            "effect"
+          ],
+          "video-gif": [
+            "effect",
+            "video",
+            "preview"
+          ]
+        }
+      },
+      {
+        "kind": "sound",
+        "title": "Звук",
+        "steps": [
+          {
+            "id": "brief",
+            "title": "Задание"
+          },
+          {
+            "id": "variant",
+            "title": "Вариант"
+          },
+          {
+            "id": "mix",
+            "title": "Микс"
+          },
+          {
+            "id": "in_engine",
+            "title": "В движке"
+          }
+        ],
+        "roles": [
+          "sound",
+          "cue"
+        ],
+        "tools": [
+          "dossier",
+          "sound-fx"
+        ],
+        "role_titles": {
+          "sound": "Звук",
+          "cue": "Метки звука"
+        },
+        "role_steps": {
+          "sound": "variant",
+          "cue": "mix"
+        },
+        "inputs": {
+          "dossier": [
+            "sound"
+          ],
+          "sound-fx": [
+            "sound"
+          ]
+        }
+      },
+      {
+        "kind": "ui",
+        "title": "Интерфейс",
+        "steps": [
+          {
+            "id": "sketch",
+            "title": "Эскиз"
+          },
+          {
+            "id": "mockup",
+            "title": "Макет"
+          },
+          {
+            "id": "in_engine",
+            "title": "В движке"
+          },
+          {
+            "id": "check",
+            "title": "Проверка"
+          }
+        ],
+        "roles": [
+          "concept"
+        ],
+        "tools": [
+          "dossier"
+        ],
+        "role_titles": {
+          "concept": "Концепт"
+        },
+        "role_steps": {
+          "concept": "sketch"
+        },
+        "inputs": {
+          "dossier": [
+            "concept"
+          ]
+        }
+      },
+      {
+        "kind": "text",
+        "title": "Текст",
+        "steps": [
+          {
+            "id": "draft",
+            "title": "Черновик"
+          },
+          {
+            "id": "edit",
+            "title": "Редактура"
+          },
+          {
+            "id": "translation",
+            "title": "Перевод"
+          },
+          {
+            "id": "in_game",
+            "title": "В игре"
+          }
+        ],
+        "roles": [
+          "script"
+        ],
+        "tools": [
+          "dossier"
+        ],
+        "role_titles": {
+          "script": "Текст"
+        },
+        "role_steps": {
+          "script": "draft"
+        },
+        "inputs": {
+          "dossier": [
+            "script"
+          ]
+        }
+      }
+    ]
+  },
+  "route": {
+    "size": 3,
+    "cut": [],
+    "own": [],
+    "todo": {
+      "game:vision": [
+        {
+          "text": "Записать, что игрок делает снова и снова"
+        },
+        {
+          "text": "Записать, чего в игре точно не будет"
+        }
+      ],
+      "game:mechanic_prototype": [
+        {
+          "text": "Собрать главное действие без графики"
+        },
+        {
+          "text": "Дать поиграть одному человеку"
+        }
+      ],
+      "game:vertical_slice": [
+        {
+          "text": "Довести одно место от начала до конца, как в готовой игре"
+        }
+      ],
+      "game:asset_pipeline": [
+        {
+          "text": "Проверить каждую вещь с игровой камеры"
+        }
+      ],
+      "game:integration": [
+        {
+          "text": "Пройти игру целиком в сборке"
+        }
+      ],
+      "game:playtesting": [
+        {
+          "text": "Посмотреть, как играет человек, который не знает правил"
+        }
+      ],
+      "game:polish": [
+        {
+          "text": "Сравнить записи до и после"
+        }
+      ],
+      "game:shipping": [
+        {
+          "text": "Собрать выпуск и поставить его на чистый компьютер"
+        }
+      ],
+      "game:closeout": [
+        {
+          "text": "Принять игру и сохранить исходники"
+        }
+      ]
+    }
+  },
+  "take": [],
+  "mechanisms": {
+    "on": [
+      "playtests",
+      "inspector3d",
+      "release_check",
+      "test_run",
+      "asset_workbench"
+    ],
+    "off": []
+  },
+  "components": [
+    "3d.gltf-assets"
+  ],
+  "position": {
+    "stage": null,
+    "later": true,
+    "before": [],
+    "basis": "owner_word"
+  }
+}

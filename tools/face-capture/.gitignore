@@ -1,0 +1,6 @@
+node_modules/
+public/wasm/
+public/litert-wasm/
+public/models/face_landmarker.task
+# the demo head of the three.js examples (its licence is not stated): kept on this computer only
+public/models/facecap.glb

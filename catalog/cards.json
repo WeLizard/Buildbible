@@ -1,0 +1,99 @@
+{
+ "schema": "buildbible.card-fields/1",
+ "note": "Поля карточки вещи по наборам. Набор показывается видам из for («*» — всем). Проект включает другие наборы и добавляет свои поля в разделе cards описания источников (conveyor/sources.json в спутнике). own — поле не берётся у вещи, обликом которой служит эта. needed — с какого шага вида поле обязательно. fills — кто его заполняет: person или program. closed — набор на экране сначала свёрнут. section — заголовок внутри набора: поля с одним заголовком стоят вместе.",
+ "sets": [
+  {"id": "base", "title": "Основа", "for": ["*"], "fields": [
+   {"id": "summary", "title": "Что это", "type": "long"},
+   {"id": "purpose", "title": "Роль в проекте", "type": "long", "hint": "Что пропадёт, если её убрать"},
+   {"id": "look", "title": "Как выглядит", "type": "long", "needed": {"character": "concept", "prop": "concept", "set": "concept"}},
+   {"id": "aliases", "title": "Другие имена", "type": "list", "own": true},
+   {"id": "status", "title": "Печать", "type": "choice", "own": true, "options": [
+    {"value": "draft", "title": "Черновик", "look": "draft", "hint": "Ещё пишется и меняется", "answer": "review", "also": ["черновик", "wip"]},
+    {"value": "review", "title": "Ждёт решения", "look": "wait", "hint": "Готово, посмотрите и решите", "also": ["in_review", "ready_for_review", "на проверке"]},
+    {"value": "approved", "title": "Утверждено", "look": "good", "hint": "Так и делаем", "by": "owner", "also": ["canonical", "final", "утверждено", "канон"]},
+    {"value": "rework", "title": "На доработку", "look": "redo", "hint": "Нужно поправить", "ask": "Что поправить", "answer": "review", "also": ["needs_work", "на доработке"]},
+    {"value": "hold", "title": "Отложено", "look": "hold", "hint": "Вернёмся позже", "also": ["on_hold", "paused", "отложено"]},
+    {"value": "deprecated", "title": "Устарело", "look": "gone", "hint": "Больше не используется", "also": ["obsolete", "archived", "устарело"]}]},
+   {"id": "tags", "title": "Метки", "type": "list"},
+   {"id": "questions", "title": "Открытые вопросы", "type": "list", "own": true}
+  ]},
+  {"id": "being", "title": "Живое существо", "for": ["character"], "fields": [
+   {"id": "story", "title": "История", "section": "История", "type": "long"},
+   {"id": "personality", "title": "Характер", "section": "Характер и привычки", "type": "list"},
+   {"id": "habits", "title": "Привычки", "section": "Характер и привычки", "type": "list"},
+   {"id": "routine", "title": "Распорядок", "section": "Характер и привычки", "type": "list"},
+   {"id": "wants", "title": "Чего хочет", "section": "Желания, страхи, правила", "type": "list"},
+   {"id": "fears", "title": "Чего боится", "section": "Желания, страхи, правила", "type": "list"},
+   {"id": "principles", "title": "Правила", "section": "Желания, страхи, правила", "type": "list"},
+   {"id": "relations", "title": "Отношения", "section": "Отношения", "type": "table",
+    "columns": [{"id": "with", "title": "С кем"}, {"id": "attitude", "title": "Как относится"}, {"id": "note", "title": "Подробнее"}]},
+   {"id": "height", "title": "Рост", "section": "Тело и способности", "type": "number", "unit": "м", "needed": {"character": "mesh", "*": "model"}},
+   {"id": "build", "title": "Телосложение", "section": "Тело и способности", "type": "long"},
+   {"id": "abilities", "title": "Что умеет", "section": "Тело и способности", "type": "table"},
+   {"id": "moves", "title": "Движения", "section": "Тело и способности", "type": "table",
+    "columns": [{"id": "name", "title": "Движение"}, {"id": "look", "title": "Как выглядит"}]},
+   {"id": "voice", "title": "Голос", "section": "Тело и способности", "type": "long"},
+   {"id": "wear", "title": "Снимаемые вещи", "section": "Тело и способности", "type": "table",
+    "columns": [{"id": "name", "title": "Вещь"}, {"id": "details", "title": "Подробности"}]},
+   {"id": "passport", "title": "Паспорт для картинок", "section": "Паспорт для картинок", "type": "table", "hint": "Приметы, по которым персонажа рисуют одинаково"},
+   {"id": "haunts", "title": "Где бывает", "section": "Где бывает и что замечает", "type": "list"},
+   {"id": "routes", "title": "Маршруты", "section": "Где бывает и что замечает", "type": "list"},
+   {"id": "senses", "title": "Что замечает", "section": "Где бывает и что замечает", "type": "list"}
+  ]},
+  {"id": "object", "title": "Предмет", "for": ["prop", "part", "assembly", "model"], "fields": [
+   {"id": "size", "title": "Размер", "section": "Физика и хват", "type": "size3", "unit": "м", "needed": {"prop": "mesh"}},
+   {"id": "size_note", "title": "Размер словами", "section": "Физика и хват", "type": "text"},
+   {"id": "mass", "title": "Масса", "section": "Физика и хват", "type": "number", "unit": "кг"},
+   {"id": "carry", "title": "Кто поднимает", "section": "Физика и хват", "type": "choice"},
+   {"id": "grips", "title": "Точки хвата", "section": "Физика и хват", "type": "list"},
+   {"id": "can_do", "title": "Что с ним можно сделать", "section": "Что с ним делают", "type": "list"},
+   {"id": "states", "title": "Состояния", "section": "Что с ним делают", "type": "list"},
+   {"id": "made_of", "title": "Из чего сделан", "section": "Из чего и как звучит", "type": "list"},
+   {"id": "sounds", "title": "Звук", "section": "Из чего и как звучит", "type": "long"},
+   {"id": "stands", "title": "Где стоит", "section": "Где стоит и чей", "type": "text"},
+   {"id": "whose", "title": "Чей", "section": "Где стоит и чей", "type": "text"}
+  ]},
+  {"id": "place", "title": "Место", "for": ["level", "set"], "fields": [
+   {"id": "size", "title": "Размер", "type": "size3", "unit": "м"},
+   {"id": "area", "title": "Площадь", "type": "number", "unit": "м²"},
+   {"id": "entrances", "title": "Входы", "type": "list"},
+   {"id": "inside", "title": "Что внутри", "type": "list"},
+   {"id": "light", "title": "Время и свет", "type": "long", "needed": {"level": "light", "set": "light"}}
+  ]},
+  {"id": "material", "title": "Материал", "for": ["material"], "fields": [
+   {"id": "repeat", "title": "Размер повтора", "type": "number", "unit": "м"},
+   {"id": "maps", "title": "Карты", "type": "list", "fills": "program"},
+   {"id": "seam", "title": "Шов", "type": "text", "fills": "program"},
+   {"id": "used_on", "title": "Где применяется", "type": "relation"}
+  ]},
+  {"id": "sound", "title": "Звук", "for": ["sound", "voice", "music"], "fields": [
+   {"id": "speaker", "title": "Кто говорит", "type": "relation"},
+   {"id": "event", "title": "Когда звучит", "type": "text", "needed": {"sound": "brief"}},
+   {"id": "variants", "title": "Сколько вариантов", "type": "number"},
+   {"id": "length", "title": "Длительность", "type": "number", "unit": "с", "fills": "program"},
+   {"id": "loudness", "title": "Громкость", "type": "number", "unit": "LUFS", "fills": "program"},
+   {"id": "distance", "title": "На каком расстоянии слышно", "type": "number", "unit": "м"}
+  ]},
+  {"id": "effect", "title": "Эффект", "for": ["effect"], "fields": [
+   {"id": "event", "title": "Когда появляется", "type": "text", "needed": {"effect": "brief"}},
+   {"id": "length", "title": "Длительность", "type": "number", "unit": "с"},
+   {"id": "anchor", "title": "К чему крепится", "type": "text", "needed": {"effect": "binding"}},
+   {"id": "surface", "title": "Материал удара", "type": "text"}
+  ]},
+  {"id": "known", "title": "Источники и заметки", "for": ["*"], "closed": true, "fields": [
+   {"id": "origin", "title": "Источники", "type": "table", "own": true,
+    "columns": [{"id": "ref", "title": "Откуда"}, {"id": "basis", "title": "Основание"}, {"id": "note", "title": "Что взято"}]},
+   {"id": "notes", "title": "Заметки", "type": "long", "own": true}
+  ]},
+  {"id": "files", "title": "Файлы", "for": ["*"], "closed": true, "fields": [
+   {"id": "model", "title": "Модель", "type": "files", "own": true, "fills": "program"},
+   {"id": "concept", "title": "Концепты", "type": "files", "own": true},
+   {"id": "views", "title": "Виды со сторон", "type": "files", "own": true},
+   {"id": "textures", "title": "Карты и текстуры", "type": "files", "own": true, "fills": "program"},
+   {"id": "clips", "title": "Движения", "type": "files", "own": true, "fills": "program"},
+   {"id": "audio", "title": "Звук", "type": "files", "own": true, "fills": "program"},
+   {"id": "shots", "title": "Снимки и проверки", "type": "files", "own": true, "fills": "program"},
+   {"id": "papers", "title": "Документы", "type": "files", "own": true}
+  ]}
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "id": "video-to-motion",
+ "title": "Видео → движение",
+ "about": "Захват движения человека из ролика в скелетный клип: клип .glb, лист кадров и отчёт проверок (пол, скольжение стоп, шов цикла).",
+ "inputs": ["video"],
+ "outputs": ["motion_glb", "sheet_png", "checks_json"],
+ "labels": {
+  "video": "ролик с движением",
+  "motion_glb": "клип движения (.glb)",
+  "sheet_png": "контакт-лист кадров (.png)",
+  "checks_json": "отчёт проверок движения (.json)"
+ },
+ "params": {
+  "seconds": {"type": "number", "title": "Длительность фрагмента, секунд", "default": 4.0, "minimum": 1.0, "maximum": 60.0},
+  "clip_start_s": {"type": "number", "title": "Начало фрагмента, секунд", "default": 0.0, "minimum": 0.0, "maximum": 3600.0},
+  "camera_mode": {"type": "choice", "title": "Камера в ролике", "choices": ["background", "static"], "default": "background",
+                  "description": "static — камера на штативе, background — камера движется"},
+  "prompt": {"type": "string", "title": "Подсказка движку (если он её понимает)", "default": "", "max_length": 400},
+  "who": {"type": "string", "title": "Чьё это движение", "default": "", "max_length": 60,
+          "description": "Имя персонажа. По роликам одного персонажа запоминается, как он сложён, как стоит прямо и какое у него спокойное лицо: от этого считаются наклоны и мимика"},
+  "slot": {"type": "string", "title": "Слот анимации (имя клипа)", "default": "", "max_length": 80},
+  "auto_loop": {"type": "boolean", "title": "Автозацикливание", "default": false},
+  "loop_min_s": {"type": "number", "title": "Минимальная длина цикла, сек", "default": 0.8, "minimum": 0.3, "maximum": 10.0},
+  "loop_max_s": {"type": "number", "title": "Максимальная длина цикла, сек", "default": 4.0, "minimum": 0.4, "maximum": 10.0}
+ },
+ "gpu": true,
+ "roles": {"motion_glb": "clip", "sheet_png": "preview"},
+ "ai": true
+}

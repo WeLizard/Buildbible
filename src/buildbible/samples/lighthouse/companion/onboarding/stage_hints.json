@@ -1,0 +1,161 @@
+{
+  "schema_version": "bb.wizard.stage_hints/3",
+  "mark": {
+    "vcs": "none",
+    "mtime_ns": 1798720091264395200,
+    "entries": 10
+  },
+  "rows": {
+    "game:vision": {
+      "key": "469df6aa55e069f8",
+      "looked": [
+        {
+          "label": "документ замысла игры (GDD, питч, концепт)",
+          "weak": false,
+          "files": [
+            "docs/Замысел.md"
+          ]
+        },
+        {
+          "label": "описание игры (README)",
+          "weak": true,
+          "files": [
+            "README.md"
+          ]
+        }
+      ]
+    },
+    "game:mechanic_prototype": {
+      "key": "11b7cbc098bc3e8e",
+      "looked": [
+        {
+          "label": "сцены игры",
+          "weak": false,
+          "files": []
+        },
+        {
+          "label": "игровые скрипты",
+          "weak": false,
+          "files": []
+        },
+        {
+          "label": "папка прототипа",
+          "weak": false,
+          "files": []
+        },
+        {
+          "label": "проект игрового движка",
+          "weak": true,
+          "files": []
+        }
+      ]
+    },
+    "game:vertical_slice": {
+      "key": "812b5c7b3175131b",
+      "looked": [
+        {
+          "label": "уровни, главное меню, сохранения",
+          "weak": false,
+          "files": []
+        }
+      ]
+    },
+    "game:asset_pipeline": {
+      "key": "22ff07e39e3479a9",
+      "looked": [
+        {
+          "label": "модели, анимации и исходники графики",
+          "weak": false,
+          "files": [
+            "art/ada/accessories/cap.glb",
+            "art/ada/models/ada.glb",
+            "art/barrel/models/barrel.glb",
+            "art/boat/models/boat.glb",
+            "art/botsman/models/botsman.glb"
+          ]
+        },
+        {
+          "label": "текстуры, спрайты, звук и префабы",
+          "weak": true,
+          "files": [
+            "audio/lantern_creak.mp3",
+            "audio/match_strike.mp3",
+            "audio/steamer_horn.mp3",
+            "audio/surf_inside.mp3",
+            "audio/surf_outside.mp3"
+          ]
+        }
+      ]
+    },
+    "game:integration": {
+      "key": "75983dce2267f119",
+      "looked": [
+        {
+          "label": "сборка игры настроена (сцены в сборке, пресеты экспорта)",
+          "weak": false,
+          "files": []
+        },
+        {
+          "label": "сборка игры в CI",
+          "weak": false,
+          "files": []
+        },
+        {
+          "label": "автоматические проверки (CI)",
+          "weak": true,
+          "files": []
+        }
+      ]
+    },
+    "game:playtesting": {
+      "key": "536eec483867a8ed",
+      "looked": [
+        {
+          "label": "заметки плейтестов и отзывы игроков",
+          "weak": false,
+          "files": []
+        }
+      ]
+    },
+    "game:polish": {
+      "key": "86cbee87094f6037",
+      "looked": [
+        {
+          "label": "полировка и титры",
+          "weak": false,
+          "files": []
+        },
+        {
+          "label": "локализация",
+          "weak": true,
+          "files": []
+        }
+      ]
+    },
+    "game:shipping": {
+      "key": "fe55739508afe541",
+      "looked": [
+        {
+          "label": "готовые сборки и материалы для магазина",
+          "weak": false,
+          "files": []
+        },
+        {
+          "label": "история изменений",
+          "weak": true,
+          "files": []
+        }
+      ]
+    },
+    "game:closeout": {
+      "key": "50946dfa2d630731",
+      "looked": [
+        {
+          "label": "разбор проекта после выпуска (postmortem)",
+          "weak": false,
+          "files": []
+        }
+      ]
+    }
+  }
+}

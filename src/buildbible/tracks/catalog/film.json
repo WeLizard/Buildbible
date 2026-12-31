@@ -1,0 +1,552 @@
+{
+  "schema_version": "bb.track/1",
+  "id": "film",
+  "title": "Производство фильма или ролика",
+  "description": "Сценарий, раскадровка, аниматик, монтаж, звук и финальный просмотр.",
+  "intent_tags": [
+    "кино",
+    "фильм",
+    "фильма",
+    "фильмов",
+    "ролик",
+    "видео",
+    "анимация",
+    "film",
+    "movie",
+    "cinema",
+    "video",
+    "animation",
+    "киношник",
+    "кинопроизводство",
+    "filmmaker"
+  ],
+  "packs": [
+    "doc_core",
+    "media_video",
+    "media_audio"
+  ],
+  "agent_roles": [
+    "screenwriter",
+    "storyboard_artist",
+    "video_editor",
+    "sound_designer"
+  ],
+  "skills": [],
+  "evidence_labels": {
+    "owner_decision": "Решение владельца",
+    "story_review": "Разбор истории",
+    "frame_review": "Просмотр кадров",
+    "timing_review": "Проверка хронометража",
+    "clip_receipts": "Квитанции на клипы",
+    "timeline_review": "Просмотр монтажа",
+    "audio_review": "Проверка звука",
+    "frame_compare": "Сравнение кадров",
+    "owner_acceptance": "Приёмка владельцем",
+    "release_receipt": "Подтверждение выпуска",
+    "handoff_record": "Запись о передаче дел"
+  },
+  "output_labels": {
+    "creative_brief": "Творческое задание",
+    "screenplay": "Сценарий",
+    "shot_plan": "План кадров",
+    "timed_animatic": "Аниматик с таймингом",
+    "source_clips": "Исходные клипы",
+    "rough_cut": "Черновой монтаж",
+    "sound_mix": "Сведение звука",
+    "master_video": "Мастер-видео",
+    "published_master": "Выпущенный мастер",
+    "closeout_package": "Итоговый пакет"
+  },
+  "stages": [
+    {
+      "id": "concept",
+      "title": "Идея и формат фильма",
+      "words": ["замысел*", "идея фильм*", "идея ролик*", "бриф*", "brief"],
+      "todo": ["Одной фразой записать, о чём это"],
+      "passed_hints": [
+        {"file": "*brief*", "label": "идея, бриф, синопсис"},
+        {"file": "*concept*", "label": "идея, бриф, синопсис"},
+        {"file": "*treatment*", "label": "идея, бриф, синопсис"},
+        {"file": "*logline*", "label": "идея, бриф, синопсис"},
+        {"file": "*synopsis*", "label": "идея, бриф, синопсис"},
+        {"file": "*синопсис*", "label": "идея, бриф, синопсис"},
+        {"file": "*замысел*", "label": "идея, бриф, синопсис"}
+      ],
+      "requires": [],
+      "outputs": [
+        "creative_brief"
+      ],
+      "evidence_types": [
+        "owner_decision"
+      ]
+    },
+    {
+      "id": "screenplay",
+      "title": "Сценарий",
+      "words": ["сценари*", "диалог*", "реплик*", "screenplay", "script"],
+      "from_size": 2,
+      "todo": ["Прочитать вслух с часами"],
+      "passed_hints": [
+        {"file": "*.fountain", "label": "сценарий"},
+        {"file": "*.fdx", "label": "сценарий"},
+        {"file": "*.celtx", "label": "сценарий"},
+        {"file": "*.highland", "label": "сценарий"},
+        {"file": "*screenplay*", "label": "сценарий"},
+        {"file": "*script*.pdf", "label": "сценарий"},
+        {"file": "*сценари*", "label": "сценарий"}
+      ],
+      "requires": [
+        "concept"
+      ],
+      "outputs": [
+        "screenplay"
+      ],
+      "evidence_types": [
+        "story_review"
+      ],
+      "needs": [
+        "разработка сценария"
+      ]
+    },
+    {
+      "id": "storyboard",
+      "title": "Раскадровка",
+      "words": ["раскадровк*", "storyboard*"],
+      "from_size": 2,
+      "todo": ["Собрать все кадры на одном листе"],
+      "passed_hints": [
+        {"file": "*storyboard*", "label": "раскадровка и список планов"},
+        {"file": "*раскадров*", "label": "раскадровка и список планов"},
+        {"file": "**/boards/**", "label": "раскадровка и список планов"},
+        {"file": "*shot*list*", "label": "раскадровка и список планов"},
+        {"file": "*shotlist*", "label": "раскадровка и список планов"}
+      ],
+      "requires": [
+        "screenplay"
+      ],
+      "outputs": [
+        "shot_plan"
+      ],
+      "evidence_types": [
+        "frame_review"
+      ],
+      "needs": [
+        "производство раскадровки"
+      ]
+    },
+    {
+      "id": "animatic",
+      "title": "Аниматик",
+      "words": ["аниматик*", "animatic*"],
+      "from_size": 3,
+      "todo": ["Посмотреть ролик из набросков в нужном темпе"],
+      "passed_hints": [
+        {"file": "*animatic*", "label": "аниматик или превиз"},
+        {"file": "*аниматик*", "label": "аниматик или превиз"},
+        {"file": "*previz*", "label": "аниматик или превиз"},
+        {"file": "*previs*", "label": "аниматик или превиз"}
+      ],
+      "requires": [
+        "storyboard"
+      ],
+      "outputs": [
+        "timed_animatic"
+      ],
+      "evidence_types": [
+        "timing_review"
+      ],
+      "needs": [
+        "сборка таймлайн-аниматика"
+      ]
+    },
+    {
+      "id": "footage",
+      "title": "Съёмка или генерация материала",
+      "words": ["съёмк*", "генераци* кадр*", "генераци* видео", "исходный материал", "footage"],
+      "todo": ["Сделать самый трудный кадр первым"],
+      "passed_hints": [
+        {"file": "**/footage/**", "label": "исходный материал (съёмка)"},
+        {"file": "**/rushes/**", "label": "исходный материал (съёмка)"},
+        {"file": "*.braw", "label": "исходный материал (съёмка)"},
+        {"file": "*.r3d", "label": "исходный материал (съёмка)"},
+        {"file": "*.mxf", "label": "исходный материал (съёмка)"},
+        {"file": "*.ari", "label": "исходный материал (съёмка)"}
+      ],
+      "weak_hints": [
+        {"file": "*.mov", "label": "видеофайлы"},
+        {"file": "*.mp4", "label": "видеофайлы"},
+        {"file": "*.mkv", "label": "видеофайлы"}
+      ],
+      "requires": [
+        "animatic"
+      ],
+      "outputs": [
+        "source_clips"
+      ],
+      "evidence_types": [
+        "clip_receipts"
+      ],
+      "needs": [
+        "съёмка или генерация исходных кадров"
+      ]
+    },
+    {
+      "id": "editing",
+      "title": "Черновой монтаж",
+      "words": ["монтаж*", "editing", "rough cut"],
+      "todo": ["Показать человеку без объяснений"],
+      "passed_hints": [
+        {"file": "*.prproj", "label": "проект монтажа"},
+        {"file": "*.drp", "label": "проект монтажа"},
+        {"file": "*.fcpxml", "label": "проект монтажа"},
+        {"file": "*.kdenlive", "label": "проект монтажа"},
+        {"file": "*.veg", "label": "проект монтажа"},
+        {"file": "*.otio", "label": "проект монтажа"},
+        {"file": "*.edl", "label": "проект монтажа"},
+        {"file": "*rough*cut*", "label": "проект монтажа"},
+        {"file": "*черновой*монтаж*", "label": "проект монтажа"}
+      ],
+      "requires": [
+        "footage"
+      ],
+      "outputs": [
+        "rough_cut"
+      ],
+      "evidence_types": [
+        "timeline_review"
+      ],
+      "needs": [
+        "редактирование видеоматериала"
+      ]
+    },
+    {
+      "id": "sound",
+      "title": "Звук и сведение",
+      "words": ["звук*", "озвучк*", "музык*", "голос*", "sound", "music", "voice"],
+      "from_size": 2,
+      "todo": ["Послушать на телефоне и в наушниках"],
+      "passed_hints": [
+        {"file": "*.rpp", "label": "проект звука и сведения"},
+        {"file": "*.ptx", "label": "проект звука и сведения"},
+        {"file": "*.aup3", "label": "проект звука и сведения"},
+        {"file": "*.als", "label": "проект звука и сведения"},
+        {"file": "*.logicx", "label": "проект звука и сведения"},
+        {"file": "*.flp", "label": "проект звука и сведения"},
+        {"file": "**/sound/**", "label": "проект звука и сведения"},
+        {"file": "*mix*.wav", "label": "проект звука и сведения"}
+      ],
+      "weak_hints": [
+        {"file": "*.wav", "label": "звуковые файлы"}
+      ],
+      "requires": [
+        "editing"
+      ],
+      "outputs": [
+        "sound_mix"
+      ],
+      "evidence_types": [
+        "audio_review"
+      ],
+      "needs": [
+        "создание и сведение звука"
+      ]
+    },
+    {
+      "id": "grading",
+      "title": "Цвет и финальный монтаж",
+      "words": ["цветокоррекци*", "цвет и свет", "финальный монтаж", "grading", "color correction"],
+      "from_size": 3,
+      "todo": ["Проверить, что соседние кадры не спорят по цвету"],
+      "passed_hints": [
+        {"file": "*.cube", "label": "цветокоррекция и мастер"},
+        {"file": "*grading*", "label": "цветокоррекция и мастер"},
+        {"file": "*color*grade*", "label": "цветокоррекция и мастер"},
+        {"file": "*colour*grade*", "label": "цветокоррекция и мастер"},
+        {"file": "*master*.mov", "label": "цветокоррекция и мастер"},
+        {"file": "*master*.mp4", "label": "цветокоррекция и мастер"}
+      ],
+      "requires": [
+        "sound"
+      ],
+      "outputs": [
+        "master_video"
+      ],
+      "evidence_types": [
+        "frame_compare"
+      ]
+    },
+    {
+      "id": "release",
+      "title": "Финальный просмотр и выпуск",
+      "words": ["релиз*", "публикаци*", "опубликовать", "выпуск ролик*", "release*", "publish*"],
+      "from_size": 2,
+      "todo": ["Проверить файл там, где его будут смотреть"],
+      "passed_hints": [
+        {"file": "*final*.mp4", "label": "выпуск (финальная версия, постер)"},
+        {"file": "*final*.mov", "label": "выпуск (финальная версия, постер)"},
+        {"file": "*poster*", "label": "выпуск (финальная версия, постер)"}
+      ],
+      "weak_hints": [
+        {"file": "*.srt", "label": "субтитры и превью"},
+        {"file": "*.vtt", "label": "субтитры и превью"},
+        {"file": "*thumbnail*", "label": "субтитры и превью"}
+      ],
+      "requires": [
+        "grading"
+      ],
+      "outputs": [
+        "published_master"
+      ],
+      "evidence_types": [
+        "owner_acceptance",
+        "release_receipt"
+      ],
+      "needs": [
+        "финальный просмотр и публикация"
+      ]
+    },
+    {
+      "id": "closeout",
+      "title": "Приёмка итогового мастера и архива",
+      "words": ["архив проекта", "закрытие проекта"],
+      "from_size": 3,
+      "todo": ["Сохранить исходники"],
+      "passed_hints": [
+        {"file": "*closeout*", "label": "итоговый отчёт и архив"},
+        {"file": "*close-out*", "label": "итоговый отчёт и архив"},
+        {"file": "*final*report*", "label": "итоговый отчёт и архив"},
+        {"file": "*итогов*отч*", "label": "итоговый отчёт и архив"},
+        {"file": "*project*handover*", "label": "итоговый отчёт и архив"}
+      ],
+      "requires": [
+        "release"
+      ],
+      "outputs": [
+        "closeout_package"
+      ],
+      "evidence_types": [
+        "owner_acceptance",
+        "handoff_record"
+      ],
+      "needs": [
+        "архивирование исходных материалов и финального мастера"
+      ],
+      "accepted_by": "owner",
+      "terminal": true
+    }
+  ],
+  "conveyor": {
+    "title": "Из чего состоит фильм",
+    "parts": [
+      {
+        "id": "story",
+        "title": "История",
+        "note": "сцены, реплики, раскадровка"
+      },
+      {
+        "id": "picture",
+        "title": "Изображение",
+        "note": "кадры, персонажи, окружение"
+      },
+      {
+        "id": "sound",
+        "title": "Звук",
+        "note": "голоса, шумы, музыка"
+      },
+      {
+        "id": "edit",
+        "title": "Монтаж",
+        "note": "всё вместе, по времени",
+        "station": "product"
+      },
+      {
+        "id": "release",
+        "title": "Выпуск",
+        "note": "версии под площадки",
+        "station": "release"
+      }
+    ],
+    "kinds": [
+      {
+        "id": "scene",
+        "title": "Сцена",
+        "part": "story",
+        "stage": "screenplay",
+        "steps": [
+          {
+            "id": "script",
+            "title": "Текст сцены"
+          },
+          {
+            "id": "storyboard",
+            "title": "Раскадровка",
+            "stage": "storyboard"
+          },
+          {
+            "id": "animatic",
+            "title": "Аниматик",
+            "stage": "animatic"
+          },
+          {
+            "id": "in_cut",
+            "title": "В монтаже",
+            "stage": "editing",
+            "look": "Посмотри сцену в монтаже целиком, со звуком: ритм и смысл понятны без пояснений."
+          }
+        ]
+      },
+      {
+        "id": "shot",
+        "title": "Кадр",
+        "part": "picture",
+        "stage": "footage",
+        "steps": [
+          {
+            "id": "brief",
+            "title": "Задание",
+            "stage": "storyboard"
+          },
+          {
+            "id": "layout",
+            "title": "Компоновка",
+            "stage": "animatic"
+          },
+          {
+            "id": "render",
+            "title": "Изображение"
+          },
+          {
+            "id": "grade",
+            "title": "Цвет",
+            "stage": "grading"
+          },
+          {
+            "id": "in_cut",
+            "title": "В монтаже",
+            "stage": "grading",
+            "look": "В монтаже рядом с соседними кадрами: свет, цвет и направление взгляда совпадают."
+          }
+        ]
+      },
+      {
+        "id": "character",
+        "title": "Персонаж",
+        "part": "picture",
+        "stage": "footage",
+        "steps": [
+          {
+            "id": "concept",
+            "title": "Концепт",
+            "stage": "storyboard"
+          },
+          {
+            "id": "model",
+            "title": "Модель"
+          },
+          {
+            "id": "look",
+            "title": "Внешний вид"
+          },
+          {
+            "id": "in_shot",
+            "title": "Проверка в кадре",
+            "look": "В настоящем кадре, в движении: силуэт читается, нет проколов и дёрганий."
+          }
+        ]
+      },
+      {
+        "id": "prop",
+        "title": "Реквизит",
+        "part": "picture",
+        "stage": "footage",
+        "steps": [
+          {"id": "concept", "title": "Концепт", "stage": "storyboard"},
+          {"id": "mesh", "title": "Модель"},
+          {"id": "uv", "title": "Развёртка"},
+          {"id": "textures", "title": "Текстуры"},
+          {"id": "in_shot", "title": "Проверка в кадре", "look": "Масштаб рядом с персонажем, хват и контакт с предметом видны через камеру кадра."}
+        ]
+      },
+      {
+        "id": "set",
+        "title": "Окружение",
+        "part": "picture",
+        "stage": "footage",
+        "steps": [
+          {
+            "id": "concept",
+            "title": "Концепт",
+            "stage": "storyboard"
+          },
+          {
+            "id": "build",
+            "title": "Сборка"
+          },
+          {
+            "id": "light",
+            "title": "Свет"
+          },
+          {
+            "id": "in_shot",
+            "title": "Проверка в кадре",
+            "look": "Через камеру кадра: масштаб, свет и глубина работают на сцену."
+          }
+        ]
+      },
+      {
+        "id": "voice",
+        "title": "Голос",
+        "part": "sound",
+        "stage": "sound",
+        "steps": [
+          {
+            "id": "text",
+            "title": "Текст",
+            "stage": "screenplay"
+          },
+          {
+            "id": "record",
+            "title": "Запись"
+          },
+          {
+            "id": "clean",
+            "title": "Чистка"
+          },
+          {
+            "id": "in_cut",
+            "title": "В монтаже",
+            "look": "В монтаже с музыкой: слова разборчивы, громкость ровная."
+          }
+        ]
+      },
+      {
+        "id": "music",
+        "title": "Музыка",
+        "part": "sound",
+        "stage": "sound",
+        "steps": [
+          {
+            "id": "brief",
+            "title": "Задание"
+          },
+          {
+            "id": "variant",
+            "title": "Вариант"
+          },
+          {
+            "id": "mix",
+            "title": "Микс"
+          },
+          {
+            "id": "in_cut",
+            "title": "В монтаже",
+            "look": "В монтаже под картинку: не спорит с голосом, обрывы на склейках не слышны."
+          }
+        ]
+      }
+    ],
+    "station_labels": {
+      "product": "В монтаже"
+    }
+  }
+}

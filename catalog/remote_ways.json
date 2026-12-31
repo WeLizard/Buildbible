@@ -1,0 +1,189 @@
+{
+  "schema": "buildbible.remote_ways/1",
+  "about": "Способы открыть Студию телефону вне дома. Наружу смотрит только отдельный вход для телефона: он показывает проекты и принимает ответы на вопросы, но не даёт управлять компьютером. Основной адрес Студии остаётся только на этом компьютере. Условия сверены по страницам авторов 2026-12-31; авторы могут их поменять — ссылка на страницу условий есть у каждого способа.",
+  "checked": "2026-12-31",
+  "ways": [
+    {
+      "id": "tailscale",
+      "title": "Своя сеть Tailscale",
+      "about": "Компьютер и телефон входят в вашу личную сеть Tailscale. Студию видят только ваши устройства, из интернета её не видно.",
+      "who_sees": "Только устройства вашей сети Tailscale.",
+      "address": "Постоянный: имя-компьютера.имя-сети.ts.net.",
+      "steady": true,
+      "install": "Программа Tailscale на компьютере и приложение Tailscale на телефоне, вход в одну учётную запись на обоих.",
+      "phone_needs": "Приложение Tailscale на телефоне, включённое.",
+      "price": "Бесплатно для личного пользования: до 6 человек, устройств без ограничения. Для работы в компании — платно.",
+      "license": "Программа на устройствах — открытая (BSD 3-Clause), сервер входа — служба Tailscale.",
+      "site": "https://tailscale.com/download",
+      "terms": "https://tailscale.com/pricing",
+      "limits": [
+        "В сети Tailscale должны быть включены сертификаты HTTPS: при первом запуске Tailscale сам предложит их включить и откроет страницу согласия."
+      ],
+      "find": {
+        "commands": ["tailscale"],
+        "paths": {
+          "windows": ["%ProgramFiles%/Tailscale/tailscale.exe"],
+          "darwin": ["/Applications/Tailscale.app/Contents/MacOS/Tailscale"],
+          "linux": ["/usr/bin/tailscale"]
+        }
+      },
+      "run": ["serve", "{port}"],
+      "address_from": {"output": "https://[A-Za-z0-9.-]+\\.ts\\.net"}
+    },
+    {
+      "id": "cloudflare-quick",
+      "title": "Быстрый туннель Cloudflare",
+      "about": "Самый простой способ: без учётной записи и без настройки роутера. Cloudflare выдаёт случайный адрес, пока туннель включён.",
+      "who_sees": "Адрес открыт всему интернету, но без привязки телефон увидит только страницу привязки.",
+      "address": "Меняется при каждом включении: после перезапуска телефон надо привязать заново.",
+      "steady": false,
+      "install": "Программа cloudflared на компьютере. Учётная запись не нужна.",
+      "phone_needs": "Ничего, только браузер.",
+      "price": "Бесплатно.",
+      "license": "Программа cloudflared — открытая (Apache 2.0), туннель идёт через службу Cloudflare.",
+      "site": "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/",
+      "terms": "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/",
+      "limits": [
+        "Cloudflare не обещает, что туннель будет работать без перерывов: это способ для пробы и для редкого доступа.",
+        "До 200 одновременных запросов и без потоковых событий (SSE). Студии этого хватает: потоковых событий она не использует."
+      ],
+      "find": {
+        "commands": ["cloudflared"],
+        "paths": {
+          "windows": ["%ProgramFiles%/cloudflared/cloudflared.exe", "%ProgramFiles(x86)%/cloudflared/cloudflared.exe"],
+          "darwin": ["/opt/homebrew/bin/cloudflared", "/usr/local/bin/cloudflared"],
+          "linux": ["/usr/bin/cloudflared", "/usr/local/bin/cloudflared"]
+        }
+      },
+      "run": ["tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:{port}"],
+      "address_from": {"output": "https://[a-z0-9-]+\\.trycloudflare\\.com"}
+    },
+    {
+      "id": "ngrok",
+      "title": "ngrok",
+      "about": "Туннель с постоянным бесплатным адресом. Нужна учётная запись ngrok и один раз — её ключ в программе.",
+      "who_sees": "Адрес открыт всему интернету, но без привязки телефон увидит только страницу привязки.",
+      "address": "Постоянный: один бесплатный адрес вида имя.ngrok-free.app на учётную запись.",
+      "steady": true,
+      "install": "Программа ngrok на компьютере, учётная запись ngrok и команда «ngrok config add-authtoken» с ключом из личного кабинета (один раз).",
+      "phone_needs": "Ничего, только браузер.",
+      "price": "Бесплатно в пределах: 1 ГБ данных и 20 тысяч запросов в месяц. Сверх этого и для собственного домена — платно.",
+      "license": "Программа ngrok — закрытая, бесплатная для скачивания; туннель идёт через службу ngrok.",
+      "site": "https://ngrok.com/download",
+      "terms": "https://ngrok.com/docs/pricing-limits/free-plan-limits/",
+      "limits": [
+        "На бесплатном плане браузер в первый раз показывает страницу-предупреждение ngrok: нажмите на ней «Visit», и неделю она не появится."
+      ],
+      "find": {
+        "commands": ["ngrok"],
+        "paths": {
+          "windows": ["%LOCALAPPDATA%/Microsoft/WinGet/Links/ngrok.exe", "%ProgramFiles%/ngrok/ngrok.exe"],
+          "darwin": ["/opt/homebrew/bin/ngrok", "/usr/local/bin/ngrok"],
+          "linux": ["/usr/local/bin/ngrok", "/usr/bin/ngrok", "/snap/bin/ngrok"]
+        }
+      },
+      "run": ["http", "127.0.0.1:{port}", "--log", "stdout", "--log-format", "logfmt"],
+      "address_from": {"output": "https://[A-Za-z0-9.-]+\\.ngrok(?:-free)?\\.(?:app|dev|io)"}
+    },
+    {
+      "id": "caddy-domain",
+      "title": "Свой домен и открытый порт",
+      "about": "Студия открывается по вашему домену. Подойдёт и бесплатный домен, например от DuckDNS. Caddy сам получает сертификат HTTPS.",
+      "who_sees": "Адрес открыт всему интернету, но без привязки телефон увидит только страницу привязки.",
+      "address": "Постоянный: ваш домен.",
+      "steady": true,
+      "install": "Программа Caddy на компьютере. Домен, который указывает на ваш домашний адрес в интернете. На роутере порты 80 и 443 направлены на этот компьютер.",
+      "phone_needs": "Ничего, только браузер.",
+      "price": "Caddy бесплатен. Бесплатные домены есть (например, DuckDNS), свой домен — по цене регистратора.",
+      "license": "Caddy — открытый (Apache 2.0).",
+      "site": "https://caddyserver.com/download",
+      "terms": "https://caddyserver.com/docs/quick-starts/reverse-proxy",
+      "limits": [
+        "Нужен «белый» адрес в интернете от провайдера: за общим адресом провайдера (CGNAT) открыть порт нельзя — тогда выберите туннель.",
+        "Пока порты 80 и 443 закрыты или домен смотрит не на ваш адрес, Caddy не получит сертификат."
+      ],
+      "find": {
+        "commands": ["caddy"],
+        "paths": {
+          "windows": ["%ProgramFiles%/Caddy/caddy.exe", "%LOCALAPPDATA%/Microsoft/WinGet/Links/caddy.exe"],
+          "darwin": ["/opt/homebrew/bin/caddy", "/usr/local/bin/caddy"],
+          "linux": ["/usr/bin/caddy", "/usr/local/bin/caddy"]
+        }
+      },
+      "fields": [
+        {"id": "domain", "label": "Ваш домен", "placeholder": "studio.example.duckdns.org",
+         "pattern": "^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$",
+         "hint": "Только имя, без https:// и без пути."}
+      ],
+      "run": ["reverse-proxy", "--from", "{domain}", "--to", "127.0.0.1:{port}"],
+      "address_from": {"template": "https://{domain}"}
+    },
+    {
+      "id": "own-server",
+      "title": "Свой сервер по SSH",
+      "about": "Если у вас есть сервер с доменом и HTTPS, Студия держит к нему обратный SSH-туннель. Сервер передаёт запросы телефона в туннель — образец настройки ниже.",
+      "who_sees": "Кого пустит ваш сервер; без привязки телефон увидит только страницу привязки.",
+      "address": "Постоянный: адрес вашего сервера.",
+      "steady": true,
+      "install": "Программа ssh (есть в Windows 10 и новее, macOS и Linux), вход на сервер по ключу без пароля и веб-сервер с HTTPS на сервере.",
+      "phone_needs": "Ничего, только браузер.",
+      "price": "Бесплатно, если сервер уже есть.",
+      "license": "OpenSSH — открытый (BSD).",
+      "site": "https://www.openssh.com/",
+      "terms": "https://www.openssh.com/manual.html",
+      "limits": [
+        "Вход по SSH должен идти по ключу: Студия не может ввести пароль.",
+        "На сервере порт туннеля должен быть закрыт снаружи: его слушает только сам сервер."
+      ],
+      "find": {
+        "commands": ["ssh"],
+        "paths": {
+          "windows": ["%SystemRoot%/System32/OpenSSH/ssh.exe", "%ProgramFiles%/Git/usr/bin/ssh.exe"],
+          "darwin": ["/usr/bin/ssh"],
+          "linux": ["/usr/bin/ssh"]
+        }
+      },
+      "fields": [
+        {"id": "server", "label": "Сервер для SSH", "placeholder": "user@server.example.net",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?:@[A-Za-z0-9][A-Za-z0-9.-]{0,252})?$",
+         "hint": "Как вы входите на него командой ssh: имя@сервер или имя из настроек ssh."},
+        {"id": "remote_port", "label": "Порт туннеля на сервере", "placeholder": "18791",
+         "pattern": "^(?:1[0-9]{4}|[2-5][0-9]{4}|6[0-4][0-9]{3})$",
+         "hint": "Свободный порт от 10000 до 64999; снаружи его открывать не нужно."},
+        {"id": "domain", "label": "Адрес сервера для телефона", "placeholder": "studio.example.net",
+         "pattern": "^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$",
+         "hint": "Домен, по которому сервер отвечает по HTTPS."}
+      ],
+      "run": ["-N", "-T", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=30", "-o", "BatchMode=yes",
+              "-R", "127.0.0.1:{remote_port}:127.0.0.1:{port}", "{server}"],
+      "address_from": {"template": "https://{domain}"},
+      "server_setup": {
+        "about": "Добавьте на сервере в настройку Caddy (файл Caddyfile) и перезагрузите Caddy:",
+        "text": "{domain} {\n\treverse_proxy 127.0.0.1:{remote_port}\n}"
+      }
+    },
+    {
+      "id": "address-ready",
+      "title": "Адрес уже есть",
+      "about": "Вы сами настроили домен, роутер или прокси так, что HTTPS-адрес передаёт запросы на вход для телефона этого компьютера. Студия только включит этот вход.",
+      "who_sees": "Как настроено у вас; без привязки телефон увидит только страницу привязки.",
+      "address": "Ваш адрес.",
+      "steady": true,
+      "install": "Ничего: настройка уже ваша. Прокси должен передавать запросы на 127.0.0.1 и порт входа для телефона, показанный ниже.",
+      "phone_needs": "Ничего, только браузер.",
+      "price": "—",
+      "license": "—",
+      "site": "",
+      "terms": "",
+      "limits": [
+        "Прокси должен сохранять заголовок Host или ставить в нём ваш адрес."
+      ],
+      "fields": [
+        {"id": "address", "label": "HTTPS-адрес", "placeholder": "https://studio.example.net",
+         "pattern": "^https://(?=.{4,253}(?::[0-9]{1,5})?$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}(?::[0-9]{1,5})?$",
+         "hint": "С https://, без пути и без косой черты в конце."}
+      ],
+      "address_from": {"template": "{address}"}
+    }
+  ]
+}

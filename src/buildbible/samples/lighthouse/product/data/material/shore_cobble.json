@@ -1,0 +1,11 @@
+{
+ "id": "material:shore_cobble",
+ "name": "Береговой камень",
+ "summary": "Окатанный булыжник для фундамента и дома смотрителя.",
+ "repeat": 1.8,
+ "used_on": [
+  "prop:tower",
+  "place:cliffs"
+ ],
+ "maps": "art/textures/shore_cobble"
+}

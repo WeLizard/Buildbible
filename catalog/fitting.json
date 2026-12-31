@@ -1,0 +1,32 @@
+{
+ "schema": "buildbible.fitting-places/1",
+ "about": "Куда на теле садится снимаемая вещь. words — начала слов имени вещи (латинское слово до четырёх букв — целиком, чтобы cap не нашлось в cape); about — начала слов её описания, они спрашиваются, когда имя молчит, а у места с mind — раньше имени: «очки сдвинуты на лоб» сидят на голове. bones — как в скелетах называют кость этого места, side — сторона кости. way — чем садится: wrap — охватывает тело, back — висит сзади, hold — держат в руке, floor — стоит рядом. sizes — вещи, размер которых известен по слову: cm — наибольшая сторона настоящей вещи в сантиметрах; cm у места — размер той, о которой слова молчат.",
+ "places": [
+  {"id": "head", "title": "Голова", "way": "wrap", "words": ["кепк", "шляп", "шап", "панам", "берет", "каск", "шлем", "капюшон", "корон", "венок", "венк", "ободок", "ободк", "парик", "рожк", "наушник", "hat", "cap", "helmet", "crown", "hood", "beanie", "wreath", "wig", "headphones"], "about": ["на голов", "на лоб", "на лбу", "поверх волос"], "mind": true, "bones": ["head"]},
+  {"id": "face", "title": "Лицо", "way": "wrap", "words": ["очки", "очков", "маск", "монокль", "бород", "усы", "glasses", "sunglasses", "goggles", "mask", "beard"], "about": ["на лиц", "на нос"], "bones": ["head"]},
+  {"id": "neck", "title": "Шея", "way": "wrap", "words": ["шарф", "бант", "галстук", "бабочк", "платок", "ошейник", "воротник", "бусы", "ожерель", "кулон", "медальон", "бандан", "scarf", "tie", "bow", "collar", "necklace", "pendant", "bandana"], "about": ["на шее", "на шею", "за ворот"], "mind": true, "bones": ["neck"]},
+  {"id": "body", "title": "Верх", "way": "wrap", "words": ["пальто", "куртк", "жилет", "плащ", "рубаш", "кофт", "свитер", "шаль", "накидк", "фартук", "пиджак", "мантия", "coat", "jacket", "vest", "cape", "cloak", "shirt", "sweater", "shawl", "apron", "armor"], "about": ["на плеч", "на локт"], "bones": ["chest", "spine_03", "spine_02", "spine2", "spine1", "spine"]},
+  {"id": "back", "title": "Спина", "way": "back", "words": ["рюкзак", "ранец", "крыл", "колчан", "backpack", "wings", "quiver"], "about": ["на спин", "за спин"], "bones": ["chest", "spine_03", "spine_02", "spine2", "spine1", "spine"]},
+  {"id": "waist", "title": "Пояс", "way": "wrap", "words": ["пояс", "ремень", "кобур", "подсумок", "юбк", "belt", "holster", "pouch", "skirt"], "about": ["на пояс", "на талии"], "bones": ["hips", "pelvis", "root.x", "spine_01", "spine"]},
+  {"id": "side", "title": "Через плечо", "way": "side", "cm": 38, "words": [], "about": ["через плечо", "на длинном ремне"], "bones": ["chest", "spine_03", "spine_02", "spine2", "spine1", "spine"]},
+  {"id": "hand_r", "title": "Правая рука", "way": "hold", "cm": 22, "side": "r", "words": ["ключ", "отвертк", "отвёртк", "плоскогубц", "рулетк", "молот", "меч", "нож", "трость", "посох", "зонт", "фонар", "факел", "веер", "сачок", "лупа", "букет", "удочк", "метл", "трубк", "wrench", "screwdriver", "pliers", "hammer", "sword", "knife", "cane", "staff", "umbrella", "torch", "fan", "net", "gun"], "about": ["в правой"], "bones": ["hand", "wrist"]},
+  {"id": "hand_l", "title": "Левая рука", "way": "hold", "cm": 22, "side": "l", "words": ["ящик", "сумк", "мешок", "клетк", "переноск", "бокс", "пакет", "чемодан", "клатч", "корзин", "щит", "блокнот", "книг", "мишк", "ведр", "часы", "браслет", "кольц", "box", "bag", "sack", "cage", "case", "clutch", "basket", "shield", "notebook", "book", "teddy", "bucket", "watch", "bracelet"], "about": ["в левой", "в руке", "в руках"], "bones": ["hand", "wrist"]},
+  {"id": "feet", "title": "Ноги", "way": "feet", "words": ["гетр", "сапог", "ботин", "туфл", "носк", "валенк", "кеды", "кроссовк", "тапочк", "boots", "shoes", "socks", "sneakers"], "about": ["на ногах", "на лапах"], "bones": ["foot", "ankle"]},
+  {"id": "tail", "title": "Хвост", "way": "back", "cm": 20, "words": ["хвост", "tail"], "about": ["на хвост"], "bones": ["tail"]},
+  {"id": "aside", "title": "Рядом", "way": "floor", "cm": 60, "words": ["шланг", "тележк", "стул", "hose", "cart"], "about": ["рядом", "на полу"], "bones": ["root"]}
+ ],
+ "sizes": [
+  {"words": ["посох", "метл", "удочк", "сачок", "копь", "staff", "broom", "spear"], "cm": 140},
+  {"words": ["трость", "меч", "cane", "sword"], "cm": 92},
+  {"words": ["зонт", "umbrella"], "cm": 84},
+  {"words": ["чемодан", "клетк", "suitcase", "cage"], "cm": 58},
+  {"words": ["переноск", "мешок", "щит", "sack", "shield"], "cm": 48},
+  {"words": ["ящик", "сумк", "пакет", "корзин", "веер", "box", "bag", "basket", "fan"], "cm": 40},
+  {"words": ["ведр", "мишк", "молот", "букет", "факел", "bucket", "teddy", "hammer", "bouquet", "torch"], "cm": 32},
+  {"words": ["шуруповёрт", "шуруповерт", "дрель", "клатч", "книг", "drill", "clutch", "book"], "cm": 24},
+  {"words": ["плоскогубц", "фонар", "лупа", "трубк", "pliers", "flashlight", "pipe"], "cm": 18},
+  {"words": ["блокнот", "телефон", "notebook", "phone"], "cm": 15},
+  {"words": ["часы", "рулетк", "браслет", "watch", "tape", "bracelet"], "cm": 8},
+  {"words": ["кольц", "ring"], "cm": 3}
+ ]
+}

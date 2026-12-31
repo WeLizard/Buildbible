@@ -1,0 +1,32 @@
+{
+ "schema": "buildbible.package-roles/1",
+ "about": "Роли файлов в посылке вещи. files — виды файлов (image, model, audio, video, text); steps — шаги вещи, на которых такой файл сдают; many — файлов этой роли может быть несколько, их различает имя; after — по какому файлу сделан этот: если тот новее, посылка предупредит; names — слова для части роли после точки. Звёздочка в id: любая часть. kinds ограничивает назначение по виду вещи, tools задаёт мастерские для всех таких вещей, tools_by_kind добавляет мастерские отдельных видов. Новая роль добавляется строкой здесь или в packages/roles.json проекта.",
+ "roles": [
+  {"id": "concept", "card_fields": ["concept"], "title": "Концепт", "tools_by_kind": {"character": ["dossier", "image-3d"], "prop": ["dossier", "image-3d"], "set": ["dossier", "image-3d"], "material": ["dossier", "textures"], "ui": ["dossier"], "shot": ["dossier"], "effect": ["dossier", "textures"]}, "kinds": ["character", "prop", "set", "material", "ui", "shot", "effect", "screen", "panel", "part"], "files": ["image"], "steps": ["concept", "sketch", "mockup", "brief"]},
+  {"id": "view.*", "card_fields": ["views"], "title": "Вид", "kinds": ["character", "prop", "set", "model", "part", "assembly"], "tools_by_kind": {"character": ["image-3d"], "prop": ["image-3d"], "set": ["image-3d"]}, "files": ["image"], "steps": ["concept", "mesh", "model"],
+   "names": {"front": "спереди", "side": "сбоку", "back": "сзади", "top": "сверху", "left": "слева", "right": "справа", "bottom": "снизу"}},
+  {"id": "sheet.*", "title": "Лист для художника:", "kinds": ["character", "prop", "set"], "tools": ["image-3d"], "files": ["image"], "steps": ["concept", "sketch"], "many": true,
+   "names": {"fabric": "ткань", "detail": "деталь", "face": "лицо"}},
+  {"id": "mesh", "card_fields": ["model"], "title": "Модель", "tools": ["models", "mesh-check", "textures", "projection"], "tools_by_kind": {"prop": ["motion-studio", "image-3d"], "character": ["image-3d"], "set": ["image-3d"]}, "files": ["model"], "steps": ["mesh", "model", "blockout", "retopo_uv", "uv", "build", "dressing"]},
+  {"id": "mesh.high", "title": "Подробная модель для запекания", "tools": ["models", "mesh-check"], "files": ["model"], "steps": ["mesh", "model", "retopo_uv"], "after": ["mesh"]},
+  {"id": "mesh.lod*", "title": "Упрощённая модель", "tools": ["models", "mesh-check"], "kinds": ["character", "set", "prop", "level"], "files": ["model"], "steps": ["mesh", "model", "retopo_uv", "in_engine"], "after": ["mesh"]},
+  {"id": "collider", "title": "Форма для столкновений", "kinds": ["character", "prop", "set", "level"], "tools": ["models", "mesh-check"], "files": ["model"], "steps": ["mesh", "model", "joints", "in_engine"], "after": ["mesh"]},
+  {"id": "rig", "card_fields": ["rig"], "title": "Модель со скелетом", "kinds": ["character", "prop"], "tools": ["models", "mesh-check"], "tools_by_kind": {"character": ["motion-studio", "face"]}, "files": ["model"], "steps": ["rig", "joints", "model"], "after": ["mesh"]},
+  {"id": "maps.*", "card_fields": ["textures"], "title": "Карта", "tools": ["textures"], "kinds": ["character", "prop", "material", "set", "level"], "files": ["image"], "steps": ["textures", "tile", "maps", "look", "model", "build", "dressing"], "after": ["mesh"],
+   "names": {"basecolor": "цвета", "normal": "нормалей", "orm": "затенения, шероховатости и металла", "roughness": "шероховатости", "metallic": "металла", "ao": "затенения", "height": "высот", "emission": "свечения", "opacity": "прозрачности", "mask": "масок"}},
+  {"id": "worn.mesh", "title": "Модель снимаемой вещи", "kinds": ["character"], "tools": ["models", "mesh-check", "textures"], "files": ["model"], "steps": ["mesh", "model", "textures"], "many": true},
+  {"id": "worn.*", "title": "Снимаемая вещь:", "kinds": ["character"], "tools": ["textures"], "files": ["image"], "steps": ["textures", "mesh", "model"], "many": true,
+   "names": {"concept": "картинка", "basecolor": "цвет", "normal": "рельеф", "orm": "затенение, шероховатость и металл", "roughness": "шероховатость", "metallic": "металл", "ao": "затенение", "height": "высоты", "emission": "свечение", "opacity": "прозрачность"}},
+  {"id": "clip", "card_fields": ["clips"], "title": "Движение", "kinds": ["action"], "tools": ["dossier", "motion-studio", "models", "mesh-check"], "files": ["model"], "steps": ["motion", "polish", "secondary", "on_thing", "joints"], "many": true, "after": ["rig"]},
+  {"id": "face", "title": "Дорожка лица", "kinds": ["action"], "tools": ["face"], "files": ["text"], "steps": ["motion", "secondary", "polish"], "many": true},
+  {"id": "physics", "title": "Физика частей", "kinds": ["character", "prop", "action"], "files": ["text"], "steps": ["secondary", "rig", "polish", "joints"]},
+  {"id": "sound", "card_fields": ["audio","sound"], "title": "Звук", "kinds": ["sound", "voice", "music", "effect"], "tools": ["dossier", "sound-fx"], "files": ["audio"], "steps": ["variant", "record", "clean", "mix", "music", "draft", "effect"], "many": true},
+  {"id": "cue", "title": "Метки звука", "kinds": ["sound", "voice", "music"], "files": ["text"], "steps": ["mix", "in_cut", "in_engine"], "many": true},
+  {"id": "effect", "title": "Эффект", "tools": ["dossier", "effects"], "tools_by_kind": {"effect": ["video-gif", "textures"]}, "files": ["text", "image", "video", "other"], "steps": ["effect", "binding"], "many": true},
+  {"id": "plan", "title": "План", "kinds": ["level", "shot"], "tools": ["dossier"], "files": ["image", "text"], "steps": ["plan", "layout", "blockout"]},
+  {"id": "video", "card_fields": ["clips","video"], "title": "Ролик", "kinds": ["scene", "shot", "action", "effect"], "tools": ["dossier", "video-gif"], "tools_by_kind": {"action": ["face"]}, "files": ["video"], "steps": ["render", "layout", "grade", "motion", "effect", "animatic"], "many": true},
+  {"id": "storyboard", "title": "Раскадровка", "files": ["image"], "steps": ["storyboard"], "many": true, "tools": ["dossier"]},
+  {"id": "script", "card_fields": ["script"], "title": "Текст", "files": ["text"], "steps": ["script", "text", "draft", "edit", "translation"], "kinds": ["scene", "voice", "text"], "tools": ["dossier"], "many": true},
+  {"id": "preview", "card_fields": ["shots"], "title": "Как выглядит", "tools_by_kind": {"scene": ["video-gif"], "shot": ["video-gif"], "action": ["video-gif"], "effect": ["video-gif"]}, "files": ["image", "video"], "steps": [], "many": true}
+ ]
+}

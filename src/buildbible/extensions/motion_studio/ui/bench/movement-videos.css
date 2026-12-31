@@ -1,0 +1,14 @@
+.bn-video-window .bn-video-cols { display:grid; grid-template-columns:minmax(230px, 34%) minmax(0, 1fr); gap:18px; height:min(66vh, 720px); }
+.bn-video-rail, .bn-video-view { display:flex; flex-direction:column; gap:9px; min-height:0; min-width:0; }
+.bn-video-view, .bn-video-items { overflow:auto; scrollbar-gutter:stable; }
+.bn-video-items .bn-move-name { display:flex; flex-direction:column; align-items:flex-start; width:100%; padding:8px; overflow-wrap:anywhere; }
+.bn-video-items .bn-move-name[aria-pressed=true] { background:#234648; box-shadow:inset 3px 0 var(--teal, #57dfcf); }
+.bn-video-window .bn-chips { display:flex; flex-wrap:wrap; gap:4px; }
+.bn-video-key { overflow-wrap:anywhere; color:var(--muted, #aec2cf); }
+.bn-video-view video { width:100%; max-height:35vh; aspect-ratio:16/9; background:#0b1115; }
+.bn-video-view .bn-box { display:grid; gap:8px; padding:8px; }
+.bn-video-view select { width:100%; min-width:0; }
+@media (max-width:720px) {
+  .bn-video-window .bn-video-cols { display:flex; flex-direction:column; height:auto; }
+  .bn-video-rail { max-height:31vh; }
+}

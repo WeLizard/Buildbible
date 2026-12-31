@@ -1,0 +1,19 @@
+{
+ "id": "image-to-video",
+ "title": "Картинка → видео",
+ "about": "Короткий ролик по опорному кадру и описанию движения. Кадр — вход image; без него движок берёт кадр из своих настроек (first_frame).",
+ "inputs": [],
+ "optional": ["image"],
+ "outputs": ["video"],
+ "labels": {"image": "опорный кадр (необязательно)", "video": "ролик (.mp4)"},
+ "params": {
+  "prompt": {"type": "string", "title": "Что происходит в кадре", "min_length": 3, "max_length": 8000},
+  "seconds": {"type": "number", "title": "Длительность, секунд", "default": 4.0, "minimum": 1.0, "maximum": 10.0},
+  "seed": {"type": "integer", "title": "Вариант (seed)", "default": 1, "minimum": 0, "maximum": 2147483647, "description": "то же число — тот же результат, другое — новый вариант"},
+  "own_framing": {"type": "boolean", "title": "Промпт полный: без начала и конца из настроек движка", "default": false}
+ },
+ "gpu": true,
+ "remote": true,
+ "roles": {"video": "video"},
+ "ai": true
+}

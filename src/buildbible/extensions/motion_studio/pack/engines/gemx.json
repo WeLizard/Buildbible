@@ -1,0 +1,23 @@
+{
+ "id": "gemx",
+ "title": "GEM-X (видео → SOMA30)",
+ "slot": "video-to-motion",
+ "executor": "motion-adapter",
+ "about": "Захват движения GEM-X: ролик → скелет SOMA30. Модель запускается из своего окружения Python.",
+ "runtime": "gemx",
+ "settings": [
+  {"key": "python", "label": "Python окружения GEM-X", "placeholder": "<venv>/Scripts/python.exe"},
+  {"key": "repo", "label": "Папка репозитория GEM-X", "placeholder": "<путь к папке>"},
+  {"key": "config", "label": "Конфиг модели (.yaml)", "placeholder": "<путь к файлу>"},
+  {"key": "soma_assets", "label": "Папка ассетов SOMA", "placeholder": "<путь к папке>"}
+ ],
+ "body": {
+  "adapter": "gemx",
+  "required": ["python", "repo", "config", "soma_assets"],
+  "files": ["python", "config"],
+  "dirs": ["repo", "soma_assets"],
+  "contains": {"repo": ["scripts/predict.py"]},
+  "needs": ["numpy"],
+  "uses": ["camera_mode", "clip_start_s", "seconds"]
+ }
+}

@@ -1,0 +1,400 @@
+{
+  "product:video/iskra_walk.mp4": {
+    "title": "Искра идёт с фонарём",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:11.929872+01:00"
+  },
+  "product:video/botsman_run.mp4": {
+    "title": "Боцман бежит на причал",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:12.013949+01:00"
+  },
+  "product:video/groza_wings.mp4": {
+    "title": "Гроза на утёсе",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:12.088099+01:00"
+  },
+  "product:video/vest_flight.mp4": {
+    "title": "Вест облетает маяк",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:12.169013+01:00"
+  },
+  "product:video/beam_in_fog.mp4": {
+    "title": "Луч в тумане",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:12.247267+01:00"
+  },
+  "product:audio/theme_lamp_is_lit.mp3": {
+    "title": "Мелодия «Лампа горит»",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:13.192510+01:00"
+  },
+  "product:audio/steamer_horn.mp3": {
+    "title": "Гудок «Чайки»",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:13.296806+01:00"
+  },
+  "product:audio/surf_outside.mp3": {
+    "title": "Прибой снаружи",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:13.381105+01:00"
+  },
+  "product:audio/surf_inside.mp3": {
+    "title": "Прибой за стеной",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:13.462045+01:00"
+  },
+  "product:audio/lantern_creak.mp3": {
+    "title": "Скрип фонаря",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:13.537529+01:00"
+  },
+  "product:audio/match_strike.mp3": {
+    "title": "Спичка",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:13.614511+01:00"
+  },
+  "product:art/room/cover.jpg": {
+    "title": "Комната смотрителя",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:14.865232+01:00",
+    "series": "Комната смотрителя"
+  },
+  "product:work/room_was.jpg": {
+    "title": "Комната, пока пустая",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:14.966858+01:00",
+    "series": "Комната смотрителя"
+  },
+  "product:work/scarf_was.jpg": {
+    "title": "Искра на закате, без шарфа",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.048714+01:00",
+    "series": "Искра на закате"
+  },
+  "product:work/scarf_now.jpg": {
+    "title": "Искра на закате, в шарфе",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.124251+01:00",
+    "series": "Искра на закате"
+  },
+  "product:work/fog_was.jpg": {
+    "title": "Луч в тумане, было",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.204132+01:00",
+    "series": "Луч в тумане"
+  },
+  "product:work/fog_now.jpg": {
+    "title": "Луч в тумане, стало",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.281158+01:00",
+    "series": "Луч в тумане"
+  },
+  "product:work/brick_was.jpg": {
+    "title": "Кладка, было",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.361399+01:00",
+    "series": "Кладка башни"
+  },
+  "product:work/brick_now.jpg": {
+    "title": "Кладка, стало",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.439305+01:00",
+    "series": "Кладка башни"
+  },
+  "product:art/ada/concept/steps_ashore.jpg": {
+    "title": "Ада сходит на берег",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.522984+01:00"
+  },
+  "product:art/ada/concept/the_first_meeting.jpg": {
+    "title": "Ада встречает Искру",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.606095+01:00"
+  },
+  "product:art/ada/cover.jpg": {
+    "title": "Ада",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.682783+01:00"
+  },
+  "product:art/ada/views/back.webp": {
+    "title": "Ада, сзади",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.797597+01:00"
+  },
+  "product:art/ada/views/front.webp": {
+    "title": "Ада, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.889063+01:00"
+  },
+  "product:art/ada/views/side.webp": {
+    "title": "Ада, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:15.986463+01:00"
+  },
+  "product:art/barrel/cover.jpg": {
+    "title": "Бочка с маслом",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:16.067436+01:00"
+  },
+  "product:art/barrel/views/front.webp": {
+    "title": "Бочка с маслом, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:16.157801+01:00"
+  },
+  "product:art/barrel/views/side.webp": {
+    "title": "Бочка с маслом, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:16.248864+01:00"
+  },
+  "product:art/barrel/views/three_quarter.webp": {
+    "title": "Бочка с маслом, вполоборота",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:16.335397+01:00"
+  },
+  "product:art/boat/cover.jpg": {
+    "title": "Лодка",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:16.504484+01:00"
+  },
+  "product:art/boat/views/front.webp": {
+    "title": "Лодка, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:16.578558+01:00"
+  },
+  "product:art/boat/views/side.webp": {
+    "title": "Лодка, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:16.824195+01:00"
+  },
+  "product:art/boat/views/three_quarter.webp": {
+    "title": "Лодка, вполоборота",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:16.914367+01:00"
+  },
+  "product:art/botsman/concept/keeps_watch.jpg": {
+    "title": "Боцман сторожит",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.008621+01:00"
+  },
+  "product:art/botsman/concept/meets_the_ship.jpg": {
+    "title": "Боцман встречает пароход",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.088292+01:00"
+  },
+  "product:art/botsman/cover.jpg": {
+    "title": "Боцман",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.170453+01:00"
+  },
+  "product:art/botsman/views/back.webp": {
+    "title": "Боцман, сзади",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.259762+01:00"
+  },
+  "product:art/botsman/views/front.webp": {
+    "title": "Боцман, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.359103+01:00"
+  },
+  "product:art/botsman/views/side.webp": {
+    "title": "Боцман, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.528536+01:00"
+  },
+  "product:art/chest/cover.jpg": {
+    "title": "Сундук смотрителя",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.607852+01:00"
+  },
+  "product:art/chest/views/front.webp": {
+    "title": "Сундук смотрителя, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.708349+01:00"
+  },
+  "product:art/chest/views/side.webp": {
+    "title": "Сундук смотрителя, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.782980+01:00"
+  },
+  "product:art/chest/views/three_quarter.webp": {
+    "title": "Сундук смотрителя, вполоборота",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.879535+01:00"
+  },
+  "product:art/cliffs/concept/before_the_storm.jpg": {
+    "title": "Скалы перед штормом",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:17.960214+01:00"
+  },
+  "product:art/cliffs/cover.jpg": {
+    "title": "Скалы",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.098778+01:00"
+  },
+  "product:art/first_light/cover.jpg": {
+    "title": "Первый огонь",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.172417+01:00"
+  },
+  "product:art/groza/concept/in_the_beam.jpg": {
+    "title": "Гроза в луче маяка",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.252008+01:00"
+  },
+  "product:art/groza/concept/over_the_crag.jpg": {
+    "title": "Гроза над утёсом",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.327612+01:00"
+  },
+  "product:art/groza/cover.jpg": {
+    "title": "Гроза",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.412271+01:00"
+  },
+  "product:art/groza/views/back.webp": {
+    "title": "Гроза, сзади",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.480258+01:00"
+  },
+  "product:art/groza/views/front.webp": {
+    "title": "Гроза, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.567287+01:00"
+  },
+  "product:art/groza/views/side.webp": {
+    "title": "Гроза, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.652339+01:00"
+  },
+  "product:art/iskra/concept/at_the_lamp.jpg": {
+    "title": "Искра у лампы",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.745360+01:00"
+  },
+  "product:art/iskra/concept/dawn_run.jpg": {
+    "title": "Искра на рассвете",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.821676+01:00"
+  },
+  "product:art/iskra/concept/fog_watch.jpg": {
+    "title": "Искра с фонарём в тумане",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:18.919770+01:00"
+  },
+  "product:art/iskra/cover.jpg": {
+    "title": "Искра",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.004075+01:00"
+  },
+  "product:art/iskra/views/back.webp": {
+    "title": "Искра, сзади",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.075660+01:00"
+  },
+  "product:art/iskra/views/front.webp": {
+    "title": "Искра, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.156363+01:00"
+  },
+  "product:art/iskra/views/side.webp": {
+    "title": "Искра, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.236375+01:00"
+  },
+  "product:art/lamp/cover.jpg": {
+    "title": "Фонарь",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.312127+01:00"
+  },
+  "product:art/lamp/views/front.webp": {
+    "title": "Фонарь, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.391475+01:00"
+  },
+  "product:art/lamp/views/side.webp": {
+    "title": "Фонарь, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.469256+01:00"
+  },
+  "product:art/lamp/views/three_quarter.webp": {
+    "title": "Фонарь, вполоборота",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.564991+01:00"
+  },
+  "product:art/pier/concept/morning_fog.jpg": {
+    "title": "Причал утром в тумане",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.639218+01:00"
+  },
+  "product:art/pier/cover.jpg": {
+    "title": "Причал",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.721745+01:00"
+  },
+  "product:art/room/concept/evening.jpg": {
+    "title": "Комната смотрителя вечером",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.797225+01:00"
+  },
+  "product:art/ship_in_fog/cover.jpg": {
+    "title": "Пароход в тумане",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.874094+01:00"
+  },
+  "product:art/tower/concept/in_fog.jpg": {
+    "title": "Башня маяка в тумане",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:19.969983+01:00"
+  },
+  "product:art/tower/cover.jpg": {
+    "title": "Башня маяка",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.043918+01:00"
+  },
+  "product:art/tower/views/front.webp": {
+    "title": "Башня маяка, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.151701+01:00"
+  },
+  "product:art/tower/views/side.webp": {
+    "title": "Башня маяка, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.244462+01:00"
+  },
+  "product:art/tower/views/three_quarter.webp": {
+    "title": "Башня маяка, вполоборота",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.368368+01:00"
+  },
+  "product:art/vest/concept/brings_news.jpg": {
+    "title": "Вест приносит вести",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.442541+01:00"
+  },
+  "product:art/vest/concept/on_the_boat.jpg": {
+    "title": "Вест на лодке",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.522092+01:00"
+  },
+  "product:art/vest/cover.jpg": {
+    "title": "Вест",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.631490+01:00"
+  },
+  "product:art/vest/views/back.webp": {
+    "title": "Вест, сзади",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.782381+01:00"
+  },
+  "product:art/vest/views/front.webp": {
+    "title": "Вест, спереди",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.898571+01:00"
+  },
+  "product:art/vest/views/side.webp": {
+    "title": "Вест, сбоку",
+    "generator": "",
+    "updated_at": "2026-12-21T09:47:20.978318+01:00"
+  }
+}

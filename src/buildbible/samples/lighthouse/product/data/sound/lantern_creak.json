@@ -1,0 +1,9 @@
+{
+ "id": "sound:lantern_creak",
+ "name": "Скрип фонаря",
+ "summary": "Дужка скрипит и щёлкает.",
+ "event": "На каждом втором шаге с фонарём в лапе",
+ "distance": 6,
+ "purpose": "Искру слышно, даже когда не видно.",
+ "audio": "audio/lantern_creak.mp3"
+}

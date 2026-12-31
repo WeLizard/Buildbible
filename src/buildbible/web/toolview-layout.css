@@ -1,0 +1,63 @@
+/* Keep the title and commands in view when a workshop has little room. */
+.tv-bar:not(:has(> .tv-modes)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.tv-bar:not(:has(> .tv-modes)) > .tv-actions { grid-column: 2; }
+
+.tv-bar.is-bare > .tv-name { flex-wrap: wrap; }
+.tv-bar.is-stacked .tv-title { white-space: normal; overflow-wrap: anywhere; }
+.tv-bar.is-low > .tv-modes { justify-self: stretch; }
+
+.tv-bar.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+
+.tv-bar.is-stacked > :is(.tv-name, .tv-modes, .tv-actions) {
+  grid-column: 1;
+  grid-row: auto;
+}
+
+.tv-bar.is-stacked > .tv-actions { justify-content: flex-start; flex-wrap: wrap; }
+
+/* Keep all the choices of a combined workshop in sight on a phone. */
+.tv-bar.is-low > .tv-modes:has([data-mode^="shop:"]) {
+  flex-wrap: wrap;
+  width: fit-content;
+}
+.tv-bar.is-low > .tv-modes:has([data-mode^="shop:"]) > .tv-mode {
+  padding-inline: 6px;
+  font-size: .865rem;
+}
+
+@media (max-width: 930px) {
+  .tv-bar.is-low > .tv-modes { flex-wrap: wrap; }
+  .tv-bar.is-low > .tv-modes.is-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 4px;
+  }
+  .tv-bar.is-low > .tv-modes.is-steps > .tv-mode::before { content: none; }
+  .tv-bar.is-low > .tv-modes .tv-mode {
+    padding-inline: 8px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* Split the long row into two similar groups when the last tab would sit alone. */
+  .tv-bar.is-low > .tv-modes:has([data-mode^="shop:"]):has(> :nth-child(7)) {
+    max-width: min(100%, 25rem);
+  }
+}
+
+/* Even with a long title the same four controls belong next to the name. */
+@media (min-width: 350px) {
+  .tv-bar.is-stacked:has(> .tv-modes) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+  .tv-bar.is-stacked > .tv-name { grid-area: 1 / 1; }
+  .tv-bar.is-stacked > .tv-actions { grid-area: 1 / 2; }
+  .tv-bar.is-stacked > .tv-modes { grid-area: 2 / 1 / 3 / -1; }
+}

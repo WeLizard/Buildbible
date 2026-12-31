@@ -1,0 +1,46 @@
+{
+  "schema": "bb.community/1",
+  "about": "Where BuildBible itself lives for everybody and what a report about it asks. The Studio («Сообщить об ошибке BuildBible») and `buildbible issue-draft` read it; the forms in .github/ISSUE_TEMPLATE have the same field ids, so a link can fill them in.",
+  "repository": "https://github.com/WeLizard/Buildbible",
+  "guides": {
+    "tool": "docs/MAKE_A_TOOL.md",
+    "taking_part": "CONTRIBUTING.md"
+  },
+  "kinds": [
+    {
+      "id": "bug",
+      "title": "Ошибка",
+      "heading": "Сообщить об ошибке BuildBible",
+      "template": "bug.yml",
+      "about": "Работает не так, как написано или как было раньше.",
+      "fields": [
+        { "id": "what", "title": "Что случилось", "hint": "Например: нажал «Сделать файл», а кнопка осталась серой", "required": true },
+        { "id": "steps", "title": "Что вы делали перед этим", "hint": "По шагам, чтобы можно было повторить" },
+        { "id": "expected", "title": "Чего вы ждали", "hint": "Как должно было быть" }
+      ]
+    },
+    {
+      "id": "improvement",
+      "title": "Доработка",
+      "heading": "Предложить доработку BuildBible",
+      "template": "improvement.yml",
+      "about": "Работает, но неудобно, или чего-то не хватает.",
+      "fields": [
+        { "id": "what", "title": "Чего не хватает", "hint": "Что вы хотели сделать и что помешало", "required": true },
+        { "id": "how", "title": "Как было бы удобно", "hint": "Если есть мысль. Можно пропустить" }
+      ]
+    },
+    {
+      "id": "tool",
+      "title": "Новый инструмент",
+      "heading": "Предложить новый инструмент",
+      "template": "tool.yml",
+      "about": "Мысль об инструменте, которого в BuildBible ещё нет.",
+      "fields": [
+        { "id": "what", "title": "Что он делает для человека", "hint": "Одно дело, одним-двумя предложениями", "required": true },
+        { "id": "files", "title": "Что он берёт и что отдаёт", "hint": "Например: берёт ролик, отдаёт субтитры" },
+        { "id": "how", "title": "На что похож", "hint": "Программа или страница, где это уже удобно" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+/* V-156: one question on the screen, its ways to choose from, the way back. The place is quiet on purpose: the question
+   is the largest thing on it, the ways are the only buttons that stand out. */
+.qs { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.qs-modes { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: var(--round); overflow: hidden; }
+.qs-modes button { padding: 4px 12px; font-size: .92rem; border: 0; border-radius: 0; background: transparent; color: var(--paper-dim); font: inherit; font-family: var(--font-ui); white-space: nowrap; cursor: pointer; }
+.qs-modes button + button { border-left: 1px solid var(--line); }
+.qs-modes button:hover { background: var(--sheet); color: var(--paper); }
+.qs-modes button[aria-pressed="true"] { background: var(--sheet-up); color: var(--paper); font-weight: 600; }
+
+.qs-deck, .qs-single, .qs-detail { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.qs-deck { max-width: 940px; }
+.qs-deck[aria-busy="true"] .qs-card, .qs-single[aria-busy="true"] .qs-card { opacity: .6; pointer-events: none; }
+.qs-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.qs-nav { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.qs-nav button { min-width: 40px; min-height: 38px; padding: 4px 10px; font-size: 1.25rem; line-height: 1; }
+.qs-count { font-family: var(--font-ui); color: var(--paper-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.qs-done { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--sheet); border-left: 3px solid var(--ok); }
+.qs-done-text { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 2px 12px; min-width: 0; overflow-wrap: anywhere; }
+.qs-done-note { flex: 1 1 100%; color: var(--paper-dim); font-size: .92rem; }
+.qs-done button { flex: none; min-height: 38px; }
+
+.qs-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 22px 26px 20px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--round); outline: none; }
+.qs-card:focus-visible { border-color: var(--line-strong); }
+.qs-card > * { margin: 0; }
+.qs-from { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-family: var(--font-ui); font-size: .9rem; color: var(--graphite); }
+.qs-topic { color: var(--paper-dim); }
+button.qs-project { display: inline-flex; align-items: center; gap: 8px; padding: 0; color: var(--paper); font-weight: 600; }
+.qs-project .pj-icon { width: 24px; height: 24px; font-size: .8rem; }
+.qs-title { max-width: 34em; font-family: var(--font-text); font-size: 1.5rem; font-weight: 600; line-height: 1.28; color: var(--paper); overflow-wrap: anywhere; text-wrap: pretty; }
+.qs-title.is-long { font-size: 1.2rem; line-height: 1.38; }
+.qs-why, .qs-advice, .qs-text { max-width: 74ch; color: var(--paper-dim); line-height: 1.55; overflow-wrap: anywhere; }
+.qs-text, .qs-answer-text, .qs-fate p { white-space: pre-wrap; }
+.qs-blocks { max-width: 74ch; padding-left: 12px; border-left: 3px solid var(--signal); color: var(--paper); line-height: 1.5; }
+.qs-blocks strong { color: var(--signal); font-weight: 600; }
+.qs-full summary, .qs-fate summary { cursor: pointer; color: var(--link); }
+.qs-full[open] summary { margin-bottom: 8px; }
+.qs-full .qs-text, .qs-full .ag-prose { max-height: 46vh; overflow-y: auto; }
+
+.qs-pics { display: flex; flex-wrap: wrap; gap: 10px; }
+.qs-pics button, .qs-opt-pic { padding: 0; border: 1px solid var(--line); background: var(--ink-deep); cursor: zoom-in; overflow: hidden; }
+.qs-pics button { height: 150px; border-radius: var(--round); }
+.qs-pics img { display: block; height: 100%; width: auto; max-width: 280px; object-fit: contain; }
+.qs-nopic { display: grid; place-items: center; width: 100%; height: 100%; min-width: 150px; padding: 10px; color: var(--graphite); font-size: .85rem; }
+
+.qs-choice { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.qs-opts { display: flex; flex-direction: column; gap: 8px; }
+.qs-opts.has-pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.qs-opt { display: flex; flex-direction: column; min-width: 0; }
+.qs-opt-pic { aspect-ratio: 16 / 9; max-height: 320px; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.qs-opt-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.qs-opt-pic + .qs-opt-go { border-top-left-radius: 0; border-top-right-radius: 0; }
+button.qs-opt-go { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: start; flex: 1 1 auto; width: 100%; min-height: 52px; padding: 13px 16px; text-align: left; font: inherit; color: var(--paper); background: var(--ink-bg); border: 1px solid var(--line); border-radius: var(--round); cursor: pointer; }
+button.qs-opt-go:hover { background: var(--sheet-up); border-color: var(--line-strong); }
+button.qs-opt-go:active { background: var(--bg-surface-hover); }
+button.qs-opt-go:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+.qs-opt.is-best button.qs-opt-go { border-color: var(--link); }
+.qs-key { min-width: 1.5em; padding: 1px 0; border: 1px solid var(--line-strong); border-radius: 3px; text-align: center; font-family: var(--font-ui); font-size: .85rem; color: var(--paper-dim); }
+.qs-opt-text { line-height: 1.4; overflow-wrap: anywhere; }
+.qs-best { margin-left: 10px; font-family: var(--font-ui); font-size: .85rem; color: var(--link); white-space: nowrap; }
+.qs-because, .qs-plus { grid-column: 2; font-size: .92rem; line-height: 1.45; color: var(--graphite); overflow-wrap: anywhere; }
+.qs-plus { display: none; color: var(--ok); }
+.qs-choice.has-words .qs-plus { display: block; }
+.qs-own { display: flex; align-items: flex-end; gap: 10px; }
+.qs-own textarea { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 10px 12px; font: inherit; line-height: 1.45; color: var(--paper); background: var(--ink-bg); border: 1px solid var(--line); border-radius: var(--round); resize: none; }
+.qs-own textarea:focus { outline: none; border-color: var(--paper-dim); }
+.qs-own button { flex: none; min-height: 44px; }
+.qs-goon { display: flex; align-items: center; gap: 10px; color: var(--paper-dim); }
+.qs-foot { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.qs-foot button.link { min-height: 32px; padding: 2px 0; }
+.qs-more:empty { display: none; }
+
+.qs-answer { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-left: 3px solid var(--line-strong); background: var(--ink-bg); }
+.qs-answer > * { margin: 0; }
+.qs-answer-head { display: flex; gap: 12px; font-family: var(--font-ui); font-size: .92rem; color: var(--paper-dim); }
+.qs-answer-text { color: var(--paper); line-height: 1.5; overflow-wrap: anywhere; }
+.qs-fate { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--graphite); line-height: 1.5; }
+.qs-fate.is-applied strong { color: var(--ok); }
+.qs-fate p, .qs-fate details { flex: 1 1 100%; margin: 0; color: var(--paper-dim); overflow-wrap: anywhere; }
+.qs-end { padding: 26px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--round); }
+.qs-end p { margin: 0 0 12px; font-size: 1.15rem; color: var(--paper); }
+.qs-end .cx-row { flex-wrap: wrap; margin: 0; }
+
+.qs-bulk-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.qs-bulk-list li { border-top: 1px solid var(--line-soft); }
+.qs-bulk-list label { display: flex; gap: 12px; padding: 12px 0; cursor: pointer; }
+.qs-bulk-list input { flex: none; width: 18px; height: 18px; margin-top: 3px; }
+.qs-bulk-list label > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.qs-bulk-q { color: var(--paper-dim); }
+
+.qs-look { width: min(96vw, 1500px); max-width: none; max-height: 94vh; margin: auto; padding: 14px 18px 18px; color: var(--paper); background: var(--sheet); border: 1px solid var(--line-strong); border-radius: var(--round); }
+.qs-look::backdrop { background: rgba(5, 12, 18, .78); }
+.qs-look-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-family: var(--font-ui); }
+.qs-look-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.qs-look figure { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; }
+.qs-look img { display: block; width: 100%; max-height: 72vh; object-fit: contain; background: var(--ink-deep); }
+.qs-look figcaption { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; line-height: 1.4; }
+.qs-look figcaption button { flex: none; }
+
+/* BuildBible's own question answered by a control: a long list of checks scrolls inside the card. */
+.qs-card .pj-chk { max-height: 46vh; overflow-y: auto; }
+
+/* In the list the question stands in the pane of the list; on «Ждут меня» beside the queue. */
+.qs-detail .pj-where { padding: 0 4px; }
+.at-said:empty { display: none; }
+.pj-task-asked { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-left: 12px; border-left: 3px solid var(--signal); }
+.pj-task-asked p { flex: 1 1 260px; margin: 0; }
+
+/* A narrow place (a phone, or a page beside the menu): how to show and where we are, then which questions. */
+.qs-deck { container: qs-deck / inline-size; }
+@container qs-deck (max-width: 600px) {
+  .qs-head { gap: 10px; }
+  .qs-nav { order: 1; }
+  .qs-head > .pj-chips { flex: 1 1 100%; order: 2; }
+  .qs-head > button { flex: 1 1 100%; order: 3; }
+}
+@media (max-width: 640px) {
+  .qs-modes button { min-height: 44px; padding: 6px 12px; }
+  .qs-nav { gap: 6px; }
+  .qs-nav button { min-width: 44px; min-height: 44px; }
+  .qs-head > button { min-height: 44px; }
+  .qs-card { padding: 16px 14px; }
+  .qs-title { font-size: 1.25rem; }
+  .qs-title.is-long { font-size: 1.08rem; }
+  .qs-done-text > .cx-muted { display: none; }
+  .qs-own { flex-direction: column; align-items: stretch; }
+  .qs-foot { gap: 4px 20px; }
+  .qs-foot button.link { min-height: 44px; }
+  .qs-pics { flex-wrap: nowrap; overflow-x: auto; }
+  .qs-pics button { flex: none; }
+  .qs-opts.is-pinned { position: sticky; bottom: 0; z-index: 2; margin: 0 -14px; padding: 10px 14px; background: var(--sheet); border-top: 1px solid var(--line); }
+  .qs-look { padding: 12px; }
+}

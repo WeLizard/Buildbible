@@ -1,0 +1,61 @@
+// Shared by the classic Studio scripts and module-based workshops. No DOM access on import.
+(() => {
+  'use strict';
+  if (globalThis.BBControls) return;
+
+  const nodes = items => items.flat(Infinity).filter(x => x !== null && x !== undefined && x !== false)
+    .map(x => typeof x === 'string' || typeof x === 'number' ? document.createTextNode(String(x)) : x);
+  const setChildren = (parent, ...items) => parent?.replaceChildren(...nodes(items));
+
+  // The shell sets HTML defaults (form.reset). Workshops update live properties instead.
+  function renderer(properties) {
+    function el(tag, attrs, ...items) {
+      const node = document.createElement(tag);
+      for (const [key, value] of Object.entries(attrs || {})) {
+        if (key === 'class') node.className = value || '';
+        else if (key === 'on' && typeof value === 'function') node.addEventListener('click', value);
+        else if (key === 'on') {
+          for (const [event, fn] of Object.entries(value || {})) if (fn) node.addEventListener(event, fn);
+        } else if (properties.includes(key)) node[key] = key === 'value' ? (value ?? '') : Boolean(value);
+        else if (value !== undefined && value !== null && value !== false) node.setAttribute(key, value === true ? '' : String(value));
+      }
+      node.append(...nodes(items));
+      return node;
+    }
+
+    const styled = (tag, style) => (attrs = {}, ...items) =>
+      el(tag, { ...attrs, class: [style, attrs.class].filter(Boolean).join(' ') }, ...items);
+    const input = type => (attrs = {}) => el('input', { type, ...attrs });
+    const field = tag => (title, ...items) => el(tag, { class: 'k-field' }, el('span', { class: 'k-label' }, title), ...items);
+    return Object.assign(el, {
+      search(attrs = {}) {
+        const label = attrs['aria-label'] || (!attrs['aria-labelledby'] && attrs.placeholder);
+        return el('input', { type: 'search', ...attrs, 'aria-label': label || undefined });
+      },
+      check: input('checkbox'), range: input('range'), file: input('file'), radio: input('radio'),
+      textBox: styled('input', 'k-input'), textArea: styled('textarea', 'k-input'),
+      dropdown: styled('select', 'k-input'),
+      option: (attrs, ...label) => el('option', attrs, ...label),
+      action: (attrs, ...label) => el('button', { type: 'button', ...attrs }, ...label),
+      field: field('label'), group: field('div'),
+      toggle: styled('label', 'k-check'), panel: styled('div', 'k-panel'), note: styled('p', 'k-note'),
+      actions: (...items) => el('div', { class: 'k-ends' }, ...items),
+      panelHead: (...items) => el('div', { class: 'k-panel-head' }, ...items),
+    });
+  }
+
+  globalThis.BBControls = Object.freeze({
+    /** The terms a file from outside most often comes with: what a field offers, not all it takes. */
+    LICENSES: Object.freeze(['CC0', 'CC BY 4.0', 'CC BY-SA 4.0', 'Лицензия магазина ассетов', 'Разрешение автора']),
+    toastFor: duration => (text, bad = false) => {
+      const box = document.createElement('div');
+      box.className = bad ? 'cx-toast bad' : 'cx-toast';
+      box.setAttribute('role', 'status');
+      box.textContent = text;
+      document.body.appendChild(box);
+      setTimeout(() => box.remove(), duration);
+    },
+    shell: renderer([]), form: renderer(['value', 'checked']), gates: renderer(['value', 'checked', 'disabled']),
+    el: renderer(['value', 'checked', 'disabled', 'selected', 'hidden']), setChildren,
+  });
+})();

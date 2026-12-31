@@ -1,0 +1,10 @@
+{
+ "id": "material:beach_sand",
+ "name": "Мокрый песок",
+ "summary": "Рябь от отлива.",
+ "repeat": 3,
+ "used_on": [
+  "place:pier"
+ ],
+ "maps": "art/textures/beach_sand"
+}

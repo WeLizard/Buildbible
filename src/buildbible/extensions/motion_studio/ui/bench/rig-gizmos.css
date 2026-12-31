@@ -1,0 +1,115 @@
+.rb .rb-view { isolation: isolate; }
+.rb .rb-gizmos {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.rb .rb-gizmo { color: var(--teal); }
+.rb .rb-gizmo.is-face { color: color-mix(in srgb, var(--teal) 68%, var(--paper)); }
+.rb .rb-gizmo:is(.is-selected, :hover) { color: var(--amber); }
+.rb .rb-gizmo.is-held { color: var(--green); }
+.rb .rb-gizmo.is-short { color: var(--amber); }
+.rb .rb-gizmos path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rb :is(.rb-gizmo-ring, .rb-gizmo-axis, .rb-gizmo-trace, .rb-gizmo-morph-trail) {
+  stroke: currentColor;
+  stroke-width: 1.65;
+  filter: drop-shadow(0 1px 1px #0f191f);
+}
+.rb .rb-gizmo.is-selected :is(.rb-gizmo-ring, .rb-gizmo-morph-trail) { stroke-width: 2; }
+.rb .rb-gizmo .rb-gizmo-support {
+  stroke: var(--green);
+  stroke-width: 1.5;
+  fill: color-mix(in srgb, var(--green) 15%, transparent);
+}
+.rb .rb-gizmo .rb-gizmo-lock {
+  stroke: var(--green);
+  fill: var(--panel);
+  stroke-width: 1.5;
+}
+.rb :is(.rb-gizmo-hit, .rb-gizmo-axis-hit) {
+  stroke: transparent;
+  stroke-width: 11;
+  pointer-events: stroke;
+  cursor: grab;
+}
+.rb .rb-gizmo.is-blocked .rb-gizmo-hit { cursor: pointer; }
+.rb :is(.rb-gizmo-axis, .rb-gizmo-axis-hit) { cursor: ns-resize; }
+.rb .rb-gizmo-axis {
+  color: var(--amber);
+  stroke-width: 2.5;
+  pointer-events: stroke;
+}
+.rb .rb-gizmo-axis-hit:hover + .rb-gizmo-axis, .rb .rb-gizmo-axis:hover { stroke-width: 4; }
+.rb .rb-gizmo-trace { color: var(--amber); stroke-width: 2; }
+.rb .rb-gizmo-residual { stroke: var(--amber); stroke-width: 1.7; stroke-dasharray: 4 4; }
+.rb .rb-gizmo-leader { stroke: var(--amber); stroke-width: 1.2; stroke-dasharray: 2 4; }
+.rb .rb-gizmo-morph-trail { stroke-width: 2; }
+
+/* Avoid tweening projected coordinates when the camera or pose changes. */
+.bench .rb button.rb-handle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  transition: none;
+  padding: 0;
+  cursor: grab;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--teal);
+  background: transparent;
+  box-shadow: none;
+}
+.bench .rb button.rb-handle.is-face { width: 20px; height: 20px; }
+.bench .rb button.rb-handle:active { cursor: grabbing; }
+.bench .rb button.rb-handle.is-held { color: var(--green); border-radius: 50%; }
+.bench .rb button.rb-handle.is-blocked { cursor: pointer; }
+.bench .rb button.rb-handle.is-short { color: var(--amber); }
+.bench .rb button.rb-handle:is(:hover, .is-selected) { outline: none; color: var(--amber); }
+.bench .rb button.rb-handle.is-selected { z-index: 3; }
+.bench .rb button.rb-handle:focus-visible { z-index: 3; outline: 1px solid var(--focus, var(--teal)); outline-offset: -2px; }
+.rb .rb-handle::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+  border-radius: 50%;
+  inset: 50% auto auto 50%;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #14242c;
+  box-shadow: 0 0 0 1px currentColor;
+  transform: translate(-50%, -50%);
+}
+.rb .rb-handle.is-face::after { width: 7px; height: 7px; }
+.rb .rb-handle.is-face::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 2px var(--ink-deep);
+}
+.rb .rb-handle.is-face.is-selected::before { inset: -2px; border-width: 2px; }
+.rb .rb-handle.is-selected::after { box-shadow: 0 0 0 1px currentColor, 0 0 8px currentColor; }
+.rb .rb-gizmo-readout {
+  position: absolute;
+  z-index: 4;
+  inset: 0 auto auto 0;
+  width: max-content;
+  max-width: min(245px, calc(100% - 16px));
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--amber);
+  font-size: 12px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

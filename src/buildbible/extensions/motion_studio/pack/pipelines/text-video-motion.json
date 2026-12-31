@@ -1,0 +1,112 @@
+{
+ "id": "text-video-motion",
+ "title": "Текст → видео → движение",
+ "about": "Ролик по описанию движения, затем захват движения из ролика в скелетный клип. После каждого шага — ворота: дальше идут только утверждённые дубли.",
+ "inputs": {
+  "image": {
+   "title": "Опорный кадр",
+   "optional": true
+  }
+ },
+ "params": {
+  "prompt": {
+   "type": "string",
+   "title": "Движение (по-английски)",
+   "min_length": 3,
+   "max_length": 8000
+  },
+  "seconds": {
+   "type": "number",
+   "title": "Длительность, секунд",
+   "default": 4.0,
+   "minimum": 1.0,
+   "maximum": 10.0
+  },
+  "seed": {
+   "type": "integer",
+   "title": "Вариант (seed)",
+   "default": 1,
+   "minimum": 0,
+   "maximum": 2147483647,
+   "description": "то же число — тот же результат, другое — новый вариант"
+  },
+  "own_framing": {
+   "type": "boolean",
+   "title": "Промпт полный (видеорецепт): без начала и конца из настроек движка",
+   "default": false
+  },
+  "slot": {
+   "type": "string",
+   "title": "Слот анимации",
+   "default": "",
+   "max_length": 80
+  },
+  "auto_loop": {
+   "type": "boolean",
+   "title": "Автозацикливание",
+   "default": false
+  },
+  "loop_min_s": {
+   "type": "number",
+   "title": "Минимальная длина цикла, сек",
+   "default": 0.8,
+   "minimum": 0.3,
+   "maximum": 10
+  },
+  "loop_max_s": {
+   "type": "number",
+   "title": "Максимальная длина цикла, сек",
+   "default": 4.0,
+   "minimum": 0.4,
+   "maximum": 10
+  }
+ },
+ "steps": [
+  {
+   "id": "video",
+   "title": "Видео",
+   "operation": "image-to-video",
+   "inputs": {
+    "image": "input.image"
+   },
+   "params": {
+    "prompt": "{{prompt}}",
+    "seconds": "{{seconds}}",
+    "seed": "{{seed}}",
+    "own_framing": "{{own_framing}}"
+   },
+   "edit": [
+    "engine",
+    "prompt",
+    "seconds",
+    "seed"
+   ],
+   "gate": true
+  },
+  {
+   "id": "motion",
+   "title": "Движение",
+   "operation": "video-to-motion",
+   "inputs": {
+    "video": "video.video"
+   },
+   "params": {
+    "engine": "gemx",
+    "camera_mode": "static",
+    "seconds": "{{seconds}}",
+    "slot": "{{slot}}",
+    "auto_loop": "{{auto_loop}}",
+    "loop_min_s": "{{loop_min_s}}",
+    "loop_max_s": "{{loop_max_s}}"
+   },
+   "edit": [
+    "engine",
+    "camera_mode",
+    "clip_start_s",
+    "seconds",
+    "auto_loop"
+   ],
+   "gate": true
+  }
+ ]
+}

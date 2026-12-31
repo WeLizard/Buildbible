@@ -1,0 +1,30 @@
+{
+ "id": "text-to-motion",
+ "title": "Текст → движение",
+ "about": "Скелетный клип по описанию движения или по сцене из нескольких шагов: клип .glb, лист кадров и отчёт проверок.",
+ "inputs": [],
+ "optional": ["character"],
+ "outputs": ["motion_glb", "sheet_png", "checks_json"],
+ "labels": {
+  "character": "персонаж с ригом (.glb/.fbx) — для движков, которые двигают свой риг",
+  "motion_glb": "клип движения (.glb)",
+  "sheet_png": "контакт-лист кадров (.png)",
+  "checks_json": "отчёт проверок движения (.json)"
+ },
+ "params": {
+  "prompt": {"type": "string", "title": "Движение", "default": "", "max_length": 1000},
+  "prompt_ru": {"type": "string", "title": "Заметка по-русски", "default": "", "max_length": 1000},
+  "steps_json": {"type": "string", "title": "Сцена из шагов (JSON: [{prompt, seconds}])", "default": "", "max_length": 8000},
+  "seconds": {"type": "number", "title": "Длительность, секунд", "default": 4.0, "minimum": 1.0, "maximum": 10.0},
+  "seed": {"type": "integer", "title": "Вариант (seed)", "default": 1, "minimum": 0, "maximum": 2147483647, "description": "то же число — тот же результат, другое — новый вариант"},
+  "transition_frames": {"type": "integer", "title": "Длина перехода между шагами, кадров", "default": 10, "minimum": 1, "maximum": 60},
+  "auto_translate": {"type": "boolean", "title": "Переводить русский текст на английский", "default": true},
+  "slot": {"type": "string", "title": "Слот анимации (имя клипа)", "default": "", "max_length": 80},
+  "auto_loop": {"type": "boolean", "title": "Автозацикливание", "default": false},
+  "loop_min_s": {"type": "number", "title": "Минимальная длина цикла, сек", "default": 0.8, "minimum": 0.3, "maximum": 10.0},
+  "loop_max_s": {"type": "number", "title": "Максимальная длина цикла, сек", "default": 4.0, "minimum": 0.4, "maximum": 10.0}
+ },
+ "gpu": true,
+ "roles": {"motion_glb": "clip", "sheet_png": "preview"},
+ "ai": true
+}

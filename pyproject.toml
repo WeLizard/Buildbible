@@ -1,0 +1,113 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "buildbible"
+dynamic = ["version"]
+description = "Universal autonomous coordination studio and verification engine for game development, 3D pipelines, robotics, and software."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "AGPL-3.0-or-later" }
+authors = [
+    { name = "WeLizard" }
+]
+keywords = ["buildbible", "game-dev", "animation", "rigging", "pipeline", "verification", "studio"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Multimedia :: Graphics :: 3D Modeling"
+]
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.28.0",
+    "pydantic>=2.6.0",
+    "websockets>=12.0",
+    "requests>=2.31.0",
+    "mcp>=1.9",
+    # The gate to the tools' own pages (server/tool_ingress.py) asks them by it. mcp brought it along until 2.x.
+    "httpx>=0.27.0,<1",
+    "qrcode[png]>=8.2,<9",
+    # Browser notifications (V-111): message encryption (RFC 8291) and the sender's signature (RFC 8292).
+    "http-ece>=1.2,<2",
+    "py-vapid>=1.9,<2",
+    "tomli>=2.0.1; python_version < '3.11'"
+]
+
+[project.optional-dependencies]
+workbench = ["Pillow>=12.0.0,<14", "numpy>=1.26", "scipy>=1.11", "opencv-python-headless>=4.11", "scikit-image>=0.25"]
+# Screenshot helper (I.5): Pillow (HPND) draws and grabs; tkinter and ctypes come with Python on Windows.
+snip = ["Pillow>=12.0.0,<14"]
+test = [
+    "pytest>=8.0.0",
+    # The whole suite in several processes, a file of tests in one of them: pytest -n auto --dist loadfile
+    "pytest-xdist>=3.6",
+    "pytest-timeout>=2.3.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=5.0.0",
+    "Pillow>=12.0.0,<14",
+    # Motion Studio worker math is tested in-process; the Studio itself does not import it.
+    "numpy>=1.26",
+    "scipy>=1.11",
+    # The parts of a character's build look at pictures of the model.
+    "opencv-python-headless>=4.11",
+    # test_capability_library builds an example wheel offline with this interpreter's own tools.
+    "setuptools>=61.0",
+    "wheel"
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-timeout>=2.3.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.3.0"
+]
+
+[project.scripts]
+buildbible-studio = "buildbible.server.launcher:main"
+buildbible = "buildbible.cli:main"
+buildbible-snip = "buildbible.snip.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "buildbible.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["ui/*", "ui/*/*", "ui/*/*/*", "*.cs", "builds/*.json", "pack/*.json", "pack/*/*.json", "*.mjs", "skeletons/*.json"]
+"buildbible.extensions" = ["face_capture/ui/*", "face_capture/ui/assets/*"]
+"buildbible.extensions.texture_workbench" = ["ui/*.mjs", "ui/*.html", "ui/*.css", "ui/forge/*", "ui/forge/assets/*"]
+"buildbible.extensions.tileforge" = ["LICENSE", "ui/*", "forge/recipes/*.json", "forge/samples/*"]
+"buildbible.extensions.editor_studio" = ["ui/*/*.js", "ui/*/*.mjs", "ui/*/*.css", "ui/*/*.html", "ui/*/*.json", "ui/*/LICENSE*", "unwrapper/*.cpp", "unwrapper/*.h", "unwrapper/LICENSE"]
+"buildbible.onboarding" = ["capabilities.json", "capability_guides/*.md"]
+"buildbible.extensions.workbench" = ["guides/*.md"]
+"buildbible.extensions.media_workbench" = ["*.ps1"]
+"buildbible.tracks" = ["catalog/*.json"]
+"buildbible.extensions.comfy_workflow" = ["pack/*/*.json"]
+"buildbible.extensions.motion_studio" = ["pack/*.json", "pack/*/*.json", "ui/figures/fox.glb", "ui/bench/*.mjs", "ui/bench/*.css", "ui/*.mjs", "ui/*.js", "ui/*.css", "ui/*.html"]
+"buildbible" = [
+    "web/*.css", "web/*.js", "web/*.html", "web/*.svg", "web/*.png", "web/*.ico", "web/*.json", "web/kit/*", "web/tools/*.css", "web/tools/*.webp", "web/stubs/*.webp", "web/stubs/small/*.webp", "web/tools/font-viewer/*",
+    "web/vendor/*.js", "web/vendor/*.txt", "web/vendor/three/*.js", "web/vendor/three/*/*.js", "web/vendor/three/THREE_LICENSE.txt",
+    "samples/**/*", "samples/*/companion/.buildbible/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+# A hung test must fail with a stack dump instead of blocking the run (Windows hang, TASKS.md).
+timeout = 120
+filterwarnings = [
+    "ignore::DeprecationWarning:websockets.*:",
+    "ignore::DeprecationWarning:uvicorn.*:"
+]

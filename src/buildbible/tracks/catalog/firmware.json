@@ -1,0 +1,296 @@
+{
+  "schema_version": "bb.track/1",
+  "id": "firmware",
+  "title": "Устройства и прошивки",
+  "description": "От замысла устройства до испытанной версии. Сборка прошивки и проверка на физическом стенде — разные этапы; работа с оборудованием требует разрешения.",
+  "intent_tags": ["firmware", "embedded", "прошивка", "прошивк", "микроконтроллер"],
+  "packs": ["doc_core", "code_app"],
+  "agent_roles": ["firmware_engineer", "hardware_engineer", "bench_reviewer"],
+  "skills": [],
+  "evidence_labels": {
+    "owner_decision": "Решение владельца",
+    "document": "Документ",
+    "schematic_review": "Проверка схемы",
+    "component_list": "Список компонентов",
+    "code_diff": "Изменения кода",
+    "build_log": "Журнал сборки",
+    "test_report": "Отчёт о тестах",
+    "wiring_checklist": "Чек-лист монтажа",
+    "bench_setup_record": "Запись о стенде",
+    "bench_log": "Журнал стенда",
+    "photo_measurement": "Фото с измерением",
+    "deployment_record": "Запись о прошивке",
+    "version_readback": "Чтение версии с устройства",
+    "owner_acceptance": "Приёмка владельцем",
+    "handoff_record": "Запись о передаче дел"
+  },
+  "output_labels": {
+    "device_requirements": "Требования к устройству",
+    "bench_test_plan": "План испытаний на стенде",
+    "schematic": "Схема",
+    "bill_of_materials": "Список материалов",
+    "hardware_revision": "Версия железа",
+    "firmware_artifact": "Файл прошивки",
+    "configuration_bundle": "Набор настроек",
+    "prepared_bench": "Готовый стенд",
+    "bench_test_report": "Отчёт об испытаниях на стенде",
+    "installed_firmware": "Установленная прошивка",
+    "recovery_instructions": "Инструкция по восстановлению",
+    "accepted_device_package": "Принятый пакет устройства"
+  },
+  "stages": [
+    {
+      "id": "requirements", "title": "Замысел устройства и план испытаний",
+      "words": ["требовани*", "план испытани*", "requirements"],
+      "todo": ["Записать, что измерить, чтобы сказать «работает»"],
+      "passed_hints": [
+        {"file": "*requirements*.md", "label": "требования к устройству и план испытаний"},
+        {"file": "spec*.md", "label": "требования к устройству и план испытаний"},
+        {"file": "*test*plan*", "label": "требования к устройству и план испытаний"},
+        {"file": "*testplan*", "label": "требования к устройству и план испытаний"},
+        {"file": "*требован*", "label": "требования к устройству и план испытаний"}
+      ],
+      "weak_hints": [
+        {"file": "README*", "label": "описание устройства (README)"}
+      ],
+      "requires": [], "outputs": ["device_requirements", "bench_test_plan"],
+      "evidence_types": ["owner_decision", "document"],
+      "needs": ["описание поведения устройства и ограничений", "определение безопасного плана испытаний и критериев приёмки"]
+    },
+    {
+      "id": "hardware", "title": "Схема, компоненты и конфигурация",
+      "words": ["схема", "схемы", "схему", "плата", "платы", "плату", "компонент*", "корпус*", "распиновк*", "hardware", "schematic*"],
+      "todo": ["Собрать на макетной плате"],
+      "passed_hints": [
+        {"file": "*.kicad_sch", "label": "схема и плата"},
+        {"file": "*.kicad_pcb", "label": "схема и плата"},
+        {"file": "*.kicad_pro", "label": "схема и плата"},
+        {"file": "*.sch", "label": "схема и плата"},
+        {"file": "*.brd", "label": "схема и плата"},
+        {"file": "*.pcbdoc", "label": "схема и плата"},
+        {"file": "*.schdoc", "label": "схема и плата"},
+        {"file": "*.fzz", "label": "схема и плата"},
+        {"file": "*bom*.csv", "label": "список компонентов (BOM)"},
+        {"file": "*bom*.xlsx", "label": "список компонентов (BOM)"},
+        {"file": "*bill*of*materials*", "label": "список компонентов (BOM)"}
+      ],
+      "weak_hints": [
+        {"file": "*.overlay", "label": "конфигурация железа (devicetree, пины)"},
+        {"file": "*.dts", "label": "конфигурация железа (devicetree, пины)"},
+        {"file": "*pinout*", "label": "конфигурация железа (devicetree, пины)"}
+      ],
+      "requires": ["requirements"], "outputs": ["schematic", "bill_of_materials", "hardware_revision"],
+      "evidence_types": ["schematic_review", "component_list"],
+      "needs": ["проверка схемы, питания, интерфейсов и совместимости компонентов", "фиксация ревизии платы и подключения стенда"]
+    },
+    {
+      "id": "firmware", "title": "Реализация и сборка прошивки",
+      "words": ["прошивк*", "firmware"],
+      "todo": ["Добиться, чтобы главная функция работала на настоящей плате"],
+      "passed_hints": [
+        {"file": "platformio.ini", "label": "проект прошивки"},
+        {"file": "*.ino", "label": "проект прошивки"},
+        {"file": "sdkconfig", "label": "проект прошивки"},
+        {"file": "prj.conf", "label": "проект прошивки"},
+        {"file": "*.ioc", "label": "проект прошивки"},
+        {"contains": {"glob": "CMakeLists.txt", "regex": "(?i)zephyr|idf_component|pico_sdk|esp-idf"}, "label": "проект прошивки"},
+        {"file": "*.hex", "label": "собранная прошивка"},
+        {"file": "*.uf2", "label": "собранная прошивка"},
+        {"file": "*.elf", "label": "собранная прошивка"}
+      ],
+      "requires": ["hardware"], "outputs": ["firmware_artifact", "configuration_bundle"],
+      "evidence_types": ["code_diff", "build_log", "test_report"],
+      "needs": ["сборка прошивки для выбранной платы и воспроизводимая конфигурация", "подготовка сопутствующих ресурсов устройства и проверка программной логики"]
+    },
+    {
+      "id": "bench_assembly", "title": "Подготовка испытательного стенда",
+      "words": ["сборка стенд*", "собрать стенд*", "пайка", "спаять", "примерк*"],
+      "from_size": 3,
+      "todo": ["Сделать проверку повторяемой"],
+      "passed_hints": [
+        {"file": "*test*bench*", "label": "описание испытательного стенда"},
+        {"file": "*testbench*", "label": "описание испытательного стенда"},
+        {"file": "**/bench/**", "label": "описание испытательного стенда"},
+        {"file": "*test*jig*", "label": "описание испытательного стенда"},
+        {"file": "*стенд*", "label": "описание испытательного стенда"}
+      ],
+      "requires": ["firmware"], "outputs": ["prepared_bench"],
+      "evidence_types": ["wiring_checklist", "bench_setup_record"],
+      "needs": ["проверка собранного стенда по схеме", "разрешённая загрузка тестовой версии и подготовка средств измерения"]
+    },
+    {
+      "id": "bench_test", "title": "Испытания на физическом устройстве",
+      "words": ["испытани*", "на стенде", "проверка на устройств*", "bench test*"],
+      "todo": ["Записать измерения и фото"],
+      "passed_hints": [
+        {"file": "*test*report*", "label": "протоколы испытаний на устройстве"},
+        {"file": "*bench*log*", "label": "протоколы испытаний на устройстве"},
+        {"file": "**/test_results/**", "label": "протоколы испытаний на устройстве"},
+        {"file": "**/measurements/**", "label": "протоколы испытаний на устройстве"},
+        {"file": "*протокол*испыт*", "label": "протоколы испытаний на устройстве"}
+      ],
+      "weak_hints": [
+        {"file": "test/**/test_*", "label": "тесты прошивки"},
+        {"file": "**/test/**/*.cpp", "label": "тесты прошивки"},
+        {"file": "**/tests/**/*.c", "label": "тесты прошивки"}
+      ],
+      "requires": ["bench_assembly"], "outputs": ["bench_test_report"],
+      "evidence_types": ["bench_log", "photo_measurement"],
+      "needs": ["проверка функций, ограничений и остановки на реальном оборудовании", "сопоставление измерений с планом испытаний"]
+    },
+    {
+      "id": "deployment", "title": "Установка проверенной версии",
+      "words": ["установка прошивк*", "установить на устройств*", "обновление по воздуху", "deployment"],
+      "from_size": 2,
+      "todo": ["Прошить и записать версию"],
+      "passed_hints": [
+        {"file": "*flash*.md", "label": "инструкция прошивки и восстановления"},
+        {"file": "*flashing*", "label": "инструкция прошивки и восстановления"},
+        {"file": "*recovery*", "label": "инструкция прошивки и восстановления"},
+        {"file": "ota*.md", "label": "инструкция прошивки и восстановления"},
+        {"file": "*-ota*", "label": "инструкция прошивки и восстановления"},
+        {"file": "*_ota*", "label": "инструкция прошивки и восстановления"},
+        {"file": "*прошивк*.md", "label": "инструкция прошивки и восстановления"},
+        {"contains": {"glob": "CHANGELOG*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "HISTORY*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "RELEASES*", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"contains": {"glob": "NEWS.md", "regex": "^(#{1,3} *)?\\[?v?\\d+\\.\\d+(\\.\\d+)?\\b"}, "label": "история выпусков с номерами версий"},
+        {"file": "**/releases/**/*.hex", "label": "выпущенные прошивки"},
+        {"file": "**/releases/**/*.bin", "label": "выпущенные прошивки"},
+        {"file": "**/releases/**/*.uf2", "label": "выпущенные прошивки"}
+      ],
+      "requires": ["bench_test"], "outputs": ["installed_firmware", "recovery_instructions"],
+      "evidence_types": ["deployment_record", "version_readback"],
+      "needs": ["разрешённая установка принятого артефакта и ресурсов", "проверка версии на устройстве и способа восстановления"]
+    },
+    {
+      "id": "closeout", "title": "Приёмка устройства и передача",
+      "words": ["закрытие проекта", "передача устройств*"],
+      "from_size": 3,
+      "todo": ["Принять устройство и сохранить схемы"],
+      "passed_hints": [
+        {"file": "*closeout*", "label": "итоговый отчёт или передача устройства"},
+        {"file": "*close-out*", "label": "итоговый отчёт или передача устройства"},
+        {"file": "*final*report*", "label": "итоговый отчёт или передача устройства"},
+        {"file": "*итогов*отч*", "label": "итоговый отчёт или передача устройства"},
+        {"file": "*project*handover*", "label": "итоговый отчёт или передача устройства"}
+      ],
+      "requires": ["deployment"], "outputs": ["accepted_device_package"],
+      "evidence_types": ["owner_acceptance", "handoff_record"],
+      "needs": ["передача схем, исходников, конфигурации и результатов испытаний"],
+      "accepted_by": "owner", "terminal": true
+    }
+  ],
+  "conveyor": {
+    "title": "Из чего состоит устройство",
+    "parts": [
+      {
+        "id": "hardware",
+        "title": "Железо",
+        "note": "схема, детали, корпус"
+      },
+      {
+        "id": "firmware",
+        "title": "Прошивка",
+        "note": "функции и настройки"
+      },
+      {
+        "id": "bench",
+        "title": "Стенд",
+        "note": "собрано и проверено на столе",
+        "station": "product"
+      },
+      {
+        "id": "release",
+        "title": "Выпуск",
+        "note": "прошивка и сборка у пользователя",
+        "station": "release"
+      }
+    ],
+    "kinds": [
+      {
+        "id": "circuit",
+        "title": "Узел схемы",
+        "part": "hardware",
+        "stage": "hardware",
+        "steps": [
+          {
+            "id": "requirements",
+            "title": "Требования",
+            "stage": "requirements"
+          },
+          {
+            "id": "schematic",
+            "title": "Схема"
+          },
+          {
+            "id": "assembly",
+            "title": "Сборка",
+            "stage": "bench_assembly"
+          },
+          {
+            "id": "bench",
+            "title": "Проверка на стенде",
+            "stage": "bench_test",
+            "look": "На стенде под нагрузкой: питание в норме, ничего не греется."
+          }
+        ]
+      },
+      {
+        "id": "part",
+        "title": "Деталь или корпус",
+        "part": "hardware",
+        "stage": "hardware",
+        "steps": [
+          {
+            "id": "sketch",
+            "title": "Эскиз"
+          },
+          {
+            "id": "model",
+            "title": "Модель"
+          },
+          {
+            "id": "make",
+            "title": "Изготовление"
+          },
+          {
+            "id": "fit",
+            "title": "Примерка",
+            "stage": "bench_assembly",
+            "look": "Примерь на месте: встаёт без усилия, крепёж совпадает."
+          }
+        ]
+      },
+      {
+        "id": "function",
+        "title": "Функция прошивки",
+        "part": "firmware",
+        "stage": "firmware",
+        "steps": [
+          {
+            "id": "task",
+            "title": "Задача"
+          },
+          {
+            "id": "code",
+            "title": "Код"
+          },
+          {
+            "id": "tests",
+            "title": "Тесты"
+          },
+          {
+            "id": "bench",
+            "title": "Проверка на стенде",
+            "stage": "bench_test",
+            "look": "На стенде с настоящим железом: функция работает после перезапуска питания."
+          }
+        ]
+      }
+    ],
+    "station_labels": {
+      "product": "На стенде"
+    }
+  }
+}

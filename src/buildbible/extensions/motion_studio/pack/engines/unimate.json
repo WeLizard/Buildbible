@@ -1,0 +1,29 @@
+{
+ "id": "unimate",
+ "title": "UniMate (текст → движение на своём риге)",
+ "slot": "text-to-motion",
+ "executor": "unimate",
+ "about": "Двигает риг самого персонажа: человека, зверя, любое существо. Берите для шага и спокойных движений.",
+ "runtime": "unimate",
+ "settings": [
+  {"key": "python", "label": "Python окружения UniMate", "placeholder": "<путь к python.exe>"},
+  {"key": "b3d", "label": "Папка UniMate-B3D (backend и addon)", "placeholder": "<путь к папке>"},
+  {"key": "checkpoint", "label": "Веса модели (.pt в папке checkpoints)", "placeholder": "<путь к файлу>"},
+  {"key": "hf_home", "label": "Кэш текстового кодировщика (HF_HOME)", "placeholder": "<путь к папке>"},
+  {"key": "blender", "label": "Blender (если не найден сам)", "placeholder": "<путь к blender.exe>"},
+  {"key": "family", "label": "Тип тела: auto (по числу стоп), human, creature или other", "placeholder": "auto"},
+  {"key": "forward", "label": "Куда смотрит риг: auto (по стопам), -Y, Y, X или -X", "placeholder": "auto"}
+ ],
+ "body": {
+  "required": ["python", "b3d", "checkpoint", "hf_home"],
+  "files": ["python", "checkpoint"],
+  "dirs": ["b3d", "hf_home"],
+  "programs": {"blender": "blender"},
+  "defaults": {"family": "auto", "forward": "auto", "tips": true, "cleanup": true, "normalize_axes": true,
+               "guidance": 3.0, "fps": 30},
+  "inputs": ["character"],
+  "uses": ["prompt", "steps_json", "seconds", "seed", "transition_frames", "auto_translate"],
+  "timeout": 3600,
+  "rank": 60
+ }
+}

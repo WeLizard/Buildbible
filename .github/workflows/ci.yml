@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install -e ".[test]"
+      - name: Test
+        # -rsxX lists every skip and xfail with its reason, so nothing is hidden.
+        run: python -m pytest -q -p no:cacheprovider -n auto --dist loadfile -rsxX --durations=15 --junitxml=artifacts/pytest.xml
+      - name: Retain exact tracked source revision (no Git credentials or untracked files)
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          git rev-parse HEAD > artifacts/source-revision.txt
+          git archive --format=zip --output=artifacts/source.zip HEAD
+      - name: Retain test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence-${{ matrix.os }}
+          path: artifacts/
+          retention-days: 7
+
+  studio-security-e2e:
+    name: studio security e2e (chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install -e ".[test]" playwright
+          python -m playwright install --with-deps chromium
+      - name: Browser check of the security gate
+        run: python tools/e2e/studio_security_check.py
+      - name: Browser check that every tool page scrolls by hand
+        run: python -m pytest tools/e2e/tool_pages_check.py -q -p no:cacheprovider
+      - name: Browser check of project discovery and relocation
+        run: python tools/e2e/studio_depot_check.py
+      - name: Browser check of an answer to a task and the decision on it
+        run: python -m pytest tools/e2e/task_answer_check.py -q -p no:cacheprovider
+      - name: Browser check of the texture workbench with real saves
+        run: python -m pytest tools/e2e/textures_check.py -q -p no:cacheprovider
+      - name: Browser check of the dossier with a real card and model
+        run: python -m pytest tools/e2e/dossier_check.py -q -p no:cacheprovider
+      - name: Browser check of the build of a character
+        run: python -m pytest tools/e2e/build_check.py -q -p no:cacheprovider
+      - name: Browser check of the workshop of effects
+        run: python -m pytest tools/e2e/effects_check.py -q -p no:cacheprovider
+      - name: Browser check of the main page
+        run: python -m pytest tools/e2e/home_check.py -q -p no:cacheprovider
+      - name: Browser check of the project's models against its rules
+        run: python -m pytest tools/e2e/mesh_check_page.py -q -p no:cacheprovider
+      - name: Browser check of remarks and seams drawn right on a model
+        run: python -m pytest tools/e2e/mesh_look_check.py -q -p no:cacheprovider
+      - name: Browser check of the shelf of models
+        run: python -m pytest tools/e2e/models_check.py -q -p no:cacheprovider
+      - name: Browser check of the project's documents as pages
+        run: python -m pytest tools/e2e/documents_check.py -q -p no:cacheprovider
+      - name: Browser check of a face read from a video
+        run: python -m pytest tools/e2e/face_check.py -q -p no:cacheprovider
+      - name: Browser check of videos and GIFs made by a real decoder
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python -m pytest tools/e2e/video_check.py -q -p no:cacheprovider
+      - name: Browser check of the owner's bin with real files
+        run: python -m pytest tools/e2e/review_bin_check.py -q -p no:cacheprovider
+      - name: World plan (a thing is pulled, a wall goes with its rooms and doors, another's changes stay beside mine)
+        run: python -m pytest tools/e2e/world_check.py -q -p no:cacheprovider
+      - name: Browser check of the review on the full screen
+        run: python -m pytest tools/e2e/review_full_check.py -q -p no:cacheprovider
+      - name: Browser check of the pictures of future tools
+        run: python -m pytest tools/e2e/stub_pictures_check.py -q -p no:cacheprovider
+      - name: Browser check of a tool added from a folder and of a report about BuildBible
+        run: python -m pytest tools/e2e/taking_part_check.py -q -p no:cacheprovider
+      - name: Browser check that no edge cuts a frame or is crossed by a button on any screen
+        run: python -m pytest tools/e2e/edges_check.py -q -p no:cacheprovider
+      - name: Retain project folder evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-folder-evidence
+          path: artifacts/project-depot/
+          retention-days: 7

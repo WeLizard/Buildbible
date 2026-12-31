@@ -1,0 +1,76 @@
+/* «Доступ с телефона» (mobile-device.js): state on top, the ways as a short list, what a way needs under it,
+   then pairing and putting the Studio on the phone's home screen. */
+.pa-dialog { width: min(780px, 94vw); max-height: 90vh; border-top: 1px solid var(--line-strong); }
+.pa-dialog[open] { display: flex; flex-direction: column; }
+.pa-dialog [hidden] { display: none !important; }  /* the blocks below set their own display */
+.pa-dialog h3:focus { outline: none; }  /* the window puts focus on its title, as a reader starts there */
+.pa-body { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 18px; padding-right: 4px; }
+.pa-body p { margin: 0; }
+.pa-sec { display: flex; flex-direction: column; gap: 10px; }
+.pa-sec h4 { margin: 0; font-family: var(--font-ui); font-size: 1rem; font-weight: 600; color: var(--paper); }
+.pa-sec h5 { margin: 0 0 6px; font-family: var(--font-ui); font-size: .92rem; font-weight: 600; }
+
+.pa-statebox { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong); border-radius: var(--round); background: var(--sheet); }
+.pa-statebox.is-on { border-left-color: var(--ok); }
+.pa-statebox.is-starting { border-left-color: var(--signal); }
+.pa-statebox.is-failed { border-left-color: var(--stop); }
+.pa-staterow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.pa-state { margin: 0; overflow-wrap: anywhere; }
+.pa-state a { color: var(--link); }
+.pa-output pre { max-height: 160px; margin: 6px 0 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-size: .8rem; color: var(--paper-dim); }
+.pa-output summary { cursor: pointer; color: var(--paper-dim); }
+
+.pa-fold { display: flex; flex-direction: column; gap: 10px; }
+.pa-fold[open] > summary { margin-bottom: 0; }
+.pa-change { cursor: pointer; color: var(--link); list-style-position: inside; }
+.pa-fold:not([open]) > summary { padding: 8px 0; }
+.pa-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.pa-way { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 12px; text-align: left;
+  background: var(--sheet); color: var(--paper); border: 1px solid var(--line); border-radius: var(--round);
+  font-family: var(--font-ui); font-weight: 400; cursor: pointer; }
+.pa-way:hover { border-color: var(--line-strong); }
+.pa-way:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.pa-way.is-chosen { background: var(--chosen); border-color: var(--chosen-edge); }
+.pa-way-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.pa-way-about { color: var(--paper-dim); font-size: .85rem; line-height: 1.4; }
+.pa-way-facts { color: var(--graphite); font-size: .8rem; }
+.pa-way.is-current .pa-way-head strong::after { content: ' · выбран'; color: var(--ok); font-weight: 400; font-size: .82rem; }
+.pa-mark { font-size: .78rem; color: var(--graphite); }
+.pa-mark.is-ok { color: var(--ok); }
+
+.pa-detail { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line-soft);
+  border-radius: var(--round); }
+.pa-fact { line-height: 1.45; overflow-wrap: anywhere; }
+.pa-fact-k { color: var(--graphite); }
+.pa-limits { margin: 4px 0; padding-left: 20px; color: var(--paper-dim); font-size: .88rem; line-height: 1.45; }
+.pa-links a, .pa-detail a { color: var(--link); }
+.pa-field { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.pa-field input, .pa-pairform input { width: 100%; padding: 8px 10px; background: var(--ink-bg); color: var(--paper);
+  border: 1px solid var(--line-strong); border-radius: var(--round); font: inherit; }
+.pa-setup pre { margin: 6px 0 0; padding: 8px 10px; background: var(--ink-bg); border-radius: var(--round);
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+.pa-go { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; }
+.pa-warn { color: #ffb4a6; }
+.pa-dialog .mb-tick input { accent-color: var(--chosen-edge); }  /* a choice, not a failure: red stays for errors */
+
+.pa-pairform { display: flex; flex-direction: column; gap: 6px; }
+.pa-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.pa-row input { flex: 1 1 220px; width: auto; }
+.pa-qrbox { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 14px; }
+.pa-qr { width: min(220px, 70vw); height: auto; padding: 8px; background: #fff; border-radius: var(--round); }
+.pa-qrtext { flex: 1 1 240px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
+.pa-short { font-family: var(--font-ui); font-size: 1.2rem; letter-spacing: .08em; color: var(--paper); white-space: nowrap; }
+.pa-devhead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.pa-devices { list-style: none; margin: 0; padding: 0; }
+.pa-devices li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+
+.pa-install { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.pa-install ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; line-height: 1.45;
+  color: var(--paper-dim); font-size: .9rem; }
+
+@media (max-width: 600px) {
+  .pa-dialog { padding: 16px 14px; max-height: 96vh; width: 96vw; }
+  .pa-dialog .mb-dlg-actions button, .pa-go button { flex: 1 1 auto; }
+}

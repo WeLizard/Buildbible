@@ -1,0 +1,65 @@
+// BuildBible: текущая модель системы на 29.10.2026.
+// Источник: код, конфиги и документы репозитория; см. 2026-10-29-architecture-evidence.md.
+// Уровень: L1 контекст + L2 контейнеры. Пунктир — заявлено, но не реализовано.
+digraph buildbible_current {
+  graph [rankdir=TB, fontname="Segoe UI", fontsize=12, splines=true, newrank=true];
+  node [shape=box, style="rounded", fontname="Segoe UI", fontsize=11];
+  edge [fontname="Segoe UI", fontsize=9];
+
+  subgraph cluster_people {
+    label="Люди и внешние программы"; style="rounded,dashed"; color="#9aa4b2";
+    owner [label="Владелец\n(человек)", shape=oval, style=filled, fillcolor="#dbeafe"];
+    agent [label="ИИ-агент\n(Claude Code, Codex)", shape=oval, style=filled, fillcolor="#fef3c7"];
+    product [label="Подключённый продукт\n(репозиторий/папка)\nтолько чтение", style=filled, fillcolor="#dcfce7"];
+    local_tools [label="Локальные программы\nи операции расширений", style=filled, fillcolor="#f3f4f6"];
+  }
+
+  subgraph cluster_runtime {
+    label="BuildBible на компьютере владельца"; style="rounded"; color="#374151";
+    studio_web [label="Студия (web)\nindex.html + connected.js\n+ старые экраны studio.js", style=filled, fillcolor="#e0f2fe"];
+    studio_api [label="Studio API (FastAPI)\n75 старых маршрутов +\n48 маршрутов спутника", style=filled, fillcolor="#e0f2fe"];
+    companion_services [label="Сервисы спутника\nobserve · adopt · brief · changes\nwork · route · wizard · jobs\nruns · depot · snapshots · agent_setup", style=filled, fillcolor="#ecfccb"];
+    legacy_services [label="Наследие пакетов 1–6\nProject · Task · Runner · Object\nCharacter · Bible · ECC · EventBus", style=filled, fillcolor="#fee2e2"];
+    mcp [label="MCP-сервер (stdio)\n+ skills + hooks", style=filled, fillcolor="#fef9c3"];
+    cli [label="CLI buildbible", style=filled, fillcolor="#f5f5f4"];
+    snip [label="Помощник снимков экрана\n(Windows, helper token)", style=filled, fillcolor="#f5f5f4"];
+    launcher [label="Лаунчер и поставка\n(buildbible-studio, START_*)", style=filled, fillcolor="#f5f5f4"];
+    extensions [label="Контракт мастерских\n+ extensions/workbench", style=filled, fillcolor="#ecfccb"];
+  }
+
+  subgraph cluster_data {
+    label="Состояние"; style="rounded"; color="#374151";
+    companion [label="Проект-спутник\njournal events.jsonl\nacks · evidence · assets\njobs · runs · route · snapshots", shape=cylinder, style=filled, fillcolor="#fde68a"];
+    registry [label="SQLite-реестр и наследие\nprojects_index · tasks\nobjects · runs · events", shape=cylinder, style=filled, fillcolor="#fca5a5"];
+    clients [label="Настройки клиентов агента\nClaude Code / Codex", shape=cylinder, style=filled, fillcolor="#e5e7eb"];
+  }
+
+  subgraph cluster_target {
+    label="Заявлено в плане, ещё не реализовано"; style="rounded,dashed"; color="#9aa4b2";
+    memory [label="Память агентов", style="rounded,dashed"];
+    scout [label="Разведка инструментов", style="rounded,dashed"];
+    mail [label="Почта и снимки с контекстом", style="rounded,dashed"];
+  }
+
+  owner -> studio_web [label="открывает в браузере"];
+  owner -> snip [label="горячая клавиша"];
+  studio_web -> studio_api [label="HTTP /api\nсессия владельца"];
+  studio_api -> companion_services [label="вызовы одной функции\n(UI и MCP)"];
+  studio_api -> legacy_services [label="старые экраны\n(без проверки layout)"];
+  studio_api -> registry [label="регистрация проектов"];
+  companion_services -> companion [label="журнал, acks, файлы\nlock + fsync, CAS"];
+  legacy_services -> registry [label="SQLite: задачи, объекты,\nвторой журнал событий"];
+  companion_services -> product [label="только чтение"];
+  mcp -> companion_services [label="take · check · report\nroute · wizard · ask_owner"];
+  agent -> mcp [label="stdio, имя агента = метка"];
+  hooks -> companion_services [label="pending_changes"];
+  agent -> product [label="собственный shell агента\nвне контроля BuildBible", style=dashed];
+  snip -> companion [label="снимок + событие\nчерез helper token"];
+  launcher -> studio_api [label="запуск, одноразовый код входа"];
+  companion_services -> extensions [label="задания мастерских"];
+  extensions -> local_tools [label="операции"];
+  studio_api -> clients [label="agent_setup:\nплан → подтверждение → запись"];
+  companion_services -.-> memory [style=dashed];
+  companion_services -.-> scout [style=dashed];
+  companion_services -.-> mail [style=dashed];
+}

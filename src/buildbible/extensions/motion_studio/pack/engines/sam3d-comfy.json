@@ -1,0 +1,21 @@
+{
+ "id": "sam3d-comfy",
+ "title": "SAM-3D / ComfyUI (видео → движение)",
+ "slot": "video-to-motion",
+ "executor": "motion-command",
+ "about": "Сценарий владельца гонит ролик через граф SAM-3D в ComfyUI и кладёт motion.glb в папку результата.",
+ "runtime": "sam3d",
+ "settings": [
+  {"key": "comfy_url", "label": "URL сервера ComfyUI", "placeholder": "http://127.0.0.1:8188"},
+  {"key": "script", "label": "Скрипт запуска workflow (.py)", "placeholder": "<путь к скрипту>"}
+ ],
+ "body": {
+  "required": ["comfy_url", "script"],
+  "files": ["script"],
+  "service": "comfy_url",
+  "argv": ["{{runtime.script}}", "--comfy-url", "{{runtime.comfy_url}}", "--video", "{{video}}", "--out-dir", "{{out}}"],
+  "optional_args": [["--prompt={{prompt}}"]],
+  "result": "motion.glb",
+  "timeout": 3600
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "id": "ajian-motion",
+ "title": "Ajian Motion",
+ "slot": "procedural-motion",
+ "executor": "motion-adapter",
+ "about": "Движения человека по событиям, опорным позам или параметрам походки. Стороны указаны относительно персонажа. Без мимики и автоматической привязки предметов.",
+ "runtime": "ajian-motion",
+ "settings": [
+  {
+   "key": "code",
+   "label": "Исходники Ajian Motion 6.3.1 (Source)",
+   "placeholder": "Папка с motion.py и rig.json"
+  }
+ ],
+ "body": {
+  "adapter": "ajian-motion",
+  "required": [
+   "code"
+  ],
+  "dirs": [
+   "code"
+  ],
+  "needs": [
+   "numpy",
+   "scipy",
+   "PIL"
+  ],
+  "timeout": 120,
+  "rank": 10
+ }
+}

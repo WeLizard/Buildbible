@@ -1,0 +1,296 @@
+"""«План мира» (V-22, V-146) in real Chromium over a real Studio with a throwaway project: the district and the house inside by one hand — things are pulled,
+walls are moved, rooms are cut and joined, doors are put — and what is saved lies in the companion, the project's own files stay as they were.
+
+    python -m pytest tools/e2e/world_check.py -q -p no:cacheprovider
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[2] / part) for part in ("src", "tests")]
+
+import world_project as town  # noqa: E402
+from studio_stand import SIZES, owner_page, running  # noqa: E402
+
+
+class Stand:
+    """The tool in the owner's Studio, the hand over its sheet and what is written for it."""
+
+    def __init__(self, base, page, product, companion, project):
+        self.base, self.page, self.product, self.companion, self.project = base, page, product, companion, project
+        self.frame, self.folder = page.frame_locator(".tv-shop-frame"), companion / "world" / town.MAP
+        self.keep, self.head = self.frame.locator(".wp-keep"), self.frame.locator(".wp-chosen h2")
+
+    def open(self):
+        self.page.wait_for_function("() => window.BBTools?.shops?.().some(t => t.id === 'world')")
+        self.page.evaluate("p => window.BBTools.openShop(window.BBTools.shops().find(t => t.id === 'world'), { project: p })", self.project)
+        expect(self.frame.locator(".wp-layers li").first).to_be_visible()
+        self.inner = next(f for f in self.page.frames if "/workbench/ui/world/" in f.url)
+        self.inner.wait_for_function("() => window.BBWorld?.housesAsked && !window.BBWorld.busy")
+
+    def reload(self):
+        self.page.reload()
+        self.open()
+
+    def button(self, words):
+        return self.frame.get_by_role("button", name=words, exact=True)
+
+    def mode(self, words):
+        self.page.get_by_role("button", name=words, exact=True).first.click()   # the Studio's own bar holds the modes of a tool
+
+    def tool(self, words):
+        self.frame.locator(".wp-tool", has_text=words).click()
+
+    def inside(self, room="", level=""):
+        self.mode("Редактор дома")
+        expect(self.frame.locator(".wp-floors")).to_be_visible()
+        if level:
+            self.frame.locator(f".wp-tiles [data-id={level}]").click()
+        if room:
+            self.frame.locator(f".wp-tiles [data-id={room}]").click()
+        self.settled()
+
+    def settled(self):
+        """What was asked to be drawn is drawn, and what was changing its size smoothly has come to it."""
+        self.inner.evaluate("""async () => {
+            await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+            await Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect.getComputedTiming().endTime)).map(a => a.finished.catch(() => null)));
+        }""")
+
+    def at(self, x, z):
+        """A point of the plan on the screen of the page."""
+        px, py = self.inner.evaluate("([x, z]) => window.BBWorld.sheet.toScreen(x, z)", [x, z])
+        box = self.frame.locator(".wp-canvas").bounding_box()
+        return box["x"] + px, box["y"] + py
+
+    def clear(self, x, z):
+        """The point of the plan is not under a panel that lies over the sheet: the hand could not reach it."""
+        over = self.inner.evaluate("([x, z]) => { const r = window.BBWorld.sheet.canvas.getBoundingClientRect(), [px, py] = window.BBWorld.sheet.toScreen(x, z), at = document.elementFromPoint(r.x + px, r.y + py); return at === window.BBWorld.sheet.canvas ? '' : at?.className || 'nothing'; }", [x, z])
+        assert not over, f"({x}, {z}) is under {over}"
+
+    def click(self, x, z, **more):
+        self.clear(x, z)
+        self.page.mouse.move(*self.at(x, z))
+        self.page.mouse.click(*self.at(x, z), **more)
+        self.settled()
+
+    def pull(self, start, end):
+        self.clear(*start)
+        mouse, a, b = self.page.mouse, self.at(*start), self.at(*end)
+        mouse.move(*a)
+        mouse.down()
+        for part in (.3, .7, 1):
+            mouse.move(a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part)
+        mouse.up()
+        self.settled()
+
+    def value(self, label):
+        return float(self.frame.get_by_role("spinbutton", name=label, exact=True).first.input_value())
+
+    def room(self, ident):
+        return self.inner.evaluate("id => window.BBWorld.modes.get('house').plan.areas.find(r => r.id === id) || null", ident)
+
+    def link(self, ident):
+        return self.inner.evaluate("id => window.BBWorld.modes.get('house').plan.links.find(r => r.id === id) || null", ident)
+
+    def rooms(self):
+        return self.inner.evaluate("() => { const m = window.BBWorld.modes.get('house'); return m.plan.areas.filter(r => r.level === m.level).map(r => r.name); }")
+
+    def save(self):
+        self.button("Сохранить").click()
+        expect(self.keep).to_contain_text("Всё сохранено")
+
+    def kept(self, name):
+        file = self.folder / name
+        return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+
+    def changes(self):
+        return self.kept("plans.json").get("houses", {}).get(town.HOUSE, {}).get("changes", {})
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def stand(browser, tmp_path):
+    product, companion = tmp_path / "game", tmp_path / "comp"
+    files = town.files()
+    with running(tmp_path / "state") as studio, owner_page(browser, studio, product, companion, files) as (page, project):
+        town.put_map(companion)
+        made = Stand(studio[1], page, product, companion, project)
+        made.open()
+        yield made
+    assert {p.relative_to(product).as_posix(): p.read_bytes() for p in product.rglob("*") if p.is_file()} == files, "the project's own files are not touched"
+
+
+def test_the_district_a_thing_is_put_moved_and_taken_back(stand):
+    stand.tool("Проп")
+    stand.frame.locator(".wp-stock [data-id='Assets/Bench.prefab']").click()
+    stand.click(20, 10)
+    stand.tool("Перемещение")
+    expect(stand.head).to_have_text("Bench")
+    stand.pull((20, 10), (24, 12))
+    assert (stand.value("X"), stand.value("Z")) == (24, 12)
+    stand.tool("Масштаб")
+    stand.frame.get_by_role("spinbutton", name="Масштаб").fill("2")
+    stand.page.keyboard.press("Enter")
+    stand.tool("Отмена")
+    assert stand.value("Масштаб") == 1
+    stand.tool("Повтор")
+    assert stand.value("Масштаб") == 2
+    stand.save()
+    edit, = stand.kept("edits.json")["edits"]
+    assert (edit["op"], edit["x"], edit["z"], edit["scale"]) == ("place", 24, 12, 2)
+    stand.reload()
+    expect(stand.frame.locator(".wp-part", has_text="Правки").locator("li")).to_have_count(1)
+
+
+def test_roads_and_a_platform_are_drawn_by_clicks(stand):
+    stand.tool("Дорога")
+    stand.click(12, 20)
+    stand.click(30, 20)
+    stand.page.mouse.dblclick(*stand.at(30, 5))
+    stand.settled()
+    stand.tool("Площадка")
+    for corner in ((14, 0), (18, 0), (18, 4)):
+        stand.click(*corner)
+    stand.page.keyboard.press("Enter")
+    stand.save()
+    road, slab = stand.kept("edits.json")["edits"]
+    assert road["points"] == [12, 20, 30, 20, 30, 5] and slab["op"] == "platform" and len(slab["points"]) == 6
+
+
+def test_the_house_opens_from_the_district_and_a_thing_carries_what_stands_on_it(stand):
+    stand.click(-12, 6)
+    expect(stand.head).to_have_text("TownHouse")
+    stand.button("Внутрь дома").click()
+    expect(stand.frame.locator(".wp-floors")).to_be_visible()
+    assert stand.rooms() == ["Прихожая", "Кухня", "Кладовая"]
+    stand.inside("G2")
+    stand.click(-12.8, 7.2)
+    expect(stand.head).to_have_text("Стол")
+    expect(stand.frame.locator(".wp-facts")).to_contain_text("Чашка")
+    stand.pull((-12.8, 7.2), (-12.3, 6.7))
+    assert (stand.value("X"), stand.value("Z")) == (-12, 6.5)
+    stand.save()
+    edits = {e["target"]: e for e in stand.kept("edits.json")["edits"]}
+    assert (edits["obj-table"]["x"], edits["obj-table"]["z"]) == (-12, 6.5) and (edits["obj-cup"]["x"], edits["obj-cup"]["y"]) == (-11.8, 0.75), "the cup goes with the table"
+    assert not stand.changes(), "a moved thing is no change of the plan"
+
+
+def test_a_wall_goes_with_both_rooms_and_the_doors_in_it(stand):
+    stand.inside()
+    stand.tool("Стены")
+    stand.pull((-15, 8.5), (-16, 8.5))
+    assert stand.room("G1")["polygon"][1][0] == -16.1 and stand.room("G2")["polygon"][0][0] == -15.9 and stand.room("G3")["polygon"][0][0] == -15.9
+    assert (stand.link("D2")["at"], stand.link("D3")["at"]) == (-16, -16)
+    stand.page.keyboard.press("Control+z")
+    stand.settled()
+    assert stand.link("D2")["at"] == -15 and "несохран" not in stand.keep.inner_text()
+
+
+def test_a_room_is_cut_by_a_wall_gets_a_door_and_is_joined_again(stand):
+    stand.inside()
+    stand.tool("Стены")
+    stand.click(-12.5, 11)   # the store is wider than deep: the wall stands across its longer side
+    assert stand.rooms() == ["Прихожая", "Кухня", "Кладовая", "Кладовая, часть"]
+    new = stand.inner.evaluate("() => window.BBWorld.sel.id")
+    stand.tool("Двери")
+    stand.click(-12.5, 10)
+    door = stand.inner.evaluate("() => window.BBWorld.modes.get('house').plan.links.at(-1)")
+    assert sorted(door["between"]) == sorted(["G3", new]) and door["axis"] == "x" and door["at"] == -12.5
+    stand.save()
+    assert new in stand.changes()["areas"] and door["id"] in stand.changes()["links"]
+    stand.reload()
+    stand.inside()
+    stand.click(-12.5, 11.5)
+    stand.button("Убрать стену").click()
+    assert stand.rooms() == ["Прихожая", "Кухня", "Кладовая"] and stand.link(door["id"]) is None, "the door went with the wall"
+    stand.save()
+    assert stand.changes() == {}, "the house is as it was measured again"
+
+
+def test_a_window_a_stair_a_way_and_a_new_floor(stand):
+    stand.inside()
+    stand.tool("Окна")
+    stand.click(-12.5, 5.1)
+    stand.tool("Пути")
+    for at in ((-16, 6), (-16, 10)):
+        stand.click(*at)
+    stand.page.keyboard.press("Enter")
+    stand.button("Добавить этаж").click()
+    stand.button("Сверху").click()
+    expect(stand.frame.locator(".wp-tiles.is-floors")).to_contain_text("Новый этаж")
+    stand.frame.locator(".wp-tiles [data-id=U]").click()
+    stand.settled()
+    stand.tool("Лестница")
+    stand.pull((-14, 6), (-13, 10))
+    expect(stand.head).to_have_text("Лестница на новый этаж")
+    stand.save()
+    got = stand.changes()
+    assert next(iter(got["windows"].values()))["area"] == "G2" and next(iter(got["paths"].values()))["points"] == [[-16, 6], [-16, 10]]
+    stair = next(iter(got["stairs"].values()))
+    assert stair["levels"] == ["U", "L1"] and stair["path"][0][1] == 3 and stair["path"][1][1] == got["levels"]["L1"]["y"] == 5.9
+
+
+def test_a_thing_from_the_list_stands_on_the_floor_of_its_room(stand):
+    stand.inside("U1", "U")
+    stand.tool("Мебель")
+    stand.frame.get_by_placeholder("Название вещи").fill("диван")
+    stand.frame.locator(".wp-stock [data-id='Assets/Props/Sofa.fbx']").click()
+    stand.click(-15, 9)
+    stand.tool("Выбор")
+    expect(stand.head).to_have_text("Диван")
+    stand.page.keyboard.press("r")
+    stand.save()
+    edit, = stand.kept("edits.json")["edits"]
+    assert (edit["y"], edit["yaw"], edit["centre"]) == (3, 15, True), "the floor above is three metres up"
+
+
+def test_what_another_has_saved_meanwhile_stays_beside_mine(stand):
+    stand.inside("G2")
+    stand.frame.get_by_role("textbox", name="Название").fill("Столовая")
+    stand.page.keyboard.press("Tab")
+    said = stand.page.context.request.post(f"{stand.base}/api/workbench/tools/world/action", headers={"Origin": stand.base},
+                                           data={"action": "house_save", "payload": {"project": stand.project, "map": town.MAP, "house": town.HOUSE, "changes": {"areas": {"G3": {"name": "Склад"}}}, "base": ""}})
+    assert said.ok, said.text()
+    stand.save()
+    assert stand.changes() == {"areas": {"G3": {"name": "Склад"}, "G2": {"name": "Столовая"}}} and stand.rooms() == ["Прихожая", "Столовая", "Склад"]
+
+
+def test_a_house_without_a_plan_is_drawn(browser, tmp_path):
+    product, companion = tmp_path / "game", tmp_path / "comp"
+    with running(tmp_path / "state") as studio, owner_page(browser, studio, product, companion, {"readme.txt": b"-"}) as (page, project):
+        town.put_map(companion, town.district())
+        stand = Stand(studio[1], page, product, companion, project)
+        stand.open()
+        stand.mode("Редактор дома")
+        stand.button(town.HOUSE).click()
+        expect(stand.frame.locator(".wp-floors")).to_contain_text("Комната 1")
+        assert stand.room("L1-1")["polygon"] == [[-19.8, 5.2], [-10.2, 5.2], [-10.2, 12.8], [-19.8, 12.8]]
+
+
+@pytest.mark.parametrize("inside", [False, True])
+def test_nothing_goes_past_the_side_of_a_narrow_window(stand, inside):
+    if inside:
+        stand.inside()
+    for width, height in SIZES:
+        stand.page.set_viewport_size({"width": width, "height": height})
+        stand.settled()
+        wide = stand.inner.evaluate("() => [document.documentElement.scrollWidth, innerWidth]")
+        assert wide[0] <= wide[1], f"{width}: {wide}"
+        cut = stand.inner.evaluate("""() => [...document.querySelectorAll('.wp-tool > span, .wp-keep button, .wp-strip button, .wp-top button, .wp-does button')].filter(n => n.offsetParent && n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)""")
+        assert not cut, f"{width}: words are cut: {cut}"
+        strip = stand.frame.locator(".wp-strip").bounding_box()
+        stage = stand.frame.locator(".wp-stage").bounding_box()
+        assert strip["x"] >= stage["x"] and strip["x"] + strip["width"] <= stage["x"] + stage["width"] + 1, f"{width}: the strip is out of the sheet"

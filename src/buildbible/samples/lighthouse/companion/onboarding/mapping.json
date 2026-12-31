@@ -1,0 +1,32 @@
+{
+  "schema": "buildbible.onboarding.mapping/1",
+  "status": "proposed",
+  "source_id": "product",
+  "queue": {
+    "canonical": "TASKS.md",
+    "basis": "единственная живая очередь",
+    "registers": [
+      {
+        "source_id": "product",
+        "path": "TASKS.md",
+        "role": "canonical",
+        "items": 16,
+        "by_status": {
+          "open": 16
+        }
+      }
+    ]
+  },
+  "questions": [],
+  "decisions": [
+    "docs/Решения.md"
+  ],
+  "owner_questions": [
+    {
+      "topic": "pipeline",
+      "question": "Не найдено ни CI, ни тестов, ни команд проверки. Как сейчас проверяется результат?",
+      "options": [],
+      "source_id": "product"
+    }
+  ]
+}

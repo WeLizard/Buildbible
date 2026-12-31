@@ -1,0 +1,11 @@
+{
+ "id": "material:tower_brick",
+ "name": "Кирпич башни",
+ "summary": "Крашеный кирпич, местами облупился.",
+ "repeat": 2,
+ "used_on": [
+  "prop:tower",
+  "place:room"
+ ],
+ "maps": "art/textures/tower_brick"
+}

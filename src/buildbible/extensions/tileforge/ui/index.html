@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TileForge — каркасы тайлов и PBR</title>
+<link rel="stylesheet" href="/static/studio.css">
+<link rel="stylesheet" href="/static/kit/kit.css">
+<link rel="stylesheet" href="./tileforge.css">
+</head>
+<body class="k-page">
+<section class="tf-start" id="startup" aria-busy="true">
+  <p id="startupStatus" role="status">Загружаю рецепт и готовлю предпросмотр плитки…</p>
+  <button type="button" class="k-btn" id="startupRetry" hidden>Повторить</button>
+</section>
+<div id="workspace" hidden>
+    <div class="tf-mobile-mode" role="group" aria-label="Рабочая область">
+      <button type="button" data-mobile-pane="material" aria-pressed="true">Материал</button>
+      <button type="button" data-mobile-pane="parameters" aria-pressed="false">Параметры</button>
+    </div>
+<main>
+  <div class="view">
+    <details class="tf-source k-panel" id="sourcePanel" open>
+      <summary>Исходник</summary>
+      <div class="side" id="side">
+        <div class="hint" id="srcHint">Выбери исходную картинку или возьми с неё цвет.</div>
+        <div class="src" id="src" role="button" tabindex="0" aria-label="Исходная картинка" title="Перетащи сюда картинку, Ctrl+V — из буфера"><div class="drop" id="drop"><div><b>Перетащи сюда картинку</b><br>или щёлкни — выбрать файл<br>Ctrl+V — вставить из буфера</div></div></div>
+        <div class="srcbar hint"><button id="upBtn" title="PNG, JPG, WebP, BMP, TIFF…">Загрузить…</button><button id="picClear" title="Убрать входную картинку из рецепта">Убрать</button>
+          <span id="picInfo"></span><input type="file" id="upFile" accept="image/*" hidden></div>
+      </div>
+    </details>
+    <section class="tf-repeat k-panel" id="repeatPanel" aria-labelledby="repeatTitle" aria-busy="false">
+      <div class="tf-repeat-head">
+        <h2 id="repeatTitle">Повтор плитки</h2>
+        <label>Повторы <select id="rep"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
+        <label>Превью, px <select id="psize"><option>256</option><option selected>512</option><option>1024</option></select></label>
+      </div>
+      <div class="stage">
+      <div class="pwrap" id="pwrap"><div class="preview" id="preview" role="img" aria-label="Повтор плитки"></div><canvas id="draw" aria-label="Рисование по плитке"></canvas></div>
+      </div>
+      <div class="tabsrow">
+        <div class="tabs" id="tabs" role="group" aria-label="Карта материала"></div>
+        <button type="button" class="k-btn" id="drawBtn" aria-pressed="false">Рисовать</button>
+      </div>
+      <div class="tf-preview-status">
+        <span class="status" id="status" role="status"></span>
+        <button type="button" class="k-btn is-small" id="previewRetry" hidden>Повторить</button>
+      </div>
+      <div class="seam" id="seam"></div>
+      <details class="tf-tools">
+        <summary>Рисование и свет</summary>
+        <div class="drawbar" id="drawbar">
+        <label title="Группа симметрии: как размножается штрих">симметрия <select id="dGroup"></select></label>
+        <label title="Сколько ячеек симметрии по ширине тайла">ячеек <input type="number" id="dCells" min="1" max="12" step="1"></label>
+        <label id="dStyleW" title="Чем станет линия">как <select id="dStyle"></select></label>
+        <label><span id="dWidthL">толщина</span> <input type="range" id="dWidth"></label>
+        <input type="color" id="dColor" aria-label="Цвет линии"><button id="dColorReset" aria-label="Вернуть цвет шва" title="Цвет как у швов">↺</button>
+        <label title="Выравнивать дрожание руки; резкие повороты остаются углами"><input type="checkbox" id="dRelax"> сглаживать</label>
+        <label title="Почти прямая, дуга, круг, эллипс, квадрат, прямоугольник, правильный многоугольник или ломаная ставятся точно. Задержи мышь в конце штриха — фигура покажется до отпускания (и без галочки)"><input type="checkbox" id="dShapes"> фигуры</label>
+        <button id="dFree" title="Вернуть последний распознанный штрих таким, как нарисован" style="visibility:hidden">✎ от руки</button>
+        <span class="sep"></span><button id="strokeUndo" title="Убрать последний штрих">Отменить штрих</button><button id="strokeClear">Очистить</button>
+        <span id="strokeN"></span><span class="help" title="Тяни по плитке — новый штрих; он повторится по группе симметрии и в каждой ячейке. Тяни узел — подвинуть (сцепленные узлы едут вместе). Двойной щелчок по узлу — удалить, по линии — добавить узел. Alt+щелчок по узлу — острый угол / плавно. Shift+тяни от узла — новый штрих из него. Конец штриха прилипает к узлу рядом; вернулась к началу — контур замкнётся. «Сглаживать» выравнивает дрожание руки и почти прямое делает прямым, резкие повороты остаются. «Фигуры»: прямая, дуга, круг, эллипс, квадрат, прямоугольник, правильные многоугольники и ломаные ставятся точно, центр — на центр или угол ячейки; задержи мышь в конце штриха — фигура покажется до отпускания; «от руки» вернёт последний штрих как нарисован.">?</span>        </div>
+        <div class="light hint">
+          <label>Азимут <input type="range" id="laz" min="0" max="360" value="135"></label>
+          <label>Высота света <input type="range" id="lel" min="5" max="85" value="40"></label>
+        </div>
+      </details>
+    </section>
+    <details class="tf-model k-panel" id="modelPanel" open>
+      <summary>Материал на модели</summary>
+      <div class="v3d" id="v3d"><canvas id="gl" title="Тяни — повернуть, колесо — ближе/дальше, двойной щелчок — исходный вид"></canvas>
+        <div class="v3bar hint"><select id="v3shape" aria-label="Форма модели"><option value="sphere">Сфера</option><option value="cube">Куб</option><option value="cylinder">Цилиндр</option><option value="plane">Плоскость</option></select>
+          <label>повторов <select id="v3rep"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option></select></label>
+          <label>рельеф <input type="range" id="v3relief" min="0" max="3" step="0.05" value="1"></label>
+          <label title="Серый пластик, тайл и глубина в миллиметрах из раздела «Рельеф печати в 3D»"><input type="checkbox" id="v3print"> как печать</label>
+          <label><input type="checkbox" id="v3auto" checked> вращать</label><span id="v3msg"></span></div></div>
+    </details>
+  </div>
+  <aside class="k-panel" id="panel" aria-labelledby="recipeTitle">
+    <section class="tf-recipe-options" aria-label="Рецепт">
+      <h2 id="recipeTitle">Рецепт</h2>
+      <div class="tf-recipe-actions">
+        <select id="recipeSel" aria-label="Рецепт"></select>
+        <button class="k-btn" id="undo" aria-label="Отменить" title="Ctrl+Z">↶</button><button class="k-btn" id="redo" aria-label="Повторить" title="Ctrl+Y">↷</button>
+        <button class="k-btn" id="save" title="Ctrl+S">Сохранить рецепт</button>
+        <div class="tf-build-actions">
+          <button id="build" class="k-btn primary">Собрать</button>
+          <label for="bsize">Размер
+            <select id="bsize" aria-label="Размер карт для сборки"><option value="512">512</option><option value="1024">1K</option><option value="2048" selected>2K</option><option value="4096">4K</option></select>
+          </label>
+        </div>
+      </div>
+      <p id="buildHeightNote" class="hint" hidden></p>
+      <p id="recipeStatus" class="hint" role="status"></p>
+      <div id="buildOut" class="hint"></div>
+      <label>Имя материала<input type="text" id="name" title="Имя материала (файлы и рецепт)"></label>
+      <label class="tf-layout">Каркас<select id="layoutSel"></select></label>
+      <label>Метров на тайл<input type="number" id="metres" step="0.1" min="0.1"></label>
+      <label>Картинка<input type="text" id="picture" placeholder="tileforge/inputs/имя.png" title="Картинка проекта или загруженная в TileForge"></label>
+    </section>
+  </aside>
+</main>
+</div>
+<script src="./tileforge.js"></script>
+</body>
+</html>

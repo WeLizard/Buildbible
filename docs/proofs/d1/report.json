@@ -1,0 +1,60 @@
+{
+  "checks": {
+    "browser_connect_existing_project": true,
+    "real_browser_manual_result_and_explicit_acceptance": true,
+    "separate_private_source_retained": true,
+    "undocumented_project_has_manual_work_path": true,
+    "several_projects_in_one_studio": true,
+    "no_browser_errors": true,
+    "no_external_browser_requests": true,
+    "no_external_server_connection_attempts": true,
+    "real_server_restart_preserves_results": true,
+    "real_mcp_sees_same_results_and_acknowledges": true,
+    "all_source_files_unchanged": true,
+    "offline_runtime_and_no_ai_keys": true,
+    "no_global_agent_setup": true
+  },
+  "details": {
+    "source": {
+      "schema": 1,
+      "tested_checkout": "931e9e684e4368fa4f670f81d23fb63d1f0b9df8",
+      "proposed_head": "local-working-tree-on-931e9e68",
+      "python": [
+        3,
+        12
+      ],
+      "platform": "linux",
+      "scope": "connected project / manual work / local MCP; no full production pipeline",
+      "contains_models": false,
+      "contains_user_projects": false,
+      "agent_installation_on_start": false
+    },
+    "home_changes": {
+      "coordination_locks": [
+        ".buildbible/locks/2101cba3e3ad4584b26f1814b380124b80d4735cb78d0189bdc3d74a2e049ef5.lock",
+        ".buildbible/locks/2c0a05d524a6d52272a2dc0071f721bb5a62bd140dae1ac8cd218ebefed705a0.lock",
+        ".buildbible/locks/3240fbadf8ae3b9940ff4d09acf7ede8521f854ed176efd1209f70fc449cf15d.lock",
+        ".buildbible/locks/3a397ce9add0b01f9990c248eabf5975404325327e88e565feeed559993bd3ae.lock",
+        ".buildbible/locks/49841b1b8272479d979e3041441b988db4cbf1f3de00eaba2929a9e9e691a62d.lock",
+        ".buildbible/locks/49fab50721b264001b78c868202a6f11f0171b18980e2980811cb982204fc3b2.lock",
+        ".buildbible/locks/594bfc0ac402429939fb344ecec7f93336e5623e7224891754363a17a4f5a6af.lock",
+        ".buildbible/locks/59af4ec6d56c2bb43ea1bc06881ffc35bde7ea201f7b706be4821861b159bfc6.lock",
+        ".buildbible/locks/80d365749da3035c5a36c88c0e6ce75564a48f13dfa5b8f680d0680ad1bf48e9.lock",
+        ".buildbible/locks/8ac8e65bd9a742f25b1f83658e4220b030c5711790c7b6a5693ae6cbe4d6849a.lock",
+        ".buildbible/locks/9107465f037e3ce4a69f37e4e6fe10de02b53b4645c50a0027fe09d327a9a59f.lock",
+        ".buildbible/locks/9b583db596903bc72f9bf27da8edac98c63da77e48ff6f0867e32dde1be547fc.lock",
+        ".buildbible/locks/bde980457b671509f6f3f99fc3c50c86db8f8510a7d8c498d46f12dd20a97006.lock",
+        ".buildbible/locks/c36dcbbf51919440b319bb18cd2e0ada6e156766b230732b64adb2414fff64c8.lock",
+        ".buildbible/locks/cf2e570b78fdbe5390e6976d4d8cf6e5f62bb05d1e6229bb318ca84aa3614cb8.lock",
+        ".buildbible/locks/d141b76bc1c815947e148fdfbe63f53f76a8a27b188a1fe4102df35753d57282.lock",
+        ".buildbible/locks/e751f9e7fbb9d95d22a7802f6a2b21dd5fd20ebc3913e53f2ce6e7c259f4ecb2.lock",
+        ".buildbible/locks/ec991453767cf5c31afcb863e5426b0c313bd6abb6eb2730e5103fcd15d505a6.lock",
+        ".buildbible/locks/f2e0850b7fd9657891a8e19c75378ddb1ceb9bfc7b4345724afc405644307140.lock",
+        ".buildbible/locks/f9a244cd64c81fdf47938473d3541f244a2966e50b0127f68ca3db80cd07c762.lock"
+      ],
+      "unexpected_added": [],
+      "modified": [],
+      "removed": []
+    }
+  }
+}

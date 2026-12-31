@@ -1,0 +1,136 @@
+{
+ "id": "wan22",
+ "title": "Wan 2.2 I2V 14B (4 шага)",
+ "slot": "image-to-video",
+ "executor": "comfy-workflow",
+ "about": "Wan 2.2 14B MoE с LoRA LightX2V на 4 шага, на локальном ComfyUI.",
+ "runtime": "wan22",
+ "settings": [
+  {
+   "key": "comfy_url",
+   "label": "URL сервера ComfyUI",
+   "placeholder": "http://127.0.0.1:8188"
+  },
+  {
+   "key": "models_dir",
+   "label": "Папка весов Wan 2.2",
+   "placeholder": "<путь к папке моделей>"
+  },
+  {
+   "key": "first_frame",
+   "label": "Опорный кадр по умолчанию (.png)",
+   "placeholder": "<путь к изображению>"
+  },
+  {
+   "key": "size",
+   "label": "Размер видео (WxH)",
+   "placeholder": "768x768"
+  },
+  {
+   "key": "high_model",
+   "label": "High-noise модель (.safetensors)",
+   "placeholder": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"
+  },
+  {
+   "key": "low_model",
+   "label": "Low-noise модель (.safetensors)",
+   "placeholder": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors"
+  },
+  {
+   "key": "clip_model",
+   "label": "Текстовый кодировщик Wan",
+   "placeholder": "umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+  },
+  {
+   "key": "vae_model",
+   "label": "VAE модель Wan",
+   "placeholder": "wan_2.1_vae.safetensors"
+  },
+  {
+   "key": "high_lora",
+   "label": "4-step LoRA (high-noise)",
+   "placeholder": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"
+  },
+  {
+   "key": "low_lora",
+   "label": "4-step LoRA (low-noise)",
+   "placeholder": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors"
+  },
+  {
+   "key": "prompt_prefix",
+   "label": "Начало каждого промпта",
+   "placeholder": ""
+  },
+  {
+   "key": "prompt_suffix",
+   "label": "Конец каждого промпта",
+   "placeholder": ""
+  },
+  {
+   "key": "negative_prompt",
+   "label": "Негативный промпт",
+   "placeholder": "blurry, distorted anatomy, extra limbs, fused fingers, frame cut off, cropped bo"
+  }
+ ],
+ "body": {
+  "graph": "graphs/wan22.json",
+  "required": [
+   "comfy_url"
+  ],
+  "defaults": {
+   "high_model": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+   "low_model": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+   "clip_model": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+   "vae_model": "wan_2.1_vae.safetensors",
+   "high_lora": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+   "low_lora": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+   "negative_prompt": "blurry, distorted anatomy, extra limbs, fused fingers, frame cut off, cropped body, camera movement, panning, zooming, shaky camera, text, subtitles, watermark, static frozen pose"
+  },
+  "weights": {
+   "folder": "models_dir",
+   "files": [
+    [
+     "diffusion_models",
+     "high_model"
+    ],
+    [
+     "diffusion_models",
+     "low_model"
+    ],
+    [
+     "text_encoders",
+     "clip_model"
+    ],
+    [
+     "vae",
+     "vae_model"
+    ],
+    [
+     "loras",
+     "high_lora"
+    ],
+    [
+     "loras",
+     "low_lora"
+    ]
+   ]
+  },
+  "size": {
+   "default": "768x768",
+   "align": 16
+  },
+  "seconds": {
+   "minimum": 1,
+   "maximum": 10
+  },
+  "frames": {
+   "fps": 16,
+   "step": 4,
+   "plus": 1,
+   "minimum": 17
+  },
+  "startup_timeout": 30,
+  "timeout": 2400,
+  "stage": "Генерация видео Wan 2.2"
+ }
+}

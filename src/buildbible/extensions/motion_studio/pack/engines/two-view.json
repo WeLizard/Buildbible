@@ -1,0 +1,26 @@
+{
+ "id": "two-view",
+ "title": "Два вида (ролик спереди и сбоку)",
+ "slot": "video-to-motion",
+ "executor": "motion-command",
+ "about": "Для ролика, где фигура видна сразу спереди и сбоку: глубина измеряется, а не угадывается. Тело, кисти с пальцами, стопы и лицо. Около трёх минут на восемь секунд ролика. Только для фигуры человеческого сложения.",
+ "runtime": "two-view",
+ "settings": [
+  {"key": "python", "label": "Python с rtmlib, onnxruntime, OpenCV и MediaPipe", "placeholder": "<папка>/Scripts/python.exe"},
+  {"key": "pose", "label": "Модель точек тела RTMW3D (.onnx)", "placeholder": "<папка>/rtmw3d-x_….onnx"},
+  {"key": "det", "label": "Модель поиска фигуры YOLOX (.onnx или папка), необязательно", "placeholder": "<папка>/yolox_m_…"},
+  {"key": "face", "label": "Модель лица MediaPipe (.task), необязательно", "placeholder": "<папка>/face_landmarker.task"}
+ ],
+ "body": {
+  "rank": 60,
+  "required": ["python", "pose"],
+  "files": ["python", "pose", "face"],
+  "paths": ["det"],
+  "argv": ["{{runtime.python}}", "-I", "-X", "utf8", "-u", "-B", "{{here}}/film_capture.py", "{{video}}", "{{out}}/capture.glb",
+           "--pose", "{{runtime.pose}}", "--start", "{{clip_start_s}}"],
+  "optional_args": [["--seconds", "{{seconds}}"], ["--det", "{{runtime.det}}"], ["--face", "{{runtime.face}}"],
+                    ["--who", "{{who}}", "--memory", "{{cache}}"]],
+  "result": "capture.glb",
+  "timeout": 3600
+ }
+}

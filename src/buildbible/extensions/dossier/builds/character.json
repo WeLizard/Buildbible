@@ -1,0 +1,774 @@
+{
+ "schema": "buildbible.build/1",
+ "kind": "character",
+ "title": "Сборка персонажа",
+ "inputs": {
+  "picture": {
+   "title": "Исходная картинка",
+   "kind": "image",
+   "from": [
+    "concept",
+    "view.front",
+    "views"
+   ]
+  },
+  "model": {
+   "title": "Готовая модель",
+   "kind": "model",
+   "from": [
+    "mesh",
+    "model"
+   ]
+  },
+  "rigged": {
+   "title": "Модель со скелетом",
+   "kind": "model",
+   "bones": true,
+   "from": [
+    "rig"
+   ]
+  },
+  "motion": {
+   "title": "Движение из файла",
+   "kind": "model",
+   "from": [
+    "motion"
+   ]
+  }
+ },
+ "stages": [
+  {
+   "id": "views",
+   "title": "Виды",
+   "look": "grid",
+   "about": "Персонаж со всех сторон в одной манере: по этим рисункам делается модель.",
+   "skip_with": [
+    "model",
+    "rigged"
+   ],
+   "rows": [
+    [
+     "body",
+     "Тело"
+    ],
+    [
+     "head",
+     "Голова"
+    ]
+   ],
+   "columns": [
+    [
+     "front",
+     "Спереди"
+    ],
+    [
+     "left",
+     "Слева"
+    ],
+    [
+     "right",
+     "Справа"
+    ],
+    [
+     "back",
+     "Сзади"
+    ]
+   ]
+  },
+  {
+   "id": "model",
+   "title": "Модель",
+   "look": "model",
+   "about": "Модель по этим рисункам: силуэт, цвета, чистая сетка.",
+   "skip_with": [
+    "model",
+    "rigged"
+   ]
+  },
+  {
+   "id": "join",
+   "title": "Сборка",
+   "look": "join",
+   "about": "Голова садится на тело: размер, место, наклон и шея без щели.",
+   "skip_with": [
+    "model",
+    "rigged"
+   ]
+  },
+  {
+   "id": "rig",
+   "title": "Скелет",
+   "look": "rig",
+   "about": "Кости и веса. Программа ставит персонажа в позы и показывает, где кожа рвётся.",
+   "skip_with": [
+    "rigged"
+   ]
+  },
+  {
+   "id": "face",
+   "title": "Лицо",
+   "look": "face",
+   "about": "Выражения: веки, губы, брови и звуки речи."
+  },
+  {
+   "id": "test",
+   "title": "Проверка",
+   "look": "test",
+   "about": "Персонаж живой: ходит, бегает, стоит и показывает лица. Эти движения уйдут в игру вместе с ним."
+  },
+  {
+   "id": "game",
+   "title": "В игру",
+   "look": "pack",
+   "about": "Один файл с моделью, костями, мимикой и движениями. Программа открывает его заново и сверяет."
+  }
+ ],
+ "parts": [
+  {
+   "id": "head",
+   "title": "Подробная голова отдельно",
+   "about": "Голова рисуется и лепится сама по себе, потом садится на тело: на лице хватает точек для мимики. Без неё персонаж делается одной сеткой",
+   "cells": [
+    "head-front",
+    "head-left",
+    "head-right",
+    "head-back",
+    "model-head"
+   ]
+  }
+ ],
+ "cells": [
+  {
+   "id": "body-front",
+   "stage": "views",
+   "row": "body",
+   "column": "front",
+   "title": "Тело, спереди",
+   "operation": "text-to-image",
+   "output": "picture",
+   "inputs": {
+    "image": [
+     "input.picture"
+    ]
+   },
+   "optional": [
+    "image"
+   ],
+   "params": {
+    "view": "спереди (фас)",
+    "size": "832x1216 вертикальный"
+   },
+   "prompt": {
+    "field": "prompt",
+    "text": "Тот же персонаж, что на опорной картинке, в полный рост. {about} Вид строго спереди. Стоит прямо, руки отведены в стороны от тела, ладони и пальцы видны, ноги врозь, между ступнями виден фон. Весь персонаж помещается в кадр. Чистый светло-серый фон, ровный свет без теней."
+   },
+   "remark": "prompt",
+   "must": true,
+   "kind": "image",
+   "look": [
+    "Тот же персонаж: лицо, цвета, приметы",
+    "Руки отведены и видны",
+    "Помещается целиком",
+    "Рост и плечи как на виде спереди"
+   ],
+   "choose": [
+    "engine"
+   ]
+  },
+  {
+   "id": "body-left",
+   "stage": "views",
+   "row": "body",
+   "column": "left",
+   "title": "Тело, слева",
+   "operation": "text-to-image",
+   "output": "picture",
+   "inputs": {
+    "image": [
+     "body-front.picture",
+     "input.picture"
+    ]
+   },
+   "optional": [],
+   "params": {
+    "view": "сбоку (профиль)",
+    "size": "832x1216 вертикальный"
+   },
+   "prompt": {
+    "field": "prompt",
+    "text": "Тот же персонаж, что на опорной картинке, в полный рост. {about} Вид строго сбоку, персонаж смотрит влево. Стоит прямо, руки отведены в стороны от тела, ладони и пальцы видны, ноги врозь, между ступнями виден фон. Весь персонаж помещается в кадр. Чистый светло-серый фон, ровный свет без теней."
+   },
+   "remark": "prompt",
+   "must": true,
+   "kind": "image",
+   "look": [
+    "Тот же персонаж: лицо, цвета, приметы",
+    "Руки отведены и видны",
+    "Помещается целиком",
+    "Рост и плечи как на виде спереди"
+   ],
+   "choose": [
+    "engine"
+   ]
+  },
+  {
+   "id": "body-right",
+   "stage": "views",
+   "row": "body",
+   "column": "right",
+   "title": "Тело, справа",
+   "operation": "text-to-image",
+   "output": "picture",
+   "inputs": {
+    "image": [
+     "body-front.picture",
+     "input.picture"
+    ]
+   },
+   "optional": [],
+   "params": {
+    "view": "сбоку (профиль)",
+    "size": "832x1216 вертикальный"
+   },
+   "prompt": {
+    "field": "prompt",
+    "text": "Тот же персонаж, что на опорной картинке, в полный рост. {about} Вид строго сбоку, персонаж смотрит вправо. Стоит прямо, руки отведены в стороны от тела, ладони и пальцы видны, ноги врозь, между ступнями виден фон. Весь персонаж помещается в кадр. Чистый светло-серый фон, ровный свет без теней."
+   },
+   "remark": "prompt",
+   "must": true,
+   "kind": "image",
+   "look": [
+    "Тот же персонаж: лицо, цвета, приметы",
+    "Руки отведены и видны",
+    "Помещается целиком",
+    "Рост и плечи как на виде спереди"
+   ],
+   "choose": [
+    "engine"
+   ]
+  },
+  {
+   "id": "body-back",
+   "stage": "views",
+   "row": "body",
+   "column": "back",
+   "title": "Тело, сзади",
+   "operation": "text-to-image",
+   "output": "picture",
+   "inputs": {
+    "image": [
+     "body-front.picture",
+     "input.picture"
+    ]
+   },
+   "optional": [],
+   "params": {
+    "view": "сзади (спина)",
+    "size": "832x1216 вертикальный"
+   },
+   "prompt": {
+    "field": "prompt",
+    "text": "Тот же персонаж, что на опорной картинке, в полный рост. {about} Вид строго сзади. Стоит прямо, руки отведены в стороны от тела, ладони и пальцы видны, ноги врозь, между ступнями виден фон. Весь персонаж помещается в кадр. Чистый светло-серый фон, ровный свет без теней."
+   },
+   "remark": "prompt",
+   "must": true,
+   "kind": "image",
+   "look": [
+    "Тот же персонаж: лицо, цвета, приметы",
+    "Руки отведены и видны",
+    "Помещается целиком",
+    "Рост и плечи как на виде спереди"
+   ],
+   "choose": [
+    "engine"
+   ]
+  },
+  {
+   "id": "head-front",
+   "stage": "views",
+   "row": "head",
+   "column": "front",
+   "title": "Голова, спереди",
+   "operation": "text-to-image",
+   "output": "picture",
+   "inputs": {
+    "image": [
+     "body-front.picture",
+     "input.picture"
+    ]
+   },
+   "optional": [],
+   "params": {
+    "view": "голова спереди",
+    "size": "1024x1024 квадрат"
+   },
+   "prompt": {
+    "field": "prompt",
+    "text": "Голова того же персонажа, что на опорной картинке: то же лицо, причёска, головной убор и цвета. Вид строго спереди. Голова держится ровно, даже если на опорной картинке она наклонена. Глаза открыты и на одном уровне, рот закрыт, без улыбки. Чистый светло-серый фон, ровный свет без теней."
+   },
+   "remark": "prompt",
+   "must": true,
+   "kind": "image",
+   "look": [
+    "Только голова и шея, без плеч",
+    "То же лицо",
+    "Голова ровно, рот закрыт",
+    "Уши и волосы не обрезаны"
+   ],
+   "choose": [
+    "engine"
+   ],
+   "frame": {
+    "field": "part",
+    "input": "image",
+    "what": "head",
+    "of": [
+     "body-front.picture",
+     "input.picture"
+    ]
+   },
+   "tied": {
+    "part": "image"
+   }
+  },
+  {
+   "id": "head-left",
+   "stage": "views",
+   "row": "head",
+   "column": "left",
+   "title": "Голова, слева",
+   "operation": "text-to-image",
+   "output": "picture",
+   "inputs": {
+    "image": [
+     "head-front.picture",
+     "input.picture"
+    ]
+   },
+   "optional": [],
+   "params": {
+    "view": "голова сбоку",
+    "size": "1024x1024 квадрат"
+   },
+   "prompt": {
+    "field": "prompt",
+    "text": "Голова того же персонажа, что на опорной картинке: то же лицо, причёска, головной убор и цвета. Вид строго сбоку, персонаж смотрит влево. Голова держится ровно, даже если на опорной картинке она наклонена. Глаза открыты и на одном уровне, рот закрыт, без улыбки. Чистый светло-серый фон, ровный свет без теней."
+   },
+   "remark": "prompt",
+   "must": true,
+   "kind": "image",
+   "look": [
+    "Только голова и шея, без плеч",
+    "То же лицо",
+    "Голова ровно, рот закрыт",
+    "Уши и волосы не обрезаны"
+   ],
+   "choose": [
+    "engine"
+   ],
+   "frame": {
+    "field": "part",
+    "input": "image",
+    "what": "head",
+    "of": [
+     "input.picture"
+    ]
+   },
+   "tied": {
+    "part": "image"
+   }
+  },
+  {
+   "id": "head-right",
+   "stage": "views",
+   "row": "head",
+   "column": "right",
+   "title": "Голова, справа",
+   "operation": "text-to-image",
+   "output": "picture",
+   "inputs": {
+    "image": [
+     "head-front.picture",
+     "input.picture"
+    ]
+   },
+   "optional": [],
+   "params": {
+    "view": "голова сбоку",
+    "size": "1024x1024 квадрат"
+   },
+   "prompt": {
+    "field": "prompt",
+    "text": "Голова того же персонажа, что на опорной картинке: то же лицо, причёска, головной убор и цвета. Вид строго сбоку, персонаж смотрит вправо. Голова держится ровно, даже если на опорной картинке она наклонена. Глаза открыты и на одном уровне, рот закрыт, без улыбки. Чистый светло-серый фон, ровный свет без теней."
+   },
+   "remark": "prompt",
+   "must": true,
+   "kind": "image",
+   "look": [
+    "Только голова и шея, без плеч",
+    "То же лицо",
+    "Голова ровно, рот закрыт",
+    "Уши и волосы не обрезаны"
+   ],
+   "choose": [
+    "engine"
+   ],
+   "frame": {
+    "field": "part",
+    "input": "image",
+    "what": "head",
+    "of": [
+     "input.picture"
+    ]
+   },
+   "tied": {
+    "part": "image"
+   }
+  },
+  {
+   "id": "head-back",
+   "stage": "views",
+   "row": "head",
+   "column": "back",
+   "title": "Голова, сзади",
+   "operation": "text-to-image",
+   "output": "picture",
+   "inputs": {
+    "image": [
+     "head-front.picture",
+     "input.picture"
+    ]
+   },
+   "optional": [],
+   "params": {
+    "view": "голова сзади",
+    "size": "1024x1024 квадрат"
+   },
+   "prompt": {
+    "field": "prompt",
+    "text": "Голова того же персонажа, что на опорной картинке: то же лицо, причёска, головной убор и цвета. Вид строго сзади. Голова держится ровно, даже если на опорной картинке она наклонена. Чистый светло-серый фон, ровный свет без теней."
+   },
+   "remark": "prompt",
+   "must": true,
+   "kind": "image",
+   "look": [
+    "Только голова и шея, без плеч",
+    "Та же причёска и цвета",
+    "Уши и волосы не обрезаны"
+   ],
+   "choose": [
+    "engine"
+   ],
+   "frame": {
+    "field": "part",
+    "input": "image",
+    "what": "head",
+    "of": [
+     "input.picture"
+    ]
+   },
+   "tied": {
+    "part": "image"
+   }
+  },
+  {
+   "id": "model-body",
+   "stage": "model",
+   "row": "body",
+   "title": "Модель тела",
+   "operation": "image-to-model",
+   "output": "model",
+   "inputs": {
+    "image": [
+     "body-front.picture",
+     "input.picture"
+    ],
+    "image_left": [
+     "body-left.picture"
+    ],
+    "image_back": [
+     "body-back.picture"
+    ],
+    "image_right": [
+     "body-right.picture"
+    ]
+   },
+   "helps": [
+    "image_left",
+    "image_back",
+    "image_right"
+   ],
+   "params": {
+    "faces": 20000
+   },
+   "must": true,
+   "kind": "model",
+   "checks": [
+    "character-mesh"
+   ],
+   "look": [
+    "Силуэт как на рисунке",
+    "Руки не срослись с телом",
+    "Нет лишних обломков"
+   ],
+   "choose": [
+    "engine",
+    "faces"
+   ]
+  },
+  {
+   "id": "model-head",
+   "stage": "model",
+   "row": "head",
+   "title": "Модель головы",
+   "operation": "image-to-model",
+   "output": "model",
+   "inputs": {
+    "image": [
+     "head-front.picture"
+    ],
+    "image_left": [
+     "head-left.picture"
+    ],
+    "image_back": [
+     "head-back.picture"
+    ],
+    "image_right": [
+     "head-right.picture"
+    ]
+   },
+   "helps": [
+    "image_left",
+    "image_back",
+    "image_right"
+   ],
+   "params": {
+    "faces": 12000
+   },
+   "must": true,
+   "kind": "model",
+   "checks": [
+    "character-mesh"
+   ],
+   "look": [
+    "То же лицо",
+    "Рот и веки читаются",
+    "Уши и волосы целые"
+   ],
+   "choose": [
+    "engine",
+    "faces"
+   ]
+  },
+  {
+   "id": "join",
+   "stage": "join",
+   "title": "Голова на теле",
+   "operation": "character-join",
+   "output": "model",
+   "inputs": {
+    "body": [
+     "model-body.model",
+     "input.model"
+    ],
+    "head": [
+     "model-head.model"
+    ]
+   },
+   "params": {},
+   "must": true,
+   "when": "model-head",
+   "kind": "model",
+   "checks": [
+    "character-mesh"
+   ],
+   "look": [
+    "Размер головы как на рисунке",
+    "Шея без щели",
+    "Смотрит прямо"
+   ],
+   "choose": [
+    "size",
+    "side",
+    "up",
+    "forward",
+    "nod",
+    "turn",
+    "weld"
+   ]
+  },
+  {
+   "id": "rig",
+   "stage": "rig",
+   "title": "Скелет и веса",
+   "operation": "motion-rig-character",
+   "output": "rigged_glb",
+   "inputs": {
+    "mesh": [
+     "join.model",
+     "model-body.model",
+     "input.model"
+    ]
+   },
+   "params": {},
+   "must": true,
+   "kind": "model",
+   "bones": true,
+   "checks": [
+    "character-poses"
+   ],
+   "look": [
+    "Суставы внутри тела",
+    "Плечи, таз и колени гнутся без провалов",
+    "Пальцы сжимаются"
+   ]
+  },
+  {
+   "id": "face",
+   "stage": "face",
+   "title": "Выражения лица",
+   "operation": "character-face",
+   "output": "model",
+   "inputs": {
+    "rigged": [
+     "rig.rigged_glb",
+     "input.rigged"
+    ]
+   },
+   "params": {},
+   "must": false,
+   "kind": "model",
+   "bones": true,
+   "checks": [],
+   "look": [
+    "Веки закрываются до конца",
+    "Рот закрывается",
+    "Левое и правое отдельно"
+   ],
+   "go": true,
+   "tied": {
+    "points": "rigged"
+   },
+   "choose": [
+    "power",
+    "mouth",
+    "teeth",
+    "points",
+    "mirror"
+   ]
+  },
+  {
+   "id": "moves",
+   "stage": "test",
+   "title": "Персонаж в движении",
+   "operation": "character-moves",
+   "output": "model",
+   "inputs": {
+    "rigged": [
+     "face.model",
+     "rig.rigged_glb",
+     "input.rigged"
+    ],
+    "motion": [
+     "input.motion"
+    ]
+   },
+   "optional": [
+    "motion"
+   ],
+   "params": {},
+   "must": true,
+   "kind": "model",
+   "bones": true,
+   "checks": [],
+   "look": [
+    "Идёт и стоит естественно",
+    "Кожа держится в шаге и беге",
+    "Хвост, уши и волосы качаются",
+    "Лицо живое в каждом выражении"
+   ],
+   "choose": [
+    "lend"
+   ]
+  },
+  {
+   "id": "pack",
+   "stage": "game",
+   "title": "Персонаж целиком",
+   "operation": "character-pack",
+   "output": "model",
+   "inputs": {
+    "rigged": [
+     "moves.model",
+     "face.model",
+     "rig.rigged_glb",
+     "input.rigged"
+    ]
+   },
+   "params": {},
+   "must": true,
+   "kind": "model",
+   "bones": true,
+   "checks": [],
+   "look": [
+    "Открылся заново без потерь",
+    "Кости, веса, формы и движения на месте"
+   ],
+   "choose": [
+    "height",
+    "springs"
+   ],
+   "card": {
+    "height": "height"
+   }
+  }
+ ],
+ "saves": [
+  {
+   "step": "concept",
+   "files": [
+    {
+     "from": [
+      "body-front.picture"
+     ],
+     "role": "view.front"
+    },
+    {
+     "from": [
+      "body-left.picture"
+     ],
+     "role": "view.side"
+    },
+    {
+     "from": [
+      "body-back.picture"
+     ],
+     "role": "view.back"
+    }
+   ]
+  },
+  {
+   "step": "mesh",
+   "files": [
+    {
+     "from": [
+      "join.model",
+      "model-body.model"
+     ],
+     "role": "mesh"
+    }
+   ]
+  },
+  {
+   "step": "rig",
+   "files": [
+    {
+     "from": [
+      "pack.model"
+     ],
+     "role": "rig"
+    }
+   ]
+  }
+ ]
+}

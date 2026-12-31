@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Как помочь BuildBible / How to take part
+    url: https://github.com/WeLizard/Buildbible/blob/HEAD/CONTRIBUTING.md
+    about: Правка, свой инструмент, перевод. Fixes, tools, translations.
+  - name: Как сделать свой инструмент / How to make a tool
+    url: https://github.com/WeLizard/Buildbible/blob/HEAD/docs/MAKE_A_TOOL.md
+    about: Устройство, рабочий пример и проверка. Structure, a working example and the check.

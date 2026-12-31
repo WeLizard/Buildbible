@@ -1,0 +1,139 @@
+{
+ "id": "flux2-klein",
+ "title": "Flux 2 Klein 9B (ComfyUI на этом ПК)",
+ "slot": "text-to-image",
+ "executor": "comfy-workflow",
+ "about": "Бесплатно и без интернета: локальный ComfyUI рисует моделью Flux 2 Klein base 9B. С опорной картинкой работает дистиллированная Flux 2 Klein 9B (4 шага, как схема «Референс в один орто-ракурс»): базовая модель с опорой повторяет её. Модели — в папке моделей ComfyUI. Если ComfyUI не запущен, запустите его и повторите.",
+ "runtime": "flux2-klein",
+ "settings": [
+  {
+   "key": "comfy_url",
+   "label": "URL сервера ComfyUI",
+   "placeholder": "http://127.0.0.1:8188"
+  },
+  {
+   "key": "steps",
+   "label": "Шагов без опоры (1–60)",
+   "placeholder": "28"
+  },
+  {
+   "key": "cfg",
+   "label": "CFG без опоры (1–10)",
+   "placeholder": "3.5"
+  },
+  {
+   "key": "ref_steps",
+   "label": "Шагов с опорой (1–60)",
+   "placeholder": "4"
+  },
+  {
+   "key": "ref_cfg",
+   "label": "CFG с опорой (1–10)",
+   "placeholder": "1"
+  },
+  {
+   "key": "negative_prompt",
+   "label": "Чего не должно быть",
+   "placeholder": "text, watermark, signature, logo, frame, blurry, deformed, extra limbs, cropped"
+  },
+  {
+   "key": "prompt_prefix",
+   "label": "Начало каждого промпта (стиль проекта)",
+   "placeholder": ""
+  },
+  {
+   "key": "prompt_suffix",
+   "label": "Конец каждого промпта",
+   "placeholder": ""
+  }
+ ],
+ "body": {
+  "graph": "graphs/flux2-klein.json",
+  "graph_with_image": "graphs/flux2-klein-ref.json",
+  "required": [
+   "comfy_url"
+  ],
+  "defaults": {
+   "comfy_url": "http://127.0.0.1:8188",
+   "steps": 28,
+   "cfg": 3.5,
+   "negative_prompt": "text, watermark, signature, logo, frame, blurry, deformed, extra limbs, cropped",
+   "unet": "flux-2-klein-base-9b-fp8.safetensors",
+   "clip": "qwen_3_8b_fp8mixed.safetensors",
+   "vae": "flux2-vae.safetensors",
+   "ref_unet": "flux-2-klein-9b-fp8.safetensors",
+   "ref_steps": 4,
+   "ref_cfg": 1.0
+  },
+  "numbers": {
+   "steps": [
+    1,
+    60
+   ],
+   "cfg": [
+    1.0,
+    10.0
+   ],
+   "ref_steps": [
+    1,
+    60
+   ],
+   "ref_cfg": [
+    1.0,
+    10.0
+   ]
+  },
+  "size": {
+   "default": "1024x1024",
+   "align": 16
+  },
+  "translate": "The text describes a picture to draw for a game: a character, a prop, a concept or a character sheet. Keep names, colours and materials.",
+  "free_after": true,
+  "startup_timeout": 20,
+  "timeout": 1200,
+  "stage": "Flux 2 Klein рисует",
+  "views": {
+   "спереди (фас)": {
+    "prompt": "single character, orthographic projection, full body, front view, facing the viewer",
+    "negative": "back view, side view, three-quarter view"
+   },
+   "сбоку (профиль)": {
+    "prompt": "single character, orthographic projection, full body, side view in exact profile, only one eye visible",
+    "negative": "front view, back view, three-quarter view, both eyes visible"
+   },
+   "сзади (спина)": {
+    "prompt": "single character, orthographic projection, full body, back view, seen from directly behind, the back of the head and the back of the body are visible, the face is not visible",
+    "negative": "front view, face, eyes, nose, mouth, side view"
+   },
+   "спереди ¾": {
+    "prompt": "single character, full body, three-quarter front view, turned 45 degrees from the viewer",
+    "negative": "back view, exact profile"
+   },
+   "сзади ¾": {
+    "prompt": "single character, full body, three-quarter back view, turned away from the viewer, the face is mostly hidden",
+    "negative": "front view, face"
+   },
+   "сверху": {
+    "prompt": "single character, orthographic projection, top-down view from directly above",
+    "negative": "front view, perspective"
+   },
+   "голова спереди": {
+    "prompt": "close-up portrait of the head and the neck only, floating head cut off at the base of the neck, no shoulders, no clothes, no body, orthographic projection, front view, facing the viewer",
+    "negative": "full body, shoulders, arms, hands, clothes, side view, three-quarter view"
+   },
+   "голова сбоку": {
+    "prompt": "close-up portrait of the head and the neck only, floating head cut off at the base of the neck, no shoulders, no clothes, no body, orthographic projection, side view in exact profile, only one eye visible",
+    "negative": "full body, shoulders, arms, hands, clothes, front view, three-quarter view, both eyes visible"
+   },
+   "голова сзади": {
+    "prompt": "close-up of the head and the neck only, floating head cut off at the base of the neck, no shoulders, no clothes, no body, orthographic projection, back view, seen from directly behind, the back of the head is visible, the face is not visible",
+    "negative": "full body, shoulders, arms, hands, clothes, face, eyes, nose, mouth, side view"
+   },
+   "три вида в ряд": {
+    "prompt": "character turnaround sheet, the same character three times in one row: front view, side view, back view, orthographic projection, equal scale, feet on one ground line, empty space between the figures, plain background",
+    "negative": "perspective, overlapping figures, text, labels, extra characters"
+   }
+  },
+  "rank": 10
+ }
+}

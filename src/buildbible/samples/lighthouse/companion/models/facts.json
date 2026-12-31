@@ -1,0 +1,122 @@
+{
+  "schema": "bb.model-facts/1",
+  "files": {
+    "world/island.glb": [
+      221608,
+      1798720586066,
+      true,
+      false,
+      0,
+      "",
+      0
+    ],
+    "art/vest/models/vest.glb": [
+      1854116,
+      1798720586044,
+      true,
+      true,
+      2,
+      "",
+      0
+    ],
+    "art/tower/models/tower.glb": [
+      317064,
+      1798720586042,
+      true,
+      false,
+      0,
+      "",
+      0
+    ],
+    "art/lamp/models/lamp.glb": [
+      124108,
+      1798720586034,
+      true,
+      false,
+      0,
+      "",
+      0
+    ],
+    "art/iskra/models/iskra.glb": [
+      947176,
+      1798720586033,
+      true,
+      true,
+      3,
+      "",
+      0
+    ],
+    "art/iskra/accessories/scarf.glb": [
+      504748,
+      1798720586032,
+      true,
+      false,
+      0,
+      "",
+      0
+    ],
+    "art/groza/models/groza.glb": [
+      1419296,
+      1798720586031,
+      true,
+      true,
+      3,
+      "",
+      0
+    ],
+    "art/chest/models/chest.glb": [
+      124364,
+      1798720586029,
+      true,
+      false,
+      0,
+      "",
+      0
+    ],
+    "art/botsman/models/botsman.glb": [
+      1360100,
+      1798720586028,
+      true,
+      true,
+      3,
+      "",
+      0
+    ],
+    "art/boat/models/boat.glb": [
+      38872,
+      1798720586026,
+      true,
+      false,
+      0,
+      "",
+      0
+    ],
+    "art/barrel/models/barrel.glb": [
+      63360,
+      1798720586025,
+      true,
+      false,
+      0,
+      "",
+      0
+    ],
+    "art/ada/models/ada.glb": [
+      2227424,
+      1798720586024,
+      true,
+      true,
+      4,
+      "",
+      0
+    ],
+    "art/ada/accessories/cap.glb": [
+      497156,
+      1798720586023,
+      true,
+      false,
+      0,
+      "",
+      0
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+ "id": "unimate-piece",
+ "title": "UniMate (кусок движения на своём риге)",
+ "slot": "motion-piece",
+ "executor": "motion-piece",
+ "about": "Для зверей и любых существ: двигает собственный скелет персонажа, хвост и уши тоже. Лучше всего отрезок до 1,5 секунды.",
+ "runtime": "unimate",
+ "settings": [
+  {"key": "python", "label": "Python окружения UniMate", "placeholder": "<путь к python.exe>"},
+  {"key": "b3d", "label": "Папка UniMate-B3D (backend и addon)", "placeholder": "<путь к папке>"},
+  {"key": "checkpoint", "label": "Веса модели (.pt в папке checkpoints)", "placeholder": "<путь к файлу>"},
+  {"key": "hf_home", "label": "Кэш текстового кодировщика (HF_HOME)", "placeholder": "<путь к папке>"},
+  {"key": "blender", "label": "Blender (если не найден сам)", "placeholder": "<путь к blender.exe>"},
+  {"key": "family", "label": "Тип тела: auto (по числу стоп), human, creature или other", "placeholder": "auto"},
+  {"key": "forward", "label": "Куда смотрит риг: auto (по стопам), -Y, Y, X или -X", "placeholder": "auto"}
+ ],
+ "body": {
+  "maker": "unimate",
+  "kind": "own",
+  "required": ["python", "b3d", "checkpoint", "hf_home"],
+  "files": ["python", "checkpoint"],
+  "dirs": ["b3d", "hf_home"],
+  "programs": {"blender": "blender"},
+  "defaults": {"family": "auto", "forward": "auto", "tips": true, "normalize_axes": true, "guidance": 3.0, "margin": 10, "most": 300, "least": 6, "takes": 3},
+  "timeout": 1800,
+  "rank": 20
+ }
+}

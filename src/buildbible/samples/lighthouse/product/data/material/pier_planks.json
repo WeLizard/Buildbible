@@ -1,0 +1,11 @@
+{
+ "id": "material:pier_planks",
+ "name": "Доски причала",
+ "summary": "Старый дуб, серый от соли.",
+ "repeat": 1.5,
+ "used_on": [
+  "place:pier",
+  "prop:barrel"
+ ],
+ "maps": "art/textures/pier_planks"
+}

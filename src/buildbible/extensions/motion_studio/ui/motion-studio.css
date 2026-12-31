@@ -1,0 +1,73 @@
+/* The page around the bench of «Анимация персонажа»: its colours, the menu under the project's name, the connections
+   and the plan of actions. The bench itself is in bench/bench.css. */
+body.ms-body { height: 100dvh; overflow: hidden; background: #131b22; color: var(--paper); }
+
+/* The palette of the bench goes over the Studio's own names, so every form on this page looks the same. */
+.ms-app { position: relative; display: flex; flex-direction: column; width: 100%; height: 100dvh; min-height: 0; overflow: hidden; color-scheme: dark;
+  --teal: #6fd3dc; --teal-dim: #91cad5; --teal-fill: #294b59; --amber: #f0b24a; --green: #57d490; --red: #f0705c; --violet: #b9a2ff;
+  --panel: rgba(32, 42, 50, .88); --panel-edge: rgba(186, 214, 226, .2); --chip: #38424a; --chip-up: #434f58; --well: rgba(12, 18, 23, .55);
+  --ink-deep: #131b22; --ink-bg: #182129; --sheet: #222c34; --sheet-up: #33404a; --paper: #e8eff3; --paper-dim: #c3d0d8; --graphite: #93a5b0;
+  --line: rgba(186, 214, 226, .15); --line-strong: rgba(186, 214, 226, .34); --link: var(--teal); --signal: var(--amber); --stop: var(--red); }
+
+/* Until the project is read only this line stands on the page: no layout that is about to give way to another. */
+.ms-wait { display: none; margin: auto; font-size: 15px; color: var(--paper-dim); }
+.ms-app.is-waiting > .ms-wait { display: block; }
+.ms-app.is-waiting > :not(.ms-wait) { display: none !important; }
+
+/* ---- Fields and buttons ---- */
+.ms-app select, .ms-app textarea,
+.ms-app input[type="text"], .ms-app input[type="number"], .ms-app input[type="search"] { font-family: var(--font-text); font-size: .9rem; color: var(--paper); background: var(--ink-bg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.ms-app textarea { resize: vertical; width: 100%; line-height: 1.45; }
+.ms-app :is(select, input, textarea, button):focus-visible { outline: 2px solid var(--paper-dim); outline-offset: 2px; }
+.ms-app input[type="range"] { accent-color: var(--link); min-width: 0; }
+.ms-app input[type="checkbox"] { accent-color: var(--link); width: 16px; height: 16px; flex: none; }
+.ms-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.ms-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: .82rem; color: var(--graphite); }
+.ms-field > span { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.ms-muted { color: var(--graphite); font-size: .84rem; line-height: 1.45; overflow-wrap: anywhere; }
+.ms-mono { font-family: var(--font-draft); font-size: .82rem; color: var(--paper-dim); overflow-wrap: anywhere; }
+.ms-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--ink-bg); color: var(--graphite); font-size: .78rem; line-height: 1.35; max-width: 100%; }
+.ms-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.ms-pill.is-ready { color: var(--green); border-color: currentColor; }
+.ms-pill.is-warn { color: var(--signal); border-color: currentColor; }
+.ms-pill.is-bad { color: var(--stop); border-color: currentColor; }
+
+/* ---- What went wrong with the whole page ---- */
+.ms-banner { position: relative; z-index: 5; padding: 10px 16px; background: var(--sheet); border-bottom: 1px solid var(--line-strong); border-left: 4px solid var(--signal); font-size: .9rem; overflow-wrap: anywhere; }
+.ms-banner.is-bad { border-left-color: var(--stop); }
+
+/* ---- The menu under the project's name, the connections ---- */
+.ms-header { display: none; }
+.ms-app.show-menu > .ms-header { position: absolute; z-index: 30; left: 12px; top: 102px; width: 300px; max-width: calc(100% - 24px); padding: 14px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.ms-header.bn-forms button.bn-btn { justify-content: flex-start; min-height: 32px; }
+.ms-project-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; font-size: .85rem; color: var(--graphite); }
+.ms-project-field select { width: 100%; }
+.ms-runtimes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 12px; }
+.ms-runtime-card { background: var(--ink-bg); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ms-runtime-card.is-asked { border-color: var(--teal); }
+.ms-runtime-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ms-runtime-detail { font-size: .82rem; color: var(--graphite); overflow-wrap: anywhere; }
+
+.ms-stage-host { position: relative; width: 100%; height: 100%; }
+.ms-stage-host canvas.vw-canvas { width: 100%; height: 100%; display: block; }
+
+/* ---- The plan of actions (action-plan-ui.mjs) ---- */
+.ms-action-plan footer { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 10px 20px; border-top: 1px solid var(--line); }
+.ms-plan-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.15fr); gap: 12px; margin-top: 12px; }
+.ms-plan-columns > section { border: 1px solid var(--line); border-radius: 8px; background: var(--ink-bg); padding: 12px; min-width: 0; }
+.ms-plan-columns > section:empty { display: none; }
+.ms-plan-columns.ms-plan-columns h3 { margin-bottom: 8px; }
+.ms-plan-field { display: grid; gap: 4px; margin: 7px 0 10px; }
+.ms-plan-field :is(input, textarea, select), .ms-action-plan input[type="search"] { width: 100%; }
+.ms-plan-choice { display: flex; align-items: start; gap: 6px; padding: 4px 0; }
+.ms-plan-source { margin-top: 8px; }
+.ms-plan-source button + button { margin-left: 4px; }
+.ms-plan-list { max-height: 46vh; overflow-y: auto; margin: 7px 0; }
+.ms-plan-list > button.bn-btn { display: block; width: 100%; text-align: left; margin-bottom: 5px; white-space: normal; }
+.ms-plan-provenance { color: var(--graphite); overflow-wrap: anywhere; }
+.ms-plan-status { flex: 1 1 250px; }
+.ms-plan-status.is-error { color: #ffaaa0; }
+@media (max-width: 780px) {
+  .ms-plan-columns { grid-template-columns: minmax(0, 1fr); }
+  .ms-plan-list { max-height: 28vh; }
+}

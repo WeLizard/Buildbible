@@ -1,0 +1,275 @@
+{
+  "version": 1,
+  "about": "Слои плана мира. Слой объекта — по первому слову его имени, которое есть в правилах; если в имени нет ни одного — по имени ближайшего родителя, затем по материалам. Слово — целое слово имени (CamelCase, '_' и цифры разделяют слова); слово со звёздочкой на конце — начало слова. Цвета — по обычаю карт (газон светло-зелёный, вода голубая, пешеходная дорожка лососевая, как в OpenStreetMap), фон — серый лист, чтобы карту не путали с артом; screen — цвет того же слоя на тёмном экране Студии. Проект может положить свой world/layers.json в спутник: его ключи заменяют эти.",
+  "group_separator": "__",
+  "flat_max_height": 0.6,
+  "layers": [
+    {
+      "id": "marking",
+      "title": "Разметка",
+      "color": "#f4f4f2",
+      "screen": "#dfe5e2",
+      "shape": "area",
+      "words": [
+        "roadline",
+        "roadlines",
+        "marking",
+        "markings",
+        "crosswalk",
+        "zebra",
+        "разметка",
+        "зебра"
+      ]
+    },
+    {
+      "id": "road",
+      "title": "Дороги",
+      "color": "#454a52",
+      "screen": "#3d4853",
+      "shape": "area",
+      "words": [
+        "asphalt",
+        "road",
+        "roads",
+        "street_surface",
+        "highway",
+        "carriageway",
+        "tarmac",
+        "дорога",
+        "асфальт*"
+      ]
+    },
+    {
+      "id": "path",
+      "title": "Дорожки",
+      "color": "#ef8a6e",
+      "screen": "#cf9a5e",
+      "shape": "area",
+      "words": [
+        "path",
+        "paths",
+        "footpath",
+        "walkway",
+        "trail",
+        "steppingstone",
+        "steppingstones",
+        "дорожк*",
+        "тропинк*"
+      ]
+    },
+    {
+      "id": "sidewalk",
+      "title": "Тротуары и мощение",
+      "color": "#cbb48f",
+      "screen": "#a88c68",
+      "shape": "area",
+      "words": [
+        "paving",
+        "pavement",
+        "sidewalk",
+        "sidewalks",
+        "driveway",
+        "curb",
+        "kerb",
+        "plaza",
+        "patio",
+        "тротуар*",
+        "мощен*",
+        "площадк*"
+      ]
+    },
+    {
+      "id": "water",
+      "title": "Вода",
+      "color": "#aad3df",
+      "screen": "#3a7f98",
+      "shape": "area",
+      "words": [
+        "water",
+        "pond",
+        "river",
+        "lake",
+        "pool",
+        "вода",
+        "пруд*",
+        "река"
+      ]
+    },
+    {
+      "id": "green",
+      "title": "Зелёные зоны",
+      "color": "#bfe3a0",
+      "screen": "#4c8050",
+      "shape": "area",
+      "words": [
+        "lawn",
+        "lawns",
+        "grass",
+        "meadow",
+        "park",
+        "flowerbed",
+        "flowerbeds",
+        "garden",
+        "газон*",
+        "клумб*",
+        "трав*",
+        "сад"
+      ]
+    },
+    {
+      "id": "building",
+      "title": "Дома",
+      "color": "#b35d55",
+      "screen": "#a8443f",
+      "shape": "area",
+      "words": [
+        "foundation",
+        "house",
+        "building",
+        "wall",
+        "walls",
+        "roof",
+        "facade",
+        "garage",
+        "shed",
+        "дом",
+        "здани*",
+        "стен*",
+        "крыш*",
+        "фундамент*",
+        "сарай"
+      ]
+    },
+    {
+      "id": "fence",
+      "title": "Ограды",
+      "color": "#6f5236",
+      "screen": "#8fa3b5",
+      "shape": "outline",
+      "words": [
+        "fence",
+        "fences",
+        "gate",
+        "railing",
+        "огра*",
+        "забор*",
+        "калитк*"
+      ]
+    },
+    {
+      "id": "tree",
+      "title": "Деревья и кусты",
+      "color": "#2e8b4a",
+      "screen": "#2b5a39",
+      "shape": "point",
+      "words": [
+        "tree",
+        "trees",
+        "bush",
+        "bushes",
+        "shrub",
+        "shrubs",
+        "hedge",
+        "foliage",
+        "дерев*",
+        "куст*"
+      ]
+    },
+    {
+      "id": "light",
+      "title": "Свет и фонари",
+      "color": "#f0b400",
+      "screen": "#f3b73a",
+      "shape": "point",
+      "words": [
+        "light",
+        "lights",
+        "lamp",
+        "lamps",
+        "lantern",
+        "streetlight",
+        "streetlamp",
+        "sconce",
+        "фонар*",
+        "ламп*",
+        "светил*"
+      ]
+    },
+    {
+      "id": "pole",
+      "title": "Столбы и провода",
+      "color": "#3c3f46",
+      "screen": "#77868f",
+      "shape": "point",
+      "words": [
+        "pole",
+        "poles",
+        "pylon",
+        "wire",
+        "wires",
+        "cable",
+        "столб*",
+        "провод*"
+      ]
+    },
+    {
+      "id": "vehicle",
+      "title": "Машины",
+      "color": "#2f68b5",
+      "screen": "#4d83d0",
+      "shape": "outline",
+      "words": [
+        "car",
+        "cars",
+        "vehicle",
+        "truck",
+        "van",
+        "bus",
+        "машин*",
+        "автомоб*"
+      ]
+    },
+    {
+      "id": "lot",
+      "title": "Участки и земля",
+      "color": "#dcd8cf",
+      "screen": "#41604a",
+      "shape": "area",
+      "words": [
+        "lot",
+        "plot",
+        "parcel",
+        "yard",
+        "ground",
+        "terrain",
+        "участ*",
+        "двор*",
+        "земл*"
+      ]
+    },
+    {
+      "id": "prop",
+      "title": "Прочее",
+      "color": "#8c919b",
+      "screen": "#9aa5ad",
+      "shape": "outline",
+      "words": []
+    }
+  ],
+  "draw_order": [
+    "lot",
+    "green",
+    "water",
+    "sidewalk",
+    "path",
+    "road",
+    "marking",
+    "building",
+    "fence",
+    "prop",
+    "vehicle",
+    "pole",
+    "tree",
+    "light"
+  ]
+}

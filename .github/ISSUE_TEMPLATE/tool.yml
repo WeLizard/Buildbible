@@ -1,0 +1,38 @@
+name: Новый инструмент / New tool
+description: Мысль об инструменте, которого в BuildBible ещё нет. An idea of a tool.
+labels: ["new tool"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Собираетесь сделать его сами? Начните с [«Как сделать инструмент»](https://github.com/WeLizard/Buildbible/blob/HEAD/docs/MAKE_A_TOOL.md), а здесь скажите, что взялись: двое не станут делать одно и то же.
+        *Going to make it yourself? Start with the guide above and say here that you took it. English is fine.*
+  - type: textarea
+    id: what
+    attributes:
+      label: Что он делает для человека / What it does
+      description: Одно дело, одним-двумя предложениями
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Что он берёт и что отдаёт / Input and output
+      placeholder: Берёт ролик, отдаёт субтитры
+  - type: textarea
+    id: how
+    attributes:
+      label: На что похож / Something like it
+      description: Программа или страница, где это уже удобно; библиотека, на которой это можно сделать, и её лицензия
+  - type: textarea
+    id: system
+    attributes:
+      label: Версия и система / Version and system
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Проверка / Check
+      options:
+        - label: Прочитал текст и картинки целиком, личного в них нет. / I read it all, nothing private is left.
+          required: true
+        - label: Берусь сделать сам. / I am going to make it.

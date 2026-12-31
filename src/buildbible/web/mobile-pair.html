@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0d151b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="BuildBible">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>Привязка телефона · BuildBible</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/studio.css">
+  <link rel="stylesheet" href="/static/phone-app.css">
+  <script src="/static/mobile-pair.js" defer></script>
+</head>
+<body>
+  <header class="studio-header">
+    <div class="brand"><h1>BuildBible Studio</h1></div>
+  </header>
+  <main class="studio-body pp-body">
+    <section class="mb-attn pp-card" aria-labelledby="pair-title">
+      <div class="mb-attn-head"><h3 id="pair-title">Привязка телефона</h3></div>
+      <p id="pair-description">Этот телефон получит доступ к вашей Студии BuildBible.</p>
+      <p id="pair-verify" class="pp-verify" hidden></p>
+      <p id="pair-status" class="cx-muted" role="status" aria-live="polite"></p>
+      <div class="mb-dlg-actions" id="pair-by-link" hidden>
+        <button id="pair-confirm" class="primary" type="button">Привязать телефон</button>
+      </div>
+      <div id="pair-apple" class="pp-tip" hidden>
+        <strong>Сначала поставьте Студию на экран „Домой“</strong>
+        <ol>
+          <li>Нажмите «Поделиться» внизу Safari.</li>
+          <li>Выберите «На экран „Домой“» и нажмите «Добавить».</li>
+          <li>Откройте BuildBible с экрана „Домой“ и введите код там: приложение входит отдельно от Safari.</li>
+        </ol>
+      </div>
+      <form id="pair-by-short" class="pp-short" hidden>
+        <label for="pair-short">Код с ПК</label>
+        <input id="pair-short" name="short" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off"
+               spellcheck="false" maxlength="12" placeholder="ABCD-EFGH" required>
+        <button class="primary" type="submit">Привязать по коду</button>
+        <p class="cx-muted">Код показан в Студии на ПК: окно «Доступ с телефона», под QR-кодом.</p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

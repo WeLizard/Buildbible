@@ -1,0 +1,59 @@
+/* The split stays inside the effects scene and keeps its original interactive viewport. */
+.ef-scene.ef-reference-active { overflow: auto; }
+.ef-reference-active .ef-standing {
+  position: static;
+  width: auto;
+  max-height: 160px;
+  flex: 0 0 auto;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.ef-reference-comparison { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ef-reference-windows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 0 auto;
+  min-height: 0;
+}
+.ef-reference-pane { display: flex; flex-direction: column; min-width: 0; }
+.ef-reference-live { border-inline-start: 1px solid var(--line); }
+.ef-reference-head {
+  padding: 6px 12px;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--sheet);
+  font-family: var(--font-ui);
+  font-size: .88rem;
+}
+.ef-reference-head strong { font-weight: 600; }
+.ef-reference-screen { display: grid; place-items: center; flex: 1 1 auto; position: relative; min-height: 0; background: var(--ink-bg); }
+.ef-reference-screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.ef-reference-status {
+  position: relative;
+  margin: 0 8px;
+  padding: 6px 10px;
+  border-radius: var(--round);
+  background: var(--sheet);
+  text-align: center;
+  pointer-events: none;
+}
+.ef-reference-screen:has(video:not([hidden])) .ef-reference-status { align-self: end; margin-bottom: 8px; }
+.ef-reference-live > .ef-stage { border-top: 0; }
+.ef-reference-files, .ef-reference-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.ef-reference-files, .ef-reference-controls { padding: 6px 12px; border-top: 1px solid var(--line-soft); }
+.ef-reference-name { flex: 1 1 120px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .85rem; }
+.ef-reference-controls { display: grid; gap: 4px; }
+.ef-reference-controls .k-label { display: inline-flex; gap: 6px; align-items: center; }
+.ef-reference-controls .k-input { width: 78px; min-height: 28px; padding: 2px 6px; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.ef-reference-scrub { flex: 1 0 100px; display: flex; align-items: center; }
+.ef-reference-clock { white-space: nowrap; font-size: .85rem; font-variant-numeric: tabular-nums; color: var(--graphite); }
+
+@media (max-width: 700px) {
+  .ef-reference-windows { grid-template-columns: minmax(0, 1fr); }
+  .ef-reference-live { border-inline-start: 0; }
+  .ef-reference-screen { aspect-ratio: 16 / 9; }
+}
+
+@media (max-width: 400px) {
+  .ef-reference-scrub { flex-basis: calc(100% - 85px); }
+}

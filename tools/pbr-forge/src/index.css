@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-bb-ground: #111a21;
+  --color-bb-panel: #1a262f;
+  --color-bb-field: #243440;
+  --color-bb-line: #354954;
+  --color-bb-muted: #a7bcc7;
+  --color-bb-paper: #e8eff3;
+  --color-bb-link: #6fd3dc;
+  --color-bb-hover: #91e2e8;
+  --color-bb-ok: #54d396;
+}
+
+@layer base {
+  :root {
+    --font-sans: 'Bahnschrift', 'DIN 2014', 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: var(--color-bb-ground);
+    color: var(--color-bb-paper);
+    overflow: hidden;
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.is-inside .forge-brand { display: none; }
+
+@media (max-width: 760px) {
+  .forge-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .forge-stages { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .forge-stages button { padding-inline: 5px; }
+  .forge-stages [aria-pressed="true"] { color: var(--color-bb-link); background: #1f4753; }
+  .forge-stages > * { flex: none; }
+  .forge-inspector { padding: 10px; }
+  .forge-workspace[data-inspector="open"] {
+    display: grid;
+    grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr);
+  }
+  .forge-inspector {
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid #242a36;
+  }
+}
+
+/* Precision studio scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #14171e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2b3140;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3d4559;
+}
+
+/* Precision range sliders */
+input[type='range'].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #262c38;
+  border-radius: 2px;
+  outline: none;
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--color-bb-link);
+  border: 2px solid var(--color-bb-ground);
+  cursor: pointer;
+}
+
+input[type='range'].studio-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--color-bb-link);
+  border: 2px solid var(--color-bb-ground);
+  cursor: pointer;
+}
+
+@media (max-width: 375px) {
+  .forge-stages svg { display: none; }
+}

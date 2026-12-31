@@ -1,0 +1,42 @@
+// BuildBible: карта рисков архитектуры на 29.10.2026.
+// Цвет: #dc2626 критичный, #ea580c высокий, #ca8a04 средний.
+// R-номера совпадают с 2026-10-29-architecture-review.md.
+digraph buildbible_risks {
+  graph [rankdir=TB, fontname="Segoe UI", fontsize=12, newrank=true];
+  node [shape=box, style="rounded", fontname="Segoe UI", fontsize=10];
+  edge [fontname="Segoe UI", fontsize=9];
+
+  subgraph cluster_proof {
+    label="Проверяемость («готово» из проверок)"; style="rounded"; color="#374151";
+    R1 [label="R1. CI не используется (решение владельца);\nлокальный гейт не воспроизводим", style=filled, fillcolor="#dc2626", fontcolor=white];
+    R4 [label="R4. Версии зависимостей не закреплены\n(локально 8 failed / 2 errors)", style=filled, fillcolor="#ea580c", fontcolor=white];
+    R8 [label="R8. Журнал растёт без индекса:\nчтение всего файла на вызов", style=filled, fillcolor="#ca8a04"];
+  }
+
+  subgraph cluster_canon {
+    label="Один канон состояния"; style="rounded"; color="#374151";
+    R3 [label="R3. Два канона: SQLite-наследие\nи журнал спутника доступны сразу", style=filled, fillcolor="#ea580c", fontcolor=white];
+    R5 [label="R5. Известные дефекты наследия\nвсё ещё доступны из UI", style=filled, fillcolor="#ea580c", fontcolor=white];
+    R7 [label="R7. MCP: команда и cwd\nне ограничены продуктом", style=filled, fillcolor="#ca8a04"];
+  }
+
+  subgraph cluster_core {
+    label="Ядро без предметки"; style="rounded"; color="#374151";
+    R2 [label="R2. Сторож не проверяет названия продуктов;\nBlender/Unity есть в ядре", style=filled, fillcolor="#ea580c", fontcolor=white];
+    R10 [label="R10. Готовность к открытому коду:\nнет LICENSE, приватный сторож пропускается", style=filled, fillcolor="#ca8a04"];
+  }
+
+  subgraph cluster_ops {
+    label="Эксплуатация и развитие"; style="rounded"; color="#374151";
+    R6 [label="R6. Крупные монолиты:\n123 маршрута, 1700 строк app.py, 100 КБ JS", style=filled, fillcolor="#ca8a04"];
+    R9 [label="R9. Расхождение документов:\nтри плана, STATUS_P0 от 14.10", style=filled, fillcolor="#ca8a04"];
+    R11 [label="R11. Windows-помощник и платформенный код\nв ядре, CI не проверяет", style=filled, fillcolor="#ca8a04"];
+  }
+
+  R1 -> R4 [label="нет внешнего сигнала,\nостаётся локальный"];
+  R1 -> R3 [label="нет гейта на слияние"];
+  R1 -> R9 [label="заявления не сверяются"];
+  R3 -> R5 [label="старые экраны ведут\nк непроверенному коду"];
+  R2 -> R10 [label="главное правило нельзя\nзаявить выполненным"];
+  R4 -> R8 [label="полный прогон 9 минут\nне гоняется на каждую карточку"];
+}

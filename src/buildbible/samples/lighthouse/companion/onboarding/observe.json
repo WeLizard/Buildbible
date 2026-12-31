@@ -1,0 +1,217 @@
+{
+  "schema": "buildbible.onboarding.observe/1",
+  "observed_at": "2026-12-18T07:00:13.753532+00:00",
+  "project": {
+    "path": "{{product}}",
+    "name": "Маяк на краю света",
+    "git": {
+      "is_repository": false
+    }
+  },
+  "nested_projects": [],
+  "registers": {
+    "queue": [
+      {
+        "path": "TASKS.md",
+        "layout": "file",
+        "archived": false,
+        "items": 16,
+        "by_status": {
+          "open": 16
+        },
+        "evidence": "checkbox items",
+        "title": "Задачи",
+        "declared_in": []
+      }
+    ],
+    "questions": [],
+    "decisions": [
+      {
+        "path": "docs/Решения.md",
+        "layout": "file",
+        "archived": false,
+        "items": 7,
+        "by_status": {
+          "accepted": 5,
+          "closed": 1,
+          "proposed": 1
+        },
+        "evidence": "items by the register markup catalog",
+        "title": "Решения",
+        "document_status": "принято",
+        "declared_in": [
+          "AGENTS.md"
+        ]
+      }
+    ],
+    "ideas": [
+      {
+        "path": "docs/Идеи.md",
+        "layout": "file",
+        "archived": false,
+        "items": 3,
+        "by_status": {
+          "raw": 3
+        },
+        "evidence": "items by the register markup catalog",
+        "title": "Идеи",
+        "declared_in": []
+      }
+    ],
+    "briefs": [],
+    "templates": []
+  },
+  "agent_setup": {
+    "instructions": [
+      {
+        "path": "AGENTS.md",
+        "lines": 8,
+        "generated": false,
+        "source": null,
+        "imports": []
+      }
+    ],
+    "skills": [],
+    "agent_profiles": [],
+    "hooks": [],
+    "mcp": []
+  },
+  "pipeline": {
+    "ci": [],
+    "scripts": [],
+    "script_roles": {},
+    "package_scripts": {},
+    "platform_envs": {},
+    "build_files": [],
+    "test_configs": [],
+    "test_dirs": []
+  },
+  "docs": {
+    "markdown_files": 7,
+    "markdown_live": 7,
+    "index_files": [
+      "README.md"
+    ],
+    "private_roots": [],
+    "archive_roots": [],
+    "top_doc_dirs": {
+      "docs": 4
+    }
+  },
+  "languages": {
+    ".jpg": 62,
+    ".json": 41,
+    ".webp": 30,
+    ".glb": 13,
+    ".md": 7,
+    ".mp3": 6,
+    ".mp4": 5
+  },
+  "components": [
+    {
+      "id": "3d.gltf-assets",
+      "title": "3D-ассеты (glTF, FBX)",
+      "strong": false,
+      "evidence": [
+        {
+          "path": "art/ada/accessories/cap.glb",
+          "signal": 0
+        },
+        {
+          "path": "art/ada/models/ada.glb",
+          "signal": 0
+        },
+        {
+          "path": "art/barrel/models/barrel.glb",
+          "signal": 0
+        },
+        {
+          "path": "art/boat/models/boat.glb",
+          "signal": 0
+        },
+        {
+          "path": "art/botsman/models/botsman.glb",
+          "signal": 0
+        }
+      ],
+      "needs": [
+        "просмотр 3D-ассетов"
+      ],
+      "suggests_tracks": [
+        "game"
+      ]
+    }
+  ],
+  "components_catalog": "d3380c88df116abf",
+  "scan": {
+    "files": 164,
+    "dirs": 65,
+    "truncated": false,
+    "skipped_dir_names": [
+      ".angular",
+      ".cache",
+      ".dart_tool",
+      ".eggs",
+      ".git",
+      ".godot",
+      ".gradle",
+      ".hypothesis",
+      ".idea",
+      ".mypy_cache",
+      ".next",
+      ".nuget",
+      ".nuxt",
+      ".parcel-cache",
+      ".pio",
+      ".pytest_cache",
+      ".ruff_cache",
+      ".sass-cache",
+      ".stack-work",
+      ".svelte-kit",
+      ".terraform",
+      ".tox",
+      ".turbo",
+      ".venv",
+      ".vercel",
+      ".vs",
+      "DerivedData",
+      "Library",
+      "Logs",
+      "Temp",
+      "_ReSharper.Caches",
+      "__MACOSX",
+      "__pycache__",
+      "coverage",
+      "htmlcov",
+      "node_modules",
+      "obj",
+      "site-packages",
+      "venv"
+    ],
+    "context_skip_dir_names": [
+      "Binaries",
+      "DerivedDataCache",
+      "Intermediate",
+      "Saved",
+      "TestResults",
+      "bin",
+      "build",
+      "dist",
+      "out",
+      "packages",
+      "target"
+    ]
+  },
+  "owner_questions": [
+    {
+      "topic": "pipeline",
+      "question": "Не найдено ни CI, ни тестов, ни команд проверки. Как сейчас проверяется результат?",
+      "options": []
+    }
+  ],
+  "read_only": {
+    "method": "stat snapshot (path, size, mtime) of visited files and .git/index, before and after",
+    "unchanged": true,
+    "changed_paths": []
+  }
+}

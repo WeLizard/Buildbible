@@ -1,0 +1,132 @@
+{
+  "schema": "bb.agent_runners/1",
+  "about": "How BuildBible starts an agent client without a window when the owner gives it work in the Studio. Programs, arguments, tools and limits live here, not in code. The request from the Studio picks only a runner id, an item and a note; every argument comes from this file. Placeholders in braces are filled by BuildBible from a closed list; a group (a nested list) is dropped whole when one of its placeholders is empty.",
+  "tool_files": {
+    "about": "Which tool calls of an agent read or change files of the project, and which argument names the file. The Studio lists them under the run (V-111).",
+    "Read": {"use": "read", "args": ["file_path"]},
+    "NotebookRead": {"use": "read", "args": ["notebook_path"]},
+    "Edit": {"use": "changed", "args": ["file_path"]},
+    "MultiEdit": {"use": "changed", "args": ["file_path"]},
+    "Write": {"use": "changed", "args": ["file_path"]},
+    "NotebookEdit": {"use": "changed", "args": ["notebook_path"]},
+    "file_change": {"use": "changed", "args": ["paths"]}
+  },
+  "tool_words": {
+    "Read": "читает {file_path}",
+    "Grep": "ищет «{pattern}» {path}",
+    "Glob": "ищет файлы {pattern} {path}",
+    "LS": "смотрит папку {path}",
+    "Edit": "правит {file_path}",
+    "MultiEdit": "правит {file_path}",
+    "Write": "пишет файл {file_path}",
+    "NotebookEdit": "правит блокнот {notebook_path}",
+    "Bash": "запускает команду: {command}",
+    "WebFetch": "открывает страницу {url}",
+    "WebSearch": "ищет в интернете «{query}»",
+    "TodoWrite": "обновляет свой план",
+    "Task": "поручает помощнику: {description}",
+    "Agent": "поручает помощнику: {description}",
+    "command_execution": "запускает команду: {command}",
+    "file_change": "меняет файлы: {paths}",
+    "bb:project_brief": "читает сводку проекта в BuildBible",
+    "bb:project_path": "уточняет папку проекта в BuildBible",
+    "bb:pending_changes": "смотрит ваши изменения в BuildBible",
+    "bb:acknowledge": "отмечает в BuildBible, что учёл изменения",
+    "bb:take_task": "берёт задачу {task_id} в BuildBible",
+    "bb:run_check": "запускает проверку для задачи {task_id}",
+    "bb:list_checks": "смотрит, какие проверки вы одобрили",
+    "bb:report_result": "вызывает BuildBible: сдаёт задачу {task_id}",
+    "bb:task_status": "смотрит состояние задачи {task_id}",
+    "bb:project_route": "смотрит путь проекта в BuildBible",
+    "bb:place_tasks": "раскладывает задачи по этапам пути",
+    "bb:submit_stage": "вызывает BuildBible: сдаёт этап {stage}",
+    "bb:said_stages_to_verify": "смотрит, какие этапы вы просили сверить",
+    "bb:report_said_stage": "вызывает BuildBible: отчёт о сверке этапа {stage}",
+    "bb:wizard_state": "смотрит мастер проекта",
+    "bb:propose_wizard_question": "предлагает вопрос мастеру проекта",
+    "bb:withdraw_wizard_question": "отзывает свой вопрос мастеру",
+    "bb:ask_owner": "спрашивает вас: {question}",
+    "bb:duty_take": "берёт события дежурства",
+    "bb:duty_finish": "закрывает события дежурства",
+    "bb:duty_report": "сообщает вам: {text}",
+    "bb:set_follow_up": "ставит себе напоминание через {in_minutes} мин: {text}",
+    "bb:cancel_follow_up": "отменяет своё напоминание {timer_id}",
+    "bb:duty_notes": "читает свои заметки {name}",
+    "bb:duty_note": "записывает заметку {name}"
+  },
+  "runners": [
+    {
+      "id": "claude_code",
+      "title": "Claude Code",
+      "program": "claude",
+      "agent": "claude",
+      "format": "stream_json",
+      "prompt": "stdin",
+      "verified": true,
+      "mcp_config": "json_file",
+      "mcp_tool_prefix": "mcp__buildbible__",
+      "model": "sonnet",
+      "max_turns": 30,
+      "max_seconds": 1200,
+      "argv": [
+        "-p", "--output-format", "stream-json", "--verbose",
+        ["--model", "{model}"],
+        "--mcp-config", "{mcp_config}", "--strict-mcp-config",
+        "--setting-sources", "project,local",
+        "--permission-mode", "{permission_mode}",
+        "--tools", "{builtin_tools}",
+        "--allowedTools", "{allowed_tools}",
+        ["--disallowedTools", "{denied_tools}"],
+        "--max-turns", "{max_turns}",
+        ["--resume", "{session_id}"]
+      ],
+      "env_unset": ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_AGENT_SDK_VERSION"],
+      "modes": {
+        "read": {
+          "about": "Только чтение проекта; итог — через BuildBible.",
+          "permission_mode": "dontAsk",
+          "builtin_tools": ["Read", "Grep", "Glob", "TodoWrite"],
+          "allowed": ["Read", "Grep", "Glob", "TodoWrite", "mcp__buildbible"],
+          "denied": ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch", "mcp__buildbible__run_check"]
+        },
+        "edit": {
+          "about": "Может менять файлы в папке проекта и запускать проверки через BuildBible; не коммитит и не публикует.",
+          "permission_mode": "dontAsk",
+          "builtin_tools": ["Read", "Grep", "Glob", "TodoWrite", "Edit", "MultiEdit", "Write", "Bash"],
+          "allowed": ["Read", "Grep", "Glob", "TodoWrite", "Edit", "MultiEdit", "Write", "mcp__buildbible",
+                      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)"],
+          "denied": ["WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git commit:*)", "Bash(git reset:*)",
+                     "Bash(git checkout:*)", "Bash(rm:*)", "Bash(del:*)", "Bash(curl:*)", "Bash(wget:*)"]
+        }
+      }
+    },
+    {
+      "id": "codex",
+      "title": "Codex",
+      "program": "codex",
+      "agent": "codex",
+      "format": "exec_jsonl",
+      "prompt": "stdin",
+      "verified": false,
+      "mcp_config": "toml_overrides",
+      "mcp_tool_server": "buildbible",
+      "max_turns": 30,
+      "max_seconds": 1200,
+      "argv": [
+        "exec",
+        ["resume", "{session_id}"],
+        "--json", "--skip-git-repo-check",
+        "--sandbox", "{sandbox}",
+        "-c", "mcp_servers.buildbible.command={mcp_command_json}",
+        "-c", "mcp_servers.buildbible.args={mcp_args_json}",
+        "-c", "mcp_servers.buildbible.env={mcp_env_toml}",
+        "-"
+      ],
+      "env_unset": [],
+      "modes": {
+        "read": {"about": "Песочница только для чтения.", "sandbox": "read-only"},
+        "edit": {"about": "Песочница с записью в папку проекта.", "sandbox": "workspace-write"}
+      }
+    }
+  ]
+}
