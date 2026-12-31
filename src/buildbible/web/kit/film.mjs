@@ -88,10 +88,15 @@ export function film(url, { label = '', sound = false, stretches = false, full: 
   const grips = ['from', 'to'].map((side, i) => el('button', { type: 'button', class: `k-lane-grip is-${side}`, role: 'slider', 'aria-label': i ? 'Конец участка' : 'Начало участка', title: 'Потяните, чтобы сдвинуть край',
     on: { keydown: ev => { const n = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (!n) return; ev.preventDefault(); ev.stopPropagation(); const ends = [...stretch]; ends[i] += n * (sound ? soundStep(end.length) : node.frame); if (ends[1] - ends[0] >= FRAME) { node.choose(stretchOf(...ends, end.length), true); node.go(stretch[i]); } } } }));
   const part = el('span', { class: 'k-lane-part', hidden: true }, grips), marks = el('span', { class: 'k-lane-marks' }), tagBox = el('span', { class: 'k-lane-tag', hidden: true }), lane = stretches ? el('div', { class: 'k-lane', title: 'Потяните по этой линии, чтобы выделить участок' }, el('small', {}, 'потяните, чтобы выделить участок'), marks, part, tagBox) : null;
-  const cut = stretches ? button('', { class: 'is-sign is-bare k-film-cut', title: 'Выделить участок', 'aria-label': 'Участок', 'aria-pressed': 'false', on: () => { attach(); if (stretch) node.choose(null); else if (end.length) node.choose(stretchAt(node.anchor ?? end.now, end.length)); } }, 'stretch') : null;
+  const cut = stretches ? button('', { class: 'is-sign is-bare k-film-cut', title: 'Выделить участок', 'aria-label': 'Участок', 'aria-pressed': 'false', on: () => { attach(); if (stretch) node.choose(null); else known(() => { if (!stretch) node.choose(stretchAt(node.anchor ?? end.now, end.length)); }); } }, 'stretch') : null;
   const bar = el('div', { class: 'k-film-bar' }, go, el('span', { class: 'k-slider' }, lane, line), sound ? time : null, el('span', { class: 'k-film-loud' }, loud, el('span', { class: 'k-slider k-film-volume' }, volume)), sound ? [cut, more, speed] : full);
   const node = el('div', { class: `k-film${sound ? ' is-sound' : ''}` }, el('div', { class: 'k-film-box' }, media, said), el('div', { class: 'k-film-controls' }, bar, sound ? null : el('div', { class: 'k-film-line' }, time, el('span', { class: 'k-film-gap' }), cut, more, speed, frames)));
   let held = false, tries = 0, at = 0, again = 0, stretch = null, kept = false, flagged = [], tagged = null;
+  // The line of the parts and its button stand there before the film has told how long it is. What the hand does with them by then is not
+  // lost: it is done as soon as that is known, unless the film is let go of or another part is chosen first.
+  let waiting = [];
+  const known = act => { if (end.length && !waiting.length) act(); else waiting.push(act); };
+  media.addEventListener('durationchange', () => { if (end.length) for (const act of waiting.splice(0)) act(); });
 
   const paint = () => {
     const { length } = end, now = held ? end.now : at, write = sound && length < 60 ? s => clock(s) : minutes, words = `${write(now)} / ${write(length)}`;
@@ -124,7 +129,7 @@ export function film(url, { label = '', sound = false, stretches = false, full: 
   }
   const say = text => { said.hidden = !text; setChildren(said, text ? [text, ' ', el('a', { class: 'k-link', href: url, target: '_blank', rel: 'noopener' }, 'Открыть отдельно')] : null); };
   const attach = () => { if (held) return; held = true; media.src = url; if (at) media.currentTime = at; };
-  const detach = () => { if (!held || !media.paused) return; clearTimeout(again); at = end.now; held = false; media.removeAttribute('src'); media.load(); };
+  const detach = () => { if (!held || !media.paused) return; clearTimeout(again); at = end.now; held = false; waiting = []; media.removeAttribute('src'); media.load(); };
   const round = () => { const to = media.paused ? media.currentTime : inStretch(media.currentTime, stretch); if (to !== media.currentTime) media.currentTime = to; };
   const run = () => { round(); paint(); if (!media.paused && node.isConnected) requestAnimationFrame(run); };
 
@@ -138,19 +143,22 @@ export function film(url, { label = '', sound = false, stretches = false, full: 
     lane.addEventListener('pointerdown', ev => {
       if (tagBox.contains(ev.target)) return;
       attach();
-      if (ev.button || !end.length) return;
+      if (ev.button) return;
+      lane.setPointerCapture(ev.pointerId); ev.preventDefault();
+      known(() => press(ev));
+    });
+    const press = ev => {
       const i = grips.indexOf(ev.target.closest('.k-lane-grip')), to = i < 0 ? [node.anchor, end.now] : [node.anchor], from = i < 0 ? near(ev, to) : stretch[1 - i];
       pull = { x: ev.clientX, from, to: to.filter(t => t !== from), was: stretch, moved: false, going: !media.paused, grip: i >= 0, flag: ev.target.closest('i') ? flagAt(ev.clientX) : null };
-      lane.setPointerCapture(ev.pointerId); ev.preventDefault();
       if (i >= 0) grips[i].focus({ preventScroll: true });
-    });
-    lane.addEventListener('pointermove', ev => {
+    };
+    const move = ev => {
       if (!pull || (!pull.moved && Math.abs(ev.clientX - pull.x) < 4)) return;
       if (!pull.moved) { pull.moved = true; media.pause(); lane.classList.add('is-pulled'); }
       const at = near(ev, pull.to);
       stretch = stretchOf(pull.from, at, end.length) || stretch;
       node.go(at);
-    });
+    };
     const done = ev => {
       if (!pull) return;
       const { moved, was, going, grip, flag } = pull;
@@ -159,7 +167,8 @@ export function film(url, { label = '', sound = false, stretches = false, full: 
       else if (flag?.act && ev.type === 'pointerup') flag.act();
       else if (!grip) { node.go(under(ev)); if (was && node.anchor === null) node.choose(null); }
     };
-    for (const name of ['pointerup', 'pointercancel']) lane.addEventListener(name, done);
+    lane.addEventListener('pointermove', ev => { if (ev.buttons) known(() => move(ev)); });
+    for (const name of ['pointerup', 'pointercancel']) lane.addEventListener(name, ev => known(() => done(ev)));
   }
   for (const ev of ['pause', 'timeupdate', 'durationchange', 'volumechange', 'ratechange', 'seeked']) media.addEventListener(ev, paint);
   media.addEventListener('play', () => { if (media.volume !== loudness && loudness) media.volume = loudness; run(); });
@@ -177,7 +186,7 @@ export function film(url, { label = '', sound = false, stretches = false, full: 
 
   Object.assign(node, {
     media, frame: FRAME, sight: node.firstElementChild, controls: node.lastElementChild, ontime: null, onstretch: null, anchor: null,
-    choose(ends, moved = false) { stretch = ends; cut?.setAttribute('aria-pressed', String(Boolean(stretch))); if (cut) cut.title = stretch ? 'Снять выделение' : 'Выделить участок'; paint(); node.onstretch?.(moved); },
+    choose(ends, moved = false) { stretch = ends; waiting = []; cut?.setAttribute('aria-pressed', String(Boolean(stretch))); if (cut) cut.title = stretch ? 'Снять выделение' : 'Выделить участок'; paint(); node.onstretch?.(moved); },
     toggle() { attach(); if (media.paused) media.play().catch(() => {}); else media.pause(); },
     step(n) { attach(); if (!sound) media.pause(); end.go(framesAway(end.now, n, end.length, sound ? soundStep(end.length) : node.frame)); },
     go(seconds) { attach(); end.go(seconds); paint(); },

@@ -52,6 +52,8 @@ class Full(Board):
         card = self.card(key)
         card.get_by_role("button", name="На весь экран").click()
         expect(self.large).to_have_attribute("data-key", key)
+        # The browser takes its time over the whole screen, and everything on the page moves with it: a hand waits until it stands still.
+        self.frame.locator("body").evaluate("() => new Promise(ok => { const t = setInterval(() => { if (document.fullscreenElement) { clearInterval(t); requestAnimationFrame(() => requestAnimationFrame(ok)); } }, 30); setTimeout(ok, 8000); })")
         return self.large
 
     @property
@@ -100,13 +102,14 @@ class Full(Board):
         raise AssertionError(f"no picture: {found}")
 
     def pull(self, a, b):
-        """A pull along the line of the stretches."""
+        """A pull along the line of the stretches; he sees the part he took before he says anything of it."""
         lane, mouse = self.large.locator(".k-lane").bounding_box(), self.page.mouse
         x, y = lambda t: lane["x"] + lane["width"] * t / LONG, lane["y"] + lane["height"] / 2
         mouse.move(x(a), y)
         mouse.down()
         mouse.move(x(b), y, steps=4)
         mouse.up()
+        expect(self.large.locator(".k-lane-part")).to_be_visible()
 
     def draw_on(self):
         self.large.get_by_role("button", name="Правка", exact=True).click()
@@ -169,7 +172,6 @@ def _apart(board, *parts):
 
 def test_he_decides_and_writes_while_he_looks(board):
     large = board.enlarge(WALK)
-    board.frame.locator("body").evaluate("() => new Promise(ok => { const t = setInterval(() => { if (document.fullscreenElement) { clearInterval(t); requestAnimationFrame(() => requestAnimationFrame(ok)); } }, 30); setTimeout(ok, 8000); })")   # the browser takes its time over it
     box = large.bounding_box()
     assert box["width"] == board.page.viewport_size["width"] and box["height"] >= board.page.viewport_size["height"] - 1, "the whole screen, not the frame of the tool"
     large.get_by_role("button", name="Утвердить").click()
@@ -902,6 +904,38 @@ def test_a_remark_he_only_opened_stays_as_it_was(board):
     large.get_by_role("button", name="Участок", exact=True).click()   # pressed: the part goes
     expect(board.field).to_have_value("")
     assert board.remarks(WALK, 2)[0] == now
+
+
+@pytest.mark.parametrize("pull", [True, False], ids=["pull", "button"])
+def test_a_part_is_taken_though_the_film_is_still_loading(board, pull):
+    """The line stands there before the film has told how long it is: a pull of that moment is a part all the same."""
+    held = []
+    board.page.route(re.compile(r"walk\.webm"), lambda route: route.continue_() if held is None else held.append(route))
+    board.page.reload()
+    board.open()
+    large = board.enlarge(WALK)
+    part = large.locator(".k-lane-part")
+    assert large.locator("video").evaluate("v => !(v.duration > 0)")
+    if pull:
+        lane = large.locator(".k-lane").bounding_box()
+        y = lane["y"] + lane["height"] / 2
+        board.page.mouse.move(lane["x"] + lane["width"] / LONG, y)
+        board.page.mouse.down()
+        board.page.mouse.move(lane["x"] + lane["width"] * 3 / LONG, y, steps=4)
+        board.page.mouse.up()
+    else:
+        large.get_by_role("button", name="Участок", exact=True).click()
+        large.get_by_role("button", name="Участок", exact=True).click()   # nothing is seen yet: he presses again
+    expect(part).to_be_hidden()
+    late, held = held, None
+    for route in late:
+        route.continue_()
+    expect(part).to_be_visible()
+    if pull:
+        expect(large.locator(".rb-chip")).to_have_text("0:01 – 0:03")
+    board.save_words("левая рука")
+    [remark] = board.remarks(WALK, 1)
+    assert remark["until"] - remark["at"] > 1 and (not pull or (abs(remark["at"] - 1) < .03 and abs(remark["until"] - 3) < .03)), remark
 
 
 def test_a_press_is_not_lost_when_the_picture_of_another_remark_comes(board):

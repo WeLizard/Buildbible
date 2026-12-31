@@ -163,6 +163,7 @@ def flaws_at_every_width(page) -> dict:
         for flaw in (flaw for one in places for flaw in cut_off(one) + stuck_out(one)):
             found.setdefault(re.sub(r"-?\d+(\.\d+)?", "#", flaw), [flaw, []])[1].append(width)
     page.set_viewport_size({"width": WIDTHS[0], "height": height})
+    drawn(places)  # what closes itself on the way from a phone to a wide window has done so before anything else is opened
     return {flaw: f"{widths[0]}…{widths[-1]}, {len(widths)} of {len(WIDTHS)}" for flaw, widths in found.values()}
 
 
