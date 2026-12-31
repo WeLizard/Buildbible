@@ -99,6 +99,7 @@ def test_a_selection_becomes_a_message_and_a_link(page, place):
     sheet.get_by_label("Как было бы удобно вам").fill("Из набросков & с 100% повтором #1\nвторая строка")
     sheet.get_by_role("button", name="Закрыть", exact=True).click()
     expect(page.locator(".st-tray")).to_contain_text("2 инструмента")
+    expect(page).to_have_url(page.base)   # the sheet closes by a step back, and that is not done at once
     page.reload()   # the browser keeps it
     page.locator(".st-tray button").click()
     go = page.get_by_role("link", name="Открыть обсуждение на GitHub")
@@ -162,7 +163,7 @@ def test_search_sections_and_the_way_back(page):
     assert not page.url.endswith(f"#{one}")
     page.keyboard.press("Escape")
     expect(page.locator("dialog.st-sheet")).to_have_count(0)
-    assert "#" not in page.url
+    expect(page).to_have_url(page.base)
     page.goto(page.base + "#" + one)   # by a link from a chat
     page.reload()
     expect(page.locator("dialog.st-sheet")).to_be_visible()
