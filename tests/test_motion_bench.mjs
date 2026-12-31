@@ -883,6 +883,25 @@ test('a shape for the way there goes with its own shape and is no blink by itsel
   assert.deepEqual(p.autos.shapes.map(s => s.name), ['Blink_L']);
 });
 
+test('an eye that blinks is neither wide open nor narrowed while it is shut', () => {
+  const root = figure(), names = ['eyeBlinkLeft', 'eyeBlinkRight', 'eyeWideLeft', 'eyeSquintRight', 'browInnerUp'];
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  geometry.morphAttributes.position = names.map(name => { const a = new THREE.Float32BufferAttribute([0, 0, 0], 3); a.name = name; return a; });
+  const face = new THREE.Mesh(geometry);
+  face.updateMorphTargets();
+  root.add(face);
+  const p = new Performer(THREE, root), doc = newDoc(), sources = { base: null, strips: new Map() };
+  doc.layers[0].shapes = { eyeWideLeft: [{ t: 0, v: [.8] }], eyeSquintRight: [{ t: 0, v: [.4] }], browInnerUp: [{ t: 0, v: [1] }] };
+  doc.autos = { 'blink:face': usualAuto('blink') };
+  p.enliven(doc, sources, 12);
+  const seen = Array.from({ length: 1200 }, (_, i) => { p.pose(i / 100, doc, sources); return [...face.morphTargetInfluences]; });
+  assert.ok(seen.some(v => v[0] === 1) && seen.some(v => v[0] === 0) && seen.some(v => v[0] > .2 && v[0] < .8));
+  for (const [left, right, wide, narrow, brow] of seen) {
+    assert.equal(left, right);
+    assert.ok(Math.abs(wide - .8 * (1 - left)) < 1e-6 && Math.abs(narrow - .4 * (1 - right)) < 1e-6 && brow === 1, String([left, wide, narrow, brow]));
+  }
+});
+
 test('a movement chosen in the list is opened while another file is still on the scene', async () => {
   const capture = { key: 'product:takes/w02.fbx', model: 'product:takes/w02.fbx', video: '', remarks: [] };
   const film = { key: 'product:video/w02.mp4', model: '', video: 'product:video/w02.mp4', remarks: [] };

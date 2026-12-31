@@ -197,7 +197,10 @@ def test_what_the_memos_name_and_this_connection_lacks_is_said(tmp_path):
     (companion / ".buildbible" / "project.json").write_text('{"id": "x"}', encoding="utf-8")
     own = set(re.findall(r"@server\.tool\(\)\s+@_explained\s+def (\w+)", Path(mcp_server.__file__).read_text(encoding="utf-8")))
     here = set(re.findall(r"    def (\w+)\(", Path(profile_mcp.__file__).read_text(encoding="utf-8")))
-    memos = "\n".join(e.guide for e in tool_guides.entries(companion))
+    # A test by itself loads few tools; the memos of all the others lie in the extensions and are read from there.
+    lying = sorted((Path(mcp_server.__file__).parents[1] / "extensions").glob("*/guides/*.md"))
+    assert len(lying) > 10
+    memos = "\n".join([e.guide for e in tool_guides.entries(companion)] + [p.read_text(encoding="utf-8") for p in lying])
     lacking = {name for name in own - here if re.search(rf"\b{name}\b", memos)}
     assert {"tool_help", "review_help", "world_map"} <= own  # the pattern still finds the server's tools
     assert lacking and lacking <= set(profile_mcp.PROJECT_SERVER_ONLY) <= own

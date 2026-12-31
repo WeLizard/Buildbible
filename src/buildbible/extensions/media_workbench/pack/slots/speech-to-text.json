@@ -1,0 +1,14 @@
+{
+ "id": "speech-to-text",
+ "title": "Распознавание речи",
+ "about": "Превращает речь из звукозаписи или видео в текст и субтитры, со временем каждого слова. Работает на этом компьютере, без интернета. Текст правится и сохраняется в инструменте «Речь в текст».",
+ "inputs": ["media"],
+ "outputs": ["text", "subtitles", "report"],
+ "labels": {"media": "запись: звук или видео", "text": "текст", "subtitles": "субтитры",
+            "report": "отчёт: каждое слово со временем"},
+ "params": {
+  "language": {"type": "choice", "title": "Язык речи", "default": "ru", "choices": ["ru", "en", "uk"],
+               "description": "ru — русский, en — английский, uk — украинский"},
+  "words_per_line": {"type": "integer", "title": "Слов в строке субтитров", "default": 7, "minimum": 1, "maximum": 20}
+ }
+}

@@ -108,7 +108,7 @@
 .bd-mark-parts { display: grid; gap: 5px; } .k-page .bd-mark-part { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px 11px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg); color: var(--paper); text-align: left; cursor: pointer; } .bd-mark-part i { flex: none; width: 13px; height: 13px; border-radius: 50%; } .bd-mark-part b { flex: 1 1 auto; font-weight: 400; font-size: .94rem; } .bd-mark-part svg { color: var(--ok); }
 .k-page .bd-mark-part:hover { border-color: var(--line-strong); } .k-page .bd-mark-part[aria-pressed="true"] { border-color: var(--chosen-edge); background: var(--chosen); }
 /* the line of time */
-.bd-line { display: grid; gap: 10px; } .bd-line-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; } .bd-line-range { flex: 1 1 160px; min-width: 120px; } .bd-line-range input { display: block; } .bd-line output { color: var(--graphite); font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-line { display: grid; gap: 10px; } .bd-line-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; } .bd-line-press { display: contents; } .bd-line-range { flex: 1 1 160px; min-width: 120px; } .bd-line-range input { display: block; } .bd-line output { color: var(--graphite); font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bd-stops { display: flex; gap: 6px; margin: -3px; padding: 5px; } .k-page .bd-stop { flex: 1 0 auto; padding: 5px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--ink-bg); color: var(--paper-dim); font-size: .86rem; white-space: nowrap; cursor: pointer; } .k-page .bd-stop:hover { border-color: var(--line-strong); } .k-page .bd-stop[aria-pressed="true"] { border-color: var(--link); background: var(--chosen); color: var(--paper); }
 
 /* to the left */
@@ -130,9 +130,16 @@
 .k-page .bd-face { position: relative; display: grid; justify-items: center; min-width: 0; padding: 0 2px 6px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg); color: var(--paper); overflow: hidden; cursor: pointer; } .k-page .bd-face:hover { border-color: var(--line-strong); } .k-page .bd-face[aria-pressed="true"] { border-color: var(--link); background: var(--chosen); box-shadow: 0 0 0 1px var(--link); }
 .bd-face img { display: block; width: calc(100% + 4px); margin: 0 -2px 4px; aspect-ratio: 112 / 96; background: #0d151b; object-fit: cover; } .bd-face > svg { margin: 14px 0; color: var(--graphite); } .bd-face b { max-width: 100%; font-weight: 400; font-size: .86rem; overflow-wrap: anywhere; } .bd-face small { position: absolute; top: 4px; right: 4px; padding: 0 5px; border-radius: 5px; background: rgba(13, 21, 27, .82); color: var(--link); font-size: .78rem; font-variant-numeric: tabular-nums; }
 
+/* the film of a take beside the film of another one */
+.bd-show { display: flex; gap: 2px; height: clamp(320px, calc(100vh - 264px), 816px); overflow: hidden; border-radius: 0 0 var(--round-box) var(--round-box); background: var(--ink-deep); } .bd-show[hidden] { display: none; }
+.bd-show-one { position: relative; flex: 1 1 0; min-width: 0; margin: 0; } .bd-show-one video { display: block; width: 100%; height: 100%; object-fit: contain; cursor: pointer; } .bd-show-one figcaption { position: absolute; left: 10px; top: 10px; display: flex; gap: 8px; padding: 3px 10px; border-radius: 6px; background: var(--mark-dark); font-size: .86rem; } .bd-show-one figcaption b { font-weight: 600; }
+.bd-show-none { display: none; color: var(--signal); } .bd-show-one.is-none video { opacity: .25; } .bd-show-one.is-none .bd-show-none { display: inline; }
+.bd-show-wait { display: grid; place-items: center; height: 100%; padding: 24px; color: var(--graphite); font-size: .95rem; line-height: 1.45; text-align: center; }
+.bd-move-pic.is-tall { width: auto; height: 64px; } .bd-beside { display: flex; align-items: center; gap: 8px; color: var(--graphite); font-size: .88rem; } .bd-beside select { width: auto; min-height: 30px; padding-block: 3px; }
+
 /* a character in movement: what it can do to the left, its faces under them, the time with the moments worth a look under the window */
 .bd-body[data-look="test"] :is(.bd-sides > [data-id="head"], .bd-skins > :not([data-id=""], [data-id="strain"]), .k-model-facts) { display: none; }   /* «Лицо» is over the window; what is not about movement is looked at on the stages before */
-.bd-headed { margin-left: auto; } .bd-headed:empty { display: none; } .bd-headed .k-seg > button { min-height: 28px; padding: 3px 14px; font-size: .86rem; }
+.bd-stage > .k-panel-head h2 { white-space: normal; text-wrap: balance; } .bd-headed { margin-left: auto; } .bd-headed:empty { display: none; } .bd-headed .k-seg > button { min-height: 28px; padding: 3px 14px; font-size: .86rem; }
 .bd-moves { display: grid; gap: 6px; max-height: 378px; margin: -5px; padding: 5px; overflow-y: auto; scrollbar-width: thin; } .k-page .bd-move { padding: 5px 10px 5px 5px; } .bd-move .bd-item-words { flex: 1 1 auto; gap: 2px; }
 .bd-move-pic { flex: none; display: grid; place-items: center; width: 40px; height: 54px; border-radius: 6px; background: #0d151b no-repeat; color: var(--graphite); } .bd-move-mark { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--mood); }
 .k-page .bd-add { width: 100%; border-style: dashed; } .bd-face.is-none > span { display: grid; place-items: center; width: 100%; margin-bottom: 4px; aspect-ratio: 112 / 96; color: var(--graphite); }
@@ -181,7 +188,7 @@
   .bd-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bd-mid { grid-column: 1 / -1; order: -1; } .bd-right { order: 0; } .bd-left { order: 1; } .bd-body:is([data-look="face"], [data-look="test"]) .bd-left { order: 0; } .bd-body:is([data-look="face"], [data-look="test"]) .bd-right { order: 1; }
   .is-marking .bd-tape { display: none; }   /* the hint is right under the window */
   .bd-act { display: flex; flex-wrap: wrap; } .bd-act .k-btn { flex: 1 1 130px; } .bd-act .k-link { flex: 1 1 100%; }
-  .bd-steps { gap: 16px; } .bd-steps > li { flex-basis: auto; } .bd-steps > li + li::before { width: 16px; } .bd-scene .k-model-stage { height: clamp(300px, 54vh, 560px); }
+  .bd-steps { gap: 16px; } .bd-steps > li { flex-basis: auto; } .bd-steps > li + li::before { width: 16px; } .bd-scene .k-model-stage, .bd-show { height: clamp(300px, 54vh, 560px); }
 }
 @container build (max-width: 620px) {
   .bd-body { grid-template-columns: minmax(0, 1fr); } .bd-title h1 { font-size: 1.25rem; } .bd-ends { justify-content: flex-start; }

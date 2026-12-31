@@ -186,8 +186,9 @@ def _zip(low: np.ndarray, high: np.ndarray) -> np.ndarray:
     return np.array(out)
 
 
-def _alone(h: Skin) -> Optional[Tuple[Skin, np.ndarray, bool]]:
-    """The head of a model that came with shoulders under it, which of its triangles are over its neck, and whether it is a whole person. None when
+def _alone(h: Skin) -> Optional[Tuple[Skin, np.ndarray, bool, bool]]:
+    """The head of a model that came with shoulders under it, which of its triangles are over its neck, whether it is a whole
+    person, and whether what is under it is wider than the head at all: if not, the narrow place may be the mouth, over a jaw and a neck. None when
     it is a head alone: nothing under it is wider than itself."""
     line, tall = bodies.neck(h.at, h.faces), float(h.at[np.unique(h.faces), 1].max())
     high, centre = h.at[h.faces, 1].max(1), h.at[h.faces, 1].mean(1)
@@ -196,9 +197,18 @@ def _alone(h: Skin) -> Optional[Tuple[Skin, np.ndarray, bool]]:
     if below < 0.4 * (tall - line):
         return None
     wide = lambda mine: max(float(np.ptp(h.at[np.unique(h.faces[mine])][:, k])) for k in (0, 2))  # noqa: E731
-    if wide(under) < 1.2 * wide(over) and below < 0.8 * (tall - line):
+    broad = wide(under) > 1.2 * wide(over)
+    if not broad and below < 0.8 * (tall - line):
         return None
-    return without(h, high > line - 0.25 * (tall - line)), over, below > 1.5 * (tall - line)
+    return without(h, high > line - 0.25 * (tall - line)), over, below > 1.5 * (tall - line), broad
+
+
+def _lies(b: Skin, h: Skin, points: np.ndarray, to: np.ndarray, high: float) -> bool:
+    """Whether these points of the head, put ``to`` their place, lie on the skin of the body."""
+    from scipy.spatial import cKDTree
+
+    skin = np.concatenate([b.at[np.unique(b.faces)], b.at[b.faces].mean(1)])
+    return bool((cKDTree(skin).query(h.at[points] @ to[:3, :3].T + to[:3, 3])[0] < 0.08 * high).mean() > 0.8)
 
 
 def _headless(b: Skin, ring: Ring, high: float, h: Optional[Skin] = None) -> Tuple[Skin, np.ndarray]:
@@ -277,7 +287,7 @@ def make(body: bodies.Body, head: bodies.Body, size: float = 1.0, shift: Tuple[f
     line = bodies.neck(b.at, b.faces)
     those = here[b.at[here, 1] > line]
     rough, high = b.at[those], top - line
-    off, quarter, foot = 1.0, 0, None
+    off, quarter, foot, jaw = 1.0, 0, None, False
     if line > low + 0.2 * tall and high > 0.04 * tall and len(rough) > 30:
         # arms that are held up do not belong to the head
         spread = np.abs(rough[:, 0] - np.median(rough[:, 0]))
@@ -298,6 +308,8 @@ def make(body: bodies.Body, head: bodies.Body, size: float = 1.0, shift: Tuple[f
             (other, down), (under, _) = tried
             if under[1] < min(off, other[1]):       # what is under the narrow place is the head, over it is a knot of hair
                 whole, off, quarter = under
+            elif other[1] < 0.7 * off and not (less[2] or less[3]) and _lies(b, h, np.unique(h.faces[~less[1]]), other[0], high):        # it is the jaw and the neck: the body has them there too
+                (whole, off, quarter), jaw = other, True
             elif other[1] < 0.7 * off:      # not for a little: the hair over the ears fits a little better than the face with it
                 if less[2]:         # cut out of a figure it would do, but it is a few points of a small picture: there is no face on it
                     raise ValueError("Вместо головы вылеплен человек целиком. Переделайте рисунок головы: на нём должны быть только голова и шея, потом слепите её заново")
@@ -316,8 +328,11 @@ def make(body: bodies.Body, head: bodies.Body, size: float = 1.0, shift: Tuple[f
     pivot = np.array([float(np.median(rough[:, 0])), line, float(np.median(rough[:, 2]))])
     middle, thick = pivot[[0, 2]], THICK * min(high, float(np.ptp(rough[:, 0])))
     stood = replace(h, at=h.at @ whole[:3, :3].T + whole[:3, 3])
-    neck = stem(stood, high, middle, 0.6 * float(np.ptp(rough[:, 0])))
+    neck = stem(stood, high, middle, 0.6 * float(np.ptp(rough[:, 0])), line if jaw else None)
     span = (neck[0].height, neck[1]) if neck else None
+    if jaw and neck:        # the height of the head was counted from its mouth
+        high, line = high + line - neck[1], neck[1]
+        pivot[1], thick = line, THICK * min(high, float(np.ptp(rough[:, 0])))
     own, rim, gone = _pair(b, b, line, high, thick, middle, span), None, None
     if own is None:
         # no neck to cut: the old head comes out along the edge of the clothes. It is known whole then, down to the chin, and the new one is laid over it once more

@@ -198,6 +198,47 @@ export function moveFindings(report) {
   return [...out.values()].sort((a, b) => (b.mood === 'is-bad') - (a.mood === 'is-bad') || b.mark.over - a.mark.over);
 }
 
+// ---- the show of a character: the same film of every take ----
+export const SHOW = 'character-show';
+export const filmed = take => { const check = checkOf(take, SHOW); return Boolean(check?.report && check.files?.film); };
+/** The takes to look at beside this one, and the one that stands there: his choice, else the nearest before it, else the nearest after. */
+export function besideOf(cell, take, wanted = '') {
+  const all = cell.takes.filter(t => t.id !== take?.id && filmed(t)), at = cell.takes.findIndex(t => t.id === take?.id);
+  return { all, one: wanted === 'none' ? null : all.find(t => t.id === wanted) || all.findLast(t => cell.takes.indexOf(t) < at) || all[0] || null };
+}
+export const chapterAt = (report, t) => report.chapters.findLast(c => c.at <= t + 1e-3) || report.chapters[0];
+/** The moment of another film where the same is done, ``{at, over}``; null when it is not there. ``over`` — its chapter is shorter and has come
+ *  to its end. Never the last frame of a chapter: the next one begins right after it. */
+export function sameMoment(from, to, t) {
+  const c = chapterAt(from, t), d = to.chapters.find(x => x.id === c.id);
+  if (!d) return null;
+  const gone = Math.max(0, t - c.at), end = Math.max(0, d.seconds - .05);
+  return { at: d.at + Math.min(gone, end), over: gone > end };
+}
+/** Why a take has no film to show. ``title`` — how the job that films calls itself, ``last`` — how many of the latest takes are filmed. */
+export function unfilmed(cell, take, title, last = 2) {
+  if (!take) return 'Здесь ещё ничего не сделано.';
+  if (LIVE.has(take.status)) return 'Дубль ещё делается. Потом программа сама снимет смотр.';
+  if (!take.files[cell.output]) return 'Этот дубль не получился, снимать нечего.';
+  const check = checkOf(take, SHOW), ready = cell.takes.filter(t => t.files[cell.output]);
+  if (check) return lookWords(check, title, 'Снимаю смотр…').words;
+  return ready.indexOf(take) >= ready.length - last ? 'Сейчас программа начнёт снимать смотр.' : 'Ролик есть у двух последних дублей и у того, что идёт дальше. У этого его нет.';
+}
+/** Which picture of the sheet stands for a chapter: the turn by its beginning, a thing by its being held, the rest by their second moment. */
+export const pictureOf = c => c.pics[{ turn: 0, thing: c.pics.length - 1 }[c.id] ?? Math.min(1, c.pics.length - 1)]?.n ?? 0;
+/** Where a picture of a sheet lies, for the ground of a node. */
+export const onSheet = (n, { columns, rows }) => ({ size: `${columns * 100}% ${rows * 100}%`, place: `${columns > 1 ? n % columns / (columns - 1) * 100 : 0}% ${rows > 1 ? Math.floor(n / columns) / (rows - 1) * 100 : 0}%` });
+/** The chapters in words, and what has become of each since the other take: [title, words, colour, note]. */
+export function showRows(report, other = null, words = '') {
+  const heavy = c => c.marks.reduce((sum, m) => sum + m.over * (m.mood === 'bad' ? 3 : 1), 0);
+  return report.chapters.map(c => {
+    const was = other?.chapters.find(x => x.id === c.id), now = heavy(c), then = was ? heavy(was) : 0;
+    const note = !other ? '' : !was ? `В ${words} этого нет` : now > then * 1.15 + .2 ? `Хуже, чем в ${words}` : then > now * 1.15 + .2 ? `Лучше, чем в ${words}` : '';
+    return [c.title, c.marks.length ? `замечаний: ${c.marks.length}` : 'чисто', worstMood(c.marks) || 'is-done', note];
+  });
+}
+export const showFindings = report => moveFindings({ clips: report.chapters.map(c => ({ name: c.id, title: c.title, marks: c.marks })) });
+
 const WHAT = { stretch: 'кожа растянута', squash: 'сминается', fold: 'залом' };
 /** The findings of the poses, the worst first: one for each part of the body, with the pose it is worst in. */
 export function findings(report) {
@@ -327,8 +368,8 @@ export function blinkAt(t) {
   const into = t % 3.4 - 2.9;
   return into < 0 || into > .3 ? 0 : into < .1 ? into / .1 : into < .14 ? 1 : 1 - (into - .14) / .16;
 }
-/** A blink on a face: eyes that are shut or nearly so do not blink. */
-export const blinked = (face, shut) => (!shut ? face : { ...face, ...Object.fromEntries(pair('eyeBlink').map(k => [k, Math.max(face[k] || 0, shut)])) });
+/** A blink on a face: eyes that are shut or nearly so do not blink, and a shut eye is neither narrowed nor wide open. */
+export const blinked = (face, shut) => (!shut ? face : { ...face, ...Object.fromEntries([...pair('eyeBlink').map(k => [k, Math.max(face[k] || 0, shut)]), ...pair('eyeSquint', 'eyeWide').filter(k => face[k]).map(k => [k, face[k] * (1 - shut)])]) });
 
 /** The name of one common shape in words: what muscle it is, and which side. */
 export function shapeWords(lang, name) {

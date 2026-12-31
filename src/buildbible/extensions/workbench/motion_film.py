@@ -21,8 +21,8 @@ from .video_compress import binaries
 FILM = "motion-film"
 WORKER = Path(__file__).resolve().parents[1] / "motion_studio" / "film_worker.py"
 TIMEOUT = 2 * 3600
-PROBE_TTL = 30
-CAMERA = Literal["wide", "follow", "close"]
+PROBE_TTL, FINE_TTL = 30, 600     # seconds what is missing is remembered, and that all is there: a board asks at every reading
+CAMERA = Literal["wide", "follow", "close", "face"]
 Yaw = Annotated[float, Field(ge=-180, le=180)]
 Elevation = Annotated[float, Field(ge=-30, le=90)]
 Framing = Annotated[float, Field(ge=.5, le=1.6)]
@@ -65,7 +65,7 @@ class FilmParams(_Strict):
         json_schema_extra={"enum_titles": {"draft": "360 пкс", "hd": "720 пкс", "master": "1080 пкс, улучшенное сглаживание"}})
     camera: CAMERA = Field(
         default="follow", title="План",
-        json_schema_extra={"enum_titles": {"wide": "общий", "follow": "слежение в полный рост", "close": "по грудь"}})
+        json_schema_extra={"enum_titles": {"wide": "общий", "follow": "слежение в полный рост", "close": "по грудь", "face": "лицо"}})
     yaw: Yaw = Field(default=0.0, title="Поворот камеры, °")
     elevation: Elevation = Field(default=5.0, title="Высота камеры, °")
     framing: Framing = Field(default=1.0, title="Приближение")
@@ -126,7 +126,8 @@ def problem(state: Optional[Path]) -> Optional[str]:
     tools = binaries()
     if not tools:
         return "Нужны FFmpeg и ffprobe в одной папке."
-    return _probe(tuple(_python(state)), *tools, int(time.monotonic() / PROBE_TTL))
+    asked, now = (tuple(_python(state)), *tools), time.monotonic()
+    return _probe(*asked, int(now / FINE_TTL)) and _probe(*asked, -1 - int(now / PROBE_TTL))
 
 
 def _results(render: Path, work: Path) -> dict[str, Path]:
@@ -149,7 +150,8 @@ def _results(render: Path, work: Path) -> dict[str, Path]:
     return files
 
 
-def _run(inputs: dict[str, Path], params: FilmParams, out: Path, state: Optional[Path]) -> dict[str, Path]:
+def shoot(inputs: dict[str, Path], params: FilmParams, out: Path, state: Optional[Path]) -> dict[str, Path]:
+    """The film itself, for an operation of its own or for a part of another one."""
     motion = inputs["motion"].resolve(strict=True)
     if motion.suffix.lower() != ".glb":
         raise ValueError("Для съёмки нужен анимированный файл .glb.")
@@ -190,7 +192,7 @@ def _run(inputs: dict[str, Path], params: FilmParams, out: Path, state: Optional
 def register(state: Callable[[], Optional[Path]]) -> str:
     jobs.register(jobs.Operation(
         FILM, "Снять ролик с персонажем", ["motion"], FilmParams,
-        lambda inputs, params, out: _run(inputs, params, out, state()),
+        lambda inputs, params, out: shoot(inputs, params, out, state()),
         ["film", "sheet", "recipe", "report"],
         gpu=True, derives=True, optional=["audio"], problem=lambda: problem(state()),
         about="Снимает анимацию из GLB с выбранными планом, сценой и светом. Можно добавить аудиодорожку, "

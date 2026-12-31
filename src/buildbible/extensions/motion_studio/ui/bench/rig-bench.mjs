@@ -14,6 +14,7 @@ export async function digest(bytes) {
   return Array.from(new Uint8Array(sha), n => n.toString(16).padStart(2, '0')).join('');
 }
 
+const plural = (...a) => globalThis.BBWords.plural(...a);
 const modes = { translate: 'Перенос', fk: 'FK', ik: 'IK', morph: 'Морф' };
 const kinds = { 'auto-rig-pro': 'Auto-Rig Pro', biped: 'Две опоры', quadruped: 'Четыре опоры', 'tailed-biped': 'Две опоры и хвост', other: 'По цепям модели' };
 const maps = [...MAPS.filter(m => m.id !== 'speed'), { id: 'weights', title: 'Веса выбранной кости', hint: 'Тёмный · нет влияния, жёлтый · полный вес' }];
@@ -126,7 +127,7 @@ export function mountRigBench(ctx) {
         setChildren(info, text(data.source.name + ' · ' + data.source.sha256.slice(0, 12)),
           text('Кадр ' + data.frame.number + ' · Blender ' + data.blender.version),
           text('Костей ' + bones.length + ', признаки контроллеров у ' + handles.length),
-          text('Совпали имена ' + common + ' костей. Поза и вершины GLB с исходником не сопоставлены.', 'rb-warn'),
+          text('Совпали имена ' + common + plural(common, ' кости', ' костей', ' костей') + '. Поза и вершины GLB с исходником не сопоставлены.', 'rb-warn'),
           data.meshes.map(m => text(m.name + ' · вершин в выборке ' + m.vertices.length + ' из ' + m.vertex_count)),
           field('Кость исходного рига', selectInput('Кость исходного рига', bones.map((b, i) => ({ id: i, label: b.name })), 0, boneInfo)), facts,
           data.warnings.map(w => text(String(w), 'rb-warn')));
@@ -383,7 +384,7 @@ export function mountRigBench(ctx) {
     setChildren(controls, block(div('rb-pair',
       modeButton('body', 'Тело', !face, () => switchArea(false), 'body'),
       modeButton('face', 'Лицо', face, () => switchArea(true), 'face')),
-      text(`${kinds[p.kind] || p.kind} · ${perf.bones.length} костей`, 'rb-muted'),
+      text(`${kinds[p.kind] || p.kind} · ${perf.bones.length} ${plural(perf.bones.length, 'кость', 'кости', 'костей')}`, 'rb-muted'),
       reference ? text('Для сравнения применены настройки исходной ревизии.', 'rb-warn') : null,
       (face ? p.unavailable : p.bodyUnavailable).map(s => text(s, 'rb-warn'))),
       channels.length ? block(el('h3', {}, face ? 'Области лица' : 'Выбор цепи'), chains.tree, pick,

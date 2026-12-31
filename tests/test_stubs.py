@@ -47,7 +47,8 @@ def test_every_stub_has_its_cards_in_the_queue():
 def test_a_link_to_another_stub_names_an_existing_one_or_a_common_word():
     data = stubs.load()
     titles = {s["title"] for s in data["stubs"]}
-    words = {"все инструменты", "Мастер подключения", "Таймлайн проекта", "Анимация персонажа", "Ждёт меня", "Карточка вещи"}
+    words = {"все инструменты", "Мастер подключения", "Таймлайн проекта", "Анимация персонажа", "Ждёт меня", "Карточка вещи",
+             "Речь в текст"}
     loose = [(s["id"], t) for s in data["stubs"] for t in s["links"]["from"] + s["links"]["to"] if t not in titles | words]
     assert not loose, loose
 

@@ -2,6 +2,8 @@
 // look about. They lie over the clip and under the physics, so the chains answer them too. A clip that repeats gets
 // a whole number of repeats, and chance is drawn from a seed: the same assembly always gives the same movement.
 
+import { common } from './facelang.mjs';
+
 const DEG = Math.PI / 180;
 export const AUTOS = {
   sway: { title: 'Помахивает', amount: 14, rate: 0.6, most: 60, unit: '°', fast: 3 },
@@ -11,6 +13,8 @@ export const AUTOS = {
   gaze: { title: 'Глаза бегают', amount: 5, rate: 0.7, most: 20, unit: '°', fast: 4 },
 };
 const BLINK = /blink|eye_?s?_?clos|eyes?_?shut/i;
+/** A shut eye is neither narrowed nor wide open: left on, the one pulls the lid past the lower one and the other keeps it from coming down. */
+const yields = name => { const own = common(name), sides = own ? [own.slice('eyeBlink'.length)] : ['Left', 'Right']; return sides.flatMap(s => [`eyeSquint${s}`, `eyeWide${s}`]); };
 
 /** What this figure can do by itself: [{ id, kind, title }]. */
 export function autosFor(perf) {
@@ -83,7 +87,7 @@ export function compile(perf, autos, duration, cyclic) {
     } else {
       const hits = moments(set.rate, duration, set.seed * 13 + 1, cyclic), names = [...perf.shapes.keys()].filter(n => BLINK.test(n) && !perf.between.has(n));
       const lid = x => (x <= 0 || x >= 0.24 ? 0 : x < 0.08 ? x / 0.08 : x < 0.11 ? 1 : 1 - (x - 0.11) / 0.13);
-      names.forEach(name => shapes.push({ name, at: t => set.amount * Math.max(0, ...hits.map(h => lid(t - h.t))) }));
+      names.forEach(name => shapes.push({ name, yields: yields(name), at: t => set.amount * Math.max(0, ...hits.map(h => lid(t - h.t))) }));
     }
   }
   const byBone = new Map();

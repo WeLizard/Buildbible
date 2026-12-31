@@ -1,36 +1,24 @@
-"""Media operations of the workbench: key frames of a video, speech to text.
+"""Media operations of the workbench: key frames of a video, the exact frame of a video, and the decoder they share.
 
-Both turn one file into new files (pictures, a text) and never change the input: their results are
-opened and saved, not applied to an asset (``derives``). The owner starts them in the Studio's
-workbench panel; an agent — through the same job contract (``onboarding/jobs.py``).
+They turn one file into new files (pictures) and never change the input: their results are opened and saved, not
+applied to an asset (``derives``). The owner starts them in the Studio's workbench panel; an agent — through the same
+job contract (``onboarding/jobs.py``). Speech to text lives in ``speech.py`` and uses the decoder from here.
 
-Programs they need are found on this computer, never taken from a request:
-
-* a decoder of video and sound (``ffmpeg``; its ``ffprobe`` neighbour tells the length) — by PATH and the
-  usual install folders;
-* for speech: a Python that has the speech library and a folder with a model. The owner names them in his
-  registry (``<state dir>/workbench/backends.json``, key ``runtimes.speech``; the command
-  ``buildbible runtime set speech model=<folder> [python=<file>] [features=<n>]``). Without ``python``
-  BuildBible's own Python is used when the library is installed in it.
-
-The speech library is used by a separate small program (``media_workbench/speech_worker.py``), so
-BuildBible itself imports neither the library nor the model.
+The decoder of video and sound (``ffmpeg``; its ``ffprobe`` neighbour tells the length) is found on this computer, by
+PATH and the usual install folders, never taken from a request.
 """
 from __future__ import annotations
 
 import base64
-import importlib.util
 import json
-
 import shutil
-import sys
 import zipfile
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...onboarding import jobs, programs, services
+from ...onboarding import jobs, programs
 from ..media_workbench import keyframes as kf
 from ..media_workbench import transition_frame as still
 
@@ -38,17 +26,10 @@ DECODER = {"id": "ffmpeg", "kind": "program", "find": {"commands": ["ffmpeg"], "
     "windows": ["%ProgramFiles%/ffmpeg/bin/ffmpeg.exe", "?:/ffmpeg/bin/ffmpeg.exe"],
     "linux": ["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg"],
     "darwin": ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"]}}}
-WORKER = Path(__file__).resolve().parents[1] / "media_workbench" / "speech_worker.py"
-SPEECH_LIBRARY = "sherpa_onnx"
 MAX_SCAN = 12000          # scanned frames: a longer video is looked at less often, not for longer
 DECODE_TIMEOUT = 2 * 3600
-SPEECH_TIMEOUT = 6 * 3600
 RATE = 16000
-KEYFRAMES, SPEECH = "video-keyframes", "speech-to-text"
-SETUP_HINT = ("укажите папку модели командой: buildbible runtime set speech model=<папка модели> "
-              "[python=<Python с библиотекой распознавания>] [features=<число признаков модели>]")
-
-_STATE: Optional[Path] = None
+KEYFRAMES = "video-keyframes"
 
 
 class _Strict(BaseModel):
@@ -65,10 +46,6 @@ class KeyframeParams(_Strict):
     max_side: int = Field(default=0, ge=0, le=8192, title="Длинная сторона кадра, пикселей",
                           description="0 — как в видео")
     columns: int = Field(default=6, ge=1, le=12, title="Кадров в ряду на листе")
-
-
-class SpeechParams(_Strict):
-    words_per_line: int = Field(default=7, ge=1, le=20, title="Слов в строке субтитров")
 
 
 def _decoder() -> List[str]:
@@ -219,97 +196,9 @@ def _keyframes(inputs: Dict[str, Path], params: KeyframeParams, out: Path) -> Di
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _speech_runtime(state_dir: Optional[Path]) -> Dict[str, Any]:
-    """Where the model and the Python with the speech library are; says what is missing in plain words."""
-    raw = services.runtimes(state_dir).get("speech") if state_dir is not None else None
-    if not isinstance(raw, dict) or not raw.get("model"):
-        raise ValueError("Распознавание речи не настроено — " + SETUP_HINT)
-    model = Path(str(raw["model"]))
-    if not model.is_absolute() or not model.is_dir():
-        raise ValueError(f"Папка модели распознавания не найдена: {model}")
-    if not (model / "tokens.txt").is_file() or not any(p.suffix.lower() == ".onnx" for p in model.iterdir()):
-        raise ValueError(f"В папке модели нет файла модели (.onnx) или tokens.txt: {model}")
-    python = raw.get("python")
-    if python:
-        if not Path(str(python)).is_absolute() or not Path(str(python)).is_file():
-            raise ValueError(f"Python для распознавания речи не найден: {python}")
-    elif importlib.util.find_spec(SPEECH_LIBRARY) is not None:
-        python = sys.executable
-    else:
-        raise ValueError("В Python самой BuildBible нет библиотеки распознавания речи — "
-                         "добавьте python=<Python, где она установлена>: " + SETUP_HINT)
-
-    def number(key: str, default: int, low: int, high: int) -> int:
-        value = raw.get(key, default)
-        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
-            raise ValueError(f"Настройка распознавания «{key}» должна быть целым числом от {low} до {high}")
-        return value
-
-    return {"python": str(python), "model": str(model), "features": number("features", 80, 8, 512),
-            "threads": number("threads", 4, 1, 64), "title": str(raw.get("title") or "")[:120]}
-
-
-def _speech(inputs: Dict[str, Path], params: SpeechParams, out: Path) -> Dict[str, Path]:
-    source = Path(inputs["media"])
-    runtime = _speech_runtime(_STATE)
-    decoder = _decoder()
-    work = out / "_work"
-    work.mkdir()
-    try:
-        duration = _duration(source)
-        sound = work / "sound.s16le"
-        jobs.report_progress(0.02, "Достаю звук из записи")
-        result = jobs.run_program(
-            [*decoder, "-v", "error", "-nostdin", "-y", "-i", str(source), "-vn", "-ac", "1", "-ar", str(RATE),
-             "-f", "s16le", "-progress", "pipe:1", "-nostats", str(sound)],
-            timeout=DECODE_TIMEOUT, on_line=_decoded(duration, 0.02, 0.15, "Достаю звук из записи"))
-        if result.code != 0 or not sound.is_file():
-            raise ValueError("Не удалось прочитать звук из записи: " + _why(result))
-        if sound.stat().st_size < RATE // 5:  # less than a tenth of a second
-            raise ValueError("В записи нет звука")
-
-        def heard(line: str) -> None:
-            if line.startswith("PROGRESS "):
-                _word, done, total = line.split()
-                share = int(done) / max(1, int(total))
-                jobs.report_progress(0.15 + 0.83 * share, f"Распознаю речь: {int(done) // RATE} с из {int(total) // RATE} с")
-
-        jobs.report_progress(0.15, "Загружаю модель распознавания")
-        # -I: the program sees neither this folder nor the user's Python settings; -X utf8: its words
-        # come back readable whatever the system's code page is (environment settings are ignored under -I).
-        result = jobs.run_program(
-            [runtime["python"], "-I", "-X", "utf8", str(WORKER), "--audio", str(sound), "--model", runtime["model"],
-             "--out", str(work / "text"), "--features", str(runtime["features"]), "--threads", str(runtime["threads"]),
-             "--words-per-line", str(params.words_per_line), "--title", runtime["title"]],
-            timeout=SPEECH_TIMEOUT, on_line=heard)
-        if result.code != 0:
-            said = [line[7:] for line in result.output.splitlines() if line.startswith("ERROR: ")]
-            raise ValueError("Распознавание не удалось: " + (said[-1][:300] if said else _why(result)))
-        produced = {}
-        for name, file in (("text", "transcript.txt"), ("subtitles", "subtitles.srt"), ("report", "transcript.json")):
-            made = work / "text" / file
-            if not made.is_file():
-                raise ValueError(f"Распознавание не оставило файл {file}")
-            produced[name] = Path(shutil.move(str(made), str(out / file)))
-        words = len(json.loads(produced["report"].read_text(encoding="utf-8")).get("words", []))
-        jobs.report_progress(1.0, f"Готово: слов {words}")
-        return produced
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-
-
 def _keyframes_problem() -> Optional[str]:
     try:
         _decoder()
-    except ValueError as exc:
-        return str(exc)
-    return None
-
-
-def _speech_problem() -> Optional[str]:
-    try:
-        _decoder()
-        _speech_runtime(_STATE)
     except ValueError as exc:
         return str(exc)
     return None
@@ -333,10 +222,7 @@ def _transition_frame(inputs: Dict[str, Path], params: still.TransitionFramePara
 
 
 def configure(state_dir: Optional[Path]) -> List[str]:
-    """Called by the trusted host with its owner-state directory, never a request. The owner's
-    registry is read again at every run, so a changed setting takes effect without a restart."""
-    global _STATE
-    _STATE = Path(state_dir).resolve() if state_dir is not None else None
+    """Called by the trusted host with its owner-state directory, never a request."""
     jobs.register(jobs.Operation(
         KEYFRAMES, "Ключевые кадры видео", ["video"], KeyframeParams, _keyframes, ["sheet", "frames", "report"],
         about="Оставляет из видео только те кадры, где картинка заметно меняется, и собирает их на один лист "
@@ -345,18 +231,11 @@ def configure(state_dir: Optional[Path]) -> List[str]:
                 "report": "отчёт: время каждого кадра"},
         derives=True, problem=_keyframes_problem))
     jobs.register(jobs.Operation(
-        SPEECH, "Распознавание речи", ["media"], SpeechParams, _speech, ["text", "subtitles", "report"],
-        about="Превращает речь из звукозаписи или видео в текст и субтитры, со временем каждого слова. "
-              "Работает на этом компьютере, без интернета; язык зависит от выбранной модели.",
-        labels={"media": "запись: звук или видео", "text": "текст", "subtitles": "субтитры",
-                "report": "отчёт: каждое слово со временем"},
-        derives=True, problem=_speech_problem))
-    jobs.register(jobs.Operation(
         still.OP, "Точный кадр видео", ["video"], still.TransitionFrameParams, _transition_frame,
         ["image", "report"], about="Сохраняет показанный кадр в PNG без уменьшения, с точной привязкой к версии видео.",
         labels={"video": "Видео", "image": "Кадр PNG", "report": "Происхождение кадра"},
         derives=True, problem=_transition_frame_problem))
-    return [KEYFRAMES, SPEECH, still.OP]
+    return [KEYFRAMES, still.OP]
 
 
 configure(None)

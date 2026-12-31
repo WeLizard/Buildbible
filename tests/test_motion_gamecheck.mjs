@@ -6,6 +6,9 @@ import { animatorFor, breaksOf, checksOf, modelFor, mountGamecheck, CHECK } from
 import { mountGameset } from '../src/buildbible/extensions/motion_studio/ui/bench/gameset.mjs';
 import { T, figure } from './motion_man.mjs';
 
+globalThis.window ??= globalThis;
+await import('../src/buildbible/web/words.js');  // the counting words, as the page loads them
+
 Object.assign(document, { createElementNS: () => ({ setAttribute() {}, append() {}, appendChild() {} }), querySelectorAll: () => [], querySelector: () => null });  // icons
 const el = (tag, props, ...kids) => ({ tag, props: props || {}, kids: kids.flat(9).filter(k => k !== null && k !== undefined && k !== false), get textContent() { return this.said ?? wordsOf(this.kids); }, set textContent(v) { this.said = v; }, removeAttribute() { this.value = null; } });
 const wordsOf = n => (Array.isArray(n) ? n.map(wordsOf).join(' ') : n?.kids ? n.said ?? wordsOf(n.kids) : typeof n === 'object' ? '' : String(n ?? ''));

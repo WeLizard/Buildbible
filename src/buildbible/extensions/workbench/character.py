@@ -5,6 +5,7 @@
 * ``character-poses`` — a skeleton proved in poses: where the skin tears, with a picture of every pose;
 * ``character-face`` — the 52 common shapes of a face for a model that has a skeleton: eyelids, a mouth that opens, brows;
 * ``character-moves`` — the character given movements and tried in them: its feet, its skin, what swings by itself;
+* ``character-show`` — a film of the character: turned round, in poses, walking, making faces, taking a thing; every take is filmed alike;
 * ``character-pack`` — one file for a game: height, floor, bones, face and springs, opened anew and compared.
 
 They tell what they have measured; what is right is said by the owner.
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
@@ -20,11 +22,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...onboarding import jobs, programs
 from ..motion_studio import checks
-from . import face as reader
+from . import face as reader, motion_film
 from .motion_carry import complaint, problem as node_problem, progress_line
+from .video_compress import binaries
 
-MESH, JOIN, POSES, FACE, MOVES, PACK = "character-mesh", "character-join", "character-poses", "character-face", "character-moves", "character-pack"
+MESH, JOIN, POSES, FACE, MOVES, SHOW, PACK = "character-mesh", "character-join", "character-poses", "character-face", "character-moves", "character-show", "character-pack"
 TIMEOUT = 900
+STILL, STILLS = 240, 8     # a picture of the sheet of a show: how wide, and how many stand in a row
 
 
 _STATE: Optional[Path] = None
@@ -131,6 +135,26 @@ def _moves(inputs: Dict[str, Path], params: MovesParams, out: Path) -> Dict[str,
     return {"model": out / "moves.glb", "sheet": out / "sheet.jpg", "report": out / "report.json"}
 
 
+def _show(inputs: Dict[str, Path], _: Nothing, out: Path) -> Dict[str, Path]:
+    with tempfile.TemporaryDirectory(prefix="_show-", dir=out) as tmp:
+        work = Path(tmp)
+        (work / "request.json").write_text(json.dumps({"model": str(inputs["rigged"]), "out": tmp}), encoding="utf-8")
+        node([str(programs.find(checks.NODE) or "node"), str(Path(checks.__file__).with_name("show_cli.mjs")), str(work / "request.json")])
+        report = json.loads((work / "plan.json").read_text(encoding="utf-8"))
+        jobs.check_cancelled()
+        params = motion_film.FilmParams(**report.pop("film"))
+        made = motion_film.shoot({"motion": work / "show.glb"}, params, work, _STATE)
+        shot = json.loads(made["report"].read_text(encoding="utf-8"))
+        film = made["film"].replace(out / "show.mp4")
+    pics = [p for c in report["chapters"] for p in c["pics"]]
+    for n, p in enumerate(pics):
+        p["n"] = n
+    rows, frames = -(-len(pics) // STILLS), "+".join(f"eq(n,{round(p['at'] * params.fps)})" for p in pics)
+    node([str(binaries()[0]), "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", str(film), "-vf", f"select='{frames}',scale={STILL}:-2:flags=lanczos,tile={STILLS}x{rows}:color=0x171820",
+          "-frames:v", "1", "-q:v", "2", str(out / "sheet.jpg")])
+    return {"film": film, "sheet": out / "sheet.jpg", "report": _told(out, {**report, "size": [shot["width"], shot["height"]], "sheet": {"columns": STILLS, "rows": rows, "tile": [STILL, round(STILL * shot["height"] / shot["width"] / 2) * 2]}})}
+
+
 def _face(inputs: Dict[str, Path], params: FaceParams, out: Path) -> Dict[str, Path]:
     import cv2
     import numpy as np
@@ -203,6 +227,11 @@ def configure(state_dir: Optional[Path]) -> List[str]:
               "Свои движения персонажа остаются. Исходный файл не меняется.",
         labels={"rigged": "Модель со скелетом GLB", "motion": "Файл с движением, GLB", "model": "Персонаж с движениями", "sheet": "Кадры движений", "report": "Что умеет и что проверено"},
         input_formats={"rigged": ("glb",), "motion": ("glb",)}, roles={"model": "model"}))
+    jobs.register(jobs.Operation(
+        id=SHOW, title="Смотр персонажа", inputs=["rigged"], params=Nothing, run=_show, outputs=["film", "sheet", "report"], gpu=True, derives=True, problem=lambda: node_problem() or motion_film.problem(_STATE),
+        about="Снимает короткий ролик: персонаж поворачивается, встаёт в позы, идёт и бежит, показывает лицо и звуки речи, берёт предмет. "
+              "Каждый дубль снимается одинаково, поэтому два ролика сравниваются бок о бок. Модель не меняет.",
+        labels={"rigged": "Персонаж с движениями, GLB", "film": "Ролик", "sheet": "Кадры ролика", "report": "Что когда показано и что найдено"}, input_formats={"rigged": ("glb",)}, roles={"film": "video", "sheet": "preview"}))
     jobs.register(jobs.Operation(
         id=PACK, title="Файл для игры", inputs=["rigged"], params=PackParams, run=_pack, outputs=["model", "report"], extra_outputs=["fbx"], derives=True, problem=lambda: _numpy() or node_problem(),
         about="Собирает один файл: рост в метрах, стопы на полу, лицом вперёд, хвост, уши и волосы качаются. Потом открывает его заново и сверяет с исходным: форму, кости, веса, мимику, движения.",

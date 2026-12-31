@@ -121,8 +121,7 @@ def check(bench):
     page.keyboard.press("Tab")
     expect(act("Сохранить скорость")).to_be_visible()
     for width, height in ((1600, 950), (1000, 850), (820, 900), (600, 900), (400, 850), (844, 390)):
-        page.set_viewport_size({"width": width, "height": height})
-        page.wait_for_timeout(300)
+        bench.resize(width, height)
         bench.shot(f"8-{width}")
         expect(panel).to_be_visible()
         mine, parts = panel.bounding_box(), [n.bounding_box() for n in panel.locator(".bn-floor-speed > *, .bn-floor-exact, .bn-floor-says, .bn-floor > .bn-muted, .bn-floor-acts > *").all() if n.is_visible()]
@@ -141,8 +140,7 @@ def check(bench):
                 assert min(over) <= 1, f"at {width} the panel lies on {other} by {over}"
     # the card of properties is called over the scene in such a window: it comes and goes, the panel stays usable under it
     for width in (820, 600, 400):
-        page.set_viewport_size({"width": width, "height": 900})
-        page.wait_for_timeout(300)
+        bench.resize(width, 900)
         tool.get_by_role("button", name="Свойства").click()
         card = page.get_by_role("complementary", name="Свойства")
         expect(card).to_be_visible()
@@ -151,7 +149,7 @@ def check(bench):
         assert its["y"] + its["height"] <= mine["y"] + 1, f"at {width} the card lies on the panel: {its} {mine}"
         tool.get_by_role("button", name="Свойства").click()
         expect(card).to_be_hidden()
-    page.set_viewport_size({"width": 1440, "height": 900})
+    bench.resize(1440, 900)
     undo.click()
 
     # the walk that travels: the floor rests under it, it is far away in the end and still before the camera

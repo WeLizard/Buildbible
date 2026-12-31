@@ -76,7 +76,7 @@ def test_font_objects_offline_and_exports(tmp_path):
                 route.abort()
                 return
             if route.request.method != 'GET':
-                writes.append(route.request.method)
+                writes.append(f'{route.request.method} {target.path}')
             response = studio.get(route.request.url, follow_redirects=False)
             headers = dict(response.headers)
             headers.pop('content-encoding', None)
@@ -156,7 +156,9 @@ def test_font_objects_offline_and_exports(tmp_path):
         expect(page.locator('#panelObjects')).to_be_hidden()
 
         page.set_viewport_size({'width': 1380, 'height': 850})
-        page.goto(ORIGIN + '/auth/bootstrap?code=' + app.state.session_mgr.issue_bootstrap_code())
+        # The way in is walked here: a redirect in the browser would go past ``intercept``, to whatever Studio really runs at this address.
+        studio.get('/auth/bootstrap?code=' + app.state.session_mgr.issue_bootstrap_code())
+        page.goto(ORIGIN + '/')
         ready = '#nav-daily [data-workbench=font-viewer]'
         page.locator(ready).click(timeout=8000)
         embedded = page.locator('iframe.tv-frame[src^="/api/workbench/ui/font-viewer/"]')
@@ -206,7 +208,7 @@ def test_font_objects_offline_and_exports(tmp_path):
         expect(embedded).to_have_count(0)
 
         assert not outside
-        assert not writes
+        assert not [w for w in writes if w != 'POST /api/start'], writes   # the page of the first steps remembers that it was seen
         assert not errors
         context.close()
         browser.close()

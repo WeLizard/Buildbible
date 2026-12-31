@@ -290,8 +290,8 @@ else {
   turnTo(S.mode);
   if (requestedVoice.startsWith('companion:assets/voice-scene-')) top.go('voice');
   loaded = read().then(async () => {
-    // Nothing makes sounds here yet and he has not chosen a page himself: what works at once stands first.
-    if (!kept.mode && !requestedVoice && S.problems.make && !S.problems.edit && S.mode === 'make') top.go('edit');
+    // Nothing makes sounds here yet and he has not chosen a page himself (the voices, too): what works at once stands first.
+    if (!kept.mode && !requestedVoice && S.problems.make && !S.problems.edit && S.mode === 'make' && !app.hidden) top.go('edit');
     desk.resume(S.jobs, OPS); paintResults();
     const source = await project.resourceFile('sound-fx');
     if (source) { source.url = URL.createObjectURL(source.file); top.go('edit'); await show(source); }

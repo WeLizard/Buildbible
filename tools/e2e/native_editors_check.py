@@ -25,10 +25,11 @@ def test_embedded_editor(browser, tmp_path, editor):
 
         def intercept(route):
             request = route.request
-            if (request.url.startswith(studio[1] + "/") and not request.url.endswith("/start")):
+            path = urlsplit(request.url).path   # «/…/start» launches a program; «/api/start» is the page of the first steps
+            if request.url.startswith(studio[1] + "/") and (path == "/api/start" or not path.endswith("/start")):
                 route.continue_()
             else:
-                outside.append(urlsplit(request.url).path)
+                outside.append(path)
                 route.abort()
 
         page.route("**/*", intercept)

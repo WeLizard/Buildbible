@@ -680,7 +680,10 @@
    "must": true,
    "kind": "model",
    "bones": true,
-   "checks": [],
+   "checks": [
+    "character-show"
+   ],
+   "checks_last": 2,
    "look": [
     "Идёт и стоит естественно",
     "Кожа держится в шаге и беге",

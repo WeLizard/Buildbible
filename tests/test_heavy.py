@@ -4,6 +4,7 @@ The readings of the computer are set by the test: nothing here loads the machine
 """
 import http.server
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -30,6 +31,11 @@ class Machine:
 
     def measure(self):
         return heavy.Reading((self.ram, 64.0), ((self.vram, 16.0),), self.cpu)
+
+
+def _said(text):
+    """As it is shown: a number and its unit never part at the end of a line."""
+    return re.sub(r"(?<=\d) (?=ГБ|%)", "\u00a0", text)
 
 
 def _wait(predicate, timeout=30.0, what="condition"):
@@ -107,14 +113,14 @@ def test_taken_plus_needed_must_stay_under_ninety_percent():
     calm = heavy.Reading((20.0, 64.0), ((2.0, 16.0),), 10.0)
     assert _short(heavy.Needs(33, 8), calm) is None
     short = _short(heavy.Needs(ram_gb=33), heavy.Reading((40.0, 64.0), (), None))
-    assert short.kind == "ram" and short.text == "не хватает памяти — нужно 33 ГБ, а до порога 90 % свободно 18 ГБ"
-    assert _short(heavy.Needs(ram_gb=33), heavy.Reading((40.0, 64.0)), "measured").text.startswith("не хватает памяти — нужно около 33 ГБ")
+    assert short.kind == "ram" and short.text == _said("не хватает памяти — нужно 33 ГБ, а до порога 90 % свободно 18 ГБ")
+    assert _short(heavy.Needs(ram_gb=33), heavy.Reading((40.0, 64.0)), "measured").text.startswith(_said("не хватает памяти — нужно около 33 ГБ"))
     # heavy, but nobody can say how much: only the limit counts
     assert _short(heavy.Needs(), heavy.Reading((57.0, 64.0))) is None
-    assert _short(heavy.Needs(), heavy.Reading((58.0, 64.0))).text == "память занята на 91 %, порог 90 %"
+    assert _short(heavy.Needs(), heavy.Reading((58.0, 64.0))).text == _said("память занята на 91 %, порог 90 %")
     assert _short(heavy.Needs(vram_gb=12), heavy.Reading((20.0, 64.0), ((5.0, 16.0),))).kind == "vram"
     assert _short(heavy.Needs(vram_gb=12), heavy.Reading((20.0, 64.0), ((5.0, 16.0), (1.0, 24.0)))) is None, "one card with room is enough"
-    assert _short(heavy.Needs(), heavy.Reading((20.0, 64.0), (), 97.0)).text == "процессор занят на 97 %, порог 90 %"
+    assert _short(heavy.Needs(), heavy.Reading((20.0, 64.0), (), 97.0)).text == _said("процессор занят на 97 %, порог 90 %")
     assert _short(heavy.Needs(33, 8), heavy.Reading()) is None, "a reading the system does not give is no obstacle"
 
 
@@ -123,7 +129,7 @@ def test_work_nobody_has_measured_yet_asks_for_a_share_of_the_memory():
     assert unknown.how == "unknown"
     assert heavy.shortage(unknown, heavy.Reading((40.0, 64.0), ((8.0, 16.0),))) is None
     text = heavy.shortage(unknown, heavy.Reading((52.0, 64.0), ((2.0, 16.0),))).text
-    assert text == ("для первого запуска мало памяти — до порога 90 % свободно 5,6 ГБ, "
+    assert text == _said("для первого запуска мало памяти — до порога 90 % свободно 5,6 ГБ, "
                     "а сколько займёт задание, ещё не измерено")
     assert heavy.shortage(unknown, heavy.Reading((20.0, 64.0), ((10.0, 16.0),))).kind == "vram"
 
@@ -144,8 +150,8 @@ def test_a_job_waits_for_memory_says_why_and_starts_by_itself(studio, pc):
     pc.ram = 40.0
     job = _start(companion, "hv-big")
     told = _waiting(companion, job, "ram")
-    assert told["text"] == ("Ждёт: не хватает памяти — нужно 33 ГБ, а до порога 90 % свободно 18 ГБ. "
-                            "Больше всех занимает BigEditor: 21 ГБ.")
+    assert told["text"] == _said("Ждёт: не хватает памяти — нужно 33 ГБ, а до порога 90 % свободно 18 ГБ. "
+                                 "Больше всех занимает BigEditor: 21 ГБ.")
     row = next(j for j in client.get("/api/machine/status").json()["queued"] if j["job"] == job)
     assert row["waits"] == told["text"] and row["can_hurry"] is True
     time.sleep(0.2)
@@ -160,7 +166,7 @@ def test_only_the_owner_may_tell_a_job_not_to_wait(studio, pc):
     _op("hv-hurry", gpu=True)
     pc.vram = 15.5
     job = _start(companion, "hv-hurry")
-    assert "видеопамять занята на 97 %" in _waiting(companion, job, "vram")["text"]
+    assert _said("видеопамять занята на 97 %") in _waiting(companion, job, "vram")["text"]
     with pytest.raises(ValueError, match="только владелец"):
         jobs.hurry_job(companion, "agent:helper", job)
     assert _status(companion, job) == "queued"
@@ -182,7 +188,7 @@ def test_a_waiting_job_can_be_stopped_and_leaves_the_line(studio, pc):
 def test_a_need_the_computer_can_never_meet_is_refused_at_once(studio, pc):
     _, companion, _ = studio
     _op("hv-huge", needs=_takes(ram=70), title="Огромная модель")
-    with pytest.raises(ValueError, match="Огромная модель: нужно 70 ГБ памяти, а на этом компьютере 64 ГБ"):
+    with pytest.raises(ValueError, match=_said("Огромная модель: нужно 70 ГБ памяти, а на этом компьютере 64 ГБ")):
         _start(companion, "hv-huge")
     assert jobs.list_jobs(companion) == []
 
@@ -307,7 +313,7 @@ def test_what_a_job_took_is_measured_and_remembered(studio, pc, monkeypatch):
     assert known == heavy.Known(heavy.Needs(12.0, 7.0, "hv-measured"), "measured", 20.0, 2.0)
     pc.vram = 8.0
     again = _start(companion, "hv-measured")
-    assert "нужно около 7 ГБ, а до порога 90 % свободно 6,4 ГБ" in _waiting(companion, again, "vram")["text"]
+    assert _said("нужно около 7 ГБ, а до порога 90 % свободно 6,4 ГБ") in _waiting(companion, again, "vram")["text"]
     jobs.cancel_job(companion, "owner", again)
 
 
@@ -445,8 +451,8 @@ def test_a_program_is_not_started_silently_on_a_busy_computer(studio, pc, tmp_pa
     pc.ram = 60.0
     refused = client.post("/api/services/editor/start")
     assert refused.status_code == 409
-    assert refused.json()["detail"] == ("Компьютер занят: память занята на 94 %, порог 90 %. "
-                                        "Больше всех занимает BigEditor: 21 ГБ.")
+    assert refused.json()["detail"] == _said("Компьютер занят: память занята на 94 %, порог 90 %. "
+                                             "Больше всех занимает BigEditor: 21 ГБ.")
     assert client.get("/api/services/editor/status").json()["state"] == "stopped"
     try:
         assert client.post("/api/services/editor/start?anyway=true").json()["result"] == "started", "the owner has decided"
@@ -465,7 +471,7 @@ def test_a_small_server_is_started_on_a_busy_computer_and_a_heavy_one_is_not(pc,
     _entry(tmp_path, "small", kind="service", health_url="http://127.0.0.1:9/")
     _entry(tmp_path, "models", kind="service", health_url="http://127.0.0.1:9/", heavy={"ram_gb": 30})
     pc.ram = 40.0
-    with pytest.raises(services.ComputerBusy, match="нужно 30 ГБ"):
+    with pytest.raises(services.ComputerBusy, match=_said("нужно 30 ГБ")):
         services.start(state, "models")
     pc.ram = 60.0
     try:

@@ -1,4 +1,7 @@
-"""Bounded local feedback service benchmark; temporary synthetic data, no LLM/network."""
+"""Bounded local feedback service benchmark; temporary synthetic data, no LLM/network.
+
+By hand: it measures the time on the computer it runs on and passes no judgement.
+"""
 from __future__ import annotations
 
 import hashlib

@@ -3,12 +3,16 @@ a head on its body with the mouse, tries a face, puts right a point of it, watch
 
     python -m pytest tools/e2e/build_check.py -q -p no:cacheprovider
 
+The film of a show is staged in earnest, but a moving test picture of the same length stands in for what the camera sees: without a video card
+it is filmed for a quarter of an hour. The camera has its own checks: tests/test_film_camera.mjs and tools/e2e/motion_film_check.py.
 BUILDBIBLE_SHOTS — a folder: every stage is also photographed there.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
+import subprocess
 import sys
 from io import BytesIO
 from pathlib import Path
@@ -22,6 +26,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[2] / part) for part in ("sr
 import character_model as figure  # noqa: E402
 from buildbible.extensions.character import mesh  # noqa: E402
 from buildbible.extensions.dossier import build  # noqa: E402
+from buildbible.extensions.workbench import motion_film  # noqa: E402
 from buildbible.onboarding import conveyor, jobs, packages  # noqa: E402
 from dossier_project import describe, project_files  # noqa: E402
 from studio_nav import open_project  # noqa: E402
@@ -30,6 +35,7 @@ from studio_stand import SIZES, edge_flaws, owner_page, running  # noqa: E402
 SHOTS = os.environ.get("BUILDBIBLE_SHOTS")
 SIDEWAYS = "n => n.scrollWidth - n.clientWidth"
 LONG = 60_000
+FILM = 240_000          # a film is taken without a graphics card: on a busy machine it is a matter of minutes
 
 # How long the machine takes is not what is checked here: another program may hold the processor.
 pytestmark = pytest.mark.timeout(900)
@@ -81,10 +87,21 @@ class Stand:
         self.page.set_viewport_size({"width": 1440, "height": 900})
 
 
+def _instead_of_the_camera(inputs, params, out, state):
+    long, (w, h) = json.loads((out / "plan.json").read_text(encoding="utf-8"))["seconds"], (360, 640)
+    subprocess.run([motion_film.binaries()[0], "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s={w}x{h}:r={params.fps}:d={long}", "-pix_fmt", "yuv420p", "-c:v", "libx264",
+                    "-preset", "ultrafast", str(out / "film.mp4")], check=True)
+    (out / "report.json").write_text(json.dumps({"width": w, "height": h}), encoding="utf-8")
+    return {"film": out / "film.mp4", "report": out / "report.json"}
+
+
 @pytest.fixture(scope="module")
 def studio(tmp_path_factory):
-    with running(tmp_path_factory.mktemp("state")) as here:
-        yield here
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(motion_film, "shoot", _instead_of_the_camera)
+        patch.setattr(motion_film, "problem", lambda state: None)
+        with running(tmp_path_factory.mktemp("state")) as here:
+            yield here
 
 
 @pytest.fixture
@@ -346,6 +363,74 @@ def test_a_character_is_alive_before_it_goes_to_a_game(stand):
     stand.made(1)
     row = frame.locator(".bd-facts dt", has_text=re.compile("^Движения$")).locator("xpath=following-sibling::dd[1]")
     expect(row).to_contain_text("4")
+
+
+def test_every_take_is_filmed_and_two_films_go_together(stand):
+    """Nobody presses anything for a film: two takes of the movements are filmed by themselves, stand side by side and do the same at the same moment."""
+    frame, page = _face(stand, clip=False), stand.page
+    stand.stage("Проверка")
+    stand.button("Дать движения").click()
+    stand.made(1)
+    ways = frame.locator(".bd-headed")
+    ways.get_by_text("Смотр", exact=True).click(timeout=LONG)
+    waits = frame.locator(".bd-show-wait")
+    if waits.count():                                                     # it is told what is going on while it is filmed
+        expect(waits).not_to_have_text("")
+        stand.shot("show-wait")
+    videos = frame.locator(".bd-show video")
+    expect(videos).to_have_count(1, timeout=FILM)
+    chapters = frame.locator(".bd-left .bd-move")
+    expect(chapters.first).to_be_visible()
+    assert chapters.locator("b").all_inner_texts()[:6] == ["Оборот", "Позы", "Шаг", "Бег", "Лицо", "Звуки речи"]
+    assert frame.locator(".bd-beside").count() == 0, "there is nothing yet to stand beside"
+
+    # one more take: it gets a film as well, and the film of the one before stands beside it
+    frame.locator(".bd-again").click()
+    stand.made(2)
+    expect(videos).to_have_count(2, timeout=FILM)
+    names = frame.locator(".bd-show figcaption b")
+    expect(names).to_have_text(["Дубль 1", "Дубль 2"])
+    at = lambda: videos.evaluate_all("all => all.map(v => ({ at: v.currentTime, long: v.duration, stands: v.paused, wide: v.videoWidth }))")  # noqa: E731
+    page.wait_for_timeout(1500)
+    one, two = at()
+    assert one["wide"] and two["wide"] and not one["stands"] and not two["stands"] and 0 < two["at"] and abs(one["at"] - two["at"]) < .25, (one, two)
+
+    # a chapter is chosen in both at once, and a moment of it stands
+    chapters.filter(has_text="Лицо").click()
+    expect(frame.locator(".bd-mid h2")).to_contain_text("лицо")
+    page.wait_for_timeout(700)
+    one, two = at()
+    assert two["at"] > 5 and abs(one["at"] - two["at"]) < .25, (one, two)
+    stand.button("Пауза").click()
+    page.wait_for_timeout(500)
+    one, two = at()
+    assert one["stands"] and two["stands"] and abs(one["at"] - two["at"]) < .05, (one, two)
+    page.wait_for_timeout(300)
+    assert at() == [one, two]
+    # the screen draws nothing for a while (a hidden window, a busy machine) and the films go on: stopped then, they stand at one moment all the same
+    stand.button("Пуск").click()
+    videos.first.evaluate("""async v => {
+        const page = v.ownerDocument, w = page.defaultView, own = w.requestAnimationFrame, held = [];
+        w.requestAnimationFrame = f => held.push(f);
+        await new Promise(r => setTimeout(r, 900));
+        [...page.querySelectorAll('button')].find(b => b.textContent.trim() === 'Пауза').click();
+        w.requestAnimationFrame = own; held.forEach(f => own.call(w, f));
+    }""")
+    page.wait_for_timeout(500)
+    three, four = at()
+    assert three["at"] > one["at"] + .4 and three["stands"] and four["stands"] and abs(three["at"] - four["at"]) < .05, (three, four)
+    frame.get_by_label("Место в ролике").fill("1.5")
+    page.wait_for_timeout(500)
+    assert all(abs(v["at"] - 1.5) < .06 for v in at()), at()
+    stand.shot("show")
+    stand.fits("show")
+
+    # the other one is put away, and back to the living figure
+    frame.locator(".bd-beside select").select_option("none")
+    expect(videos).to_have_count(1)
+    ways.get_by_text("Тело", exact=True).click()
+    expect(frame.locator(".bd-show")).to_be_hidden()
+    expect(frame.locator(".bd-face").first).to_be_visible(timeout=LONG)
 
 
 def test_the_points_of_a_face_are_put_right(stand):

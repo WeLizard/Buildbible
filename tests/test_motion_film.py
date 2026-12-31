@@ -1,7 +1,9 @@
 """The film operation uses the usual routes, pinned inputs and cancellable local worker."""
 import asyncio
+import importlib.util
 import json
 import os
+import re
 import sys
 import time
 
@@ -38,6 +40,15 @@ def test_bad_film_params_are_refused(given):
         motion_film.FilmParams(**given)
 
 
+def test_the_worker_gives_the_page_every_module_the_scene_asks_for():
+    spec = importlib.util.spec_from_file_location("film_worker", motion_film.WORKER)
+    worker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker)
+    given = worker.assets()
+    asked = {m for path in given.values() if "vendor" not in path.parts for m in re.findall(r"^import .* from '\.?(/[^']+)'", path.read_text(encoding="utf-8"), re.M)}
+    assert "/film-camera.mjs" in asked and asked <= set(given)
+
+
 def test_dependency_probe_uses_the_isolated_worker_and_checks_for_libx264(tmp_path, monkeypatch):
     worker = tmp_path / "worker.py"
     worker.touch()
@@ -65,6 +76,15 @@ def test_dependency_probe_uses_the_isolated_worker_and_checks_for_libx264(tmp_pa
         motion_film._probe.cache_clear()
         monkeypatch.setattr(jobs, "run_program", lambda argv, timeout: jobs.ProgramResult(0, " V....D libx264rgb"))
         assert "libx264" in motion_film.problem(tmp_path)
+
+        # what is missing is looked for again soon, what is there is not asked about at every reading of a board
+        now = [1e6]
+        monkeypatch.setattr(motion_film.time, "monotonic", lambda: now[0])
+        assert "libx264" in motion_film.problem(tmp_path)
+        monkeypatch.setattr(jobs, "run_program", probe)
+        assert "libx264" in motion_film.problem(tmp_path)
+        now[0] += motion_film.PROBE_TTL
+        assert motion_film.problem(tmp_path) is None
     finally:
         motion_film._probe.cache_clear()
 

@@ -8,7 +8,10 @@ to other hosts are refused, and the update is shown from a made-up answer. Every
 from top to bottom with a picture of every step, and every button of it is tapped once; after a tap the robot comes back to the
 screen. What it found goes to FOLDER/report.json and is printed: a part over the edge of the screen, a control too small for a
 finger, text smaller than 12 px, words cut off, a whole page that moves sideways, an error of a script, a tap that did nothing
-visible or broke the screen. The pictures are to be looked at by a person: numbers do not replace them."""
+visible or broke the screen. The pictures are to be looked at by a person: numbers do not replace them.
+
+By hand: its pictures are to be judged by a person.
+"""
 from __future__ import annotations
 
 import json

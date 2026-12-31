@@ -18,7 +18,7 @@ import pytest
 from buildbible import cli
 from buildbible.extensions.media_workbench import keyframes as kf
 from buildbible.extensions.media_workbench import speech_worker as sw
-from buildbible.extensions.workbench import media
+from buildbible.extensions.workbench import media, speech
 from buildbible.onboarding import jobs, services
 from buildbible.onboarding.adopt import adopt_project
 from buildbible.onboarding.mcp_server import build_server
@@ -81,8 +81,9 @@ words = [{"word": "проверка", "start": 0.1, "end": 0.6}, {"word": "св�
 def the_loaded_module():
     """Another test may drop the workbench modules so that they load afresh. The operations then belong to
     the fresh module, so the stand-in programs must be put into it, not into the copy imported above."""
-    global media
+    global media, speech
     media = importlib.import_module("buildbible.extensions.workbench.media")
+    speech = importlib.import_module("buildbible.extensions.workbench.speech")
 
 
 @pytest.fixture
@@ -92,6 +93,7 @@ def state(tmp_path, monkeypatch):
     jobs.load_operations(folder)
     yield folder
     media.configure(None)
+    speech.configure(None)
 
 
 @pytest.fixture
@@ -127,6 +129,11 @@ def _speech_setup(state, tmp_path, **extra):
     services.set_runtime(state, "speech", {"model": str(model), "python": sys.executable, "features": 64,
                                            "title": "Проверочная модель", **extra})
     return model
+
+
+def _sherpa_problem(state):
+    from buildbible.onboarding import engines
+    return engines.engine_problem(engines.ENGINES["speech-sherpa"], state)
 
 
 # ---- key frames: the arithmetic ----------------------------------------------------------------------
@@ -366,10 +373,10 @@ def test_speech_of_a_recording_becomes_text_subtitles_and_a_report(state, projec
     product, companion = project
     worker = tmp_path / "fake_speech.py"
     worker.write_text(FAKE_SPEECH, encoding="utf-8")
-    monkeypatch.setattr(media, "WORKER", worker)
+    monkeypatch.setattr(speech, "WORKER", worker)
     _speech_setup(state, tmp_path)
-    assert {d["id"]: d for d in jobs.describe_operations()}[media.SPEECH]["problem"] is None
-    done = jobs.start_job(companion, "owner", media.SPEECH, {"media": _asset(companion)}, {"words_per_line": 5})
+    assert {d["id"]: d for d in jobs.describe_operations()}[speech.SLOT]["problem"] is None
+    done = jobs.start_job(companion, "owner", speech.SLOT, {"media": _asset(companion)}, {"words_per_line": 5})
     assert done["status"] == "preview", done["error"]
     out = companion / "jobs" / done["id"] / "out"
     assert sorted(p.name for p in out.iterdir()) == ["subtitles.srt", "transcript.json", "transcript.txt"]
@@ -382,29 +389,29 @@ def test_speech_of_a_recording_becomes_text_subtitles_and_a_report(state, projec
 
 def test_speech_that_is_not_set_up_says_how_to_set_it_up(state, project, fake_decoder, tmp_path):
     product, companion = project
-    problem = {d["id"]: d for d in jobs.describe_operations()}[media.SPEECH]["problem"]
+    problem = {d["id"]: d for d in jobs.describe_operations()}[speech.SLOT]["problem"]
     assert "не настроено" in problem and "buildbible runtime set speech" in problem
-    failed = jobs.start_job(companion, "owner", media.SPEECH, {"media": _asset(companion)}, {})
+    failed = jobs.start_job(companion, "owner", speech.SLOT, {"media": _asset(companion)}, {})
     assert failed["status"] == "failed" and "не настроено" in failed["error"]
 
     services.set_runtime(state, "speech", {"model": str(tmp_path / "no-such-folder"), "python": sys.executable})
-    assert "не найдена" in {d["id"]: d for d in jobs.describe_operations()}[media.SPEECH]["problem"]
+    assert "не найдена" in {d["id"]: d for d in jobs.describe_operations()}[speech.SLOT]["problem"]
     model = _speech_setup(state, tmp_path, python=str(tmp_path / "no-python.exe"))
-    assert "Python для распознавания речи не найден" in media._speech_problem()
+    assert "Python для распознавания речи не найден" in _sherpa_problem(state)
     services.set_runtime(state, "speech", {"python": sys.executable, "features": "много"})
-    assert "features" in media._speech_problem()
+    assert "features" in _sherpa_problem(state)
     services.set_runtime(state, "speech", {"features": 64})
     (model / "tokens.txt").unlink()
-    assert "tokens.txt" in media._speech_problem()
+    assert "tokens.txt" in _sherpa_problem(state)
 
 
 def test_a_failure_of_the_speech_program_reaches_the_owner_in_its_own_words(state, project, fake_decoder, tmp_path, monkeypatch):
     product, companion = project
     worker = tmp_path / "fake_speech.py"
     worker.write_text(FAKE_SPEECH.replace('if not (model / "tokens.txt").is_file():', "if True:"), encoding="utf-8")
-    monkeypatch.setattr(media, "WORKER", worker)
+    monkeypatch.setattr(speech, "WORKER", worker)
     _speech_setup(state, tmp_path)
-    failed = jobs.start_job(companion, "owner", media.SPEECH, {"media": _asset(companion)}, {})
+    failed = jobs.start_job(companion, "owner", speech.SLOT, {"media": _asset(companion)}, {})
     assert failed["status"] == "failed" and "в папке модели нет файла tokens.txt" in failed["error"]
     assert not (companion / "jobs" / failed["id"] / "out" / "_work").exists()
 
@@ -475,7 +482,7 @@ def test_the_panel_gets_the_owners_words_for_an_operation_and_runs_it(studio, fa
     assert frames["labels"] == {"video": "видео", "sheet": "лист с кадрами", "frames": "все кадры архивом",
                                 "report": "отчёт: время каждого кадра"}
     assert frames["params"]["properties"]["threshold"]["title"] == "Насколько кадр должен отличаться"
-    assert shown[media.SPEECH]["problem"] and shown["texture-fill"]["derives"] is False
+    assert shown[speech.SLOT]["problem"] and shown["texture-fill"]["derives"] is False
     sha = jobs.asset_state(companion, "take")["sha"]
     started = owner.post(f"{base}/jobs", json={"operation": media.KEYFRAMES, "inputs": {"video": f"take@{sha}"},
                                                "params": {"max_frames": 3}})

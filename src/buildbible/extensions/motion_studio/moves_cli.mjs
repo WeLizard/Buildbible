@@ -58,18 +58,22 @@ function laid(it, file, clip, round_) {
 /** The findings a person should look at, each with its moment. In the walk and the run of characters accepted in a finished game the skin of an
  *  armpit or a knee is pressed as far as here, so a press is told of only when it is over ``BAD``, and what is torn is what is stretched. How a
  *  movement of the character itself was made is not judged anew: only a foot that goes far off is told of. */
-async function lookedOver(it, deform, found, { source, title }, skin) {
+export async function lookedOver(it, deform, found, { source, title }, skin) {
   const lent = source !== 'own', h = perf => perf.height * 100, near = m => m.kind === 'through' && m.into === m.limb, far = m => m.value > (lent ? 0 : OFF * h(it.perf));
   const marks = found.filter(m => (m.kind === 'slide' || m.kind === 'sink' ? far(m) : lent && !near(m) && (m.kind === 'through' || (m.kind === 'jump' && m.unit === '°' && m.value > JERK))))
     .map(m => ({ kind: m.kind === 'slide' || m.kind === 'sink' ? 'feet' : 'joint', text: m.text, title: m.kind === 'jump' ? `Рывок: ${partOf(it.perf, m.part).toLowerCase()}` : m.text, part: m.part || m.limb || '', at: round(m.when ?? (m.from + m.to) / 2), over: round(m.value / m.limit, 2), mood: 'warn' }));
-  if (!skin) return marks;
+  return skin ? [...marks, ...await skinMarks(it.perf, deform, t => it.perf.pose(t, it.doc, it.sources), lengthOf(it), SAMPLES)] : marks;
+}
+
+/** Where the skin is torn or pressed while ``pose(t)`` puts the figure through ``long`` seconds: the worst of every part of the body. */
+export async function skinMarks(perf, deform, pose, long, samples) {
   const worst = new Map();
-  for (const m of await deform.scan(t => it.perf.pose(t, it.doc, it.sources), lengthOf(it), SAMPLES / lengthOf(it), async () => true)) {
+  for (const m of await deform.scan(pose, long, samples / long, async () => true)) {
     const torn = (m.all.stretch?.over || 0) >= BAD, over = torn ? m.all.stretch.over : m.over;
     if (over < BAD || worst.get(m.part)?.torn > torn || (worst.get(m.part)?.torn === torn && worst.get(m.part).over >= over)) continue;
     worst.set(m.part, { ...m, torn, over, when: torn ? m.all.stretch.when : m.when });
   }
-  return [...marks, ...[...worst.values()].sort((a, b) => b.torn - a.torn || b.over - a.over).map(m => ({ kind: 'skin', text: m.text, title: `${partOf(it.perf, m.part)}: кожа ${m.torn ? 'растянута' : 'сминается'}`, part: m.part, at: round(m.when), over: round(m.over, 2), mood: m.torn ? 'bad' : 'warn' }))];
+  return [...worst.values()].sort((a, b) => b.torn - a.torn || b.over - a.over).map(m => ({ kind: 'skin', text: m.text, title: `${partOf(perf, m.part)}: кожа ${m.torn ? 'растянута' : 'сминается'}`, part: m.part, at: round(m.when), over: round(m.over, 2), mood: m.torn ? 'bad' : 'warn' }));
 }
 const partOf = (perf, id) => perf.rig.parts.find(p => p.id === id)?.title || 'Тело';
 

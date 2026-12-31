@@ -25,6 +25,7 @@ from .folders import GUIDES, project_folders
 TOOL = "dossier"
 UI_DIR = Path(__file__).resolve().parents[1] / "dossier" / "ui"
 AT_ONCE = 60       # cards of a shelf in one answer
+LATEST = 3         # the takes of a part an agent is told of
 SAID_MAX = 2000    # letters of one field when two looks are compared
 APART = ("origin", "status")   # where it was taken from and how far it is decided are no difference between two things
 
@@ -294,11 +295,11 @@ def open_view(answer: Dict[str, Any], asked: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def build_view(answer: Dict[str, Any], asked: Dict[str, Any]) -> Dict[str, Any]:
-    """For an agent: the stages and every part with what it waits for, its latest takes and what the program found in them."""
+    """For an agent: the stages and every part with what it waits for, its latest takes (``takes_all``: how many there are) and what the program found in them."""
     b = answer["build"]
 
     def take(t: Dict[str, Any]) -> Dict[str, Any]:
-        found = [{"check": k, "status": c["status"], **({"error": c["error"]} if c.get("error") else {}), **(_findings(c["report"]) if c.get("report") else {})} for k, c in (t.get("checks") or {}).items()]
+        found = [{"check": k, "status": c["status"], **({"error": c["error"]} if c.get("error") else {}), **(_findings(c["report"]) if c.get("report") else {}), **({"files": {n: f["path"] for n, f in c["files"].items()}} if c.get("files") else {})} for k, c in (t.get("checks") or {}).items()]
         return {"take": t["id"], "status": t["status"], "by": t["by"], **({"job": t["job"]} if t["job"] else {}), "files": {n: f["path"] for n, f in t["files"].items()},
                 **{k: t[k] for k in ("comment", "note", "error", "stale") if t.get(k)}, **({"found": found} if found else {})}
 
@@ -306,13 +307,15 @@ def build_view(answer: Dict[str, Any], asked: Dict[str, Any]) -> Dict[str, Any]:
             "stages": [{"stage": s["id"], "title": s["title"], "state": s["state"]} for s in b["stages"]], "now": b["now"], **({"goes": b["go"]} if b["go"] else {}),
             "cells": [{"cell": c["id"], "title": c["title"], "stage": c["stage"], "state": c["state"], "must": c["must"], "operation": c["operation"],
                        **({"problem": b["operations"][c["operation"]]["problem"]} if b["operations"][c["operation"]]["problem"] else {}),
-                       **({"waits_for": c["lacks"]} if c["lacks"] else {}), "takes": [take(t) for t in c["takes"][-3:]]} for c in b["cells"].values()]}
+                       **({"waits_for": c["lacks"]} if c["lacks"] else {}), "takes_all": len(c["takes"]), "takes": [take(t) for t in c["takes"][-LATEST:]]} for c in b["cells"].values()]}
 
 
 def _findings(report: Dict[str, Any]) -> Dict[str, Any]:
     """A check in few words: how it ended and what is wrong; the pictures and the numbers are in its files."""
     poses = [{"pose": p["title"], "state": p["state"], "marks": [m["text"] for m in p["marks"]]} for p in report.get("poses", ()) if p.get("marks")]
-    return {"state": report.get("state"), "wrong": [*report.get("wrong", ()), *(report.get("skeleton") or {}).get("wrong", ())], **({"poses": poses} if poses else {})}
+    chapters = [{"chapter": c["title"], "at": c["at"], "state": c["state"], "marks": [f"{m['title']}, {m['at']} с" for m in c["marks"]]} for c in report.get("chapters", ())]
+    return {"state": report.get("state"), "wrong": [*report.get("wrong", ()), *(report.get("skeleton") or {}).get("wrong", ())], **({"poses": poses} if poses else {}),
+            **({"chapters": chapters, "notes": report.get("notes", [])} if chapters else {})}
 
 
 def configure(state_dir: Optional[Path]) -> List[str]:

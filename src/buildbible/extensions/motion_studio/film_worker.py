@@ -65,7 +65,7 @@ def assets() -> dict[str, Path]:
     root = HERE.parents[1] / "web/vendor/three"
     files = {f"/vendor/three/{name}": root / name
              for name in ("three.module.js", "loaders/GLTFLoader.js", "utils/BufferGeometryUtils.js")}
-    for name in ("film-scene", "film-time", "film-light", "film-motion", "rig", "faces", "facelang"):
+    for name in ("film-scene", "film-time", "film-camera", "film-light", "film-motion", "rig", "faces", "facelang", "facespot"):
         files[f"/{name}.mjs"] = HERE / "ui/bench" / f"{name}.mjs"
     if missing := [key for key, path in files.items() if not path.is_file()]:
         raise RuntimeError("В сборке ББ нет файлов съёмки " + ", ".join(missing))

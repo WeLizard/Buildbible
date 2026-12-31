@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [characters, models, review, studio]
+        part: [characters, editors, models, motion, review, studio]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -81,7 +81,9 @@ jobs:
         run: python -m pytest tools/e2e/dossier_check.py -q -p no:cacheprovider
       - name: Browser check of the build of a character
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'characters' }}
-        run: python -m pytest tools/e2e/build_check.py -q -p no:cacheprovider
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg  # the films of the takes are put together from pictures
+          python -m pytest tools/e2e/build_check.py -q -p no:cacheprovider
       - name: Browser check of the workshop of effects
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
         run: python -m pytest tools/e2e/effects_check.py -q -p no:cacheprovider
@@ -153,6 +155,80 @@ jobs:
       - name: Browser check that no button and no word is cut off in a window of any width
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
         run: python -m pytest tools/e2e/widths_check.py -q -p no:cacheprovider
+      - name: Browser check of a task handed from one agent to another
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
+        run: python tools/e2e/agent_entry_handoff_check.py
+      - name: Browser check of the trouble a run met with, shown before it is reported
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
+        run: python tools/e2e/feedback_signals_smoke.py
+      - name: Browser check of a report of the owner from the form to the agent
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
+        run: python tools/e2e/feedback_smoke.py
+      - name: Browser check that what was typed is not lost
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
+        run: python tools/e2e/studio_drafts_check.py
+      - name: Browser check of the common viewer of files
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'review' }}
+        run: python tools/e2e/studio_viewer_check.py
+      - name: Browser check of a phone paired through a real HTTPS proxy
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
+        run: python tools/e2e/studio_mobile_gateway_check.py
+      - name: Browser check of the editor of fonts
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
+        run: python -m pytest tools/e2e/font_objects_check.py -q -p no:cacheprovider
+      - name: Browser check of textures sent to the review
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
+        run: python -m pytest tools/e2e/texture_review_check.py -q -p no:cacheprovider
+      - name: Browser check of a height map in the modes of a texture
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
+        run: python -m pytest tools/e2e/mode_maps_check.py -q -p no:cacheprovider
+      - name: Browser check of the editors opened from the menu with other origins blocked
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
+        run: python -m pytest tools/e2e/native_editors_check.py -q -p no:cacheprovider
+      - name: Browser check of the maps of a model from the page to the export
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
+        run: python -m pytest tools/e2e/pbr_forge_check.py -q -p no:cacheprovider
+      - name: Browser check of sounds with small stand-ins for the models
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
+        run: python -m pytest tools/e2e/sound_booth_check.py -q -p no:cacheprovider
+      - name: Browser check of a face that speaks a recording
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
+        run: python -m pytest tools/e2e/sound_portrait_check.py -q -p no:cacheprovider
+      - name: Browser check of speech turned into text
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
+        run: python -m pytest tools/e2e/speech_text_check.py -q -p no:cacheprovider
+      - name: Browser check of the plan of a movement
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_action_plan_check.py
+      - name: Browser check of the review of a movement and its retake
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python tools/e2e/motion_review_round_check.py
+      - name: Browser check of poses recorded in the game
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_pose_trace_check.py
+      - name: Browser check of a movement made by words
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_ajian_check.py
+      - name: Browser check of two movements mixed into one
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_blend_check.py
+      - name: Browser check of clothes counted as cloth
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_cloth_check.py
+      - name: Browser check of the floor under a movement
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_floor_check.py
+      - name: Browser check of the physics of a body
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_physics_check.py
+      - name: Browser check of a stretch of a movement made anew
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_piece_check.py
+      - name: Browser check of places shown on the figure
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_spots_check.py
       - name: Retain project folder evidence
         if: ${{ always() && matrix.part == 'studio' }}
         uses: actions/upload-artifact@v4

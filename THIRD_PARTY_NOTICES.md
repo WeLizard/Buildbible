@@ -24,6 +24,7 @@ and remains under its own license.
 | three.js, React Three Fiber | MIT | the same two builds |
 | ComfyUI workflows by [PixelArtistry](https://pixel-artistry.com): [Watertight Meshes](https://github.com/pixelartistry/PixelArtistry-Watertight-Meshes), [UltraTex](https://github.com/pixelartistry/PixelArtistry-UltraTex); based on the [templates](https://github.com/Comfy-Org/workflow_templates) of Comfy Org | MIT | `comfy_workflow/pack/schemes/`, text in `LICENSE.txt`; the files are as published, commits and sha256 in `sources.json`. The extensions and models they use are not included |
 | MediaPipe Tasks Vision, LiteRT | Apache-2.0 | `face_capture/ui/assets/`; the wasm files and the models are downloaded by the user from their authors |
+| [TinyASR](https://github.com/dkaraush/tinyasr) by dkaraush: the WebAssembly build `tinyasr.wasm`, the speech model `en-ru-uk.tzf` and the paragraph model `tinypar.tpar`; [Silero VAD](https://github.com/snakers4/silero-vad) from the same repository | Apache-2.0 (TinyASR with its models, trained on YODAS v3 of ESPnet, CC BY 3.0); MIT (Silero VAD) | Not included. The owner downloads them with the button of «Речь в текст» from the commit named in `media_workbench/pack/engines/speech-tinyasr.json`, each file checked by its git hash; the text of the license (`LICENSE`) is downloaded beside them |
 
 The figures in `motion_studio/ui/figures/` (a man, a woman, animals, a wyvern) were made by the author of BuildBible in
 Tripo for this program. They come with it under the license of BuildBible.
@@ -39,7 +40,7 @@ BuildBible with image generation models. The pictures of screens in `docs/images
 
 Installed from PyPI under their own licenses: FastAPI (MIT), Uvicorn (BSD-3-Clause), Pydantic (MIT),
 websockets (BSD-3-Clause), Requests (Apache-2.0), MCP Python SDK (MIT), qrcode (BSD), http-ece (MIT),
-py-vapid (MPL-2.0), tomli (MIT); optional Pillow (MIT-CMU / HPND);
+py-vapid (MPL-2.0), tomli (MIT); optional Pillow (MIT-CMU / HPND), wasmtime (Apache-2.0 with the LLVM exception; it runs TinyASR);
 test tools such as pytest (MIT) and httpx (BSD-3-Clause) listed in `pyproject.toml`.
 
 ## Inside the Windows installer

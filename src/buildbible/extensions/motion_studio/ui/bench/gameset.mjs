@@ -379,7 +379,7 @@ export function mountGameset(ctx) {
         press(G.building || `Собрать: ${given.length} ${plural(given.length)}`, build, { cls: 'is-main', disabled: Boolean(G.building) })],
       last ? el('div', { class: 'bn-made' }, el('p', { class: 'bn-muted' }, `Собран ${last.packName}${last.at ? `, ${new Date(last.at).toLocaleDateString('ru', { day: 'numeric', month: 'short' })}` : ''}`), el('div', { class: 'bn-acts' }, link(last.merged_glb, 'Скачать GLB'), link(last.pack_zip, 'Скачать папку'), link(last.manifest_json, 'Описание'))) : null);
   }
-  const plural = n => (n % 10 === 1 && n % 100 !== 11 ? 'клип' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'клипа' : 'клипов');
+  const plural = n => globalThis.BBWords.plural(n, 'клип', 'клипа', 'клипов');
   const packName = () => pack().exportOpts?.pack_name || env.stem(`${someone().title || character()?.path.split('/').pop().replace(/\.[^.]+$/, '') || 'set'}-set`);
 
   /** A clip of another skeleton or one of many in its file is first written onto the character, the rest go as they are. */

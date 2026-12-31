@@ -3,7 +3,10 @@
 Imported, ``https_proxy`` gives a relay whose ``upstream`` port is set by the caller. Run as a program
 (``python https_relay.py PORT``) it plays a tunnel program: relays to 127.0.0.1:PORT and prints its address the way
 a tunnel program does, ``https://localhost:N``. A phone page opened in Chromium with ``ignore_https_errors`` reaches
-the entrance through it as it would through a real tunnel: over HTTPS, with the Host of the public address."""
+the entrance through it as it would through a real tunnel: over HTTPS, with the Host of the public address.
+
+By hand: it is a part of the checks of the phone entrance and checks nothing itself.
+"""
 from __future__ import annotations
 
 import shutil

@@ -12,8 +12,9 @@ import pytest
 from PIL import Image
 
 import character_model as figure
-from buildbible.extensions.character import body as bodies, face, fbx, heads, join, marks, pack
+from buildbible.extensions.character import body as bodies, face, fbx, heads, join, marks, oldhead, pack, skin
 from buildbible.extensions.motion_studio import glb_utils, poses
+from buildbible.extensions.workbench import character, motion_film
 
 QUARTER = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)       # it looks along +X
 
@@ -108,6 +109,96 @@ def test_a_neck_hidden_by_a_collar_is_not_sewn_and_the_collar_stays(tmp_path):
     wide = made.body.at[np.unique(made.body.faces)]
     assert np.linalg.norm(wide[:, [0, 2]], axis=1).max() == pytest.approx(.125, abs=.002) and wide[:, 1].max() > .829
     assert made.report["welded"] or "без сшивания" in made.report["notes"][-1]
+
+
+def column(profile, low=.40, fine=1.0, nose=.872):
+    """A torso with its head of one skin, by its outline: [(height, radius)]. Heights may go down again: a collar is folded inside."""
+    line = []
+    for (y0, r0), (y1, r1) in zip(profile, profile[1:]):
+        n = max(1, int(abs(y1 - y0) * 180 * fine))
+        line += [(y0 + (y1 - y0) * k / n, r0 + (r1 - r0) * k / n) for k in range(n)]
+    y, r = np.array([p for p in [*line, profile[-1]] if p[0] >= low]).T
+    r[[0, -1]] = 0
+    at, faces = figure.turned(np.stack([0 * y, y, 0 * y], 1), r, int(64 * fine), flat=.95)
+    at[:, 2] += (at[:, 2] > 0) * .022 * np.exp(-(at[:, 0] / .013) ** 2 - ((at[:, 1] - nose) / .014) ** 2)
+    return at, faces
+
+
+def one_file(tmp_path, *pieces, head=False):
+    return bodies.read(figure.write(tmp_path / f"{'head' if head else 'body'}.glb", [(*p, None) for p in pieces], **({"way": 6 * np.eye(3), "shift": (1, 2, 3)} if head else {})))
+
+
+@pytest.mark.parametrize("chin", [0, .05])
+def test_out_of_a_collar_the_old_head_comes_whole(tmp_path, chin):
+    """A model made from a picture has no neck under a collar: the head goes straight into it, and its chin may stick out over the edge."""
+    ball = [(y, .115 * np.sqrt(max(0, 1 - ((y - .895) / .105) ** 2))) for y in np.linspace(.824, 1, 30)]
+    at, faces = column([(.40, 0), (.41, .06), (.45, .105), (.6, .115), (.70, .125), (.83, .125), (.83, .105), (.822, .098), *ball])
+    face = (at[:, 1] > .8305) & (at[:, 2] > 0)
+    at[:, 2] += face * chin * np.exp(-((at[:, 1] - .845) / .014) ** 2) * np.clip(1 - (at[:, 0] / .09) ** 2, 0, None)
+    made = join.make(one_file(tmp_path, (at, faces)), fine_head(tmp_path)[0])
+    now = made_file(made, tmp_path)
+    first = np.cumsum([0, *(len(p.at) for p in now.parts)])
+    left = made.body.at[np.unique(made.body.faces)]
+    assert left[:, 1].max() == pytest.approx(.83, abs=.002) and np.ptp(left[left[:, 1] > .82][:, 0]) == pytest.approx(.25, abs=.003), "the collar is whole, and nothing is left over it"
+    assert places(now)[places(now)[:, 1] > .835][:, 2].max() < .15, "the old chin does not stick out of the new face"
+    assert made.report["welded"] and "по краю воротника" in made.report["done"][-1] and made.report["notes"] == []
+    assert figure.open_edges(places(now), np.concatenate([p.faces + n for p, n in zip(now.parts, first)])) == 0, "there is no slit between the neck and the clothes"
+
+
+def with_mouth(at):
+    """The mouth goes in and then down behind the lower lip."""
+    at, k = at.copy(), np.clip(1 - np.hypot(at[:, 0] / .035, (at[:, 1] - .85) / .016), 0, 1) * (at[:, 2] > .03)
+    at[:, 2] -= np.minimum(1, k * 2.2) * (.02 + .05 * np.clip((at[:, 1] - .834) / .032, 0, 1))
+    at[:, 1] -= .05 * np.clip(k * 1.8 - .5, 0, 1)
+    return at
+
+
+def test_the_bottom_of_a_mouth_is_no_neck(tmp_path):
+    at, faces = figure.trunk(3.0)
+    body = skin.Skin.of(one_file(tmp_path, (with_mouth(at), faces)))
+    inside, throat = sorted(skin.rings(body, .815), key=lambda r: r.area)
+    assert inside.area < .05 * throat.area
+    assert skin.outer(body, throat) and not skin.outer(body, inside), "in a mouth the skin looks at its middle"
+    assert skin.parts(body, throat, .615) and not skin.parts(body, inside, .615), "cut along the bottom of a mouth the head stays where it is"
+
+
+def test_a_face_under_hair_made_apart_is_not_taken_for_a_hand_held_up(tmp_path):
+    """The hair is larger than the face, stands behind it and is a piece of its own, and the face goes on down into the body as an arm does."""
+    y = np.linspace(-1, 1, 48)
+    hair = figure.turned(np.stack([0 * y, .90 + .15 * y, 0 * y - .13], 1), .15 * np.sqrt(np.clip(1 - y * y, 0, None)), 64)
+    body = one_file(tmp_path, figure.trunk(), hair)
+    b = skin.Skin.of(body)
+    line = bodies.neck(b.at, b.faces)
+    assert not oldhead.held(b, line, 1 - line).any()
+    made = join.make(body, one_file(tmp_path, figure.trunk(2.0, low=.735), hair, head=True))
+    assert made.report["welded"] and made.body.at[np.unique(made.body.faces), 1].max() < figure.CHIN, "neither the old face nor the old hair is left"
+    # and an arm that is held up is seen beside the same head
+    y = np.linspace(.45, 1.05, 40)
+    arm = figure.turned(np.stack([0 * y + .24, y, 0 * y], 1), np.array([0, *np.full(38, .03), 0]), 14)
+    b = skin.Skin.of(one_file(tmp_path, figure.trunk(), hair, arm))
+    up = oldhead.held(b, line, 1 - line)
+    assert up.any() and b.at[b.faces[up]][..., 0].min() > .2
+
+
+@pytest.mark.parametrize("mouth,neck,wide", [(.09, .08, .10), (.065, .08, .112), (.078, .088, .10)])
+def test_a_heavy_jaw_goes_with_the_head(tmp_path, mouth, neck, wide):
+    """Of such a man the narrowest place is not the neck but the mouth, in the model of the body and in that of the head."""
+    shape = [(.40, 0), (.41, .06), (.45, .105), (.6, .115), (.68, .125), (.72, .10), (.745, neck), (.785, neck), (.80, wide - .012), (.815, wide), (.835, wide), (.862, mouth), (.885, .105), (.92, .112), (.96, .09), (.985, .05), (1, 0)]
+    made = join.make(one_file(tmp_path, column(shape, nose=.90)), one_file(tmp_path, column(shape, low=.735, fine=2.0, nose=.90), head=True))
+    old, new = (s.at[np.unique(s.faces)] for s in (made.body, made.head))
+    assert old[:, 1].max() < .79, "nothing of the old jaw is left"
+    jaw = new[(new[:, 1] > .815) & (new[:, 1] < .835)]
+    assert np.ptp(jaw[:, 0]) == pytest.approx(2 * wide, rel=.04) and new[:, 1].max() == pytest.approx(1, abs=.01), "the new head has its own, and stands where the old one stood"
+    assert not any("плечи" in n for n in made.report["done"]) and made.report["notes"] == []
+
+
+def test_a_heavy_jaw_over_a_mane_is_not_cut_at_the_mouth(tmp_path):
+    """Under it there is no neck at all, and the narrow place of the mouth is not taken for one."""
+    shape = [(.40, 0), (.41, .06), (.45, .105), (.6, .115), (.70, .125), (.74, .10), (.835, .10), (.862, .078), (.885, .105), (.92, .112), (.96, .09), (.985, .05), (1, 0)]
+    made = join.make(one_file(tmp_path, column(shape, nose=.90)), one_file(tmp_path, column(shape, low=.745, fine=2.0, nose=.90), head=True))
+    old, new = (s.at[np.unique(s.faces)] for s in (made.body, made.head))
+    assert old[:, 1].max() < .79 and new[:, 1].min() < .76, "the head has gone whole and has come whole"
+    assert "Шеи не видно" in made.report["notes"][-1]
 
 
 def rows_of(*widths, ears=0):
@@ -732,6 +823,20 @@ def test_the_eyes_close_and_the_mouth_opens_and_closes(living):
     assert black(view()) > 4 * black(view(eyeBlinkLeft=1, eyeBlinkRight=1)), "the lids cover the pupils"
 
 
+def test_a_lid_goes_with_the_rim_of_its_eye(living):
+    """The rim of a widened eye had gone up and the folded lid stayed: with a little of a squint it lay across the white as a thin line."""
+    _, _, made = living
+    e, at = made.face.e, np.concatenate(made.extra.at)
+    skin = np.concatenate([made.body.parts[i].at @ made.body.frame.T for i in made.shapes])
+    for side, there in (("Left", at[:, 0] > made.face.xm), ("Right", at[:, 0] < made.face.xm)):
+        lid = np.linalg.norm(made.extra.moved(f"eyeBlink{side}"), axis=1) > .02 * e
+        assert lid.any() and there[lid].all()
+        goes, whole = made.extra.moved(f"eyeWide{side}"), np.concatenate([made.shapes[i][f"eyeWide{side}"] for i in made.shapes])
+        near = [int(((skin - p) ** 2).sum(1).argmin()) for p in at[lid]]
+        assert np.linalg.norm(goes[lid], axis=1).max() > .03 * e and np.abs(goes[lid] - whole[near])[:, :2].max() < .03 * e
+        assert not goes[~there].any(), "and the other eye stays"
+
+
 def test_a_shut_lid_carries_the_lashes_of_the_open_eye(living):
     """They are drawn on the rim and stay there: a lid with a thin line on its edge looked like a patch under them."""
     import copy
@@ -894,3 +999,105 @@ def test_a_character_learns_to_walk_and_keeps_what_it_has(tmp_path):
 def test_what_has_no_bones_does_not_walk(tmp_path):
     with pytest.raises(ValueError, match="скелет"):
         poses.tried(figure.write(tmp_path / "bare.glb", figure.parts()), tmp_path / "out", "node", node)
+
+
+# ---------- the show ----------
+
+@pytest.fixture
+def filmed(tmp_path, monkeypatch):
+    """The show is staged in earnest; the camera and the cutting of its pictures are not of this test."""
+    seen = {}
+
+    def shoot(inputs, params, out, state):
+        doc, binary = glb_utils.split_glb(inputs["motion"].read_bytes())
+        seen.update(doc=doc, binary=binary, params=params)
+        (out / "film.mp4").write_bytes(b"film")
+        (out / "report.json").write_text(json.dumps({"width": 720, "height": 1280}), encoding="utf-8")
+        return {"film": out / "film.mp4", "report": out / "report.json"}
+
+    def run(argv):
+        if argv[0] != "ffmpeg":
+            return node(argv)
+        seen["cut"] = argv
+        Image.new("RGB", (8, 8)).save(argv[-1])
+
+    monkeypatch.setattr(motion_film, "shoot", shoot)
+    monkeypatch.setattr(character, "node", run)
+    monkeypatch.setattr(character, "binaries", lambda: ("ffmpeg", "ffprobe"))
+
+    def show(source, name):
+        out = tmp_path / name
+        out.mkdir()
+        made = character._show({"rigged": source}, character.Nothing(), out)
+        assert {k: v.name for k, v in made.items()} == {"film": "show.mp4", "sheet": "sheet.jpg", "report": "report.json"} and {p.name for p in out.iterdir()} == {"show.mp4", "sheet.jpg", "report.json"}
+        return json.loads(made["report"].read_text(encoding="utf-8")), seen
+    return show
+
+
+def tracks(seen, name):
+    """{path: values} of one node in the only movement of the show."""
+    doc, binary = seen["doc"], seen["binary"]
+    clip = doc["animations"][-1]
+    at = next(i for i, n in enumerate(doc["nodes"]) if n.get("name") == name)
+    return {c["target"]["path"]: glb_utils.read_accessor(doc, binary, clip["samplers"][c["sampler"]]["output"]) for c in clip["channels"] if c["target"]["node"] == at}
+
+
+def test_a_show_goes_through_everything_one_after_another(filmed, tmp_path):
+    first = poses.tried(figure.write(tmp_path / "still.glb", figure.parts(), bones=True, clip=False), tmp_path / "moves", "node", node)
+    report, seen = filmed(tmp_path / "moves" / "moves.glb", "show")
+    parts = report["chapters"]
+    assert first["clips"] and [c["id"] for c in parts] == ["turn", "poses", "walk", "run", "thing"] and report["notes"] == ["Лица в ролике нет: у модели нет форм лица"]
+    assert all(abs(a["at"] + a["seconds"] - b["at"]) < .002 for a, b in zip(parts, parts[1:])) and abs(parts[-1]["at"] + parts[-1]["seconds"] - report["seconds"]) < .002
+    params = seen["params"]
+    assert params.clip == seen["doc"]["animations"][-1]["name"] and [round(s.at, 3) for s in params.shots] == [c["at"] for c in parts] and all(s.cut for s in params.shots)
+    assert all(round(s.at * params.fps) / params.fps == s.at for s in params.shots), "a cut falls on its frame: a hair later, and the first frame of a part is seen as the one before it"
+    assert all(1 <= s.framing <= 1.6 for s in params.shots) and max(s.framing for s in params.shots) > 1.05, "the camera comes up to the figure, not to the box round its arms"
+    # the pictures of the sheet: each has a number, and is cut out at its own moment
+    pics = [p for c in parts for p in c["pics"]]
+    assert [p["n"] for p in pics] == list(range(len(pics))) and all(c["at"] <= p["at"] < c["at"] + c["seconds"] for c in parts for p in c["pics"])
+    assert f"eq(n,{round(pics[-1]['at'] * params.fps)})" in seen["cut"][seen["cut"].index("-vf") + 1] and report["sheet"]["rows"] * report["sheet"]["columns"] >= len(pics)
+    # it is turned once round, and stands again as it stood
+    turn = tracks(seen, "Hips")["rotation"][:round(parts[0]["seconds"] * params.fps)]
+    away = 2 * np.degrees(np.arccos(np.clip(np.abs(turn @ turn[0]), 0, 1)))
+    assert away.max() > 175 and away[-1] < 3 and np.abs(np.sum(turn[1:] * turn[:-1], axis=1)).min() > .99, "no frame of it jumps"
+
+
+def test_a_thing_is_taken_from_where_it_stands_and_goes_with_the_hand(filmed, tmp_path):
+    report, seen = filmed(figure.write(tmp_path / "rig.glb", figure.parts(), bones=True), "show")
+    c, fps = report["chapters"][-1], seen["params"].fps
+    thing, stand = tracks(seen, "show-thing"), tracks(seen, "show-stand")
+    here = slice(round(c["at"] * fps), None)
+    assert thing["scale"][:here.start].max() < .01 and thing["scale"][here].min() == 1, "it is seen only in its own part"
+    assert np.ptp(thing["translation"][:here.start], axis=0).max() < 1e-6 and abs(thing["translation"][0, 2]) < .1, "till then it is within the body: the camera does not take it in"
+    at = thing["translation"][here]
+    assert np.abs(at[:round(1.3 * fps)] - at[0]).max() < 1e-4, "nobody touches it before the hand comes"
+    assert at[-1, 1] - at[0, 1] > .05 and np.abs(np.diff(at, axis=0)).max() < .03, "then it is lifted, and never jumps"
+    assert np.ptp(stand["translation"][here], axis=0).max() < 1e-6 and not [m for m in c["marks"] if m["kind"] == "thing"]
+
+
+def test_a_face_and_the_sounds_of_speech_are_shown_close(living, filmed):
+    report, seen = filmed(living[0] / "face.glb", "show")
+    parts = {c["id"]: c for c in report["chapters"]}
+    assert {"face", "speech"} <= set(parts) and report["notes"] == []
+    near = {round(s.at, 3) for s in seen["params"].shots if s.camera == "face"}
+    assert near == {parts["face"]["at"], parts["speech"]["at"]}
+    names = [p["title"] for p in parts["face"]["pics"]]
+    assert names[:2] == ["Глаза закрыты", "Улыбка"] and [p["title"] for p in parts["speech"]["pics"]][:2] == ["Звук «п б м»", "Звук «а я»"]
+    doc, binary = seen["doc"], seen["binary"]
+    clip = doc["animations"][-1]
+    weights = [(c["target"]["node"], glb_utils.read_accessor(doc, binary, clip["samplers"][c["sampler"]]["output"])) for c in clip["channels"] if c["target"]["path"] == "weights"]
+    frames, shut, open_ = round(report["seconds"] * seen["params"].fps), 0, 0
+    for at, values in weights:
+        shapes = doc["meshes"][doc["nodes"][at]["mesh"]]["extras"]["targetNames"]
+        values = np.asarray(values).reshape(frames, len(shapes))
+        blink, jaw = values[:, shapes.index("eyeBlinkLeft")], values[:, shapes.index("jawOpen")]
+        shut, open_ = max(shut, blink[round(parts["face"]["pics"][0]["at"] * 30)]), max(open_, np.ptp(jaw[round(parts["speech"]["at"] * 30):round((parts["speech"]["at"] + parts["speech"]["seconds"]) * 30)]))
+    assert shut > .99 and open_ > .2
+
+
+def test_a_beast_on_four_legs_takes_nothing_and_what_has_no_bones_is_not_shown(filmed, tmp_path):
+    report, seen = filmed(poses.FIGURES / "dog.glb", "dog")
+    assert seen["params"].format == "square", "one who is as long as it is tall is lost in a tall picture"
+    assert [c["title"] for c in report["chapters"]] == ["Оборот", "Позы", "Шаг", "Рысь"] and "на четырёх лапах" in report["notes"][-1]
+    with pytest.raises(ValueError, match="скелет"):
+        filmed(figure.write(tmp_path / "bare.glb", figure.parts()), "bare")

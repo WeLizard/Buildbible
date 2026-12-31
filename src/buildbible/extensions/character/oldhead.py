@@ -129,15 +129,19 @@ def border(b: Skin, go: np.ndarray) -> np.ndarray:
     return np.unique(edge[label == long.argmax()])
 
 
-def stem(h: Skin, high: float, middle: np.ndarray, wide: float) -> Optional[Tuple[Ring, float]]:
+def stem(h: Skin, high: float, middle: np.ndarray, wide: float, mouth: Optional[float] = None) -> Optional[Tuple[Ring, float]]:
     """Where the neck of the new head ends, right over the clothes it was drawn with or at its very bottom, and the height it begins at, under the chin.
     None when it has no neck, only fur.
-    ``wide``: how thick a neck may be."""
+    ``wide``: how thick a neck may be. ``mouth``: the narrow place at this height is known to be the mouth, so the neck is under the widest place of the jaw."""
     y = h.at[np.unique(h.faces), 1]
     low, found = float(y.min()), []
-    for y in low + float(np.ptp(y)) * np.linspace(0.014, 0.7, 98):
+    heights = low + float(np.ptp(y)) * np.linspace(0.014, 0.7, 98)
+    for y in heights:
         near = [r for r in rings(h, y) if r.hole < np.radians(50) and np.linalg.norm(r.centre - middle) < 0.45 * high and 0.3 * wide < np.sqrt(r.area / np.pi) < wide]
         found.append(max(near, key=lambda r: r.area, default=None))
+    if mouth is not None:
+        jaw = max((k for k, r in enumerate(found) if r is not None and heights[k] < mouth), key=lambda k: found[k].area, default=-1)
+        found = found[:jaw + 1]
     there = [k for k, r in enumerate(found[:49]) if r is not None]
     if not there:
         return None

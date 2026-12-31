@@ -40,6 +40,10 @@ export function timeline(p, length) {
   if (!shots.length || shots[0].at !== 0) shots.unshift({ at: 0, camera: p.camera, yaw: p.yaw, elevation: p.elevation, framing: p.framing, cut: true });
   if (shots.some((s, i) => s.at > last + .0001 || (i && s.at <= shots[i - 1].at))) throw Error('Расположите планы камеры по порядку до последнего кадра.');
   const time = i => i / p.fps;
+  // what lies between two hard cuts, in output frames: the first one of a take is the first that is seen after its cut
+  const first = at => { let i = 0; while (i < count && time(i) < at) i++; return i; };
+  const starts = [0, ...shots.slice(1).filter(s => s.cut).map(s => first(s.at)), count];
+  const takes = starts.slice(1).map((next, k) => ({ from: starts[k], to: next - 1 })).filter(t => t.to >= t.from);
   function view(i) {
     const t = time(i), j = segment(shots, t), a = shots[j], b = shots[j + 1];
     if (!b || b.cut) return { ...a, next: a.camera, blend: 0 };
@@ -47,5 +51,5 @@ export function timeline(p, length) {
     return { camera: a.camera, next: b.camera, blend: f, yaw: a.yaw + f * delta,
       elevation: mix(a.elevation, b.elevation, f), framing: mix(a.framing, b.framing, f) };
   }
-  return { count, duration, shots, sync, time, source: i => warp(time(i)), view };
+  return { count, duration, shots, takes, sync, time, source: i => warp(time(i)), view };
 }

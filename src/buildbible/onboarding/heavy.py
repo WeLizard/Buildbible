@@ -117,12 +117,17 @@ def _biggest(kind: str) -> str:
         except Exception:  # noqa: BLE001 - a courtesy: the wait goes on without the name
             _who = (time.monotonic(), {})
     rows = (_who[1].get(kind) or {}).get("items") or []
-    return f" Больше всех занимает {rows[0]['name']}: {_gb(rows[0]['gb'])} ГБ." if rows else ""
+    return f" Больше всех занимает {rows[0]['name']}: {_gb(rows[0]['gb'])}." if rows else ""
 
 
+# A number and its unit stay on one line: a narrow panel would leave the unit alone on the next one.
 def _gb(value: float) -> str:
     value = max(0.0, value)
-    return (f"{value:.0f}" if value >= 10 else f"{value:.1f}".rstrip("0").rstrip(".")).replace(".", ",")
+    return (f"{value:.0f}" if value >= 10 else f"{value:.1f}".rstrip("0").rstrip(".")).replace(".", ",") + "\u00a0ГБ"
+
+
+def _percent(value: float) -> str:
+    return f"{value:.0f}\u00a0%"
 
 
 # ---- does it fit -------------------------------------------------------------------------------------
@@ -140,27 +145,27 @@ def _roomiest(cards: Tuple[Tuple[float, float], ...]) -> Tuple[float, float]:
 
 def shortage(work: Known, now: Reading) -> Optional[Shortage]:
     """What the work does not fit into now, or None. A reading the computer does not give is no obstacle."""
-    limit = f"{LIMIT * 100:.0f} %"
+    limit = _percent(LIMIT * 100)
 
     def room(kind: str, words: Tuple[str, str], used: float, total: float, need: float, worked: float) -> Optional[Shortage]:
         if used > total * LIMIT:
-            return Shortage(kind, f"{words[0]} занята на {used / total * 100:.0f} %, порог {limit}")
+            return Shortage(kind, f"{words[0]} занята на {_percent(used / total * 100)}, порог {limit}")
         if work.how == "unknown":
             need = total * FIRST[kind]
         free = total * LIMIT - used
         if need <= free or (worked and used <= worked + total * SLACK):
             return None
         if work.how == "unknown":
-            return Shortage(kind, f"для первого запуска мало {words[1]} — до порога {limit} свободно {_gb(free)} ГБ, "
+            return Shortage(kind, f"для первого запуска мало {words[1]} — до порога {limit} свободно {_gb(free)}, "
                                   f"а сколько займёт задание, ещё не измерено")
-        return Shortage(kind, f"не хватает {words[1]} — нужно {'около ' if work.how == 'measured' else ''}{_gb(need)} ГБ, "
-                              f"а до порога {limit} свободно {_gb(free)} ГБ")
+        return Shortage(kind, f"не хватает {words[1]} — нужно {'около ' if work.how == 'measured' else ''}{_gb(need)}, "
+                              f"а до порога {limit} свободно {_gb(free)}")
 
     found = room("ram", ("память", "памяти"), *now.ram, work.needs.ram_gb, work.ram_from) if now.ram else None
     if found is None and now.cards:
         found = room("vram", ("видеопамять", "видеопамяти"), *_roomiest(now.cards), work.needs.vram_gb, work.vram_from)
     if found is None and now.cpu is not None and now.cpu > LIMIT * 100:
-        found = Shortage("cpu", f"процессор занят на {now.cpu:.0f} %, порог {limit}")
+        found = Shortage("cpu", f"процессор занят на {_percent(now.cpu)}, порог {limit}")
     return found
 
 
@@ -176,7 +181,7 @@ def never_fits(needs: Needs) -> Optional[str]:
     for name, need, sizes in (("памяти", needs.ram_gb, [now.ram[1]] if now.ram else []),
                               ("видеопамяти", needs.vram_gb, [total for _, total in now.cards])):
         if sizes and need > max(sizes) * LIMIT:
-            return f"нужно {_gb(need)} ГБ {name}, а на этом компьютере {_gb(max(sizes))} ГБ"
+            return f"нужно {_gb(need)} {name}, а на этом компьютере {_gb(max(sizes))}"
     return None
 
 

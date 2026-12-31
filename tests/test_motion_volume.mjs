@@ -120,6 +120,26 @@ test('strain overlay and offline renderer follow the actual deformed surface and
   }
 });
 
+test('an eyelid that lies folded comes down in a picture drawn without a window', () => {
+  // two triangles over the same three places: the brow stays, the lid goes down when the face shuts the eye
+  const flat = [0, 0, 0, 1, 0, 0, 0, 1, 0], twice = [...flat, ...flat], g = new T.BufferGeometry(), four = [0, 0, 0, 0];
+  g.setAttribute('position', new T.Float32BufferAttribute(twice, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(twice.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(twice.slice(0, 6).flatMap(() => four), 4));
+  g.setAttribute('skinWeight', new T.Float32BufferAttribute(twice.slice(0, 6).flatMap(() => [1, 0, 0, 0]), 4));
+  g.morphAttributes.position = [new T.Float32BufferAttribute([...flat.map(() => 0), ...flat.map((_, i) => (i % 3 === 1 ? -1 : 0))], 3)];
+  g.morphTargetsRelative = true;
+  const mesh = new T.SkinnedMesh(g, new T.MeshBasicMaterial()), bone = new T.Bone(), root = new T.Group();
+  root.add(bone, mesh);
+  mesh.bind(new T.Skeleton([bone]));
+  const look = drawn([root]), heights = () => { shape(T, look); const { faces, at } = look.meshes[0]; return Array.from(faces, i => at[i * 3 + 1]); };
+  assert.deepEqual(heights(), [0, 0, 1, 0, 0, 1]);
+  mesh.morphTargetInfluences[0] = 1;
+  assert.deepEqual(heights(), [0, 0, 1, -1, -1, 0], 'the brow stays, the lid is down');
+  g.morphAttributes.position = [];
+  assert.equal(drawn([root]).meshes[0].own.from.length, 3, 'without shapes of the face it is one place, counted once');
+});
+
 test('reject invalid settings, double application and skeleton-only export', async () => {
   const { it } = await bend('woman', 'legL');
   for (const bad of [{ lift: 2 }, { compression: -1 }, { spread: NaN }, { zone: 'xxx' }, { squeeze: 1 }]) {

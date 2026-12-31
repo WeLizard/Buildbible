@@ -22,7 +22,7 @@ from .copies import with_news
 from .mcp_server import _explained, _server_class
 
 # Tools a memo may name that only the server of a project has: here they are told apart, not looked for in vain.
-PROJECT_SERVER_ONLY = ("add_thing", "conveyor_sources", "conveyor_step", "fill_card", "review_help", "save_package", "workspace_browse",
+PROJECT_SERVER_ONLY = ("add_thing", "conveyor_sources", "conveyor_step", "fill_card", "list_operations", "review_help", "save_package", "workspace_browse",
                        "workspace_resource", "workspace_search", "world_edits", "world_map", "world_maps", "world_save_edits")
 _WORD = re.compile(r"[\w]+", re.UNICODE)
 _MAX_RESULT_BYTES = 64 * 1024

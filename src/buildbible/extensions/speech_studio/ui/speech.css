@@ -1,0 +1,61 @@
+/* «Речь в текст»: the recording across the page, the text by time on the left, what to do with it on the right. Common parts: kit.css. */
+.st-app { display: flex; flex-direction: column; gap: 16px; max-width: 1500px; margin: 0 auto; padding: 14px 20px 32px; }
+.st-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.st-tools:not(:has(> :not([hidden]))) { display: none; }
+.st-record > .k-panel-head > h2 { flex: 0 1 auto; }
+.st-record .k-wave-field { height: 120px; }
+.st-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 16px; align-items: start; }
+.st-text { display: flex; flex-direction: column; min-width: 0; }
+.st-count { color: var(--graphite); font-weight: 400; }
+.st-blank { margin: 0; padding: 4px 18px 18px; }
+.st-lines { max-height: min(62vh, 760px); margin: 0; padding: 0 8px 12px; overflow-y: auto; list-style: none; }
+.st-lines:empty { display: none; }
+.st-line { display: grid; grid-template-columns: 4.2em minmax(0, 1fr) auto; align-items: start; gap: 4px 10px; padding: 6px 8px; border-radius: 6px; }
+.st-line:hover, .st-line:focus-within { background: var(--sheet-up); }
+.st-line.is-para { margin-bottom: 10px; }
+.st-time { padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: var(--link); font: inherit; font-variant-numeric: tabular-nums; text-align: right; cursor: pointer; }
+.st-time:hover { text-decoration: underline; }
+.st-words { margin: 0; font-size: 1.02rem; line-height: 1.65; overflow-wrap: anywhere; }
+.st-word { border-radius: 3px; cursor: pointer; }
+.st-word:hover, .st-word:focus-visible { color: var(--link); text-decoration: underline; text-underline-offset: 3px; outline: none; }
+.st-word.is-now { background: var(--link); color: var(--ink-deep); }
+.st-mend { opacity: .55; }
+.st-line:hover .st-mend, .st-mend:focus-visible { opacity: 1; }
+.st-edit { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.st-field { display: block; width: 100%; field-sizing: content; min-height: 2.6em; font-size: 1.02rem; line-height: 1.55; resize: vertical; }
+.st-edit-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+.st-edit-row > .k-note { flex: 1 1 200px; margin: 0; font-size: .88rem; }
+.st-side { display: flex; flex-direction: column; gap: 18px; padding: 16px 18px; }
+.st-part { display: flex; flex-direction: column; gap: 12px; }
+.st-part > h3 { margin: 0; font-family: var(--font-ui); font-size: 1rem; font-weight: 600; }
+.st-part .k-seg { display: flex; flex-wrap: wrap; }
+.st-part .k-seg > button { flex: 1 1 auto; }
+.st-model { display: flex; flex-direction: column; gap: 8px; }
+.st-model[hidden] { display: none; }
+.st-model > .k-note { margin: 0; }
+.st-model > .k-btn { align-self: flex-start; }
+.st-model > .k-job-line { display: block; height: 6px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
+.st-model > .k-job-line > i { display: block; height: 100%; background: var(--link); }
+.st-run { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.st-run > p { flex: 1 1 100%; margin: 0; }
+.st-run > .k-btn.is-go, .st-run > .k-btn { flex: 1 1 auto; }
+.st-run > .k-job { flex: 1 1 100%; }
+.st-save-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-save-row > .k-btn.is-go, .st-save-row > .k-btn:first-child { flex: 1 1 auto; }
+.st-part > .k-note { margin: 0; }
+.st-links { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.st-links:empty { display: none; }
+.st-before > summary { padding: 4px 0; color: var(--graphite); font-family: var(--font-ui); cursor: pointer; }
+@media (max-width: 900px) {
+  .st-body { grid-template-columns: minmax(0, 1fr); }
+  .st-body:not(.has-words) .st-side { order: -1; }   /* nothing to read yet: «Распознать» first; then the text */
+}
+@media (max-width: 600px) {
+  .st-app { padding: 10px 10px 24px; gap: 12px; }
+  .st-record .k-wave-field { height: 90px; }
+  .st-tools { flex-basis: 100%; }
+  .st-line { grid-template-columns: 3.6em minmax(0, 1fr) auto; padding: 6px 4px; gap: 4px 6px; }
+  .st-lines { max-height: none; }
+  .st-side { padding: 14px; }
+  .st-mend { opacity: 1; }
+}

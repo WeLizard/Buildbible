@@ -69,7 +69,7 @@ export function skeletonGlb(nodes, extras = null) {
 
 /**
  * Put a baked clip into the character's file.
- * baked: { times, tracks: [{ name, rotation, translation? }], shapes: [{ name, weights }], volume? }.
+ * baked: { times, tracks: [{ name, rotation, translation?, scale? }], shapes: [{ name, weights }], volume? }.
  * volume: [{ node, nodeIndex?, primitive, names, positions, normals, weights }] in original glTF space.
  * keepFrom: name of the clip in the same file whose channels go out unchanged for bones outside `touched`
  * (null when the clip came from another file or was cut: then everything is written from `baked`).
@@ -129,6 +129,7 @@ export function putClip(buffer, baked, { name, touched, keepFrom = null, shapesT
     if (kept && !touched.has(t.name)) continue;
     put(nodes.get(t.name), 'rotation', t.rotation, 'VEC4');
     if (t.translation) put(nodes.get(t.name), 'translation', t.translation, 'VEC3');
+    if (t.scale) put(nodes.get(t.name), 'scale', t.scale, 'VEC3');
   }
   if (!kept || shapesTouched) {
     const faces = new Map((json.nodes || []).map((n, i) => [n.name, i]).filter(([, i]) => json.nodes[i].mesh !== undefined));

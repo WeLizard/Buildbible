@@ -1,6 +1,7 @@
 // «Проверка» of a build (V-143): the character is alive in the window before it goes to a game. It walks, stands and makes faces at once, its
 // tail and ears swing as they will in the game, and every place the program is not sure of is one press away.
-import { button, chips, el, icon, number, segmented, slider } from '/static/kit/kit.mjs';
+import { chips, el, icon, number, slider } from '/static/kit/kit.mjs';
+import { timeLine } from './build-line.mjs';
 import { moodsDesk, share } from './build-moods.mjs';
 import * as R from './build-rules.mjs';
 import { BENCH } from './build-scene.mjs';
@@ -13,7 +14,7 @@ const FROM = { own: 'своё', given: 'из файла' };       // whose movem
 export function testDesk({ scene, said }) {
   const S = { on: false, key: '', fig: null, report: null, sheet: '', clip: null, time: 0, plays: true, blinks: true, all: false, since: 0, id: '', share: 1, near: false, shift: null, last: 0, owed: 0, turn: 0 };
   const moods = moodsDesk(scene);
-  let lib = null, play = null, springs = null, clock = null, stops = null;
+  let lib = null, play = null, springs = null, clock = null, press = null, stops = null;
 
   const filed = () => scene.view.scene?.stage.slots[0].clips || [];
   /** What the character can do: as the program has looked it over, else as it lies in the file. */
@@ -131,7 +132,7 @@ export function testDesk({ scene, said }) {
       if (S.clip === null) { S.last = performance.now() / 1000; const all = clips(); run((all.find(c => /walk|шаг/i.test(`${c.name} ${c.title}`)) || all[0])?.name || ''); }
       if (!same || other) said(true);
     },
-    leave() { S.turn += 1; if (!S.on) return; Object.assign(S, { on: false, fig: null, near: false }); play = clock = null; scene.tick = scene.placed = null; },
+    leave() { S.turn += 1; if (!S.on) return; Object.assign(S, { on: false, fig: null, near: false }); play = clock = press = null; scene.tick = scene.placed = null; },
     get on() { return S.on && Boolean(scene.figure); },
     get title() { return clips().find(c => c.name === S.clip)?.title.toLowerCase() || ''; },
     get hasFace() { return Boolean(scene.figure?.faces.size); },
@@ -151,23 +152,20 @@ export function testDesk({ scene, said }) {
       return moods.cards({ key: S.key, now: {}, on: f => !S.all && f.id === S.id, strong: share(S.share), pick, none: true });
     },
 
-    /** Over the window: the whole figure or its face. */
-    look() { return this.hasFace ? segmented('Что видно', [['', 'Тело'], ['face', 'Лицо']], S.near ? 'face' : '', id => { closer(id === 'face'); said(); }) : null; },
+    get near() { return S.near; },
+    closer(on) { closer(on); said(); },
     /** Under the window: the time of the movement with the moments that are worth a look, and what the face does by itself. */
     line() {
-      const long = play?.long || 0, now = clips().find(c => c.name === S.clip), range = el.range({ min: 0, max: long || 1, step: .01, value: S.time, disabled: !play, 'aria-label': 'Место в движении' }), time = el('output', {}, '');
-      const show = () => { const t = Math.min(S.time, long); range.value = t; range.style.setProperty('--b', `${long ? t / long * 100 : 0}%`); time.textContent = play ? `${number(t, 1)} из ${number(long, 1)} с` : 'стоит'; };
-      const pause = button(S.plays ? 'Пауза' : 'Пуск', { class: 'is-small', disabled: !play, on: () => { S.plays = !S.plays; said(); } }, S.plays ? 'pause' : 'play');
-      range.addEventListener('input', () => { const was = S.plays; seek(Number(range.value)); show(); if (was) said(); });
-      clock = show; show();
-      const marks = play ? (now?.marks || []).map(m => el.action({ class: `bd-line-mark ${R.markMood(m)}`, style: `left:${Math.min(1, m.at / long) * 100}%`, title: m.title, 'aria-label': `${m.title}, ${number(m.at, 1)} с`, on: () => visit(S.clip, m) })) : [];
-      return el('div', { class: 'bd-line' }, el('div', { class: 'bd-line-row' }, pause, el('span', { class: 'k-slider bd-line-range' }, range, marks.length ? el('span', { class: 'bd-line-marks' }, marks) : null), time,
-        this.hasFace ? chips('Лицо', [['blink', 'Моргать', 'Веки закрываются сами раз в несколько секунд'], ['all', 'Лица подряд', 'Все выражения и звуки речи одно за другим, пока он движется']], [S.blinks ? 'blink' : '', S.all ? 'all' : ''].filter(Boolean), list => {
+      const now = clips().find(c => c.name === S.clip), made = timeLine({ label: 'Место в движении', long: play?.long || 0, plays: S.plays, still: 'стоит', toggle: () => { S.plays = !S.plays; press(S.plays); }, seek: t => { seek(t); press(false); },
+        marks: play ? (now?.marks || []).map(m => ({ at: m.at, title: m.title, mood: R.markMood(m), on: () => visit(S.clip, m) })) : [],
+        more: this.hasFace ? chips('Лицо', [['blink', 'Моргать', 'Веки закрываются сами раз в несколько секунд'], ['all', 'Лица подряд', 'Все выражения и звуки речи одно за другим, пока он движется']], [S.blinks ? 'blink' : '', S.all ? 'all' : ''].filter(Boolean), list => {
           const all = list.includes('all'), began = all && !S.all;
           Object.assign(S, { blinks: list.includes('blink'), all, ...(began ? { id: '', since: performance.now() / 1000 } : {}) });
           if (began && !S.near) closer(true);
           put(); said(true);
-        }) : null));
+        }) : null });
+      clock = () => made.show(S.time); clock(); press = made.goes;
+      return made.node;
     },
     /** How strong the chosen face is. */
     strength() {

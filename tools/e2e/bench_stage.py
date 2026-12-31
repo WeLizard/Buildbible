@@ -21,6 +21,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
 from buildbible.server.app import create_app  # noqa: E402
 from test_motion_carry import write_walk  # noqa: E402
 from test_motion_piece import clip_of  # noqa: E402
+from studio_stand import drawn  # noqa: E402
 
 STUDIO = ROOT / "src" / "buildbible" / "extensions" / "motion_studio"
 
@@ -156,19 +157,25 @@ class Bench:
         got.value.save_as(self.temp / name)
         return clip_of(self.temp / name)
 
+    def resize(self, width, height):
+        """The window is of this size and the page has followed it: the line of the knobs grows narrow little by little, everything beside
+        it moves with it, and on a busy machine that takes longer than any pause."""
+        self.page.set_viewport_size({"width": width, "height": height})
+        self.page.wait_for_timeout(300)
+        for _ in range(2):   # the knobs come to their width, then what is beside them
+            drawn([self.page])
+
     def fits(self, label, name):
         """The card in the windows the owner keeps the Studio in: nothing is wider than its place."""
         page = self.page
         for width in (1000, 820, 600, 400):
-            page.set_viewport_size({"width": width, "height": 860})
-            page.wait_for_timeout(300)
+            self.resize(width, 860)
             if not label.is_visible():
                 page.get_by_role("button", name="Свойства").first.click()
             expect(label).to_be_visible()
             assert page.locator(".bn-right").evaluate("n => n.scrollWidth <= n.clientWidth + 1"), f"the card is wider than its place at {width}"
             self.shot(f"{name}-{width}")
-        page.set_viewport_size({"width": 1440, "height": 900})
-        page.wait_for_timeout(300)
+        self.resize(1440, 900)
 
     def jobs_of(self, operation):
         return [j for j in self.context.request.get(self.api + "/jobs?limit=50").json()["jobs"] if j["operation"] == operation]

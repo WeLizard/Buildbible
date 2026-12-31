@@ -103,7 +103,7 @@
 .bn-floor-acts > .is-main, .bn-floor-acts > .bn-muted:not(.is-hint) { margin-left: auto; }
 @container (max-width: 440px) {
   .bn-floor { grid-template-columns: minmax(0, 1fr); }
-  .bn-floor-speed { min-height: 36px; padding-right: 96px; } .bn-floor-speed > span, .bn-floor-acts .bn-icon { display: none; }
+  .bn-floor-speed { min-height: 36px; padding-right: 106px; } .bn-floor-speed > span, .bn-floor-acts .bn-icon { display: none; }
   .bench .bn-floor-acts .bn-btn { padding: 0 8px; }
   .bn-floor-exact { position: absolute; right: 24px; top: 8px; }
   .bn-floor > .bn-muted { text-align: left; }

@@ -9,6 +9,8 @@ the voice of the microphone is ``--sound`` (WAV). The parts do not depend on eac
 for the engine; ``narrow`` the card in narrow windows; ``voice`` a text becomes lips, then only the brows and the eyes are
 played over them; ``video`` a face off a recorded film (``--video``, MP4). The last two, and the reader of the drawn face in
 ``camera``, need what is set up on this computer: ``--real`` copies those settings. The character needs shapes of the face.
+
+By hand: it needs a film of a real face before the camera and a character with shapes of the face, which are not in the repository.
 """
 from __future__ import annotations
 

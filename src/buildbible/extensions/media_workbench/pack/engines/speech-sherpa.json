@@ -1,0 +1,19 @@
+{
+ "id": "speech-sherpa",
+ "title": "Своя модель sherpa-onnx (на этом ПК)",
+ "slot": "speech-to-text",
+ "executor": "speech-sherpa-ctc",
+ "runtime": "speech",
+ "settings": [
+  {"key": "model", "label": "Папка модели: файл .onnx и tokens.txt", "placeholder": "D:/models/speech/CTC_RU"},
+  {"key": "python", "label": "Python с библиотекой sherpa-onnx (если не в самой BuildBible)", "placeholder": "D:/speech/.venv/Scripts/python.exe"},
+  {"key": "features", "label": "Число признаков модели", "placeholder": "80"},
+  {"key": "threads", "label": "Потоков процессора", "placeholder": "4"},
+  {"key": "title", "label": "Как назвать модель в отчёте", "placeholder": "GigaAM v2 CTC"}
+ ],
+ "about": "Модель распознавания из вашей папки, например GigaAM для русского: обычно точнее на русской речи, но язык один — тот, на котором обучена модель. Нужны папка модели (файл .onnx и tokens.txt) и Python с библиотекой sherpa-onnx. Знаков препинания не ставит.",
+ "body": {
+  "rank": 10,
+  "idle": ["language"]
+ }
+}

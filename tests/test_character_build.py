@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from buildbible.extensions.character import heads
 from buildbible.extensions.dossier import build
 from buildbible.extensions.motion_studio import glb_utils
+from buildbible.extensions.workbench import dossier
 from buildbible.onboarding import cards, conveyor, jobs, packages, pipelines
 from buildbible.storage.safe_io import read_settled
 from dossier_project import bare_model
@@ -38,6 +39,7 @@ class Nothing(BaseModel):
 
 
 LOG = []
+CHECKS = ("look", "poses", "show")      # what the program looks over by itself: when it comes does not matter to the order of the parts
 SIDES = ["image_back", "image_left", "image_right"]
 
 
@@ -68,6 +70,7 @@ def board(shelves, monkeypatch):  # noqa: F811
         jobs.Operation("character-face", "Лицо", ["rigged"], Nothing, _made("face", ("f.glb", bones), outputs=["model"]), ["model"], derives=True),
         jobs.Operation("character-join", "Посадка", ["body", "head"], Nothing, _made("join", ("j.glb", lambda *_: bare_model(height=1.5)), outputs=["model"]), ["model"], derives=True),
         jobs.Operation("character-moves", "Движения", ["rigged"], Nothing, _made("moves", ("v.glb", bones), outputs=["model"]), ["model"], derives=True, optional=["motion"]),
+        jobs.Operation("character-show", "Смотр", ["rigged"], Nothing, _made("show", ("w.mp4", lambda *_: b"film"), outputs=["film", "report"], report={"state": "warn", "notes": ["Лица нет"], "chapters": [{"id": "walk", "title": "Шаг", "at": 5.0, "seconds": 3.0, "state": "warn", "marks": [{"title": "Кожа сминается", "at": 6.2}]}]}), ["film", "report"], derives=True),
         jobs.Operation("character-pack", "Выгрузка", ["rigged"], Nothing, _made("pack", ("p.glb", bones), outputs=["model"]), ["model"], derives=True),
         jobs.Operation("character-mesh", "Осмотр", ["model"], Nothing, _made("look", ("x.txt", lambda *_: b"-"), outputs=["report"], report={"state": "warn", "wrong": ["Лишние обломки: 2"]}), ["report"], derives=True),
         jobs.Operation("character-poses", "Позы", ["model"], Nothing, _made("poses", ("s.png", lambda *_: png_bytes(8, 8, lambda x, y: (0, 0, 0))), outputs=["report", "sheet"]), ["report", "sheet"], derives=True),
@@ -80,6 +83,11 @@ def board(shelves, monkeypatch):  # noqa: F811
 def _asset(companion, name, data, ext="png"):
     made = jobs.add_asset_bytes(companion, "owner", name, f"{name}.{ext}", data)
     return f"{name}@{made['sha']}"
+
+
+def _parts():
+    """What was made, without what only looks it over."""
+    return [one for one in LOG if one[0] not in CHECKS]
 
 
 def _do(board, action="build", **payload):
@@ -331,12 +339,12 @@ def test_a_movement_that_was_brought_makes_the_take_without_it_old(board):
     _do(board, "build_input", input="rigged", file=_asset(companion, "boned", build_glb()[0], "glb"))
     _do(board, "build_run", cell="moves")
     cell = _ready(board, "moves")
-    assert LOG[-1][:2] == ("moves", ["rigged"]) and cell["takes"][0]["stale"] == []
+    assert _parts()[-1][:2] == ("moves", ["rigged"]) and cell["takes"][0]["stale"] == []
     b = _do(board, "build_input", input="motion", file=_asset(companion, "dance", build_glb()[0], "glb"))
     assert b["cells"]["moves"]["takes"][0]["stale"] == ["Движение из файла"]
     _do(board, "build_run", cell="moves")
     cell = _ready(board, "moves", takes=2)
-    assert LOG[-1][:2] == ("moves", ["motion", "rigged"]) and cell["takes"][-1]["stale"] == []
+    assert _parts()[-1][:2] == ("moves", ["motion", "rigged"]) and cell["takes"][-1]["stale"] == []
     b = _do(board, "build_input", input="motion", file=None)
     assert b["cells"]["moves"]["takes"][-1]["stale"] == ["Движение из файла"] and b["cells"]["moves"]["takes"][0]["stale"] == []
     assert b["cells"]["pack"]["sources"]["rigged"]["from"] == "moves.model", "what goes to the game is the character with its movements"
@@ -613,6 +621,36 @@ def test_a_look_that_was_cut_short_begins_again_and_a_failed_one_when_asked(boar
         _do(board, "build_check", cell="model-body", take=take, check="character-poses")
 
 
+def test_the_last_two_takes_are_filmed_and_an_agent_is_told_how_many_there_are(board):
+    companion = board[0]
+    for n in range(4):
+        _do(board, "build_give", cell="moves", file=_asset(companion, f"walks{n}", build_glb(height=2 + n)[0], "glb"))
+    films = lambda: [((t.get("checks") or {}).get("character-show") or {}).get("report") for t in _do(board)["cells"]["moves"]["takes"]]  # noqa: E731
+    _wait(lambda: all(films()[-2:]), what="the films")
+    assert [bool(r) for r in films()] == [False, False, True, True]
+    seen = next(c for c in dossier.build_view({"build": _do(board)}, {})["cells"] if c["cell"] == "moves")
+    assert (seen["takes_all"], len(seen["takes"])) == (4, 3)
+    found = seen["takes"][-1]["found"][0]
+    assert found["chapters"] == [{"chapter": "Шаг", "at": 5.0, "state": "warn", "marks": ["Кожа сминается, 6.2 с"]}] and found["notes"] == ["Лица нет"] and found["files"]["film"].endswith("w.mp4")
+
+
+def test_the_take_on_the_screen_is_filmed_before_the_one_beside_it(board, monkeypatch):
+    companion, real, asked = board[0], jobs.start_job, []
+
+    def later(companion, by, operation, inputs, params, **more):
+        if operation == "character-show":
+            raise jobs.Conflict("машина занята")
+        return real(companion, by, operation, inputs, params, **more)
+
+    monkeypatch.setattr(jobs, "start_job", later)
+    for n in range(3):
+        b = _do(board, "build_give", cell="moves", file=_asset(companion, f"runs{n}", build_glb(height=2 + n)[0], "glb"))
+    monkeypatch.setattr(jobs, "start_job", lambda companion, by, operation, inputs, params, **more: (asked.append((operation, *inputs.values())), real(companion, by, operation, inputs, params, **more))[1])
+    _do(board)
+    takes = [t["files"]["model"] for t in b["cells"]["moves"]["takes"]]
+    assert [file for operation, file in asked if operation == "character-show"] == [f.get("made") or f["ref"] for f in (takes[2], takes[1])]
+
+
 def test_places_on_an_old_model_do_not_go_into_the_new_one(board, monkeypatch):
     class Points(BaseModel):
         power: float = 1
@@ -767,7 +805,7 @@ def test_one_press_goes_from_a_picture_to_the_file_for_a_game_and_approves_nothi
     assert b["go"]["on"] is True
     kept = lambda: json.loads(read_settled(next((companion / "builds").glob("t-*.json"))))  # noqa: E731
     _wait(lambda: not kept()["go"]["on"], what="the end of the build, with nobody looking at the page")
-    assert [name for name, *_ in LOG if name not in ("look", "poses")] == ["draw"] * 8 + ["model"] * 2 + ["join", "rig", "face", "moves", "pack"], "every part once: a body and a head from four sides"
+    assert [name for name, *_ in _parts()] == ["draw"] * 8 + ["model"] * 2 + ["join", "rig", "face", "moves", "pack"], "every part once: a body and a head from four sides"
     b = _do(board)
     assert b["go"]["on"] is False and b["go"]["why"] == "" and {s["state"] for s in b["stages"]} == {"wait"}
     # the owner sends the skeleton back: what was made from it is told to be old, and one press makes it anew from the new one
@@ -796,7 +834,7 @@ def test_a_part_made_before_its_start_is_written_down_does_not_leave_the_build_s
     build.read(companion, board[3], board[2])
     kept = lambda: json.loads(read_settled(next((companion / "builds").glob("t-*.json"))))  # noqa: E731
     _wait(lambda: not kept()["go"]["on"], what="the end of the build")
-    assert slow and [name for name, *_ in LOG][-1] == "pack"
+    assert slow and _parts()[-1][0] == "pack"
 
 
 def test_one_press_makes_a_character_of_one_mesh_when_he_wants_no_head_apart(board):
@@ -805,7 +843,7 @@ def test_one_press_makes_a_character_of_one_mesh_when_he_wants_no_head_apart(boa
     _do(board, "build_skip", cell="head", on=True)
     _do(board, "build_go")
     b = _wait(lambda: (lambda b: b if not b["go"]["on"] else None)(_do(board)), what="the end of the build")
-    assert [name for name, *_ in LOG if name not in ("look", "poses")] == ["draw"] * 4 + ["model", "rig", "face", "moves", "pack"]
+    assert [name for name, *_ in _parts()] == ["draw"] * 4 + ["model", "rig", "face", "moves", "pack"]
     assert {s["id"]: s["state"] for s in b["stages"]}["join"] == "off" and b["cells"]["rig"]["sources"]["mesh"]["from"] == "model-body.model"
 
 

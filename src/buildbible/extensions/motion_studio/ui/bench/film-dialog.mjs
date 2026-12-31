@@ -10,7 +10,7 @@ const timeOrder = (rows, key) => rows.every((row, i) => !i || row[key] > rows[i 
 const choices = {
   format: [['portrait', 'Вертикальный · 9:16'], ['landscape', 'Широкий · 16:9'], ['square', 'Квадрат · 1:1']],
   quality: [['draft', 'Черновик · 360'], ['hd', 'HD · 720'], ['master', 'Мастер · 1080']],
-  camera: [['wide', 'Общий план'], ['follow', 'В полный рост'], ['close', 'По грудь']],
+  camera: [['wide', 'Общий план'], ['follow', 'В полный рост'], ['close', 'По грудь'], ['face', 'Лицо']],
   stage: [['neon', 'Неоновая'], ['studio', 'Студия'], ['dark', 'Тёмная']],
   fps: [24, 25, 30, 50, 60].map(n => [n, String(n)]),
 };

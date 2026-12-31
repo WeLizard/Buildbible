@@ -1,0 +1,29 @@
+{
+ "id": "speech-tinyasr",
+ "title": "TinyASR, лёгкий (на этом ПК)",
+ "slot": "speech-to-text",
+ "executor": "speech-tinyasr",
+ "runtime": "speech-tiny",
+ "settings": [
+  {"key": "folder", "label": "Папка для модели (если не в папке BuildBible)", "placeholder": "D:/models/speech/tinyasr"},
+  {"key": "python", "label": "Python с пакетом wasmtime (если не в самой BuildBible)", "placeholder": "D:/speech-tiny/.venv/Scripts/python.exe"}
+ ],
+ "about": "Лёгкий: модель около 37 МБ, хватает процессора, видеокарта не нужна. Слова со временем, знаки препинания и абзацы; русский, английский и украинский. Модель скачивается один раз кнопкой в инструменте «Речь в текст». Автор — dkaraush, лицензия Apache-2.0.",
+ "body": {
+  "rank": 20,
+  "download": {
+   "project": "https://github.com/dkaraush/tinyasr",
+   "base": "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/",
+   "commit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+   "license": "Apache-2.0",
+   "files": [
+    {"name": "asr.tzf", "path": "models/en-ru-uk.tzf.gz", "size": 33400935, "blob": "b3c9fc7d8f0270eaeae847dfb85d43e81450308f", "gzip": true},
+    {"name": "vad.onnx", "path": "models/silero_vad.onnx.gz", "size": 1936861, "blob": "a7c248644718ed29544de783889463a292995045", "gzip": true},
+    {"name": "para.tpar", "path": "models/tinypar.tpar.gz", "size": 714848, "blob": "32979b5bb15f2d83da7d5de3a78cd2c402d41011", "gzip": true},
+    {"name": "tinyasr.wasm", "path": "web/tinyasr.wasm", "size": 885977, "blob": "6c9551ff018670cd817e98622a7c37583d1b3834", "gzip": false},
+    {"name": "LICENSE", "path": "LICENSE", "size": 11358, "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7", "gzip": false}
+   ]
+  },
+  "languages": ["ru", "en", "uk"]
+ }
+}

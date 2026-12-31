@@ -14,6 +14,7 @@ import { gauge, readMechanics } from './mechanics.mjs';
 import { readWeight, scales } from './weight.mjs';
 import { FACE_SHAPES, believable, fitFace, measureShapes } from './facefit.mjs';
 import { asVisemes, byKeys, shapeKey, visemesIn } from './facelang.mjs';
+import { faceSpotOf } from './facespot.mjs';
 import { correctives } from './correctives.mjs';
 import { boneLaws } from './bonelaws.mjs';
 import { Wrinkles } from './wrinkles.mjs';
@@ -23,8 +24,6 @@ const DEG = 180 / Math.PI;
 const nameOf = o => o.userData?.name || o.userData?.originalName || o.name;
 /** The node of the file a mesh belongs to: a mesh of several materials is read as a group with a nameless piece for each. */
 const nodeOf = mesh => (!mesh.userData?.name && mesh.parent?.userData?.name && !mesh.parent.isBone ? mesh.parent.userData.name : nameOf(mesh));
-// shapes that together cover a face from the brows to the lower lip
-const FACE_KEYS = ['browDownLeft', 'browDownRight', 'browOuterUpLeft', 'browOuterUpRight', 'eyeBlinkLeft', 'eyeBlinkRight', 'mouthSmileLeft', 'mouthSmileRight', 'mouthLowerDownLeft', 'mouthLowerDownRight'].map(s => s.toLowerCase());
 
 export class Performer {
   constructor(THREE, root) {
@@ -523,38 +522,7 @@ export class Performer {
 
   /** Where the face is: the surface its shapes move. { bone, at, size }: `at` in the space of the bone that carries it.
    *  Null for a figure without shapes of a face. */
-  faceSpot() {
-    if (this._spot !== undefined) return this._spot;
-    this._spot = null;
-    const T = this.T, box = new T.Box3(), p = new T.Vector3(), d = new T.Vector3(), votes = new Map();
-    this.root.updateMatrixWorld(true);
-    for (const key of FACE_KEYS) {
-      // how far the shape goes is one measure for the whole figure: a body cut into pieces by its materials carries the
-      // shapes of the face on its arms and legs too, where they move nothing but the rounding of numbers
-      const pieces = this.shapesOf(key).map(({ mesh, index }) => {
-        const { position, skinIndex } = mesh.geometry.attributes, moved = mesh.geometry.morphAttributes.position?.[index];
-        if (!moved || !skinIndex || !mesh.isSkinnedMesh) return null;
-        const far = Float32Array.from({ length: moved.count }, (_, i) => { d.fromBufferAttribute(moved, i); if (!mesh.geometry.morphTargetsRelative) d.sub(p.fromBufferAttribute(position, i)); return d.length(); });
-        return { mesh, far };
-      }).filter(Boolean);
-      const most = pieces.reduce((m, { far }) => far.reduce((a, b) => Math.max(a, b), m), 0);
-      if (!most) continue;
-      for (const { mesh, far } of pieces) for (let i = 0; i < far.length; i += 1) {
-        if (far[i] < most * 0.25) continue;
-        const { skinIndex, skinWeight } = mesh.geometry.attributes;
-        box.expandByPoint(mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld));
-        let best = 0;
-        for (let k = 1; k < 4; k += 1) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
-        const bone = this.bones.indexOf(mesh.skeleton.bones[skinIndex.getComponent(i, best)]);
-        votes.set(bone, (votes.get(bone) || 0) + 1);
-      }
-    }
-    const bone = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? -1;
-    if (bone < 0) return null;
-    const size = box.getSize(new T.Vector3());
-    this._spot = { bone, at: this.bones[bone].worldToLocal(box.getCenter(new T.Vector3())), size: Math.max(size.x, size.y) };
-    return this._spot;
-  }
+  faceSpot() { return this._spot === undefined ? (this._spot = faceSpotOf(this.T, this.root, this.bones, key => this.shapesOf(key))) : this._spot; }
 
   /** The same track with the strengths the shapes of this face need to go as far as the face of the video. */
   faceTrack(track) {
@@ -638,6 +606,10 @@ export class Performer {
         const v = evalCurve(keys, t, 1)[0] * layer.weight;
         for (const s of this.shapes.get(name) || []) s.mesh.morphTargetInfluences[s.index] += v;
       }
+    }
+    for (const auto of this.autos?.shapes || []) {
+      const open = 1 - Math.min(1, auto.at(t));
+      if (open < 1) for (const c of auto.yields) for (const s of this.shapesOf(c)) s.mesh.morphTargetInfluences[s.index] *= open;
     }
   }
 

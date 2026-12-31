@@ -26,7 +26,7 @@ def donor_fixture(temp):
     """The same skeleton as the walk, with a right-arm gesture on a different beat."""
     poses = {name: np.repeat(np.eye(3)[None], N, axis=0) for name in REST}
     angle = np.interp(np.arange(N), [0, *DONOR_FRAMES, N - 1], [0, 0, 57, 0, 0])
-    raised = Rotation.from_euler("z", angle, degrees=True).as_matrix()
+    raised = Rotation.from_euler("z", angle[:, None], degrees=True).as_matrix()
     for bone in ("RightArm", "RightForeArm", "RightHand"):
         poses[bone] = raised
     two_view.write_glb(temp / "game" / "characters" / DONOR,

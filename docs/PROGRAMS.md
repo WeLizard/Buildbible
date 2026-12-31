@@ -31,6 +31,8 @@ BuildBible не включает их в себя и ничего не став�
 | [SAM 3D Body](https://github.com/facebookresearch/sam-3d-body) | поза и движение тела из ролика | SAM License | бесплатно, на своём компьютере |
 | [Newton](https://github.com/newton-physics/newton) | расчёт ткани | Apache-2.0 | бесплатно, на своём компьютере |
 | [Ajian Motion](https://github.com/Ajian-Motion/ajian-motion) | редактируемые жесты | MIT; у полного комплекта и проигрывателя свои ограничения (NOTICE.md) | бесплатно, на своём компьютере |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | текст речи со временем слов, своей моделью | Apache-2.0; модель распознавания — по её лицензии (GigaAM — MIT) | бесплатно, на своём компьютере |
+| [TinyASR](https://github.com/dkaraush/tinyasr) | текст речи со временем слов и знаками препинания, без видеокарты | Apache-2.0, вместе с моделями; Silero VAD — MIT | бесплатно, на своём компьютере |
 | [Codex](https://openai.com/codex/) | картинка по словам и образцам | условия OpenAI | нужна подписка ChatGPT |
 | [Gemini API](https://ai.google.dev/) | картинка по словам и образцам | условия Google | платно, по вашему ключу |
 | [Tripo API](https://platform.tripo3d.ai/) | объёмная модель из картинки | условия Tripo | платно, по вашему ключу |

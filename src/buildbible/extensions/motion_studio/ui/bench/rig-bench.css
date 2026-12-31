@@ -108,6 +108,7 @@
 .rb .rb-floor { grid-area: 2/1/3/2; bottom: 8px; }
 .rb .rb-floor:empty { display: none; }
 .rb .rb-feedback { bottom: 98px; max-width: 60%; }
+.rb .rb-feedback:empty { padding: 0; }   /* nothing is said yet: no empty mark over the scene */
 
 .rb .rb-mobile { display: none; }
 .rb.is-frozen { grid-template-columns: minmax(0, 1fr) clamp(270px, 24%, 360px); }

@@ -7,6 +7,8 @@ by its own way of waiting, and after every step the scene is told in facts and l
 
 It is heavy (a project is made and read by the engine), so it is not among the tests of every day: run it when the adapter
 (``extensions/world_unity/BuildBibleWorld.cs``) or ``world_plan/send.py`` has changed. The project is deleted at the end, the pictures stay in ``--out``.
+
+By hand: it needs an installed Unity with a licence.
 """
 from __future__ import annotations
 

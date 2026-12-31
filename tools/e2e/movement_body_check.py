@@ -78,10 +78,27 @@ def test_a_movement_opens_on_the_body_of_its_character(board):
     expect(bench.locator("body")).not_to_contain_text("Не нашла модель персонажа")
 
     bench.get_by_role("button", name="Риггинг", exact=True).click()      # the stand takes him from the movement, nobody is chosen again
-    expect(bench.locator(".rb-left")).to_contain_text("21 костей", timeout=30000)
+    expect(bench.locator(".rb-left")).to_contain_text("21 кость", timeout=30000)
     expect(bench.locator(".rb-left summary").first).to_have_text("Разведчик")
     _no_word_is_broken(bench)
     _shot(page, "body-stand")
+
+
+def test_a_hero_is_seen_on_the_stand_after_a_video(board):
+    """A video covers the scene: the stand that is opened from it has the scene back."""
+    page = board.page
+    bench = _bench(board, "product:shots/scout/a01_nod_v01.webm")
+    expect(bench.locator(".bench.is-watch")).to_be_attached(timeout=30000)
+    bench.get_by_role("button", name="Риггинг", exact=True).click()
+    hero = bench.locator(".rb-cast").first.get_by_role("button", name="Сторож")
+    expect(hero).to_be_enabled(timeout=30000)
+    hero.click()
+    expect(bench.locator(".rb-left")).to_contain_text("21 кость", timeout=30000)
+    expect(bench.locator(".bn-canvas canvas").first).to_be_visible()
+    page.wait_for_timeout(1500)      # the figure is drawn by the next frames
+    _shot(page, "body-after-video")
+    bench.get_by_role("button", name=re.compile("^Видео")).first.click()
+    expect(bench.locator(".bench.is-watch")).to_be_attached()      # and the video is there again
 
 
 def test_a_search_cut_short_is_said_above_the_bench(board):

@@ -26,11 +26,12 @@ export function drawn(roots) {
 const place = m => { const set = (m.map || m.emissiveMap)?.channel; return set ? `uv${set}` : 'uv'; };
 
 /** The points of a skinned surface that are one place of it are counted once: a file often keeps a point anew for every
- *  triangle. A fold of cloth, whose sides look apart, stays two. `from`: the point a place is read from, `place`: the place of every point. */
+ *  triangle. A fold of cloth, whose sides look apart, stays two, and so does an eyelid that lies folded until the face shuts it. `from`: the point a place is read from, `place`: the place of every point. */
 function together(mesh) {
-  const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes, n = position.count, place = new Uint32Array(n), from = [], seen = new Map();
+  const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes, n = position.count, place = new Uint32Array(n), from = [], seen = new Map(), moves = mesh.geometry.morphAttributes.position || [];
+  const alike = (k, i) => moves.every(a => Math.abs(a.getX(k) - a.getX(i)) + Math.abs(a.getY(k) - a.getY(i)) + Math.abs(a.getZ(k) - a.getZ(i)) < 1e-6);      // every shape of the face takes both the same way
   for (let i = 0; i < n; i += 1) {
-    const key = `${position.getX(i)},${position.getY(i)},${position.getZ(i)}`, list = seen.get(key) || [], same = list.find(k => !normal || normal.getX(k) * normal.getX(i) + normal.getY(k) * normal.getY(i) + normal.getZ(k) * normal.getZ(i) > 0.3);
+    const key = `${position.getX(i)},${position.getY(i)},${position.getZ(i)}`, list = seen.get(key) || [], same = list.find(k => (!normal || normal.getX(k) * normal.getX(i) + normal.getY(k) * normal.getY(i) + normal.getZ(k) * normal.getZ(i) > 0.3) && alike(k, i));
     if (same === undefined) { place[i] = from.length; from.push(i); seen.set(key, [...list, i]); } else place[i] = place[same];
   }
   const four = (attribute, Kind) => ({ itemSize: 4, array: Kind.from({ length: from.length * 4 }, (_, k) => attribute.getComponent(from[k >> 2], k & 3)) });

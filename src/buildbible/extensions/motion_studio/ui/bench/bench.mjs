@@ -691,7 +691,7 @@ export function mountBench(host, env) {
 
   function applyViews() {
     if (!B.views) return;
-    if (B.ws === 'rig') { rig.open(); return; }
+    if (B.ws === 'rig') { host.classList.remove('is-watch'); rig.open(); return; }  // the video is left behind, and with it the scene it had covered
     D.views.classList.toggle('is-four', B.four);
     D.scene.classList.toggle('is-four-hands', B.four && B.hands);
     D.main.firstChild.textContent = B.four ? 'Свободная камера' : '';

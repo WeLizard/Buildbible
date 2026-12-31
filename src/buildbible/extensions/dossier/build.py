@@ -36,7 +36,7 @@ KINDS = {"image": {".png", ".jpg", ".jpeg", ".webp"}, "model": {".glb"}}
 LOOKS = ("grid", "model", "join", "rig", "face", "test", "pack")
 ABOUT_MAX, NOTE_MAX = 400, 2000
 RUNS = 30               # runs of one cell the board keeps; each may hold several takes
-CHECKED = 3             # the latest takes of a cell that are checked by the program
+CHECKED = 3             # the latest takes of a cell that are checked by the program, if its plan does not say otherwise (``checks_last``)
 FIX = " Исправить: "    # before each remark of his in the description of a take
 FRAMES = ("head",)      # what of a picture a cell may show its engine instead of the whole
 TRIES = 3               # a look that was cut short by a restart begins again by itself so many times
@@ -82,6 +82,8 @@ def problems(plan: Any) -> List[str]:
             out.append(f"{ident}: bones — только у модели")
         if cell.get("when") and cell["when"] not in seen:
             out.append(f"{ident}: when — ячейка выше")
+        if type(cell.get("checks_last", 1)) is not int or cell.get("checks_last", 1) < 1:
+            out.append(f"{ident}: checks_last — у скольких последних дублей делать осмотр, целое от 1")
         if not all(isinstance(f, str) for f in cell.get("choose", ())):
             out.append(f"{ident}: choose — имена полей операции")
         if not set(cell.get("helps", ())) <= set(cell.get("inputs") or {}):
@@ -337,12 +339,13 @@ def _check_key(operation: str, file: Dict[str, Any]) -> str:
 
 def _checks(companion: Path, plan: Dict[str, Any], held: Dict[str, Any], state_dir: Optional[Path], start: bool, again: Optional[Dict[str, int]] = None) -> None:
     """The program looks over the latest takes by itself. The same file is never looked over twice: the job is named after its content. One that
-    was cut short begins again by itself; one that failed or was stopped waits until it is asked for (``again``: which try it is by now)."""
+    was cut short begins again by itself; one that failed or was stopped waits until it is asked for (``again``: which try it is by now).
+    The latest take goes first: it is the one the owner is looking at, and a film of it takes a minute."""
     asked: List[Tuple[Dict[str, Any], str, str, int]] = []
     for cell in plan["cells"]:
         one = held["cells"][cell["id"]]
         ready = [t for t in one["takes"] if t["status"] in ("review", "approved", "rejected") and one["output"] in t["files"]]
-        for take in {t["id"]: t for t in [*ready[-CHECKED:], *([one["current"]] if one["current"] else [])]}.values():
+        for take in {t["id"]: t for t in [*reversed(ready[-cell.get("checks_last", CHECKED):]), *([one["current"]] if one["current"] else [])]}.values():
             for operation in cell.get("checks", ()):
                 op, file = jobs.find_operation(operation, state_dir), take["files"][one["output"]]
                 if op is None or len(op.inputs) != 1:

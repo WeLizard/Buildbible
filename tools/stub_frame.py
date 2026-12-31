@@ -35,7 +35,7 @@ GROUPS = {"Игры": ("Другое", "dice"), "Кино и видео": ("Ви
 CARDS = {"textures": ("Текстуры", "brush"), "tiles": ("Текстуры", "bricks"), "shaders": ("Текстуры", "curves"), "vfx": ("Эффекты", "spark"), "wardrobe": ("Персонажи", "scissors"),
          "fonts": ("Видео и картинки", "letters"), "cutout": ("Видео и картинки", "scissors"), "level-editor": ("Мир", "map"), "npc-behavior": ("Мир", "walk"),
          "game-audio": ("Звук", "speaker"), "sprites": ("Видео и картинки", "tiles"), "image-3d": ("Модели", "make"), "mesh-check": ("Модели", "check"), "cad-view": ("Модели", "cube"),
-         "live-character": ("Персонажи", "face"), "motion-library": ("Персонажи", "shelf"), "speech-text": ("Звук", "words"), "ui-editor": ("Видео и картинки", "cursor")}
+         "live-character": ("Персонажи", "face"), "motion-library": ("Персонажи", "shelf"), "ui-editor": ("Видео и картинки", "cursor")}
 
 DRESS = """({ title, section, icon, src }) => {
   for (const old of document.querySelectorAll('.is-drawn')) old.remove();

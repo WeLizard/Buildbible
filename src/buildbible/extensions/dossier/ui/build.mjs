@@ -1,11 +1,12 @@
 // The build of a thing on one page (V-143, BB-54): the stages in a row, the parts of the open one, what was made of each and the word of the
 // person on it. Everything here is the board of dossier/build.py: the page keeps only what is being looked at and typed.
-import { backButton, button, el, icon, inside, link, number, openFile, redraw, relabel, setChildren, slider, slides, toast, when } from '/static/kit/kit.mjs';
+import { backButton, button, el, icon, inside, link, number, openFile, redraw, relabel, segmented, setChildren, slider, slides, toast, when } from '/static/kit/kit.mjs';
 import { agreed, enginesOf, filePicker, fileRow, takesDrop, whoseFiles } from '/static/kit/work.mjs';
 import { faceDesk } from './build-face.mjs';
 import { joinSliders, joinView } from './build-join.mjs';
 import * as R from './build-rules.mjs';
 import { buildScene } from './build-scene.mjs';
+import { showDesk } from './build-show.mjs';
 import { testDesk } from './build-test.mjs';
 import { coloursOf } from './colours.mjs';
 import { extOf, fileName, hex, pathOf, rootOf } from './rules.mjs';
@@ -16,10 +17,13 @@ const COLUMN = { front: 'front', side: 'left', left: 'right', back: 'back' };   
 const SOLID = new Set(['rig', 'face', 'test', 'pack']);   // here the model has bones
 
 export function buildPage(app) {
-  const S = { at: null, name: '', title: '', b: null, trouble: '', tied: {}, media: [], turn: 0, timer: 0, stage: '', cell: '', take: '', words: {}, wrong: {}, form: {}, busy: '', pose: '', force: 1, moves: '', draw: '', closes: new Map(), shots: new Map(), hidden: new Set(), layers: [] };
+  const S = { at: null, name: '', title: '', b: null, trouble: '', tied: {}, media: [], turn: 0, timer: 0, stage: '', cell: '', take: '', words: {}, wrong: {}, form: {}, busy: '', pose: '', force: 1, moves: '', draw: '', film: false, beside: '', closes: new Map(), shots: new Map(), hidden: new Set(), layers: [] };
   const scene = buildScene({ url: path => app.url(path), drawing: side => (stage().look === 'model' ? drawingOf(side, cell().row) : ''), shown: () => { seat(); setTimeout(shoot, 80); }, stood: f => { S.layers = f ? f.layers : []; if (f) dressed(); paintLeft(); paintRight(); } });
   const join = joinView({ scene, drawing: side => { const own = drawingOf(side, 'body'); return own || side !== 'side' ? { src: own } : { src: drawingOf('left', 'body'), flip: true }; }, moved: form => set(cell(), form) }), face = faceDesk({ scene, said: () => { heading.textContent = headOf(stage(), cell()); paintLeft(); paintTape(); paintRight(); }, changed: ({ points, alone, mirror }) => { const c = cell(), was = take()?.params?.points; if (points) set(c, { points: alone ? points : { ...was, ...points } }); else unset(c, 'points'); if (mirror === null) unset(c, 'mirror'); else set(c, { mirror }); S.fresh?.(); } });
   const test = testDesk({ scene, said: whole => { heading.textContent = headOf(stage(), cell()); if (whole) paintLeft(); paintTape(); paintRight(); } });
+  const show = showDesk({ said: () => { heading.textContent = headOf(stage(), cell()); } });
+  const drawn = new Map(), once = (host, stamp, draw) => { if (stamp && drawn.get(host) === stamp) return; drawn.set(host, stamp); redraw(host, draw); };      // what is drawn of a film stays while it is the same film: an open list and a hand on the line of time are not torn off when the board is read again
+  const quiet = () => { join.leave(); face.leave(); test.leave(); show.leave(); drawn.clear(); };
 
   // ---- what stands still ----
   const back = backButton('', { on: () => app.closeBuild() }), title = el('h1', {}), under = el('p', { class: 'bd-under' }), ends = el('div', { class: 'bd-ends' });
@@ -188,17 +192,23 @@ export function buildPage(app) {
     redraw(strip, () => setChildren(strip, b.stages.map((s, n) => { const [words, mood] = R.stageWords(s); return el('li', { class: mood }, el.action({ class: 'bd-step', 'aria-current': s === st ? 'step' : null, title: s.about, on: () => stand({ stage: s.id }) },
       el('span', { class: 'bd-dot', 'aria-hidden': 'true' }, mood === 'is-done' ? icon('done', 13) : null), el('b', {}, `${n + 1}. ${s.title}`), el('small', {}, words))); })));
     row.reveal(strip.children[i]);
-    const drawn = st.look === 'grid' && !brought();
-    body.dataset.look = drawn ? 'grid' : st.look === 'grid' ? 'model' : st.look;
-    heading.textContent = drawn ? 'Персонаж со всех сторон' : brought() ? 'Готовая модель' : headOf(st, c);
+    const whole = st.look === 'grid' && !brought();
+    body.dataset.look = whole ? 'grid' : st.look === 'grid' ? 'model' : st.look;
     if (st.look !== 'join') join.leave();
     if (st.look !== 'face') face.leave();
     if (st.look !== 'test') test.leave();
-    if (drawn) { scene.empty('grid', ''); paintGrid(st, c); if (grid.parentNode !== main) setChildren(main, grid); } else { if (scene.node.parentNode !== main) setChildren(main, scene.node); paintScene(st, c); }
+    const filming = st.look === 'test' && S.film && !brought() && shows(c);
+    if (!filming) show.leave();
+    if (whole) { scene.empty('grid', ''); paintGrid(st, c); if (grid.parentNode !== main) setChildren(main, grid); } else {
+      if (scene.node.parentNode !== main) setChildren(main, scene.node, show.node);
+      scene.node.hidden = filming; show.node.hidden = !filming;
+      if (filming) show.show(films(c, take())); else paintScene(st, c);
+    }
+    heading.textContent = whole ? 'Персонаж со всех сторон' : brought() ? 'Готовая модель' : headOf(st, c);      // after what stands in the window: it names it
     paintLeft(); paintTape(); paintRight();
     setChildren(foot, R.footOf(b, st).map(words => el('span', {}, words)));
   }
-  function headOf(st, c) { const t = take(); return [c.title, t && t.files[c.output] ? `дубль ${R.nthOf(c, t)}` : '', S.pose && S.pose !== 'rest' && st.look === 'rig' ? S.posed : '', st.look === 'face' && face.on ? face.title : '', st.look === 'test' && test.on ? test.title : ''].filter(Boolean).join(' · '); }
+  function headOf(st, c) { const t = take(); return [c.title, t && t.files[c.output] ? `дубль ${R.nthOf(c, t)}` : '', S.pose && S.pose !== 'rest' && st.look === 'rig' ? S.posed : '', st.look === 'face' && face.on ? face.title : '', st.look === 'test' ? (show.on ? show.title : test.on ? test.title : '') : ''].filter(Boolean).join('\u00a0· '); }      // the dot stays at the end of its line
   function paintGo() {
     const g = R.goOf(S.b, own());
     relabel(go, g.words, g.sign); go.disabled = Boolean(g.idle || S.busy); go.classList.toggle('is-stop', Boolean(g.stop));
@@ -286,6 +296,31 @@ export function buildPage(app) {
     if (made) { S.shots.set(f.file.sha, made); paintTape(); paintLeft(); }
   }
 
+  // ---- the film of a take beside the film of another one ----
+  const filmer = () => S.b.operations[R.SHOW]?.title || '';
+  const shows = c => c.takes.some(t => R.checkOf(t, R.SHOW));
+  function films(c, t) {
+    const { one } = R.besideOf(c, t, S.beside), words = x => `Дубль ${R.nthOf(c, x)}`;
+    const film = x => { const { files, report } = R.checkOf(x, R.SHOW); return { src: app.url(files.film.path), sheet: app.url(files.sheet.path), report, words: words(x) }; };
+    const mine = R.filmed(t) ? film(t) : { words: t ? words(t) : c.title, wait: R.unfilmed(c, t, filmer()) };
+    return [mine, ...(one ? [film(one)] : [])];
+  }
+  /** Over the window: the figure, its face, or its film. */
+  function looks(c) {
+    const ways = [['', 'Тело'], ...(test.hasFace ? [['face', 'Лицо']] : []), ...(shows(c) ? [['show', 'Смотр', null, 'Ролик, который программа снимает у каждого дубля одинаково: рядом с прошлым']] : [])];
+    return ways.length < 2 ? null : segmented('Что видно', ways, show.on ? 'show' : test.near ? 'face' : '', id => {
+      const was = S.film;
+      S.film = id === 'show';
+      if (S.film !== was) paint();
+      if (!S.film && test.on && test.near !== (id === 'face')) test.closer(id === 'face');
+    });
+  }
+  /** Which take stands beside: the one before it, another one, or none. */
+  function besides(c, t) {
+    const { all, one } = R.besideOf(c, t, S.beside);
+    return all.length ? el('label', { class: 'bd-beside' }, 'Рядом', el.dropdown({ on: { change: ev => { S.beside = ev.target.value; paint(); } } }, [...all.map(x => [x.id, `дубль ${R.nthOf(c, x)}`]), ['none', 'ничего']].map(([id, words]) => el.option({ value: id, selected: id === (one?.id || 'none') }, words)))) : null;
+  }
+
   // ---- the proof of a skeleton in poses ----
   const proofOf = () => (stage().look === 'rig' ? R.checkOf(take(), 'character-poses') : null);
   async function proof() {
@@ -328,7 +363,7 @@ export function buildPage(app) {
   function paintLeft() {
     if (!S.b) return;
     const st = stage(), c = cell(), { b } = S;
-    redraw(left, () => setChildren(left, brought() && st.look !== 'grid' ? part('Готовая модель', inputRow('model'), inputRow('rigged')) : st.look === 'grid' ? passport() : st.look === 'test' && test.on ? [part('Движения', test.moves(another(c))), ...test.cards().map(([words, node]) => part(words, node))] : st.look === 'rig' ? layers() : st.look === 'face' && face.on ? (face.dots ? face.guide() : face.cards()).map(([words, node]) => part(words, node)) : [parts(st, c), st.look === 'join' ? seated() : null, st.look === 'model' ? part('Уже есть модель', el('p', { class: 'k-note' }, 'Готовую сетку или персонажа со скелетом можно взять сразу.'), inputRow('model'), inputRow('rigged')) : null, wholes(st)], st.look === 'grid' || brought() || (st.look === 'face' && face.dots) ? null : settings(b, c)));
+    once(left, show.ready ? show.stamp : '', () => setChildren(left, brought() && st.look !== 'grid' ? part('Готовая модель', inputRow('model'), inputRow('rigged')) : st.look === 'grid' ? passport() : st.look === 'test' && show.on ? (show.ready ? part('Что показано', show.chapters()) : null) : st.look === 'test' && test.on ? [part('Движения', test.moves(another(c))), ...test.cards().map(([words, node]) => part(words, node))] : st.look === 'rig' ? layers() : st.look === 'face' && face.on ? (face.dots ? face.guide() : face.cards()).map(([words, node]) => part(words, node)) : [parts(st, c), st.look === 'join' ? seated() : null, st.look === 'model' ? part('Уже есть модель', el('p', { class: 'k-note' }, 'Готовую сетку или персонажа со скелетом можно взять сразу.'), inputRow('model'), inputRow('rigged')) : null, wholes(st)], st.look === 'grid' || brought() || (st.look === 'face' && face.dots) ? null : settings(b, c)));
   }
   /** What a character may be made without: one press for all the parts of it. */
   const wholes = st => S.b.parts.filter(p => p.cells.some(id => st.cells.includes(id))).map(p => { const box = el.check({ checked: p.on, disabled: Boolean(S.busy), 'data-part': p.id, on: { change: () => act('build_skip', { cell: p.id, on: !box.checked }) } }); return part('Из чего собирать', el.toggle({}, box, p.title), el('p', { class: 'k-note' }, p.about)); });
@@ -390,11 +425,12 @@ export function buildPage(app) {
   // ---- the row under the window ----
   function paintTape() {
     const st = stage(), c = cell(), now = take(), check = proofOf(), poses = st.look === 'rig' && take()?.files[c.output] ? check?.report?.poses || [] : [], takes = c.takes.length > 1 || (st.look !== 'rig' && c.takes.length);
-    const line = st.look === 'face' && face.on && !face.dots ? ['Шкала проверки', () => face.line()] : st.look === 'test' && test.on ? ['Движение', () => test.line()] : null;
-    setChildren(headed, st.look === 'test' && test.on ? test.look() : null);
+    const line = st.look === 'face' && face.on && !face.dots ? ['Шкала проверки', () => face.line()] : st.look === 'test' && show.on ? (show.ready ? ['Смотр', () => show.line(besides(c, now))] : null) : st.look === 'test' && test.on ? ['Движение', () => test.line()] : null;
+    redraw(headed, () => setChildren(headed, st.look === 'test' && (test.on || show.on) ? looks(c) : null));
     tape.hidden = !poses.length && !takes && !line; body.classList.toggle('is-marking', st.look === 'face' && face.dots);
     if (tape.hidden) return;
-    redraw(tape, () => {
+    const beside = show.ready ? R.besideOf(c, now, S.beside) : null;
+    once(tape, beside ? JSON.stringify([show.stamp, now?.id, beside.one?.id, beside.all.map(x => x.id), c.takes.map(t => [t.id, R.takeWords(t), t.comment, S.shots.has(t.files[c.output]?.sha)])]) : '', () => {
       const at = [...tape.querySelectorAll('.k-slide-row')].map(x => x.scrollLeft);
       setChildren(tape, line ? [el('h3', {}, line[0]), line[1]()] : null, poses.length ? [el('h3', {}, 'Лента поз'), slides(el('div', { class: 'bd-poses' }, poses.map((p, i) => el.action({ class: `bd-pose ${R.poseMood(p)}`, 'data-id': p.id, 'aria-pressed': String(p.id === S.pose), on: () => { turn(p.id, 1); paintTape(); paintRight(); } },
         el('span', { class: 'bd-pose-pic', style: check.files.sheet ? `background-image:url("${app.url(check.files.sheet.path)}");background-size:${poses.length * 100}% 200%;background-position:${poses.length > 1 ? i / (poses.length - 1) * 100 : 0}% 0` : null }), badge('', R.poseMood(p), p.state === 'ok' ? 'done' : 'warn'), el('span', {}, p.title)))), 'Позы')] : null,
@@ -459,11 +495,25 @@ export function buildPage(app) {
   }
   /** How it moves: what the program has seen, and the moments to look at. */
   function testFacts(c, t) {
+    if (show.on) return showFacts(c, t);
     const r = t?.files[c.output] ? t.report : null, all = R.moveFindings(r), told = new Set(['feet', 'skin', 'joints']), strong = test.on ? test.strength() : null;
     return [strong ? el('div', { class: 'bd-knobs' }, el('h3', {}, 'Сила выражения'), strong) : null,
       r ? el('div', { class: 'bd-facts' }, el('h3', {}, 'Как двигается'), rows(R.packRows({ rows: r.rows.map(x => (told.has(x.id) ? { ...x, note: '' } : x)) })), notes(r.notes)) : null,
-      all.length ? el('div', { class: 'bd-odd' }, (S.every ? all : all.slice(0, FEW)).map(f => el.action({ class: `bd-find ${f.mood}`, title: 'Показать этот миг', on: () => test.visit(f.clip, f.mark) }, icon('warn', 16), el('span', {}, el('b', {}, f.title), el('small', {}, f.note)))), all.length > FEW ? link(S.every ? 'Только главное' : `Ещё ${all.length - FEW}`, () => { S.every = !S.every; paintRight(); }) : null) : null,
+      finds(all, f => test.visit(f.clip, f.mark)), filmFacts(c, t),
       test.on && !test.hasFace ? el('p', { class: 'bd-warn is-wait' }, 'У этой модели нет форм лица: выражения показать нечем. ', link('К шагу «Лицо»', () => stand({ stage: 'face' }))) : null];
+  }
+  /** What was found, the worst first; a press shows the moment. */
+  const finds = (all, visit) => (all.length ? el('div', { class: 'bd-odd' }, (S.every ? all : all.slice(0, FEW)).map(f => el.action({ class: `bd-find ${f.mood}`, title: 'Показать этот миг', on: () => visit(f) }, icon('warn', 16), el('span', {}, el('b', {}, f.title), el('small', {}, f.note)))), all.length > FEW ? link(S.every ? 'Только главное' : `Ещё ${all.length - FEW}`, () => { S.every = !S.every; paintRight(); }) : null) : null);
+  /** The film is there, on its way, or it did not come out. */
+  function filmFacts(c, t) {
+    const check = R.checkOf(t, R.SHOW);
+    return !check ? null : check.report ? button(R.besideOf(c, t, S.beside).one ? 'Сравнить с другим дублем' : 'Посмотреть ролик смотра', { class: 'is-small', 'data-id': 'show', title: 'Оборот, позы, шаг и бег, лицо, звуки речи и предмет в руке одним роликом', on: () => { S.film = true; paint(); } }, 'play') : unseen(t, R.SHOW, check, filmer(), 'Снимаю смотр…');
+  }
+  /** The film: what is clean, what is not, and what has become worse since the other take. */
+  function showFacts(c, t) {
+    const check = R.checkOf(t, R.SHOW), { one } = R.besideOf(c, t, S.beside);
+    if (!check?.report) return check ? unseen(t, R.SHOW, check, filmer(), 'Снимаю смотр…') : null;
+    return [el('div', { class: 'bd-facts' }, el('h3', {}, 'Что видно в ролике'), rows(R.showRows(check.report, one && R.checkOf(one, R.SHOW).report, one ? `дубле ${R.nthOf(c, one)}` : '')), notes(check.report.notes)), finds(R.showFindings(check.report), f => show.go(f.mark.at, true))];
   }
   function packFacts(t) {
     const r = t?.report;
@@ -543,8 +593,8 @@ export function buildPage(app) {
   return {
     node, read,
     async open(name, at = {}) {
-      clearTimeout(S.timer); join.leave(); face.leave(); test.leave(); scene.clear();
-      Object.assign(S, { at: { name, title: at.title || '' }, trouble: '', tied: {}, name, title: at.title || '', b: null, media: [], parts: [], stage: at.stage || '', cell: at.cell || '', take: '', words: {}, wrong: {}, form: {}, busy: '', pose: '', force: 1, moves: '', draw: '', layers: [], about: undefined });
+      clearTimeout(S.timer); quiet(); scene.clear();
+      Object.assign(S, { at: { name, title: at.title || '' }, trouble: '', tied: {}, name, title: at.title || '', b: null, media: [], parts: [], stage: at.stage || '', cell: at.cell || '', take: '', words: {}, wrong: {}, form: {}, busy: '', pose: '', force: 1, moves: '', draw: '', film: false, beside: '', layers: [], about: undefined });
       S.hidden.clear();
       relabel(back, at.title || 'Досье', 'back');
       body.hidden = ends.hidden = true; none.hidden = false; title.textContent = 'Сборка'; under.textContent = ''; setChildren(none, 'Открываю сборку…'); setChildren(strip); setChildren(foot);
@@ -553,6 +603,6 @@ export function buildPage(app) {
       app.act('open', { name }).then(got => { if (S.at === mine) { mine.title = got.card.name; S.media = got.card.media; S.parts = got.kit.parts; relabel(back, got.card.name, 'back'); paint(); } }, () => { /* the window that chooses a file then has only this computer */ });
       await read();
     },
-    clear() { S.turn += 1; clearTimeout(S.timer); join.leave(); face.leave(); test.leave(); Object.assign(S, { at: null, name: '', b: null }); scene.clear(); app.keep('build', null); },
+    clear() { S.turn += 1; clearTimeout(S.timer); quiet(); Object.assign(S, { at: null, name: '', b: null }); scene.clear(); app.keep('build', null); },
   };
 }

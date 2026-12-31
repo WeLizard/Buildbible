@@ -564,6 +564,8 @@ def lids(face: Face, extra: Extra, columns: int = 17, rows: int = 9) -> Dict[str
             whole = (shut - rest).reshape(-1, 3)
             uv = tile(f"{'lid' if upper else 'low'}_{k}", np.broadcast_to(t, ys.shape).ravel(), np.broadcast_to(v, ys.shape).ravel())
             goes = {f"eyeBlink{side}": whole, f"eyeSquint{side}": 0.22 * whole} if upper else {f"eyeSquint{side}": whole, f"cheekSquint{side}": 0.45 * whole, f"eyeBlink{side}": (np.maximum(0, 1 - down_to) + 0.04)[None, :, None].repeat(rows, 0).reshape(-1, 1) / part * whole}
+            # an eye that opens wide takes its rim along, and the lid goes with the rim: left behind, it would lie across the white
+            goes[f"eyeWide{side}"] = np.broadcast_to(moves(face, fold, np.ones(columns), np.ones(columns))[f"eyeWide{side}"], shut.shape).reshape(-1, 3).copy()
             # which way round the net lies depends on which way the columns go
             extra.put(rest.reshape(-1, 3).copy(), sheet(rows, columns, flip=(sign > 0) != upper), uv, normal, goes)
         # the colour of an eyelid: of the skin over the eye, up to the brow, or of the skin under it, column by column

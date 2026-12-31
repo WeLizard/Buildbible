@@ -1,4 +1,7 @@
-"""Check the rig bench from the local Studio menu, with a temporary review project."""
+"""Check the rig bench from the local Studio menu, with a temporary review project.
+
+By hand: it goes over a running Studio of a person, with a rigged character of theirs (``--model``).
+"""
 from __future__ import annotations
 
 import argparse

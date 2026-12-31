@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -50,7 +51,9 @@ AUDIO_HOOK = """() => {
 @pytest.fixture
 def browser():
     with sync_playwright() as pw:
-        app = pw.chromium.launch(channel="chrome", headless=True,
+        # a machine without the browser of Playwright (the home server) names its Chromium, as the other checks do
+        own = os.environ.get("BUILDBIBLE_CHROMIUM")
+        app = pw.chromium.launch(**({"executable_path": own} if own else {"channel": os.environ.get("BUILDBIBLE_BROWSER_CHANNEL") or None}), headless=True,
                                  args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                                        "--disable-background-networking"])
         yield app

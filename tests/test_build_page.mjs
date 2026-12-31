@@ -208,6 +208,7 @@ test('the line of the test: every stop comes in, stands, and gives way to the ne
   assert.deepEqual(R.faceAt(stops, R.lengthOf(stops) + 5), {}, 'it ends in the face at rest');
   assert.equal(R.blinkAt(1), 0); near(R.blinkAt(3.02), 1); assert.equal(R.blinkAt(3.3), 0);
   assert.deepEqual(R.blinked({ eyeBlinkLeft: 1, jawOpen: .2 }, .5), { eyeBlinkLeft: 1, eyeBlinkRight: .5, jawOpen: .2 });
+  assert.deepEqual(R.blinked({ eyeWideLeft: .8, eyeSquintRight: .4, browInnerUp: 1 }, .75), { eyeWideLeft: .2, eyeSquintRight: .1, browInnerUp: 1, eyeBlinkLeft: .75, eyeBlinkRight: .75 }, 'a shut eye is neither wide open nor narrowed');
   assert.ok(R.MOODS.every(id => lang.FEELINGS.some(f => f.id === id)) && R.SOUNDS.every(([id]) => lang.VISEMES.some(v => v.id === id)));
 });
 
@@ -249,6 +250,40 @@ test('what was found in the movements: the same trouble of one movement once, wh
   assert.deepEqual(R.moveFindings({ clips }).map(f => [f.clip, f.note, f.mood]), [['Run', 'Бег, 0,5 с', 'is-bad'], ['Walk', 'Шаг, 0,8 с', 'is-wait']]);
   assert.deepEqual(clips.map(c => R.worstMood(c.marks)), ['is-wait', 'is-bad', '']);
   assert.deepEqual(R.moveFindings(null), []);
+});
+
+test('a take without a film says why: it is still made, it has failed, its film is on its way, or it is too old for one', () => {
+  const title = 'Смотр персонажа', bare = { files: {} }, check = (status, more = {}) => ({ checks: { [R.SHOW]: { status, ...more } } });
+  const c = cell({ takes: [take('a'), take('b'), take('c', check('running', { progress: { text: 'Снимаю: 40 %' } })), take('d', check('failed', { error: 'Смотр персонажа: нет места на диске' })), take('e', { ...bare, status: 'failed' }), take('f', { ...bare, status: 'running' })] });
+  const says = c.takes.map(t => R.unfilmed(c, t, title));
+  assert.match(says[0], /^Ролик есть у двух последних дублей/);
+  assert.equal(says[2], 'Снимаю: 40 %');
+  assert.equal(says[3], 'Смотр персонажа: нет места на диске', 'the job is named once');
+  assert.match(says[4], /не получился/); assert.match(says[5], /ещё делается/);
+  const fresh = cell({ takes: [take('a'), take('b')] });
+  assert.match(R.unfilmed(fresh, fresh.takes[1], title), /начнёт снимать/);
+});
+
+test('two films go together: the same is done in both, though one has more in it', () => {
+  const chapter = (id, at, seconds, marks = []) => ({ id, title: id, at, seconds, marks, pics: [{ n: at }, { n: at + 1 }, { n: at + 2 }] }), bad = { title: 'Нога', at: 6, over: 3, mood: 'bad' };
+  const now = { chapters: [chapter('turn', 0, 5), chapter('walk', 5, 3, [bad]), chapter('face', 8, 4)] }, was = { chapters: [chapter('turn', 0, 5), chapter('poses', 5, 2), chapter('walk', 7, 2)] };
+  near(R.sameMoment(now, was, 5.5).at, 7.5); near(R.sameMoment(was, now, 7.5).at, 5.5);
+  const held = R.sameMoment(now, was, 7.9);
+  near(held.at, 8.95); assert.deepEqual([held.over, R.sameMoment(now, was, 5.5).over], [true, false], 'its chapter is shorter: it waits at the end of it and does not go on into the next one');
+  assert.equal(R.sameMoment(now, was, 9), null, 'there is no face in it yet');
+  assert.equal(R.chapterAt(now, 5).id, 'walk'); assert.equal(R.chapterAt(now, 99).id, 'face');
+  assert.deepEqual(R.showRows(now, was, 'дубле 1').map(r => r.slice(1)), [['чисто', 'is-done', ''], ['замечаний: 1', 'is-bad', 'Хуже, чем в дубле 1'], ['чисто', 'is-done', 'В дубле 1 этого нет']]);
+  assert.deepEqual(R.showRows(was, now, 'дубле 2').map(r => r[3]), ['', 'В дубле 2 этого нет', 'Лучше, чем в дубле 2']);
+  assert.deepEqual(R.showRows(now).map(r => r[3]), ['', '', '']);
+  assert.deepEqual(R.showFindings(now).map(f => [f.title, f.note, f.mark.at]), [['Нога', 'walk, 6 с', 6]]);
+  assert.deepEqual([R.pictureOf(now.chapters[0]), R.pictureOf(now.chapters[1]), R.pictureOf({ id: 'thing', pics: [{ n: 7 }, { n: 8 }, { n: 9 }] })], [0, 6, 9]);
+  assert.deepEqual(R.onSheet(9, { columns: 8, rows: 3 }), { size: '800% 300%', place: `${1 / 7 * 100}% 50%` });
+});
+
+test('beside a take stands the film of the one before it, unless he has chosen otherwise', () => {
+  const film = id => take(id, { checks: { [R.SHOW]: { status: 'done', report: {}, files: { film: {} } } } }), c = cell({ takes: [film('a'), take('b'), film('c'), film('d')] }), one = (t, wanted) => R.besideOf(c, c.takes[t], wanted).one?.id;
+  assert.deepEqual([one(3), one(2), one(0), one(3, 'a'), one(3, 'none'), one(3, 'gone')], ['c', 'a', 'c', 'a', undefined, 'c']);
+  assert.equal(R.besideOf(cell({ takes: [film('a')] }), film('a')).one, null);
 });
 
 test('a stage passed by a ready model is behind, and the way goes past it', () => {

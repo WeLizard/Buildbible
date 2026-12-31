@@ -43,7 +43,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-workbench = ["Pillow>=12.0.0,<14", "numpy>=1.26", "scipy>=1.11", "opencv-python-headless>=4.11", "scikit-image>=0.25"]
+# wasmtime runs the light speech recognizer TinyASR (its WebAssembly build) on the processor: «Речь в текст».
+workbench = ["Pillow>=12.0.0,<14", "numpy>=1.26", "scipy>=1.11", "opencv-python-headless>=4.11", "scikit-image>=0.25", "wasmtime>=30"]
 # Screenshot helper (I.5): Pillow (HPND) draws and grabs; tkinter and ctypes come with Python on Windows.
 snip = ["Pillow>=12.0.0,<14"]
 test = [

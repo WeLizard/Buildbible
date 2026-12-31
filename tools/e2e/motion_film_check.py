@@ -4,6 +4,8 @@
 
 Requires Chromium with H.264 playback, the motion Python runtime with Playwright, and
 FFmpeg with libx264 alongside ffprobe. The Studio uses its real heavy-job gate.
+
+By hand: it needs a browser that plays H.264, and the Chromium of the checks does not.
 """
 from __future__ import annotations
 

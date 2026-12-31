@@ -7,6 +7,8 @@ Not part of the test suite because of the network; run by hand after changing pu
     python tools/e2e/push_check.py [--shot panel.png]
 
 Prints a JSON report; exits 1 if a step failed. ``--shot`` saves the panel turned on, at a phone's width.
+
+By hand: it needs the internet and the push service of Firefox; a failure of theirs would be a failure of ours.
 """
 from __future__ import annotations
 
