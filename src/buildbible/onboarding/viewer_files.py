@@ -89,8 +89,7 @@ def file_in(folder: Path, name: str) -> Optional[Path]:
         info = path.lstat()
     except (OSError, ValueError):
         return None
-    linked = getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-    return path if stat.S_ISREG(info.st_mode) and not linked else None
+    return path if stat.S_ISREG(info.st_mode) and not _leads_away(info) else None
 
 
 def clean_relative(rel: str) -> List[str]:
@@ -174,7 +173,7 @@ def picture_beside(root: Path, model: str, asked: str) -> Optional[str]:
 SEARCH_SKIP = frozenset({"node_modules", "__pycache__", "venv", "temp", "logs", "site-packages"})
 BUILT = {"library": ({"assets", "projectsettings"}, ()), "obj": ({"assets", "projectsettings", "bin"}, (".csproj", ".vcxproj", ".sln"))}
 SEARCH_LIMIT = 2000      # files returned, the newest
-SEARCH_SECONDS = 4.0     # a huge project answers with what was found in this time and says so
+SEARCH_SECONDS = 20.0    # a huge project answers with what was found in this time and says so; the clock runs while other requests hold the Studio
 
 
 def entry_linked(entry) -> bool:
@@ -203,7 +202,7 @@ def find_kind(root: Path, kind: str, limit: int = SEARCH_LIMIT, seconds: float =
 
 def find_files(root: Path, kinds, limit: int, seconds: float, under=(), skip=(), more=()) -> Dict[str, Any]:
     """Every file of these kinds under ``root``, newest first, with its ``kind``; ``truncated``: there are more than ``limit``
-    (these are the newest of them) or the walk stopped after ``seconds``, ``unread``: how many folders could not be read. ``under``: only these folders of the root are walked (empty: the whole root; a folder that is
+    (these are the newest of them) or the walk stopped after ``seconds`` (then ``stopped`` too), ``unread``: how many folders could not be read. ``under``: only these folders of the root are walked (empty: the whole root; a folder that is
     not there is passed over). ``skip``: folders of the root that are not entered. ``more``: other endings that are wanted too (the
     scenes of an editor among the models); their ``kind`` is "other". Paths stay relative to the root.
     Read only; links, hidden folders and caches are not entered."""
@@ -218,7 +217,7 @@ def find_files(root: Path, kinds, limit: int, seconds: float, under=(), skip=(),
     skipped = {fold(p) for p in _clean_prefixes(skip)}
     found: List[Dict[str, Any]] = []
     seen = set()
-    truncated, unread = False, 0
+    stopped, unread = False, 0
     deadline = time.monotonic() + seconds
     stack: List[Tuple[Path, str]] = []
     for rel in _clean_prefixes(under) or [""]:
@@ -232,7 +231,7 @@ def find_files(root: Path, kinds, limit: int, seconds: float, under=(), skip=(),
             stack.append((resolve(root, rel, "dir"), rel))
         except ValueError:
             continue
-    while stack and not truncated:
+    while stack and not stopped:
         folder, rel_folder = stack.pop()
         try:
             with os.scandir(folder) as listed:
@@ -259,12 +258,12 @@ def find_files(root: Path, kinds, limit: int, seconds: float, under=(), skip=(),
                     except OSError:
                         continue
                     if time.monotonic() > deadline:
-                        truncated = True
+                        stopped = True
                         break
         except OSError:
             unread += 1
     found.sort(key=lambda item: item["modified"], reverse=True)
-    return {"files": found[:limit], "truncated": truncated or len(found) > limit, "unread": unread}
+    return {"files": found[:limit], "truncated": stopped or len(found) > limit, "stopped": stopped, "unread": unread}
 
 
 def list_dir(root: Path, rel: str) -> Dict[str, Any]:

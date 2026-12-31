@@ -1,6 +1,6 @@
 // «План мира» (V-22, V-146): a place seen from above — a district by its real scene, a house inside, a place made by a generator — on one sheet,
 // with one list of edits that goes to the engine. This file holds what the modes share: the map, the choice, the edits and the frame around them.
-import { api, bar, button, el, fromStudio, icon, number as said, projectOf, redraw, remembered, setChildren, slides, toast, when } from '/static/kit/kit.mjs';
+import { api, bar, button, el, freeName, fromStudio, hasCyrillic, icon, number as said, projectOf, redraw, remembered, setChildren, slides, stem, toast, when, windowOf } from '/static/kit/kit.mjs';
 import { pageTakes, question } from '/static/kit/work.mjs';
 import { check } from './check.mjs';
 import { district } from './district.mjs';
@@ -36,7 +36,7 @@ const app = {
   tool(id) { app.mode.tool = id; app.mode.begin?.(id); app.show(); app.draw(); },
   snap: v => snapped(v, app.mode.step),
   /** A map from the engine goes by the name of its scene, one made here by the name the person gave it. */
-  mapName: m => (m.source?.kind === 'made' && m.source.name) || m.map,
+  mapName: (m = app.maps.find(r => r.map === app.map) || { map: app.map }) => m.title || (m.source?.kind === 'made' && m.source.name) || m.map,
   /** The report of the engine about an edit. */
   told: id => (app.data?.report?.results || []).find(r => r.id === id) || null,
 };
@@ -99,7 +99,7 @@ async function loadMap() {
 /** Whether the changes nobody has saved may go. */
 async function mayLeave() {
   if (!app.work.dirty) return true;
-  const said = await question('Правки не сохранены', `На карте «${app.map}» остались правки, которых нет в файле.`, [['save', 'Сохранить', 'is-yes', 'save'], ['drop', 'Не сохранять', '', 'trash']]);
+  const said = await question('Правки не сохранены', `На карте «${app.mapName()}» остались правки, которых нет в файле.`, [['save', 'Сохранить', 'is-yes', 'save'], ['drop', 'Не сохранять', '', 'trash']]);
   if (said === 'save') return save();
   return said === 'drop';
 }
@@ -139,22 +139,35 @@ async function again() {
 }
 
 async function drop() {
-  const map = app.map, name = app.mapName(app.maps.find(m => m.map === map) || { map });
+  const map = app.map, name = app.mapName();
   if (!await question(`Убрать карту «${name}»?`, 'Она уйдёт из списка вместе со своими правками. Папка карты останется в проекте-спутнике, в world/_removed.', [['drop', 'Убрать', 'is-stop', 'trash']])) return;
   try { await app.act('make_drop', { map }); app.work.revert(); app.map = ''; await loadMaps(); } catch (e) { toast(e.message, true); }
+}
+
+/** What the person calls the map; its folder and the scene of the engine keep their own name. */
+function nameMap() {
+  const { map } = app, field = el.textBox({ maxlength: 80, value: app.mapName(), 'aria-label': 'Название карты' }), said = el('p', { class: 'k-bad', role: 'alert', hidden: true });
+  const go = button('Сохранить', { class: 'is-yes', on: async () => {
+    go.disabled = true; said.hidden = true;
+    try { const { title } = await app.act('map_name', { map, title: field.value.trim() === map ? '' : field.value }), row = app.maps.find(m => m.map === map); if (row) row.title = title; box.close(); app.show(); } catch (e) { said.textContent = e.message; said.hidden = false; go.disabled = false; }
+  } }, 'save');
+  field.addEventListener('keydown', ev => { if (ev.key === 'Enter') go.click(); });
+  const box = windowOf('Название карты', [el('label', { class: 'k-field' }, el('span', { class: 'k-label' }, 'Как звать карту'), field), el('p', { class: 'k-note' }, `В движке и в папке проекта она остаётся «${map}». Пустое поле вернёт прежнее имя.`), said, el('div', { class: 'k-ends' }, button('Отмена', { on: () => box.close() }), go)], { class: 'wp-new' });
+  field.select();
 }
 
 async function bring(file) {
   if (!/\.(glb|gltf|json)$/i.test(file.name)) { toast('Карта делается из модели .glb или .gltf либо из выгрузки сцены .json', true); return; }
   if (!await mayLeave()) return;
-  let name = file.name.replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 60) || 'map';
+  const words = file.name.replace(/\.[^.]+$/, '').trim(), own = hasCyrillic(words) ? words : '';     // the folder of a map is called in Latin letters, the map keeps its Russian name
+  let name = own ? stem(file.name, 'map') : words.replace(/[^\w.-]+/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 60) || 'map', fresh = true;
   if (app.maps.some(m => m.map === name)) {
-    const said = await question(`Карта «${name}» уже есть`, 'Файл может заменить её геометрию: правки останутся. Или из него выйдет новая карта.', [['new', 'Новая карта', 'is-yes', 'plus'], ['over', 'Заменить', '', 'refresh']]);
+    const said = await question(`Карта «${app.mapName(app.maps.find(m => m.map === name))}» уже есть`, 'Файл может заменить её геометрию: правки останутся. Или из него выйдет новая карта.', [['new', 'Новая карта', 'is-yes', 'plus'], ['over', 'Заменить', '', 'refresh']]);
     if (!said) return;
-    if (said === 'new') { let n = 2; while (app.maps.some(m => m.map === `${name}-${n}`)) n += 1; name = `${name}-${n}`; }
+    fresh = said === 'new'; if (fresh) name = freeName(name, app.maps.map(m => m.map));
   }
   app.busy = 'Читаю файл…'; app.show();
-  try { await api(world(name, `/source?name=${encodeURIComponent(file.name)}`), { method: 'PUT', body: file }); await loadMaps(name); }
+  try { await api(world(name, `/source?name=${encodeURIComponent(file.name)}`), { method: 'PUT', body: file }); if (own && fresh) await app.act('map_name', { map: name, title: own }); await loadMaps(name); }
   catch (e) { app.busy = ''; toast(e.message, true); app.show(); }
 }
 
@@ -168,7 +181,7 @@ const over2 = el('div', { class: 'wp-over2' }), stage = el('section', { class: '
 
 app.sheet = makeSheet({ label: 'План', paint: (g, sheet) => { app.mode?.paint(g, sheet); const long = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100].find(v => v * sheet.view.s >= 56) || 200; measure.style.width = `${Math.round(long * sheet.view.s)}px`; measure.dataset.long = `${n1(long)} м`; const words = `Масштаб ${Math.round(sheet.view.s / sheet.view.whole * 100)} %`; if (scale.textContent !== words) scale.textContent = words; },
   // a plan of a house keeps clear of the strip and of the saving bar; a map of a district may go under them: there is only grass at its sides
-  inset: () => (app.mode?.clear ? [strip.offsetHeight + 8, Math.max(foot.offsetHeight, 96) + 6] : [strip.offsetHeight * .5, keep.offsetHeight]),
+  inset: () => (app.mode?.clear ? [strip.offsetHeight + 8, Math.max(foot.offsetHeight, Math.min(96, stage.clientHeight * .15)) + 6] : [strip.offsetHeight * .5, keep.offsetHeight]),
   on: { before: () => { if (painting) { painting = false; paint(); } }, down: (...a) => app.mode.down?.(...a), drag: (...a) => app.mode.drag?.(...a), up: () => app.mode.up?.(), twice: (...a) => app.mode.twice?.(...a), wheel: ev => app.mode.wheel?.(ev),
     leave: () => { place.textContent = ''; app.mode.leave?.(); }, key: ev => key(ev),
     hover: (p, ev) => {
@@ -189,7 +202,7 @@ function key(ev) {
 }
 document.addEventListener('keydown', ev => {
   // the keys of the plan work after a press on a tool too, not only while the plan itself is in focus; Enter and Space stay with the button they are on
-  if (ev.defaultPrevented || ev.target.closest('input, textarea, select, dialog') || ev.target === app.sheet.canvas || !app.data || app.mode.page) return;
+  if (ev.defaultPrevented || ev.target.closest('input, textarea, select, dialog') || ev.target === app.sheet.canvas || !app.data || app.mode.page || document.querySelector('dialog[open]')) return;
   if (ev.target.closest('button, summary, a') && (ev.key === 'Enter' || ev.key === ' ')) return;
   if (key(ev)) ev.preventDefault();
 });
@@ -203,19 +216,19 @@ function railButton([id, words, sign, hint]) {
 function paintTop() {
   const src = app.data?.analysis.source || {}, engine = { unity: 'Unity', gltf: 'Модель', plan: 'План', made: 'Генератор' }[src.kind] || src.kind || '', files = !app.data || !app.mode?.quiet;
   setChildren(top,
-    app.mode?.head ? app.mode.head() : app.maps.length ? el('label', { class: 'wp-map' }, el('span', {}, 'Карта'), choice('Карта', app.maps.map(m => [m.map, `${app.mapName(m)}${m.edits ? ` · правок ${said(m.edits, 0)}` : ''}`]), app.map, async id => {
+    app.mode?.head ? app.mode.head() : app.maps.length ? [el('label', { class: 'wp-map' }, el('span', {}, 'Карта'), choice('Карта', app.maps.map(m => [m.map, `${app.mapName(m)}${m.edits ? ` · правок ${said(m.edits, 0)}` : ''}`]), app.map, async id => {
       if (await mayLeave()) { app.map = id; app.sel = null; loadMap(); } else app.show();
-    })) : null,
-    files ? button('Загрузить', { title: 'Карта из модели .glb, .gltf или из выгрузки сцены .json', on: () => file.click() }, 'bring') : null,
-    files && app.data ? button('Экспорт', { title: 'Картинка плана и правки файлом', on: out }, 'fetch') : null,
-    files && app.map ? button('Перечитать', { title: 'Прочитать выгрузку сцены заново', on: again }, 'refresh') : null,
-    files && src.kind === 'made' ? button('Убрать карту', { title: 'Эта карта сделана генератором', on: drop }, 'trash') : null,
+    })), button('', { class: 'is-sign', 'aria-label': 'Назвать карту', title: 'Назвать карту', on: nameMap }, 'pencil')] : null,
+    files ? button('Загрузить', { class: 'wp-file', title: 'Карта из модели .glb, .gltf или из выгрузки сцены .json', on: () => file.click() }, 'bring') : null,
+    files && app.data ? button('Экспорт', { class: 'wp-file', title: 'Картинка плана и правки файлом', on: out }, 'fetch') : null,
+    files && app.map ? button('Перечитать', { class: 'wp-file', title: 'Прочитать выгрузку сцены заново', on: again }, 'refresh') : null,
+    files && src.kind === 'made' ? button('Убрать карту', { class: 'wp-file', title: 'Эта карта сделана генератором', on: drop }, 'trash') : null,
     app.mode?.alone ? null : el('span', { class: 'wp-source', role: 'status' }, app.busy || [engine, src.exported_at ? when(src.exported_at) : '', src.dirty ? 'сцена была не сохранена' : ''].filter(Boolean).join(' · ')),
     app.mode?.top?.() || null);
 }
 
 async function out() {
-  const said = await question('Что сохранить на компьютер', `Карта «${app.map}»`, [['picture', 'Картинку плана', '', 'map'], ['edits', 'Правки', '', 'pencil'], ...(app.mode.exports?.() || [])]);
+  const said = await question('Что сохранить на компьютер', `Карта «${app.mapName()}»`, [['picture', 'Картинку плана', '', 'map'], ['edits', 'Правки', '', 'pencil'], ...(app.mode.exports?.() || [])]);
   if (said === 'picture') app.sheet.canvas.toBlob(blob => give(`${app.map}.png`, blob));
   else if (said === 'edits') give(`${app.map}.edits.json`, JSON.stringify({ format: 'buildbible.world-edits', version: 1, edits: app.work.edits }, null, 1));
   else if (said) app.mode.export(said);

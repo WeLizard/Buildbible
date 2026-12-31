@@ -36,7 +36,7 @@ namespace BuildBible.World
         const string CatalogKey = "BuildBible.World.CatalogFolders";
         const string ListenKey = "BuildBible.World.Listen";
         const string Mark = "BB ", MemoryName = "BuildBible: как было";
-        public const int Version = 2;
+        public const int Version = 3;
         public const string RootName = "BuildBible World", MapsFolder = "Assets/BuildBible/Maps";
         public const float FlatMax = 0.6f;
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -127,8 +127,10 @@ namespace BuildBible.World
                 .Key("exported_at").Str(DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv))
                 .Key("scene_sha256").Str(scene.isDirty || string.IsNullOrEmpty(scene.path) ? null : Sha(scene.path))
                 .Key("dirty").Bool(scene.isDirty).Key("unity").Str(Application.unityVersion).Key("project").Str(Project).Close('}');
-            w.Key("units").Str("m").Key("up").Str("y");
+            w.Key("units").Str("m").Key("up").Str("y").Key("tells_edits").Bool(true);   // what the edits have made is marked by the number of its edit
 
+            var rootOfMine = RootOf(scene);
+            var mine = new HashSet<Transform>(Mine(scene, rootOfMine == null ? null : new Memory(rootOfMine).Stands()).Values.Select(g => g.transform));
             var filters = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MeshFilter>(false))
                 .Where(f => f.sharedMesh != null && f.TryGetComponent<MeshRenderer>(out var mr) && mr.enabled && f.gameObject.activeInHierarchy).ToArray();
             var ids = Ids(filters.Select(f => (UnityEngine.Object)f.gameObject).ToArray());
@@ -148,7 +150,7 @@ namespace BuildBible.World
                     if (!instanceRoots.TryGetValue(root, out var list)) instanceRoots[root] = list = new List<Bounds>();
                     list.Add(f.GetComponent<MeshRenderer>().bounds);
                 }
-                WriteMesh(w, f, ids[n], root != null ? idOf[root] : null);
+                WriteMesh(w, f, ids[n], root != null ? idOf[root] : null, EditOf(f.transform, mine));
             }
             w.Close(']');
 
@@ -164,7 +166,9 @@ namespace BuildBible.World
                 foreach (var x in instanceRoots[g]) b.Encapsulate(x);
                 var asset = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(g);
                 w.Open('{').Key("id").Str(rootIds[n]).Key("name").Str(g.name).Key("path").Str(PathOf(g.transform)).Key("prefab").Str(asset)
-                    .Key("pos").Vec(g.transform.position).Key("yaw").Num(g.transform.eulerAngles.y).Key("bounds").Box(b).Close('}');
+                    .Key("pos").Vec(g.transform.position).Key("yaw").Num(g.transform.eulerAngles.y).Key("bounds").Box(b);
+                if (EditOf(g.transform, mine) is string by) w.Key("edit").Str(by);
+                w.Close('}');
                 if (!string.IsNullOrEmpty(asset))
                 {
                     catalog[asset] = catalog.TryGetValue(asset, out var c) ? (c.name, c.size, c.count + 1, 1) : (Path.GetFileNameWithoutExtension(asset), b.size, 1, 1);
@@ -189,7 +193,9 @@ namespace BuildBible.World
             {
                 var l = lights[n];
                 w.Open('{').Key("id").Str(lightIds[n]).Key("name").Str(l.name).Key("path").Str(PathOf(l.transform)).Key("type").Str(l.type.ToString().ToLowerInvariant())
-                    .Key("pos").Vec(l.transform.position).Key("range").Num(l.range).Key("intensity").Num(l.intensity).Close('}');
+                    .Key("pos").Vec(l.transform.position).Key("range").Num(l.range).Key("intensity").Num(l.intensity);
+                if (EditOf(l.transform, mine) is string by) w.Key("edit").Str(by);
+                w.Close('}');
             }
             w.Close(']');
 
@@ -231,7 +237,7 @@ namespace BuildBible.World
             }
         }
 
-        static void WriteMesh(Json w, MeshFilter f, string id, string instance)
+        static void WriteMesh(Json w, MeshFilter f, string id, string instance, string edit)
         {
             var mesh = f.sharedMesh;
             var m = f.transform.localToWorldMatrix;
@@ -245,6 +251,7 @@ namespace BuildBible.World
             var mats = f.GetComponent<MeshRenderer>().sharedMaterials.Where(x => x != null).Select(x => x.name).Distinct();
             w.Open('{').Key("id").Str(id).Key("name").Str(f.name).Key("path").Str(PathOf(f.transform));
             if (instance != null) w.Key("instance").Str(instance);
+            if (edit != null) w.Key("edit").Str(edit);
             w.Key("material").Open('['); foreach (var name in mats) w.Str(name); w.Close(']');
             w.Key("pos").Vec(f.transform.position).Key("yaw").Num(f.transform.eulerAngles.y).Key("bounds").Box(b);
             w.Key("hull").Open('['); foreach (var p in Hull(v)) w.Open('[').Num(p.x).Num(p.y).Close(']'); w.Close(']');
@@ -479,7 +486,7 @@ namespace BuildBible.World
             }
             var memory = new Memory(root);
             var stands = memory.Stands();
-            var mine = Mine(scene);
+            var mine = Mine(scene, stands, (doc.edits ?? new Edit[0]).Select(e => e.id).Concat(doc.gone ?? new string[0]));
             var rows = new List<Stand>();
             var held = new List<(GameObject go, Vector3 at, Quaternion turn)>();
             var todo = new List<Edit>();
@@ -521,6 +528,7 @@ namespace BuildBible.World
 
             // every thing is remembered before any is moved: one may stand within another
             foreach (var e in todo.Where(e => e.op == "move" || e.op == "remove")) if (Seek(e.target) is GameObject go) memory.Keep(go, e.target);
+            var away = new HashSet<Transform>(rows.Where(r => r.op == "remove").Select(r => Seek(r.target)).Where(g => g != null).Select(g => g.transform));
             var paints = new Dictionary<string, Material>();
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
                 if (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith(Mark + "#")) paints[r.sharedMaterial.name] = r.sharedMaterial;
@@ -529,7 +537,9 @@ namespace BuildBible.World
                 mine.TryGetValue(Mark + e.id, out var existing);
                 try
                 {
+                    if (e.op == "move" && Seek(e.target) is GameObject thing && !TakeOut(thing, away, memory, e.target)) throw new Exception("вещь — часть того, что убрано: отдельно от него в сцене не остаётся");
                     var go = ApplyOne(e, root, existing, memory, paints, out var message);
+                    if (e.op == "remove" && go != null) away.Add(go.transform);
                     if (existing == null && !e.Scenic()) Sort(go, root, e);
                     rows.Add(new Stand { id = e.id, op = e.op, sha = e.sha ?? "", target = e.target ?? "", go = go });
                     ok++; Told(e.id, e.op, "applied", message, go);
@@ -540,6 +550,8 @@ namespace BuildBible.World
                     if (stands.TryGetValue(e.id, out var was) && was.op == e.op && was.Holds(mine, out _)) rows.Add(was);
                 }
             }
+            foreach (var r in rows.Where(r => r.op == "move" && !fresh.ContainsKey(r.id)))      // it was put elsewhere before, what it stood in goes only now
+                if (Seek(r.target) is GameObject go && !TakeOut(go, away, memory, r.target)) { failed++; Told(r.id, r.op, "failed", "вещь — часть того, что убрано: отдельно от него в сцене не остаётся", null); }
             foreach (var (go, at, turn) in held.OrderBy(h => Depth(h.go)))   // what it stands in has moved, the thing itself was not asked to
                 if (Vector3.Distance(go.transform.position, at) > .0005f || Quaternion.Angle(go.transform.rotation, turn) > .05f)
                 {
@@ -555,13 +567,40 @@ namespace BuildBible.World
         static GameObject RootOf(Scene scene) => scene.GetRootGameObjects().FirstOrDefault(g => g.name == RootName);
         static int Depth(GameObject go) { int n = 0; if (go != null) for (var t = go.transform.parent; t != null; t = t.parent) n++; return n; }
 
-        /// <summary>Everything the edits have made, wherever in the scene a person has put it since.</summary>
-        static Dictionary<string, GameObject> Mine(Scene scene)
+        /// <summary>Everything the edits have made: under the root of ours all that is marked, elsewhere, where a person has put it since, by its number.
+        /// «BB King-size» in the bedroom is a bed of the scene.</summary>
+        static Dictionary<string, GameObject> Mine(Scene scene, Dictionary<string, Stand> stands, IEnumerable<string> asked = null)
         {
             var mine = new Dictionary<string, GameObject>();
-            foreach (var t in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)))
-                if (t.name.StartsWith(Mark) && !mine.ContainsKey(t.name)) mine[t.name] = t.gameObject;
+            var known = new HashSet<string>((stands == null ? Enumerable.Empty<string>() : stands.Keys).Concat(asked ?? Enumerable.Empty<string>()));
+            foreach (var top in scene.GetRootGameObjects())
+                foreach (var t in top.GetComponentsInChildren<Transform>(true))
+                    if (t.name.StartsWith(Mark) && !mine.ContainsKey(t.name) && (top.name == RootName || known.Contains(t.name.Substring(Mark.Length)))) mine[t.name] = t.gameObject;
             return mine;
+        }
+
+        /// <summary>The number of the edit that has made this, null - it is of the scene, or a person has put it into a thing of ours.</summary>
+        static string EditOf(Transform t, HashSet<Transform> mine)
+        {
+            for (; t != null; t = t.parent)
+            {
+                if (mine.Contains(t)) return t.name.Substring(Mark.Length);
+                if (PrefabUtility.IsAddedGameObjectOverride(t.gameObject) || t.parent != null && mine.Contains(t.parent) && !PrefabUtility.IsAnyPrefabInstanceRoot(t.parent.gameObject)) return null;
+            }
+            return null;
+        }
+
+        /// <summary>A thing that was put elsewhere does not go away with what it stood in: it comes out of it, and goes back there when its own edit is taken back.
+        /// False - it is a piece of the prefab that goes, and cannot be without it.</summary>
+        static bool TakeOut(GameObject go, HashSet<Transform> away, Memory memory, string target)
+        {
+            Transform host = null;
+            for (var t = go.transform.parent; t != null; t = t.parent) if (away.Contains(t)) host = t;
+            if (host == null) return true;
+            if (PrefabUtility.IsPartOfPrefabInstance(go) && PrefabUtility.GetOutermostPrefabInstanceRoot(go) != go) return false;
+            Undo.SetTransformParent(go.transform, host.parent, RootName);
+            memory.KeepOut(go, target);
+            return true;
         }
 
         /// <summary>A thing of ours goes; what a person has put into it stays where it is.</summary>
@@ -627,7 +666,7 @@ namespace BuildBible.World
         /// and where the things of the scene stood before them. Empty switched off objects, the game does not get them.</summary>
         class Memory
         {
-            const string List = "стоит", World = "in:", Tag = "tag:";
+            const string List = "стоит", World = "in:", Tag = "tag:", Out = "out:";
             readonly GameObject root;
             Transform host;
             public Memory(GameObject root) { this.root = root; host = root.transform.Find(MemoryName); }
@@ -667,6 +706,14 @@ namespace BuildBible.World
             }
             public void KeepTag(GameObject go, string target) { var had = Of(target); if (!had.Cast<Transform>().Any(t => t.name.StartsWith(Tag))) Empty(Tag + go.tag, had); }
 
+            /// <summary>What it was taken out into: when a person has put it under something else since, it stays there.</summary>
+            public void KeepOut(GameObject go, string target)
+            {
+                var had = Of(target);
+                foreach (var old in had.Cast<Transform>().Where(t => t.name.StartsWith(Out)).ToArray()) Undo.DestroyObjectImmediate(old.gameObject);
+                Empty(Out + ParentOf(go), had);
+            }
+
             /// <summary>A thing of the scene comes back to where it stood, unless a person has moved it since.</summary>
             public string Return(Stand was, bool shared, out GameObject go)
             {
@@ -682,6 +729,13 @@ namespace BuildBible.World
                     if (was.Shifted(go)) message = "в Unity передвинуто руками: оставлено там, где стоит";
                     else if (was.op == "move")
                     {
+                        var under = Out + ParentOf(go);
+                        if (world != null && had.Cast<Transform>().Any(t => t.name == under))
+                        {
+                            var home = world.name.Substring(World.Length);
+                            var host = home == "" ? null : Seek(home);
+                            if (home == "" || host != null) Undo.SetTransformParent(go.transform, host == null ? null : host.transform, RootName);
+                        }
                         if (world == null || world.name == World + ParentOf(go)) { go.transform.localPosition = had.localPosition; go.transform.localRotation = had.localRotation; }
                         else go.transform.SetPositionAndRotation(world.localPosition, world.localRotation);
                     }
@@ -733,8 +787,8 @@ namespace BuildBible.World
             var rows = new List<Row>();
             if (root != null)
             {
-                var mine = Mine(scene);
                 var stands = new Memory(root).Stands();
+                var mine = Mine(scene, stands);
                 foreach (var s in stands.Values) if (s.Holds(mine, out var go)) rows.Add(new Row { id = s.id, sha = s.sha, hand = s.Shifted(go) });
                 foreach (var name in mine.Keys.Select(k => k.Substring(Mark.Length)).Where(id => !stands.ContainsKey(id) && !id.StartsWith("#"))) rows.Add(new Row { id = name, sha = "" });
             }

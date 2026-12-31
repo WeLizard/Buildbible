@@ -96,6 +96,19 @@ def stage(step: str, root: Path) -> None:
         _arrived(product, companion, TOWN, left=["desk", "plate"])
         _save(companion, TOWN, [])
         _all(product, companion, TOWN)
+    elif step == "taken":                           # the desk goes, the plate that stood on it is put on the floor
+        _arrived(product, companion, TOWN)
+        ids = {o["name"]: o["id"] for o in wm.read_dump(companion / "world" / TOWN / wm.DUMP)["objects"]}
+        _save(companion, TOWN, [{"id": "desk", "op": "remove", "target": ids["Desk"]}, {"id": "plate", "op": "move", "target": ids["Plate"], "x": 11, "y": .05, "z": 4, "yaw": 0, "ground": False},
+                                {"id": "stool", "op": "place", "prefab": CRATE, "x": 0, "z": 14, "yaw": 0, "ground": True, "centre": True}])
+        _all(product, companion, TOWN)
+    elif step == "given":
+        _arrived(product, companion, TOWN)
+        dump = wm.read_dump(companion / "world" / TOWN / wm.DUMP)
+        names = {o["name"] for o in [*dump["objects"], *dump["instances"]]}
+        assert {"Plate", "Own cup", "BB King-size"} <= names and not {"Desk", "BB stool"} & names, names
+        _save(companion, TOWN, [])
+        _all(product, companion, TOWN)
     elif step == "lost":                            # the scene was closed without being saved after «first»-like work: nothing of it is there
         _save(companion, TOWN, [{"id": "crate", "op": "place", "prefab": CRATE, "x": 8, "z": -4, "yaw": 30, "ground": True, "centre": True}])
         _all(product, companion, TOWN)
@@ -190,6 +203,11 @@ def judge(root: Path) -> None:
     home = Told(root, "home")
     assert at(home["Desk"], 11, 2) and next(o for p, o in home.all.items() if p.endswith("Crate/Body"))["active"], "what was moved by hand stays there, the rest comes back"
     assert not home.places()
+    taken = Told(root, "taken")
+    assert not taken["Desk"]["active"] and taken["Plate"]["active"] and at(taken["Plate"], 11, 4, .05) and taken["Plate"]["tag"] == "Untagged", "a thing that is put on the floor does not go away with the desk it stood on"
+    given = Told(root, "given")
+    assert given["Desk"]["active"] and at(given["Plate"], 11, 3, .9) and "Desk/Plate" in given.all, "both are back, one on the other"
+    assert given.ours() == ["BB King-size"] and given["Own cup"]["active"], "what is not ours stays, whatever it is called and wherever it lies"
 
     assert not Told(root, "made").doc["dirty"], "the scene that was open is not touched by the maps that are made"
     for title in MADE:

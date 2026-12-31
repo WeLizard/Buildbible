@@ -164,6 +164,35 @@ def test_the_tool_makes_a_picture_within_the_limits(tmp_path):
         stub_picture.make(tmp_path / "original.png", "Экран", folder=tmp_path / "out")
     with pytest.raises(ValueError, match="four shares"):
         stub_picture.make(tmp_path / "original.png", "b", crop=(0.5, 0, 0.2, 1), folder=tmp_path / "out")
+    noise.crop((0, 0, 1000, 1000)).save(tmp_path / "inside.png")   # the list shows what is inside of the frame, not the whole window
+    large, small = stub_picture.make(tmp_path / "original.png", "c", folder=tmp_path / "framed", small=tmp_path / "inside.png")
+    assert stubs.picture_problems(_shown("c.webp"), tmp_path / "framed") == []
+    with Image.open(large) as window, Image.open(small) as inside:
+        assert (round(window.width / window.height), round(inside.width / inside.height)) == (2, 1)
+
+
+def test_a_card_does_not_name_our_own_numbers():
+    """The page on the internet shows these words to people who have no list of our tasks; ``source`` and ``cards`` stay with us."""
+    for stub in stubs.load()["stubs"]:
+        words = json.dumps({key: value for key, value in stub.items() if key not in ("source", "cards")}, ensure_ascii=False)
+        assert not re.findall(r"\b(?:V|BB|T)-\d+", words), stub["id"]
+
+
+def test_the_frame_knows_every_section_and_sign_it_names(monkeypatch):
+    """tools/stub_frame.py puts a tool into the menu of the Studio: a group or a sign that is gone would stop it halfway."""
+    monkeypatch.setattr(sys, "path", [str(ROOT / "tools"), *sys.path])
+    import stub_frame
+
+    data = stubs.load()
+    assert set(stub_frame.GROUPS) | {"BuildBible"} == set(data["groups"])
+    assert set(stub_frame.CARDS) <= {stub["id"] for stub in data["stubs"]}
+    icons, sections = (WEB / "icons.js").read_text(encoding="utf-8"), (WEB / "tool-cards.js").read_text(encoding="utf-8")
+    for section, sign in [*stub_frame.GROUPS.values(), *stub_frame.CARDS.values()]:
+        assert f", '{section}', '" in sections, section
+        assert re.search(rf"[\s']{re.escape(sign)}'?: 'M", icons), sign
+    wide = Image.new("RGB", (1000, 400), (20, 30, 40))
+    shown = stub_frame.for_the_list(wide)   # the list shows 16:9: a wide drawing is not cut, its ground goes on above and under it
+    assert shown.size == (1000, 562) and shown.getcolors() == [(562_000, (20, 30, 40))]
 
 
 def test_the_pictures_go_with_the_package():

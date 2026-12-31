@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from ..storage.safe_io import atomic_write_file_cas
+from .world_map import edge_of
 
 SHEET = (233, 235, 239)
 GRID_FINE = (214, 219, 228)
@@ -95,9 +96,12 @@ def render(dump: Dict[str, Any], analysis: Dict[str, Any], region: Optional[Sequ
             t = obj["tris"]
             for k in range(0, len(t) - 8, 9):
                 d.polygon([P(t[k], t[k + 2]), P(t[k + 3], t[k + 5]), P(t[k + 6], t[k + 8])], fill=color)
-        elif obj.get("islands"):
+        elif obj.get("islands") and v.get("body") == "parts" and layer["shape"] != "area" and (edge := edge_of(obj["islands"])):
+            for ax, az, bx, bz in edge:
+                d.line([P(ax, az), P(bx, bz)], fill=color)
+        elif obj.get("islands") and v.get("body") != "hull":
             for ib in obj["islands"]:
-                d.rectangle([P(ib[0], ib[5]), P(ib[3], ib[2])], outline=color)
+                d.rectangle([P(ib[0], ib[5]), P(ib[3], ib[2])], outline=color, fill=color if v.get("body") else None)
         elif obj.get("hull") and len(obj["hull"]) >= 3:
             pts = [P(x, z) for x, z in obj["hull"]]
             if layer["shape"] == "area":

@@ -58,7 +58,8 @@ export function district(app) {
         const back = (t[k + 2] - t[k]) * (t[k + 5] - t[k + 1]) < (t[k + 3] - t[k + 1]) * (t[k + 4] - t[k]), [b, c] = back ? [k + 4, k + 2] : [k + 2, k + 4];
         p.fill.moveTo(t[k], -t[k + 1]); p.fill.lineTo(t[b], -t[b + 1]); p.fill.lineTo(t[c], -t[c + 1]); p.fill.closePath();
       }
-      else if (s.islands) for (const b of s.islands) p.line.rect(b[0], -b[3], b[2] - b[0], b[3] - b[1]);
+      else if (s.edge) for (const [x0, z0, x1, z1] of s.edge) { p.line.moveTo(x0, -z0); p.line.lineTo(x1, -z1); }
+      else if (s.islands) for (const b of s.islands) (s.one && l.shape === 'area' ? p.fill : p.line).rect(b[0], -b[1], b[2] - b[0], b[1] - b[3]);   // the same way round as the triangles
       else if (s.hull?.length >= 3) {
         const to = l.shape === 'area' ? p.fill : p.line;
         s.hull.forEach(([x, z], i) => (i ? to.lineTo(x, -z) : to.moveTo(x, -z))); to.closePath();   // a hull goes the same way round as the triangles
@@ -273,7 +274,7 @@ export function district(app) {
   }
 
   // ---- the panels ----
-  const houseName = h => app.houseName?.(h) || h.group;
+  const houseName = h => app.houseName?.(h) || h.group.replace(/^(?:house|home|building)[-_ ]?(\d+)$/i, 'Дом $1');
   function left() {
     const layers = app.data ? [...app.data.analysis.layers.filter(l => l.count), ...land ? [{ id: 'relief', title: 'Рельеф', color: '#c9b893', count: `${n1(land.span)} м` }] : []] : [];
     return [el('div', { class: 'wp-head' }, el('h2', {}, 'Слои')),
@@ -300,7 +301,7 @@ export function district(app) {
 
   function chosen() {
     const { sel, work } = app, e = chosenEdit(), it = movable();
-    if (!sel) return el('section', { class: 'wp-chosen' }, el('h2', {}, 'Ничего не выбрано'), el.note({}, 'Щёлкни по дому или вещи на карте. Колесо приближает, правая кнопка двигает карту.'));
+    if (!sel) return el('section', { class: 'wp-chosen' }, el('h2', {}, 'Ничего не выбрано'), el.note({}, `Щёлкни по дому или вещи на карте. ${matchMedia('(pointer: coarse)').matches ? 'Два пальца приближают и двигают карту.' : 'Колесо приближает, правая кнопка двигает карту.'}`));
     if (sel.kind === 'house' || sel.kind === 'lot') return areaFacts(sel);
     if (sel.kind === 'edit' && !e) return null;
     const t = thing(e?.target || (sel.kind !== 'edit' ? sel.id : '')), told = e && app.told(e.id), removed = t && work.edits.find(x => x.op === 'remove' && x.target === t.id), l = t && layer(layerOf.get(t.id) || 'prop');

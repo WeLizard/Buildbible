@@ -25,11 +25,13 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from ...onboarding import world_map as wm
+from ...onboarding.world_map import contains
 from ...storage.safe_io import atomic_write_file_cas
 from ..workbench.folders import inside, project_path, skipped
+from . import materials, things
 
 FORMAT, CHANGES_FORMAT = "buildbible.plan/1", "buildbible.plan-changes/1"
-READER = 1   # what is derived from the project's files is read anew when this grows
+READER = 4   # what is derived from the project's files is read anew when this grows
 PLANS, THINGS = "plans.json", "things.json"
 LISTS = ("levels", "areas", "links", "windows", "stairs", "guards", "paths", "zones", "points", "bodies", "blocks")
 RECORD_ID = re.compile(r"[A-Za-z0-9А-Яа-яЁё][\w.:-]{0,63}\Z")
@@ -37,7 +39,11 @@ MOST = 4000             # changed records of one house
 OUTLINE = 4000          # points of one outline: a maze is one room with a thousand corners
 SEARCH_SECONDS = 20     # a project is looked through once and remembered
 AGAIN_AFTER = 24 * 3600
+LOOKED = 4               # what is looked for in the project; the project is looked through again when this grows
 SAME_PLACE, SAME_SIZE = 0.3, 0.35
+ON = 0.08                # a thing this near to the top of another stands on it
+_CODE = re.compile(r"^(?=[^_ ]*[^\W\d_])([^_ ]*\d)[_ ].*", re.DOTALL)   # «O031_Furnished» is the thing O031 of the plan; «chair_2» is no thing «chair», «1 этаж» no thing «1»
+PIECES = ("building", "fence", "road", "path", "sidewalk", "marking", "lot", "water")   # layers of the map that are no things of a room
 MAX_FILE = 64 * 1024 * 1024
 BODIES = [{"id": "adult", "name": "Взрослый", "height": 1.8, "width": 0.6, "speed": 1.4},
           {"id": "child", "name": "Ребёнок", "height": 1.2, "width": 0.4, "speed": 1.2},
@@ -69,20 +75,27 @@ def _is_layout(data: Optional[Dict[str, Any]]) -> bool:
     return bool(data) and isinstance(data.get("levels"), dict) and isinstance(data.get("rooms"), list) and isinstance(data.get("portals"), list)
 
 
-def look_for(product: Path) -> List[Dict[str, str]]:
-    """Every measured plan of the project: ``layout.json`` with levels, rooms and portals; ``items.json`` beside it names the scene."""
+def look_for(product: Path) -> List[Dict[str, Any]]:
+    """Every measured plan of the project: ``layout.json`` with levels, rooms and portals; ``items.json`` beside it names the scene; ``pictures`` - folders
+    where the pictures are named after its floors."""
     found, till = [], time.monotonic() + SEARCH_SECONDS
+    shown: Dict[str, List[str]] = {}
     for top, folders, files in os.walk(product):
         engine = "Assets" in folders and "ProjectSettings" in folders   # the engine's own folder of assets: tens of thousands of files, no documents
         folders[:] = sorted(f for f in folders if not skipped(f) and not (engine and f == "Assets") and not os.path.islink(os.path.join(top, f)))
+        pictures = [f for f in files if f.lower().endswith(materials.PICTURES)]
+        if 3 <= len(pictures) <= 400:
+            shown[Path(top).relative_to(product).as_posix()] = pictures
         if "layout.json" in files:
             data = _json(Path(top) / "layout.json")
             if _is_layout(data):
                 rel, items = Path(top).relative_to(product), _json(Path(top) / "items.json") if "items.json" in files else None
                 found.append({"layout": (rel / "layout.json").as_posix(), "items": (rel / "items.json").as_posix() if items else "",
-                              "scene": Path(str((items or {}).get("scene") or data.get("scene") or "")).stem})
+                              "scene": Path(str((items or {}).get("scene") or data.get("scene") or "")).stem, "levels": list(data["levels"])})
         if time.monotonic() > till:
             break
+    for row in found:
+        row["pictures"] = materials.after_floors(shown, row.pop("levels"))
     return found
 
 
@@ -111,8 +124,9 @@ def turned(x: float, z: float, yaw: float) -> Tuple[float, float]:
     return x * math.cos(a) + z * math.sin(a), -x * math.sin(a) + z * math.cos(a)
 
 
-def read_measured(layout: Dict[str, Any], items: Optional[Dict[str, Any]], dump: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """The project's measured documentation as a plan. Where a thing stands now is told by the dump when its name is there."""
+def read_measured(layout: Dict[str, Any], items: Optional[Dict[str, Any]], dump: Optional[Dict[str, Any]], companion: Optional[Path] = None) -> Dict[str, Any]:
+    """The project's measured documentation as a plan. Where a thing stands now is told by the dump when its name is there, and what stands in the
+    rooms besides the things of the plan comes from the dump whole. ``companion`` - whose own words of things and layers to use."""
     shells, params = layout.get("envelopes") or {}, layout.get("parameters") or {}
     rows = lambda name: [r for r in layout.get(name) or [] if isinstance(r, dict) and r.get("id")]
     ceilings = params.get("ceilings") or {}
@@ -147,18 +161,23 @@ def read_measured(layout: Dict[str, Any], items: Optional[Dict[str, Any]], dump:
                           "crawl": _r(r.get("crawl_height")) or None, "width": _r(r.get("diameter")), "speed": _r(r.get("speed")) or None}) for r in rows("actors")] or [dict(b) for b in BODIES],
         "blocks": [],
     }
-    plan["objects"], plan["catalog"] = _things(layout, items or {}, dump)
+    rules = things.load(companion)
+    plan["objects"], plan["catalog"] = _things(layout, items or {}, dump, rules)
+    if dump is not None:
+        plan["objects"] = _besides(plan["objects"], layout, dump, rules, wm.load_rules(companion))
     return plan
 
 
-def _things(layout: Dict[str, Any], items: Dict[str, Any], dump: Optional[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+def _things(layout: Dict[str, Any], items: Dict[str, Any], dump: Optional[Dict[str, Any]], rules: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     told = {r["id"]: r for r in layout.get("objects") or [] if isinstance(r, dict) and r.get("id")}
-    rooms = [r for r in layout.get("rooms") or [] if isinstance(r, dict) and r.get("id") and isinstance(r.get("y"), (int, float))]
-    parts: Dict[str, List[List[float]]] = {}
+    rooms, whole = _rooms(layout), {str(i["id"]): i["bounds"] for i in (dump or {}).get("instances", [])}
+    parts: Dict[str, Dict[str, List[List[float]]]] = {}   # by the name of the wrapper, then by its path: two may be called the same
+    wanted = {str(f.get("name") or "") for rows in (items.get("furniture"), items.get("items")) for f in rows or [] if isinstance(f, dict)}
     for o in (dump or {}).get("objects", []) + (dump or {}).get("instances", []):
-        for name in {p for p in str(o.get("path") or "").split("/") if p}:
-            if isinstance(o.get("bounds"), list) and len(o["bounds"]) == 6:
-                parts.setdefault(name, []).append(o["bounds"])
+        steps = _steps(o)
+        for n, name in enumerate(steps):
+            if name in wanted:
+                parts.setdefault(name, {}).setdefault("/".join(steps[:n + 1]), []).append(o["bounds"])
     out, named = [], set()
     for kind, rows in (("thing", items.get("furniture")), ("item", items.get("items"))):
         for f in rows or []:
@@ -168,16 +187,16 @@ def _things(layout: Dict[str, Any], items: Dict[str, Any], dump: Optional[Dict[s
             own = told.get(plan_id) or {}
             named.add(plan_id)
             size, centre = f.get("bounds_size") or [1, 1, 1], f.get("bounds_center") or [0, 0, 0]
-            row = _keep({"id": f["id"], "plan": plan_id, "name": _words(own.get("name")) or re.sub(r"^Item_", "", str(f.get("name") or "")), "scene_name": f.get("name"), "area": f.get("roomId"),
+            row = _keep({"id": f["id"], "plan": plan_id, "name": _words(own.get("name")) or things.called(re.sub(r"^Item_", "", str(f.get("name") or "")), rules), "scene_name": f.get("name"), "area": f.get("roomId"),
                          "level": f.get("level"), "kind": own.get("kind") or ("pickup" if kind == "item" else None), "on": f.get("anchorObjectId"), "note": _words(own.get("note")),
                          "locked": _words(f.get("locked_reason")) or ("" if f.get("editable", True) else "Эту вещь проект закрепил на месте"), "under": _r(own.get("under_clearance")) or None})
             row |= {"x": _r(f.get("x")), "y": _r(f.get("y")), "z": _r(f.get("z")), "yaw": _r(f.get("yaw"), 1), "size": [_r(v) for v in size], "middle": [_r(v) for v in centre],
                     "stands": "surface" if f.get("placementMode") == "surface" else "floor", "item": kind == "item"}
             if dump is not None:
-                _seen(row, parts.get(str(f.get("name") or "")) or [])
+                _seen(row, [[whole[f["id"]]]] if f["id"] in whole else list((parts.get(str(f.get("name") or "")) or {}).values()))
                 if row["seen"] == "moved":   # it is elsewhere now: the room and the shelf it was told to be at are no more its own
                     row.pop("on", None)
-                    room = _room_at(rooms, row["x"], row["y"], row["z"])
+                    room = _room_at(rooms, row["x"], row["y"], row["z"], row["y"] + row["middle"][1] + row["size"][1] / 2)
                     row.update(level=room.get("level"), area=room["id"]) if room else row.pop("area", None)
             out.append(row)
     ids = {r["id"] for r in out}
@@ -196,28 +215,217 @@ def _things(layout: Dict[str, Any], items: Dict[str, Any], dump: Optional[Dict[s
     return out, catalog
 
 
-def contains(polygon: List[List[float]], x: float, z: float) -> bool:
-    inside_, j = False, len(polygon) - 1
-    for i, (ax, az) in enumerate(polygon):
-        bx, bz = polygon[j]
-        if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
-            inside_ = not inside_
-        j = i
-    return inside_
+def _besides(objects: List[Dict[str, Any]], layout: Dict[str, Any], dump: Dict[str, Any], rules: Dict[str, Any], layers: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The things of the plan with what stands in the rooms besides them: every prefab of the scene that is no thing of the plan and no piece of
+    the building. A thing the plan has and the scene does not tell of by that name is met here under the name it has in the scene."""
+    rooms, whole = _rooms(layout), {c.get("id"): c.get("size") for c in dump.get("catalog") or []}
+    placed = sorted(dump.get("instances") or [], key=lambda i: i["bounds"][1])
+    own, held = _owned(objects, placed, [o for o in dump.get("objects") or [] if not o.get("instance")])
+    called: Dict[str, set] = {}   # «Model» under every wrapper says nothing: the name is one step higher
+    for i in placed:
+        called.setdefault(str(i.get("path") or "").split("/")[-1], set()).add(i.get("prefab"))
+    known: Dict[str, Tuple[bool, bool]] = {}
+    words: Dict[Tuple[str, str], str] = {}
+    tops, out = _Tops(objects), []
+    for i in placed:
+        if i["id"] in own:
+            continue
+        x0, y0, z0, x1, y1, z1 = i["bounds"]
+        cx, cz, steps = (x0 + x1) / 2, (z0 + z1) / 2, _steps(i)
+        room, stem = _room_at(rooms, cx, y0, cz, y1), Path(str(i.get("prefab") or i.get("name"))).stem
+        if stem not in known:
+            familiar = things.known(stem, rules)
+            known[stem] = familiar, (rules["things"].get(things.kind_of(stem, rules)) or {}).get("family") == "build" or not familiar and wm.classify({"name": stem}, layers) in PIECES
+        if room is None or known[stem][1]:
+            continue
+        box = box_of(room["polygon"])
+        if x1 - x0 > box[2] - box[0] + 1 and z1 - z0 > box[3] - box[1] + 1:   # a house in one piece: it stands about the room, not in it
+            continue
+        size, yaw = _own_size(i, whole.get(i.get("prefab"))), _n(i.get("yaw"))
+        mx, mz = turned(cx - i["pos"][0], cz - i["pos"][2], -yaw)
+        on = tops.under(cx, y0, cz) if y0 - room["y"] > ON else None
+        holder = held.get(i["id"])        # what the scene keeps inside a thing lies on it: on a shelf of a rack, not on its top
+        if on is None and holder is not None and y0 - room["y"] > ON and _over(holder, cx, cz):
+            on = holder
+        name = steps[-2] if len(steps) > 1 and len(called.get(steps[-1], ())) > 2 else steps[-1] if steps else str(i.get("name") or "")
+        if (stem, name) not in words:
+            words[stem, name] = things.called(name if name and not known[stem][0] and things.known(name, rules) else stem, rules)
+        row = _keep({"id": str(i["id"]), "name": words[stem, name], "scene_name": name,
+                     "prefab": i.get("prefab"), "area": room["id"], "level": room.get("level"), "on": on and on["id"]})
+        row |= {"x": _r(i["pos"][0]), "y": _r(i["pos"][1]), "z": _r(i["pos"][2]), "yaw": _r(yaw, 1), "size": size, "middle": [_r(mx), _r((y0 + y1) / 2 - i["pos"][1]), _r(mz)],
+                "stands": "surface" if on else "floor", "item": False, "scene": True, "seen": "same"}
+        out.append(row)
+        tops.add(row)
+    return _met(objects, out, rules)
 
 
-def _room_at(rooms: List[Dict[str, Any]], x: float, y: float, z: float) -> Optional[Dict[str, Any]]:
-    """The room a thing at this place is in: the floor nearest below it."""
-    under = [r for r in rooms if r["y"] <= y + 0.3 and contains(r["polygon"], x, z)]
+def _steps(row: Dict[str, Any]) -> List[str]:
+    return [s for s in str(row.get("path") or "").split("/") if s]
+
+
+def _centre(o: Dict[str, Any]) -> Tuple[float, float, float]:
+    mx, mz = turned(o["middle"][0], o["middle"][2], o["yaw"])
+    return o["x"] + mx, o["y"] + o["middle"][1], o["z"] + mz
+
+
+def _within(o: Dict[str, Any], x: float, y: float, z: float, near: float = SAME_PLACE) -> bool:
+    """A point inside the box of a thing, or this near to it."""
+    dx, dz = turned(x - o["x"], z - o["z"], -o["yaw"])
+    return abs(dx - o["middle"][0]) <= o["size"][0] / 2 + near and abs(dz - o["middle"][2]) <= o["size"][2] / 2 + near and abs(y - o["y"] - o["middle"][1]) <= o["size"][1] / 2 + near
+
+
+def _owned(objects: List[Dict[str, Any]], placed: List[Dict[str, Any]], loose: List[Dict[str, Any]]) -> Tuple[set, Dict[str, Dict[str, Any]]]:
+    """Which prefabs of the scene are the things of the plan themselves, and which only lie inside such a thing: ``(ids, {id: the thing})``.
+
+    The project keeps a thing under a wrapper called by it. Its own model lies right there; what lies deeper beside that model is put on it
+    (a plate on a table). A thing put together of several models has them all in its box and none right under the wrapper. One built of plain
+    meshes (``loose``) needs no prefab to be itself: all of them only lie in it."""
+    named: Dict[str, List[Dict[str, Any]]] = {}
+    for o in objects:
+        for k in {str(k) for k in (o.get("scene_name"), o["id"], o.get("plan")) if k}:
+            named.setdefault(k, []).append(o)
+
+    def owner(row: Dict[str, Any]) -> Tuple[int, List[str], Tuple[float, float, float], Optional[Dict[str, Any]]]:
+        steps, (x0, y0, z0, x1, y1, z1) = _steps(row), row["bounds"]
+        at = (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2
+        for k in range(len(steps) - 1, -1, -1):
+            fits = named.get(steps[k]) or named.get(_CODE.sub(r"\1", steps[k]))
+            if fits:
+                return k, steps, at, min(fits, key=lambda o: math.dist(_centre(o), at))
+        return 0, steps, at, None
+    ids, usual, built = {o["id"] for o in objects}, {}, {}
+    for m in loose:
+        o = owner(m)[3]
+        if o is not None:
+            b, was = m["bounds"], built.get(o["id"])
+            built[o["id"]] = [*map(min, was[:3], b[:3]), *map(max, was[3:], b[3:])] if was else list(b)
+    for i in placed:
+        for s in set(_steps(i)):
+            usual.setdefault(s, set()).add(i.get("prefab"))
+    own, groups = {i["id"] for i in placed if i["id"] in ids}, {}
+    for i in placed:
+        k, steps, at, o = owner(i)
+        if o is None or i["id"] in own:
+            continue
+        deep = sum(len(usual[s]) <= 2 for s in steps[k + 1:])      # a step that is under many different things says nothing: «Model»
+        groups.setdefault(o["id"], (o, []))[1].append((deep, i, at))
+    held = {}
+    for o, rows in groups.values():
+        inside_ = [deep for deep, _i, at in rows if _within(o, *at)]
+        body = -1 if o["id"] in own else 0 if any(deep == 0 for deep, _i, _at in rows) else -1 if o["id"] in built and _fills(o, built[o["id"]]) else min(inside_, default=-1)
+        direct = [(i, at) for deep, i, at in rows if deep == body]
+        mine = {i["id"] for i, at in direct if _within(o, *at)}
+        top = o["y"] + o["middle"][1] + o["size"][1] / 2 - min(ON / 2, o["size"][1] / 4)
+        mine -= on_it if (on_it := {i["id"] for i, _at in direct if i["bounds"][1] >= top}) < mine else set()       # a vase beside its table in one wrapper
+        if not mine and body == 0:          # it has been moved since: the nearest of those called so
+            mine = {min(direct, key=lambda r: math.dist(_centre(o), r[1]))[0]["id"]}
+        own |= mine
+        held.update({i["id"]: o for _deep, i, _at in rows if i["id"] not in mine})
+    return own, held
+
+
+def _fills(o: Dict[str, Any], box: List[float]) -> bool:
+    """Is this box about as big as the thing (thin ones to within a few centimetres): is it the thing itself, or something small in it."""
+    a, (w, h, d) = math.radians(o["yaw"]), o["size"]
+    wide, deep = abs(w * math.cos(a)) + abs(d * math.sin(a)), abs(w * math.sin(a)) + abs(d * math.cos(a))
+    return all(box[n + 3] - box[n] >= 0.6 * side - 0.03 for n, side in enumerate((wide, h, deep)))
+
+
+def _met(objects: List[Dict[str, Any]], found: List[Dict[str, Any]], rules: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A thing of the plan the scene does not tell of, and one of the scene at the same place that is called the same or is of the same kind, are one thing."""
+    kinds: Dict[str, str] = {}
+
+    def kind(name: str) -> str:
+        if name not in kinds:
+            told = things.kind_of(name, rules)
+            kinds[name] = told if (rules["things"].get(told) or {}).get("at") else ""
+        return kinds[name]
+    left, met, gone = {o["id"]: o for o in found}, {}, {}
+    for o in objects:
+        if o.get("seen", "absent") != "absent":
+            continue
+        x, y, z = _centre(o)
+        near = [(math.hypot(q[0] - x, q[2] - z), s) for s in left.values() if s["level"] == o.get("level", s["level"]) and abs(s["y"] - o["y"]) <= 0.5
+                for q in [_centre(s)] if abs(q[0] - x) <= 1 and abs(q[2] - z) <= 1]
+        own = {kind(str(o.get(k) or "")) for k in ("name", "scene_name")} - {""}
+        fits = [(far, s["id"], s) for far, s in near if far <= 1 and (s["name"].casefold() == o["name"].casefold() or own & {kind(s["name"]), kind(Path(str(s.get("prefab") or "")).stem)})]
+        if fits:
+            s = min(fits, key=lambda r: r[:2])[2]
+            met[s["id"]] = {**s, **{k: o[k] for k in ("name", "plan", "note", "kind", "under") if o.get(k)}}
+            gone[o["id"]] = s["id"]
+            del left[s["id"]]
+    rows = [o for o in objects if o["id"] not in gone] + [met.get(s["id"], s) for s in found]
+    return [{**o, "on": gone[o["on"]]} if o.get("on") in gone else o for o in rows] if gone else rows
+
+
+class _Tops:
+    """What a thing may stand on, by the squares of the ground its top lies over."""
+
+    def __init__(self, objects: Iterable[Dict[str, Any]], cell: float = 2.0):
+        self.cell, self.at = cell, {}
+        for o in objects:
+            if not o["item"]:
+                self.add(o)
+
+    def add(self, o: Dict[str, Any]) -> None:
+        x, _y, z = _centre(o)
+        far, c = math.hypot(o["size"][0], o["size"][2]) / 2, self.cell
+        if far > 50 * c:
+            return
+        for i in range(math.floor((x - far) / c), math.floor((x + far) / c) + 1):
+            for k in range(math.floor((z - far) / c), math.floor((z + far) / c) + 1):
+                self.at.setdefault((i, k), []).append(o)
+
+    def under(self, x: float, y: float, z: float) -> Optional[Dict[str, Any]]:
+        here = self.at.get((math.floor(x / self.cell), math.floor(z / self.cell)), ())
+        return next((o for o in here if -ON <= o["y"] + o["middle"][1] + o["size"][1] / 2 - y <= ON / 2 and _over(o, x, z)), None)
+
+
+def _over(o: Dict[str, Any], x: float, z: float) -> bool:
+    dx, dz = turned(x - o["x"], z - o["z"], -o["yaw"])
+    return abs(dx - o["middle"][0]) <= o["size"][0] / 2 and abs(dz - o["middle"][2]) <= o["size"][2] / 2
+
+
+def _own_size(i: Dict[str, Any], whole: Optional[List[float]]) -> List[float]:
+    """The size of a turned thing before the turn: its model tells the proportions, the height tells how much it is scaled."""
+    x0, y0, z0, x1, y1, z1 = i["bounds"]
+    w, h, d, a = x1 - x0, y1 - y0, z1 - z0, math.radians(_n(i.get("yaw")))
+    c, s = abs(math.cos(a)), abs(math.sin(a))
+    if min(c, s) < 0.02:
+        return [_r(v) for v in ((w, h, d) if c > s else (d, h, w))]
+    if whole and len(whole) == 3 and min(whole) > 0:
+        k = h / whole[1]
+        wide, deep = k * (whole[0] * c + whole[2] * s), k * (whole[0] * s + whole[2] * c)   # the box of the turned box: what is round takes less of it
+        if 0.6 * wide <= w <= 1.06 * wide and 0.6 * deep <= d <= 1.06 * deep:
+            return [_r(k * v) for v in whole]
+        k = (w / (whole[0] * c + whole[2] * s) + d / (whole[0] * s + whole[2] * c)) / 2
+        return [_r(k * whole[0]), _r(h), _r(k * whole[2])]
+    side = (w + d) / 2 / (c + s)
+    return [_r(side), _r(h), _r(side)]
+
+
+def _rooms(layout: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The rooms a thing can be in: those with a floor and an outline. A room that tells no height of its own lies as high as its floor of the house."""
+    floors = {str(k): v.get("y") for k, v in (layout.get("levels") or {}).items() if isinstance(v, dict)}
+    return [{**r, "polygon": shape, "y": y} for r in layout.get("rooms") or [] if isinstance(r, dict) and r.get("id")
+            for y in [r["y"] if isinstance(r.get("y"), (int, float)) else floors.get(str(r.get("level")))] if isinstance(y, (int, float))
+            for shape in [_flat(r.get("polygon") if isinstance(r.get("polygon"), list) else [])] if len(shape) > 2]
+
+
+def _room_at(rooms: List[Dict[str, Any]], x: float, y: float, z: float, top: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """The room a thing at this place is in: the floor nearest below it. A thing may be sunk into the floor a little; one that ends
+    under that floor (``top``) is a lamp on the ceiling of the room below."""
+    under = [r for r in rooms if (r["y"] <= y + 0.05 or r["y"] <= y + 0.3 and (top is None or top > r["y"] + 0.02)) and contains(r["polygon"], x, z)]
     return max(under, key=lambda r: r["y"], default=None)
 
 
-def _seen(row: Dict[str, Any], boxes: List[List[float]]) -> None:
-    """The later word about where a thing stands: the box of its parts in the dump, when it is surely the same thing."""
-    if not boxes:
+def _seen(row: Dict[str, Any], wrappers: List[List[List[float]]]) -> None:
+    """The later word about where a thing stands: the box of its parts in the dump, when it is surely the same thing. Of several called so the nearest is meant."""
+    if not wrappers:
         row["seen"] = "absent"
         return
-    box = [min(b[i] for b in boxes) for i in range(3)] + [max(b[i] for b in boxes) for i in range(3, 6)]
+    all_, at = [[min(b[i] for b in boxes) for i in range(3)] + [max(b[i] for b in boxes) for i in range(3, 6)] for boxes in wrappers], _centre(row)
+    box = min(all_, key=lambda b: math.dist(at, [(b[n] + b[n + 3]) / 2 for n in range(3)]))
     w, h, d = row["size"]
     a = math.radians(row["yaw"])
     wide, deep = abs(w * math.cos(a)) + abs(d * math.sin(a)), abs(w * math.sin(a)) + abs(d * math.cos(a))
@@ -291,12 +499,12 @@ def _house_of(layout: Dict[str, Any], houses: List[Dict[str, Any]], map_id: str)
     return map_id
 
 
-def sources(product: Optional[Path], companion: Path, map_id: str, fresh: bool = False) -> List[Dict[str, str]]:
-    """The measured plans of this map: ``{house, layout, items}``. The project is looked through once, the answer is remembered."""
+def sources(product: Optional[Path], companion: Path, map_id: str, fresh: bool = False) -> List[Dict[str, Any]]:
+    """The measured plans of this map: ``{house, layout, items, pictures}``. The project is looked through once, the answer is remembered."""
     folder = wm.map_dir(companion, map_id)
     doc, _sha = _doc(folder)
     kept = doc.get("sources")
-    alive = kept and all(product and (product / s["layout"]).is_file() for s in kept.get("found") or [])
+    alive = kept and kept.get("looked") == LOOKED and all(product and (product / s["layout"]).is_file() for s in kept.get("found") or [])
     if product is None or alive and not fresh and (kept["found"] or time.time() - kept.get("at", 0) < AGAIN_AFTER):
         return (kept or {}).get("found") or []
     houses = wm.build(companion, map_id).get("houses") or [] if (folder / wm.DUMP).is_file() else []
@@ -304,9 +512,9 @@ def sources(product: Optional[Path], companion: Path, map_id: str, fresh: bool =
     for s in look_for(product):
         if s["scene"] == map_id:
             layout = _json(product / s["layout"]) or {}
-            found.append({"house": _house_of(layout, houses, map_id), "layout": s["layout"], "items": s["items"]})
-    if (kept or {}).get("found") != found or not found:
-        _update(folder, lambda d: d.update(sources={"found": found, "at": int(time.time())}))
+            found.append({"house": _house_of(layout, houses, map_id), "layout": s["layout"], "items": s["items"], "pictures": s["pictures"]})
+    if not alive or (kept or {}).get("found") != found or not found:
+        _update(folder, lambda d: d.update(sources={"found": found, "at": int(time.time()), "looked": LOOKED}))
     return found
 
 
@@ -315,7 +523,7 @@ def _measured(product: Path, companion: Path, map_id: str, source: Dict[str, str
     layout_path = inside(product, project_path(source["layout"]))
     items_path = inside(product, project_path(source["items"])) if source.get("items") else None
     dump_path = folder / wm.DUMP
-    key = "|".join([str(READER), _stamp(layout_path), _stamp(items_path), _stamp(dump_path)])
+    key = "|".join([str(READER), wm.taken_key(folder), *map(_stamp, (layout_path, items_path, dump_path, things.CATALOG, wm.CATALOG, wm.world_root(companion) / things.OWN, wm.world_root(companion) / wm.LAYERS))])
     at = folder / "out" / f"plan-{hashlib.sha256(source['house'].encode()).hexdigest()[:10]}.json"
     cached = _json(at)
     if cached and cached.get("key") == key:
@@ -323,7 +531,7 @@ def _measured(product: Path, companion: Path, map_id: str, source: Dict[str, str
     layout = _json(layout_path)
     if not _is_layout(layout):
         raise wm.WorldError(f"План дома не читается: {source['layout']}")
-    plan = read_measured(layout, _json(items_path) if items_path else None, wm.read_dump(dump_path) if dump_path.is_file() else None)
+    plan = read_measured(layout, _json(items_path) if items_path else None, wm.scene_of(folder) if dump_path.is_file() else None, companion)
     plan["source"] = _keep({"layout": source["layout"], "items": source.get("items"), "exported_at": (_json(items_path) or {}).get("exported_at") if items_path else None})
     at.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_file_cas(at, json.dumps({"key": key, "plan": plan}, ensure_ascii=False, separators=(",", ":")))
@@ -406,6 +614,13 @@ def opened(product: Optional[Path], companion: Path, map_id: str, house: str) ->
     changes = (own or {}).get("changes") or {}
     return {"house": house, "title": (own or {}).get("title") or plan["title"] or house, "measured": source is not None, "plan": plan, "changes": changes,
             "aside": aside(plan, changes), "changes_sha256": sha_of(changes), "saved_at": (own or {}).get("saved_at"), "saved_by": (own or {}).get("saved_by")}
+
+
+def shown(product: Optional[Path], companion: Path, map_id: str, house: str) -> Dict[str, Any]:
+    """One house as the screen opens it: with the pictures and drawings the project has of it."""
+    got = opened(product, companion, map_id, house)
+    source = next((s for s in sources(product, companion, map_id) if s["house"] == house), None)
+    return {**got, "materials": materials.of(product, source, got["plan"]) if source and product else []}
 
 
 def full(product: Optional[Path], companion: Path, map_id: str, house: str) -> Dict[str, Any]:
@@ -516,4 +731,4 @@ def drop(companion: Path, map_id: str, house: str) -> None:
     _update(wm.map_dir(companion, map_id), lambda doc: doc["houses"].pop(house, None))
 
 
-__all__ = ["BODIES", "FORMAT", "LISTS", "NEEDS", "aside", "box_of", "check_changes", "contains", "drop", "empty", "full", "houses", "look_for", "merged", "opened", "read_measured", "save", "sources", "turned"]
+__all__ = ["BODIES", "FORMAT", "LISTS", "NEEDS", "aside", "box_of", "check_changes", "contains", "drop", "empty", "full", "houses", "look_for", "merged", "opened", "read_measured", "save", "shown", "sources", "turned"]

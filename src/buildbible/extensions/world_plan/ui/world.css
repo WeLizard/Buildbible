@@ -9,7 +9,8 @@
 .wp-over2 { flex: none; }
 .wp-floors { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); align-items: center; gap: 8px 10px; padding: 8px 12px; --slide-on: var(--sheet); }
 .wp-floors > span { color: var(--graphite); font-size: .87rem; }
-.wp-tiles { display: flex; gap: 5px; }
+.wp-tiles { display: flex; gap: 5px; } .wp-tall { margin-left: .3em; }
+.k-page :is(.wp-tiles > button, .wp-good, .wp-row-main, .wp-problem .k-btn, .wp-part > summary):focus-visible { outline-offset: -2px; }   /* they stand at the edge of a place that scrolls: a frame outside of them is cut */
 .k-page .wp-tiles > button { flex: none; display: inline-flex; align-items: center; min-height: 34px; padding: 5px 13px; border: 1px solid var(--line); border-radius: 7px; background: var(--sheet-up); color: var(--paper); font: inherit; font-size: .9rem; white-space: nowrap; cursor: pointer; }
 .k-page .wp-tiles small { margin-left: 7px; color: var(--graphite); font-size: .78rem; }
 .k-page .wp-tiles > button:hover { border-color: var(--chosen-edge); }
@@ -47,6 +48,7 @@
 .wp-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 .wp-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--link); }
 .wp-strip { position: absolute; top: 30px; left: 48px; right: 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; width: fit-content; max-width: calc(100% - 58px); margin-inline: auto; padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--round); background: rgba(20, 31, 39, .93); font-size: .86rem; }
+.wp-strip:empty { display: none; }
 .wp-strip label { display: flex; align-items: center; gap: 7px; color: var(--graphite); }
 .wp-strip .k-input { width: auto; min-height: 28px; padding: 2px 8px; font-size: .86rem; }
 .wp-strip .k-check { min-height: 28px; color: var(--paper-dim); }
@@ -66,7 +68,7 @@
 .wp-keep > span > i { font-style: normal; } .wp-keep.is-dirty > span { color: var(--signal); } .wp-keep > span { white-space: pre; }
 /* the saving bar and the scale stay in one row: a bar that grows with the first edit would cover the plan the hand works on */
 @container (max-width: 790px) { .wp-keep > span > i { display: none; } .k-page .wp-revert { gap: 0; padding-inline: 9px; font-size: 0; } }
-@container (max-width: 460px) { .wp-corner { padding: 4px 8px; } .wp-corner .wp-axes, .wp-corner .wp-level { display: none; } .wp-strip .is-snap { font-size: 0; gap: 0; } }
+@container (max-width: 460px) { .wp-corner { padding: 4px 8px; } .wp-corner .wp-axes, .wp-corner .wp-level { display: none; } .wp-strip .is-snap { font-size: 0; gap: 0; } .k-page .wp-strip { gap: 4px 8px; padding: 4px 6px; } .k-page .wp-strip .k-btn { gap: 5px; padding-inline: 8px; font-size: .82rem; } }
 .wp-over { position: absolute; top: 82px; left: 50px; right: 12px; width: fit-content; max-width: calc(100% - 62px); margin: 0 auto; padding: 5px 12px; border-radius: var(--round); background: rgba(31, 71, 83, .92); color: var(--paper); font-size: .87rem; pointer-events: none; }
 .wp-over.is-busy { background: rgba(20, 31, 39, .95); }
 
@@ -115,7 +117,7 @@
 .wp-checked > .k-slide { flex: 0 1 auto; min-width: 0; }
 .wp-body > i { flex: none; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; }
 .wp-ends { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--graphite); font-size: .87rem; } .wp-ends .k-input { width: auto; max-width: 220px; min-height: 34px; padding-block: 4px; font-size: .9rem; }
-.wp-sums { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.wp-sums { display: flex; flex-wrap: wrap; gap: 6px; } .wp-checked > .k-slide:last-child { margin-left: auto; }
 .wp-sum { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--paper-dim); font-size: .86rem; white-space: nowrap; }
 .wp-sum.is-bad { border-color: color-mix(in srgb, var(--stop) 55%, transparent); background: color-mix(in srgb, var(--stop) 14%, transparent); color: var(--stop); } .wp-sum.is-warn { border-color: color-mix(in srgb, var(--signal) 50%, transparent); background: color-mix(in srgb, var(--signal) 10%, transparent); color: var(--signal); } .wp-sum.is-good { border-color: color-mix(in srgb, var(--ok) 50%, transparent); color: var(--ok); }
 .wp-board[data-mode="check"] { grid-template: "stage left right" minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 21vw, 310px) clamp(270px, 22vw, 330px); }
@@ -140,12 +142,12 @@
   .wp-now { display: none; }
   .wp-board[data-mode="check"] { grid-template: "stage right" minmax(0, 1.1fr) "stage left" minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 32vw, 320px); } .wp-board[data-mode="check"] > .wp-left { max-height: none; }
 }
-@media (max-width: 1240px) { .wp-floors { grid-template-columns: auto minmax(0, 1fr); } .wp-floors > .is-floors { flex-wrap: wrap; } }
+@media (max-width: 1240px) { .wp-floors { grid-template-columns: auto minmax(0, 1fr); } }
 /* one column: the page is as long as it is, the tools stand in a row over the map */
 @media (max-width: 719px) {
   .wp-app { height: auto; min-height: 0; padding: 10px; }
   .wp-board { grid-template: "rail" auto "stage" auto "left" auto "right" auto / minmax(0, 1fr); }
-  .wp-board[data-mode="check"] { grid-template: "stage" auto "left" auto "right" auto / minmax(0, 1fr); } .wp-what { margin-left: 0; flex: 1 1 100%; } .wp-what label, .wp-ends { flex: 1 1 auto; } .wp-what .k-input { flex: 1 1 auto; max-width: none; } .wp-ends .k-input { flex: 1 1 130px; } .wp-sums { margin-left: 0; }
+  .wp-board[data-mode="check"] { grid-template: "stage" auto "left" auto "right" auto / minmax(0, 1fr); } .wp-what { margin-left: 0; flex: 1 1 100%; } .wp-what label { flex: 1 1 130px; min-width: 0; } .wp-ends { flex: 1 1 100%; } .wp-what .k-input { flex: 1 1 auto; max-width: none; } .wp-ends .k-input { flex: 1 1 auto; min-width: 110px; max-width: 100%; } .wp-checked > .k-slide:last-child { margin-left: 0; } .wp-sums { gap: 5px; } .wp-sum { gap: 5px; padding: 3px 6px; font-size: .8rem; }
   .k-page .wp-step { width: 44px; height: 44px; }
   .wp-rail { overflow: visible; }
   .wp-rail-in { flex-direction: row; gap: 4px; }
@@ -155,13 +157,21 @@
   .wp-stage { height: clamp(360px, 62dvh, 640px); }
   .wp-left, .wp-stock { max-height: none; }
   .wp-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; }
-  .wp-layer { min-height: 34px; }
-  .wp-map { flex: 1 1 100%; } .wp-map .k-input { flex: 1 1 auto; max-width: none; }
-  .wp-strip { left: 44px; right: 6px; max-width: calc(100% - 50px); gap: 4px 10px; padding: 4px 8px; font-size: .82rem; }
+  /* the plan is what one came for: the choice of the map and what is done with its file stand in one row over it, by their signs */
+  .wp-top { gap: 6px; } .wp-map > span, .wp-what label > span, .wp-floors > span, .wp-ends > span, .wp-app:not(:has(> .wp-board[data-mode="district"])) .wp-source { display: none; } .wp-map { flex: 1 1 96px; } .wp-map .k-input { flex: 1 1 auto; width: 0; max-width: none; } .wp-source { flex: 1 1 100%; order: 1; } .wp-source:empty { display: none; } .wp-what { order: 2; }
+  .k-page :is(.wp-file, .wp-house .k-back) { flex: none; gap: 0; width: 40px; padding: 0; font-size: 0; } .wp-house { flex: 1 1 140px; flex-wrap: nowrap; gap: 6px; }
+  .wp-strip { left: 44px; right: 6px; max-width: calc(100% - 50px); font-size: .82rem; } .wp-ways > span { display: none; }
+  .wp-over { top: auto; bottom: 68px; }   /* the strip takes two rows here: what the plan says stands under it, not over its words */
   .wp-foot { left: 44px; right: 6px; bottom: 6px; }
   .wp-row-main { min-height: 44px; }
   .wp-floors { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; } 
-  .k-page .wp-tiles > button { min-height: 40px; }
+  .k-page .wp-tiles > button { min-height: 40px; } .k-page .wp-tiles > .is-more { min-width: 40px; justify-content: center; } .wp-tall { display: none; } .wp-ends { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; } .wp-ends .k-input { flex: 1 1 auto; min-width: 0; field-sizing: content; text-overflow: ellipsis; } .wp-sums { flex-wrap: nowrap; align-items: center; min-height: 36px; }
+}
+/* a finger is wider than the pointer of a mouse */
+@media (max-width: 719px), (pointer: coarse) {
+  .k-page :is(.k-btn, .k-btn.is-small, .k-btn.k-back), .k-page .wp-app :is(.k-input, .k-seg > button, .wp-shelf .k-seg > button) { min-height: 38px; } .k-page .k-btn.is-sign { min-width: 38px; } .k-page .wp-top .k-btn, .k-page .wp-top .k-input { min-height: 40px; }
+  .k-page .k-slide-end { width: 36px; }   /* a finger moves the row itself: the arrow only tells there is more */
+  .k-page .wp-app :is(.k-check, .wp-layer) { min-height: 36px; } .k-page .k-slider input { height: 36px; }
 }
 
 /* «Наполнение»: the warehouse, the plan with the ways to put things over it, and what is in the hand */
@@ -172,6 +182,12 @@
 .k-page .wp-good:hover:not(:disabled) { border-color: var(--line-strong); } .k-page .wp-good[aria-pressed="true"] { border-color: var(--link); background: var(--chosen); } .k-page .wp-good:disabled { opacity: .45; cursor: default; }
 .wp-pic { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: var(--sheet-up); color: var(--graphite); } .wp-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .wp-good-name { min-width: 0; padding: 5px 8px 6px; overflow-wrap: anywhere; font-size: .84rem; line-height: 1.25; } .wp-good-name small { display: block; color: var(--graphite); font-size: .76rem; }
+.wp-papers { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); } .wp-papers .wp-pic { aspect-ratio: 5 / 4; background: #fbfaf6; } .wp-papers .wp-pic img { object-fit: cover; }
+.wp-papers-of { margin: 12px 0 6px; font-family: var(--font-ui); font-size: .84rem; font-weight: 600; color: var(--graphite); } .k-page a.wp-row-main { text-decoration: none; }
+.k-dialog.is-paper { width: min(1500px, calc(100vw - 24px)); height: calc(100vh - 24px); max-height: none; } .wp-paper { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.wp-paper-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .wp-paper-bar > .k-input { flex: 1 1 220px; min-width: 0; max-width: 520px; }
+.wp-paper-in { flex: 1 1 0; min-height: 0; display: grid; place-items: center; overflow: auto; border-radius: var(--round); } .wp-paper-in img.is-ink { background: #fbfaf6; } .wp-paper > p { overflow-wrap: anywhere; } .wp-paper-in img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.wp-paper-in.is-full { place-items: start; } .wp-paper-in.is-full img { width: 240%; height: auto; max-width: none; }
 .wp-shelf { --slide-on: var(--sheet); } .wp-shelf .k-seg.is-free { flex-wrap: nowrap; gap: 5px; overflow-x: auto; } .wp-shelf .k-seg.is-free > button { min-height: 28px; padding: 3px 9px; font-size: .84rem; }
 .wp-board[data-mode="fill"] { grid-template: "left stage right" minmax(0, 1fr) / clamp(250px, 22vw, 310px) minmax(0, 1fr) clamp(260px, 21vw, 310px); }
 .wp-board[data-mode="fill"] > .wp-rail { display: none; } .wp-board[data-mode="fill"] > .wp-left { align-self: stretch; overflow: hidden; }
@@ -187,7 +203,7 @@
   .wp-app:has(> .wp-board[data-mode="fill"]) { height: auto; min-height: 100dvh; } .wp-board[data-mode="fill"] .wp-goods { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); } .wp-board[data-mode="fill"] .wp-good-name { font-size: .78rem; } }
 @media (max-width: 719px) {
   .wp-board[data-mode="fill"] { grid-template: "stage" auto "left" auto "right" auto / minmax(0, 1fr); height: auto; } .wp-shelf-box .wp-stock { max-height: 330px; } .wp-what .k-btn { flex: 1 1 auto; justify-content: center; }
-  .k-page .wp-how > button { min-height: 38px; } .wp-shelf .k-seg.is-free > button { min-height: 36px; } .k-page .wp-back > button { min-width: 38px; min-height: 38px; }
+  .k-page .wp-how > button[aria-pressed="false"] { gap: 0; min-width: 40px; padding-inline: 0; font-size: 0; }   /* the way that is taken is named, the others are known by their signs: all five are in sight */
 }
 
 /* «Генератор карт»: the rules, nine plans side by side, and what is done with them */
@@ -212,7 +228,7 @@
 .wp-plan-pic { display: block; width: 100%; height: auto; max-height: 340px; object-fit: contain; } .wp-card.is-busy .wp-card-pic { opacity: .45; cursor: progress; }
 .wp-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; } .wp-card-foot .wp-note { margin: 0; } .wp-lost { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--stop); font-size: .87rem; }
 .k-page .wp-pick.is-yes { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
-.wp-gen-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line-soft); } .wp-pinned { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; color: var(--paper-dim); font-size: .88rem; } .wp-pinned .bb-icon { color: var(--signal); }
+.wp-gen-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line-soft); } .wp-pinned { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; color: var(--paper-dim); font-size: .88rem; } .wp-pinned .bb-icon { color: var(--signal); } .wp-gen-foot i { font-style: normal; }
 .wp-big-box { width: min(1120px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); } .wp-big { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; padding-top: 8px; } .wp-big-pic { display: grid; place-items: center; } .wp-big-pic .wp-plan-pic { max-height: calc(100dvh - 130px); } .wp-big-side { display: grid; align-content: start; gap: 12px; } .wp-big-side .wp-ok { display: flex; align-items: center; gap: 4px; }
 .wp-new { width: min(460px, calc(100vw - 32px)); } .wp-none .wp-does { justify-content: center; }
 @media (max-width: 1080px) {
@@ -220,8 +236,12 @@
 }
 @media (max-width: 719px) {
   .wp-board.is-page { overflow: visible; } .wp-gen { grid-template-columns: minmax(0, 1fr); height: auto; } .wp-gen-left { overflow: visible; } .wp-gen-go { position: static; } .wp-kinds { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-  .wp-gen-right, .wp-cards { overflow: visible; } .wp-gen-foot { position: sticky; bottom: 0; z-index: 1; border-radius: 0 0 var(--round-box) var(--round-box); background: var(--sheet); } .wp-gen-foot .k-btn { flex: 1 1 auto; justify-content: center; } .wp-pinned { flex: 1 1 180px; } .k-page .wp-gen-foot .wp-before { flex: 0 0 auto; }
-  .k-page .wp-lock { min-height: 36px; padding-inline: 8px 11px; } .wp-big { grid-template-columns: minmax(0, 1fr); } .wp-tick { min-height: 34px; }
+  .wp-gen-right, .wp-cards { overflow: visible; } .wp-gen-foot { position: sticky; bottom: 0; z-index: 1; border-radius: 0 0 var(--round-box) var(--round-box); background: var(--sheet); } .wp-gen-foot .k-btn { flex: 1 1 auto; justify-content: center; }
+  /* one row over the plans: how many are pinned is seen at the plans, here it is told while they are made */
+  .wp-gen-foot.is-short { flex-wrap: nowrap; padding: 8px 10px; } .k-page .is-short .k-btn { padding-inline: 8px; font-size: .9rem; } .is-short .k-btn i, .is-short .wp-gold .bb-icon, .is-short .is-yes .bb-icon { display: none; }
+  .is-short > .wp-pinned { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .is-short.is-making > .wp-pinned { position: static; flex: 1 1 auto; width: auto; height: auto; clip-path: none; } .is-short.is-making > .wp-gold { display: none; }
+  .k-page .is-short .wp-before { flex: 0 0 40px; gap: 0; padding: 0; font-size: 0; }
+  .k-page .wp-lock { min-height: 38px; padding-inline: 8px 11px; } .wp-big { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* «Отправка в игру»: two plans side by side, the list of what differs under them, the answer of the engine beside */
@@ -240,7 +260,7 @@
 .wp-answer h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--tone); font-family: var(--font-ui); font-size: .93rem; font-weight: 600; } .wp-answer p { margin: 0; color: var(--paper-dim); font-size: .87rem; line-height: 1.4; } .wp-answer ul { margin: 0; padding-left: 18px; max-height: 260px; overflow-y: auto; font-size: .89rem; line-height: 1.4; } .wp-answer li { overflow-wrap: anywhere; } .wp-answer li small { display: block; color: var(--graphite); font-size: .81rem; }
 .wp-send-right > .wp-chosen { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; } .wp-send .wp-connect { padding: 0; } .wp-connect ol { display: grid; gap: 10px; margin: 0; padding-left: 20px; color: var(--paper-dim); font-size: .87rem; line-height: 1.45; } .wp-connect code { display: block; margin-top: 4px; padding: 5px 8px; border-radius: 6px; background: var(--ink-bg); font-size: .8rem; overflow-wrap: anywhere; user-select: all; } .wp-connect .wp-does { margin-top: 6px; }
 @media (max-width: 1080px) {
-  .wp-app:has(.wp-send) { height: auto; min-height: 100dvh; } .wp-app:has(.wp-send) .wp-board { overflow: visible; } .wp-send { grid-template: "plans" clamp(400px, 56dvh, 560px) "list" auto "report" auto / minmax(0, 1fr); height: auto; } .wp-send-group > .wp-list { max-height: 260px; } .wp-send-right { overflow: visible; }
+  .wp-app:has(> .wp-board[data-mode="send"]) { height: auto; min-height: 100dvh; } .wp-board[data-mode="send"] { overflow: visible; } .wp-send { grid-template: "plans" clamp(400px, 56dvh, 560px) "list" auto "report" auto / minmax(0, 1fr); height: auto; } .wp-send-group > .wp-list { max-height: 260px; } .wp-send-right { overflow: visible; }
 }
 @media (max-width: 719px) {
   .wp-send { grid-template-rows: auto; } .wp-halves { grid-template-columns: minmax(0, 1fr); } .wp-half-pic { flex: none; height: clamp(250px, 40dvh, 380px); } .wp-send-list { grid-template-columns: minmax(0, 1fr); } .wp-send-see { margin-left: 0; flex: 1 1 100%; } .wp-send-see label { flex: 1 1 140px; } .wp-send-see .k-input { flex: 1 1 auto; max-width: none; min-height: 38px; }

@@ -36,7 +36,7 @@ def _action(name: str, payload: Dict[str, Any], state_dir: Optional[Path]) -> Di
     if name == "houses":
         return {"houses": plan.houses(product, companion, map_id, bool(payload.get("fresh")))}
     if name == "house":
-        return plan.opened(product, companion, map_id, house)
+        return plan.shown(product, companion, map_id, house)
     if name == "house_save":
         who = f"agent:{payload['author']}" if payload.get("author") else "owner"
         return plan.save(product, companion, map_id, house, payload.get("changes"), payload.get("base"), who, payload.get("title") or "")
@@ -55,6 +55,8 @@ def _action(name: str, payload: Dict[str, Any], state_dir: Optional[Path]) -> Di
         return {"house": house, **fill.furnish(now, edits, samples, things.stock(rules, samples.values(), now["catalog"]), rules, str(payload.get("room") or ""), seed)}
     if name == "request":
         return _request(companion, payload)
+    if name == "map_name":
+        return wm.name_map(companion, map_id, payload.get("title"))
     if name in _MAKING:
         return _MAKING[name](companion, payload)
     if name == "solids":
@@ -187,6 +189,7 @@ def _house_view(answer: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, An
     now, level = plan.merged(answer["plan"], answer["changes"]), payload.get("level")
     out: Dict[str, Any] = {"house": answer["house"], "title": answer["title"], "changes_sha256": answer["changes_sha256"], "source": answer["plan"].get("source"), "wall": now["wall"],
                            "levels": [{**{k: v.get(k) for k in ("id", "name", "y", "height")}, "rooms": [r["name"] for r in now["areas"] if r["level"] == v["id"]]} for v in now["levels"]], "bodies": now["bodies"]}
+    out["materials"] = [m["path"] for m in answer.get("materials") or [] if m.get("level") == (level or None)]   # with no level: sections, details, papers
     if not level:
         return dict(out, changes={k: list(v) for k, v in answer["changes"].items()}, next="level=<id> — комнаты, двери и вещи одного этажа")
     if level not in {v["id"] for v in now["levels"]}:

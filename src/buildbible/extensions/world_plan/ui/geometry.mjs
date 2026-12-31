@@ -69,7 +69,7 @@ export function heartOf(points) {
 
 // ---- the ground of a scene ---------------------------------------------------------------------------------
 
-const NOT_GROUND = new Set(['building', 'fence', 'vehicle', 'prop']), CELL = 4;
+const NOT_GROUND = new Set(['building', 'fence', 'vehicle', 'rock', 'prop']), CELL = 4;
 
 /** Heights of the ground: the upper surfaces that are not roofs or fences, found by squares of four metres. */
 export function groundOf(shapes) {

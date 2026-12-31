@@ -59,6 +59,24 @@ test('a copy given to movements goes on with its model, a version fixed by its c
   assert.equal(who(review, given({ character: 'companion:' + candidate })).path, candidate, 'a model under review is not taken by itself');
 });
 
+test('without a choice in a card a movement is put on the very model the stand of the rig offers', () => {
+  const cast = { groups: [{ title: 'Лис', track: 'f' }], movements: [{ track: 'f', names: ['heroes', 'fox'], steps: [] }] }, [move] = cast.movements;
+  const at = (path, size, modified) => ({ source: 'product', path, name: path.split('/').pop(), size, modified });
+  const own = at('art/heroes/fox/models/fox.glb', 900, 5), copies = [at('art/heroes/fox/models/fox.fbx', 300, 4), at('Game/Assets/Heroes/fox.fbx', 300, 6)];
+  const who = models => movementCharacter({ models }, cast, move, characterFor)?.path, stand = models => rigCatalog(models, cast, null).main.flatMap(x => x.files.map(f => f.path));
+  const shelf = [...copies, at('effects/references/fox.glb', 500, 9), at('scraps/fox.glb', 500, 9), own];
+  assert.equal(who(shelf), own.path, 'the copy in the engine and a picture of him elsewhere are not a second character');
+  assert.deepEqual(stand(shelf), [own.path]);
+  assert.equal(who(copies), copies[1].path, 'the same file kept twice is one model');
+  assert.equal(who([copies[0], { ...copies[1], size: 301 }]), undefined, 'two different ones are for a person to choose from');
+  const saved = at('art/heroes/fox/fox.glb', 900, 8), older = at('Game/Assets/Heroes/fox.glb', 900, 5);
+  assert.equal(who([older, saved]), saved.path, 'a model saved anew may keep its size: of two alike the newest goes');
+  assert.equal(who([at('ui/icons/fox.glb', 90, 9), ...copies]), copies[1].path, 'a file in the folder of characters comes before any other, whatever its format');
+  const two = [own, at('art/heroes/fox/second/fox.glb', 800, 7)];
+  assert.equal(who(two), undefined);
+  assert.equal(stand(two).length, 2);
+});
+
 test('empty templates survive without any folder, a candidate alone is never the working model', () => {
   const blank = { resources: [{ ...hero, roles: {} }], models: [] };
   assert.equal(rigCatalog([], data, null, blank).main[0].empty, true);

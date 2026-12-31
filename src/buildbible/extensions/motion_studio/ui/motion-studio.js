@@ -6,6 +6,7 @@ import { mountConnections } from './connections.mjs';
 import { mountBench } from './bench/bench.mjs';
 import { clipOf, readPack, SCHEMA } from './bench/pack.mjs';
 import { packModels } from './bench/things.mjs';
+import { findFiles, oneAtATime } from './reading.mjs';
 
 const MODEL = /\.(glb|gltf|fbx|bvh)$/i, VIDEO = /\.(mp4|mov|webm|mkv|avi|m4v)$/i;
 const PACK = 'motion-studio-pack', TOOL = '/api/workbench/tools/motion-studio', LOOK_AGAIN = 3000;
@@ -14,8 +15,8 @@ const send = (method, body) => ({ method, body: JSON.stringify(body) });
 const S = {
   era: 0, pid: '', projects: [], listed: false, loading: false, info: null, workbench: null, holds: '',
   status: null, knowing: null, runtimes: {}, trouble: '', unlisted: '',
-  models: [], videos: [], searching: { model: false, video: false }, figures: [], packs: [],
-  asked: null, keeping: null, resourceRun: 0, resourceCard: null, templates: [], resources: [], rigChoices: new Map(), resourceStamp: '',
+  models: [], videos: [], searching: { model: false, video: false }, unread: {}, large: {}, figures: [], packs: [],
+  asked: null, keeping: null, resourceCard: null, templates: [], resources: [], rigChoices: new Map(), resourceStamp: '',
   pack: null, packSha: '', saving: Promise.resolve(), writes: 0, timer: 0, looking: false,
   bench: null, stage: null,
 };
@@ -48,31 +49,28 @@ async function readWorkbench(pid = S.pid) {
   return wb;
 }
 
-/** Models or videos of the project's own folders; a folder that cannot be read is passed by. */
+/** Models or videos of the project's own folders. What was not read is said above the bench. */
 async function search(kind) {
   const { era } = S, list = kind === 'model' ? 'models' : 'videos';
   S.searching[kind] = true;
-  const found = new Map();
-  for (const src of (S.info?.sources || []).filter(s => s && s.available !== false)) {
-    try {
-      const res = await apiJson(connected(`/find?kind=${kind}&root=${encodeURIComponent(src.id)}`));
-      (res.files || []).forEach(f => found.set(`${src.id}:${f.path}`, { source: src.id, temp: Boolean(src.temp), path: f.path, name: f.name || fileName(f.path), size: f.size, modified: f.modified }));
-    } catch (e) { /* the other folders are still searched */ }
-    if (era !== S.era) return;
-  }
+  const { files, unread, large } = await findFiles((S.info?.sources || []).filter(s => s && s.available !== false), S[list],
+    src => apiJson(connected(`/find?kind=${kind}&root=${encodeURIComponent(src.id)}`)), () => era === S.era);
+  if (era !== S.era) return;
   if (kind === 'model') S.rigChoices.clear();
-  S[list] = [...found.values()];
+  S[list] = files;
+  S.unread[kind] = unread; S.large[kind] = large;
   S.searching[kind] = false;
+  paintBanner();
   S.bench?.refresh();
 }
 
 /** Files kept in the cards of things; a project without a list of things has none. */
-async function readPacks() {
-  const { era } = S, run = ++S.resourceRun;
+const readPacks = oneAtATime(() => S.era, async () => {
+  const { era } = S;
   S.readingResources = !S.resourceStamp;
   try {
     const got = await apiJson(connected('/conveyor/packages?resources=true'));
-    if (era !== S.era || run !== S.resourceRun) return;
+    if (era !== S.era) return;
     if (got.schema !== 'buildbible.resources/1') throw Error('Обнови Студию для чтения версий');
     const stamp = JSON.stringify(got);
     if (S.resourceStamp === stamp && !S.resourceError) return;
@@ -83,13 +81,13 @@ async function readPacks() {
     S.templates = got.templates || [];
     S.rigChoices.clear();
   } catch (e) {
-    if (era !== S.era || run !== S.resourceRun) return;
+    if (era !== S.era) return;
     S.resourceError = 'Не удалось сверить версии с карточками. ' + e.message;
   } finally {
-    if (era === S.era && run === S.resourceRun) { S.readingResources = false; S.resourceAt = Date.now(); }
+    if (era === S.era) { S.readingResources = false; S.resourceAt = Date.now(); }
   }
   S.bench?.refresh();
-}
+});
 
 // ---- files of the companion --------------------------------------------------------------------------------------
 function freeName(wanted, fallback) {
@@ -184,7 +182,7 @@ async function lookAgain() {
     const before = S.holds;
     await readWorkbench();
     if (era !== S.era) return;
-    if (before !== S.holds || Date.now() - S.resourceAt > 30000) await readPacks();
+    if (before !== S.holds || !readPacks.busy() && Date.now() - S.resourceAt > 30000) await readPacks();
     if (era !== S.era) return;
     const kept = assets().find(a => a.asset === PACK);
     if (S.pack && kept && kept.sha !== S.packSha && !S.writes && !typing()) { await readSet(); if (era === S.era) S.bench?.packCame(); }
@@ -195,7 +193,7 @@ async function openProject(pid) {
   clearTimeout(S.timer);
   const era = S.era += 1;
   Object.assign(S, { pid, loading: Boolean(pid), info: null, workbench: null, holds: '', models: [], videos: [], packs: [], resources: [], sourceFiles: [], templates: [], resourceCard: null, resourceStamp: '', resourceAt: 0,
-    resourceError: '', readingResources: Boolean(pid), rigChoices: new Map(), searching: { model: false, video: false }, pack: null, packSha: '' });
+    resourceError: '', readingResources: Boolean(pid), rigChoices: new Map(), searching: { model: false, video: false }, unread: {}, large: {}, pack: null, packSha: '' });
   S.bench?.clear();
   paintHeader(); paintBanner();
   if (!pid) return;
@@ -244,7 +242,8 @@ function paintHeader() {
 }
 
 function paintBanner() {
-  const bad = [S.unlisted, S.trouble].filter(Boolean).join('. '), says = bad || (S.projects.length || !S.listed ? '' : 'Проектов пока нет: подключите папку проекта в Студии.');
+  const part = [...new Set(Object.values(S.unread).flat())], missed = part.length ? [...part, 'В списках может не хватать файлов: перечитай файлы проекта'] : [];
+  const bad = [S.unlisted, S.trouble, ...missed].filter(Boolean).join('. '), says = bad || (S.projects.length || !S.listed ? '' : 'Проектов пока нет: подключите папку проекта в Студии.');
   dom.banner.hidden = !says;
   dom.banner.className = `ms-banner ${bad ? 'is-bad' : 'is-warn'}`;
   dom.banner.textContent = says;
@@ -351,7 +350,7 @@ const environment = {
   refreshResources: readPacks,
   files: () => ({ models: [...S.packs, ...S.models, ...mine(MODEL, S.models)], videos: [...S.videos, ...mine(VIDEO, S.videos)], assets: assets(),
     resources: S.resources, sourceFiles: S.sourceFiles || [], templates: S.templates, readingResources: S.readingResources, rigChoices: S.rigChoices, resourceError: S.resourceError,
-    searching: S.loading || S.searching.model || S.readingResources, searchingVideo: S.loading || S.searching.video }),
+    large: S.large.model, searching: S.loading || S.searching.model || S.readingResources, searchingVideo: S.loading || S.searching.video }),
 };
 
 // ---- the life of the page -------------------------------------------------------------------------------------------------

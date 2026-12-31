@@ -190,10 +190,10 @@ export function check(app) {
     const p = plan(), ends = place ? (p?.areas || []).filter(a => p.levels.some(l => l.id === a.level)).map(a => [a.id, `${a.name}`]) : [...marks().map(p => [p.id, p.name]), ...app.data.analysis.houses.map(h => [h.group, app.houseName(h) || h.group])];
     const sign = (id, look, words, glyph) => el('span', { class: `wp-sum ${look}`, 'data-sum': id }, icon(glyph, 15), words);
     return el('div', { class: 'k-panel wp-checked' },
-      slides(el('div', { class: 'wp-tiles', role: 'group', 'aria-label': 'Кто проходит' }, answer.bodies.map(b => el.action({ class: 'wp-body', 'data-body': b.id, 'aria-pressed': String(b.id === who), title: `Показать, куда попадает: ${b.name}`, on: () => pickBody(b.id) }, el('i', { style: `background:${tone(b.id)}` }), `${b.name} (${n2(b.height)} м)`, el('small', {}, b.route ? time(b.route.seconds) : 'пути нет')))), 'Кто проходит'),
-      el('div', { class: 'wp-ends' }, el('span', {}, 'Маршрут'), choice('Откуда', [['', place ? 'от входа' : marks().length ? 'от начала пути' : 'от улицы'], ...ends], from, v => { from = v; run(); }), choice('Куда', [['', place ? 'до самой дальней комнаты' : marks().length ? 'до самого дальнего места' : 'до самого дальнего дома'], ...ends], to, v => { to = v; run(); })),
-      el('div', { class: 'wp-sums' }, sign('count', answer.bad ? 'is-bad' : answer.count ? 'is-warn' : 'is-good', `Проблем: ${answer.count}`, answer.count ? 'warn' : 'done'), sign('ends', answer.dead_ends ? 'is-warn' : '', `Тупиков: ${answer.dead_ends}`, 'info'), sign('narrow', answer.narrow ? 'is-warn' : '', `Узких дверей: ${answer.narrow}`, 'door'),
-        sign('percent', body().percent === 100 ? 'is-good' : 'is-warn', `Проходимость: ${body().percent} %`, 'trail')));
+      slides(el('div', { class: 'wp-tiles', role: 'group', 'aria-label': 'Кто проходит' }, answer.bodies.map(b => el.action({ class: 'wp-body', 'data-body': b.id, 'aria-pressed': String(b.id === who), title: `Показать, куда попадает: ${b.name}`, on: () => pickBody(b.id) }, el('i', { style: `background:${tone(b.id)}` }), b.name, el('span', { class: 'wp-tall' }, `(${n2(b.height)} м)`), el('small', {}, b.route ? time(b.route.seconds) : 'пути нет')))), 'Кто проходит'),
+      el('div', { class: 'wp-ends' }, el('span', {}, 'Маршрут'), choice('Откуда', [['', place ? 'от входа' : marks().length ? 'от начала пути' : 'от улицы'], ...ends], from, v => { from = v; run(); }), choice('Куда', [['', place ? 'до дальней комнаты' : marks().length ? 'до дальнего места' : 'до дальнего дома'], ...ends], to, v => { to = v; run(); })),
+      slides(el('div', { class: 'wp-sums' }, sign('count', answer.bad ? 'is-bad' : answer.count ? 'is-warn' : 'is-good', `Проблем: ${answer.count}`, answer.count ? 'warn' : 'done'), sign('ends', answer.dead_ends ? 'is-warn' : '', `Тупиков: ${answer.dead_ends}`, 'info'), sign('narrow', answer.narrow ? 'is-warn' : '', `Узких дверей: ${answer.narrow}`, 'door'),
+        sign('percent', body().percent === 100 ? 'is-good' : 'is-warn', `Проходимость: ${body().percent}\u00a0%`, 'trail')), 'Итог проверки'));
   }
 
   function strip() {
@@ -214,7 +214,7 @@ export function check(app) {
   const mode = {
     id: 'check', title: 'Проверка карты', clear: true, quiet: true, rail: [], tool: '', step: .05, paint, floors, strip, left: problems, right: walk, run,
     get answer() { return answer; }, get stale() { return stale(); }, get place() { return place; }, get eyes() { return eyes; }, get spots() { return spots; }, show, mend, go,
-    top: () => (app.data ? el('div', { class: 'wp-what' }, el('label', {}, 'Проверить', choice('Что проверить', [['', 'Район целиком'], ...app.houses.filter(h => !h.error).map(h => [h.house, homeOf(h)])], place || '', id => go(id))), button(busy ? 'Проверяю' : 'Проверить снова', { class: stale() || !answer ? 'is-go' : '', disabled: Boolean(busy), on: run }, 'refresh')) : null),
+    top: () => (app.data ? el('div', { class: 'wp-what' }, el('label', {}, el('span', {}, 'Проверить'), choice('Что проверить', [['', 'Район целиком'], ...app.houses.filter(h => !h.error).map(h => [h.house, homeOf(h)])], place || '', id => go(id))), button(busy ? 'Проверяю' : 'Проверить снова', { class: stale() || !answer ? 'is-go' : '', disabled: Boolean(busy), on: run }, 'refresh')) : null),
     hint: () => busy,
     down(p) {
       const near = spots.find(([x, y, r]) => Math.hypot(x - p.px, y - p.py) < r), q = near && answer.problems.find(v => v.id === near[3]);

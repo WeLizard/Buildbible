@@ -534,14 +534,17 @@ class _Book(_Bindings):
                 return value, rule["names"]
         return None, {}
 
-    def values(self, node: Tuple[Optional[str], Optional[str]], way: Tuple = (), *, physics=True) -> Dict[str, Dict[str, Any]]:
-        """Every field of the card with where its value comes from."""
+    def values(self, node: Tuple[Optional[str], Optional[str]], way: Tuple = (), *, physics=True,
+               type: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
+        """Every field of the card with where its value comes from; ``type``: only the fields of this type."""
         edits = self.latest(self.edits(node))
         base = self.base(node, edits)
-        from_base = self.values(base, (*way, node), physics=physics) if base and base not in (*way, node) and len(way) < DEPTH else {}
+        from_base = self.values(base, (*way, node), physics=physics, type=type) if base and base not in (*way, node) and len(way) < DEPTH else {}
         out: Dict[str, Dict[str, Any]] = {}
         for group in self.groups(node):
             for field in group["fields"]:
+                if type and field["type"] != type:
+                    continue
                 value, names = self.in_files(node, field)
                 row: Dict[str, Any] = {"field": field, "value": value, "from": "file" if value is not None else None,
                                        "names": names, "file": value}

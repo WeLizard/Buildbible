@@ -27,8 +27,8 @@ from .check import standing
 from .solid import solids
 
 FORMAT, ENGINE_FORMAT = "buildbible.world-send", "buildbible.world-engine"
-FOLDER, REQUEST, BEFORE, OLDER, STANDING, STUDIO = "send", "request.json", "before.json", "older.json", "standing.json", "studio.json"
-ADAPTER = 2                  # the version of the adapter this file speaks to (``Version`` in BuildBibleWorld.cs)
+FOLDER, REQUEST, BEFORE, OLDER, STANDING, STUDIO = wm.SEND, "request.json", "before.json", "older.json", wm.STANDING, "studio.json"
+ADAPTER = 3                  # the version of the adapter this file speaks to (``Version`` in BuildBibleWorld.cs)
 ALIVE = 25                   # seconds: an open engine tells of itself every few of them
 GIVEN_UP = 600               # seconds: an engine that has taken a request and is silent so long has been closed over it
 SAME = ("op", "target", "prefab", "stub", "x", "y", "z", "yaw", "ground", "scale", "centre", "points", "width", "lift", "kind", "top", "y_from", "y_to", "material_from")
@@ -175,7 +175,7 @@ def now(product: Optional[Path], companion: Path, map_id: str, edits: Optional[L
     folder = wm.map_dir(companion, map_id)
     if not (folder / wm.DUMP).is_file():
         raise wm.WorldError("У карты нет выгрузки сцены: отправлять некуда")
-    dump = wm.read_dump(folder / wm.DUMP)
+    dump = wm.scene_of(folder)
     made, own = (dump.get("source") or {}).get("kind") == "made", wm.read_edits(companion, map_id)[0].get("edits") or []
     edits = own if edits is None else wm.check_edits({"edits": edits})["edits"]
     houses, parts, heights, boxes = [], {}, {}, {}

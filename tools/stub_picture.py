@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from buildbible.onboarding import stubs  # noqa: E402
 
-QUALITY = range(84, 47, -4)  # below that letters of an interface start to smear
+QUALITY = range(80, 47, -4)  # below that letters of an interface start to smear
 
 
 def squeeze(image, width: int, limit: int) -> bytes:
@@ -38,7 +38,8 @@ def squeeze(image, width: int, limit: int) -> bytes:
         width = side * 9 // 10
 
 
-def make(original: Path, name: str, crop: Optional[Sequence[float]] = None, folder: Path = stubs.PICTURES) -> Tuple[Path, Path]:
+def make(original: Path, name: str, crop: Optional[Sequence[float]] = None, folder: Path = stubs.PICTURES, small: Optional[Path] = None) -> Tuple[Path, Path]:
+    """``small`` — another original for the copy in the list, where a whole window would be too fine to see."""
     from PIL import Image
 
     file = f"{name}.webp"
@@ -51,9 +52,10 @@ def make(original: Path, name: str, crop: Optional[Sequence[float]] = None, fold
             raise ValueError("--crop is four shares from 0 to 1: left top right bottom")
         image = image.crop((round(left * image.width), round(top * image.height), round(right * image.width), round(bottom * image.height)))
     made = []
-    for path, width, limit in ((folder / file, stubs.PICTURE_WIDTH, stubs.PICTURE_BYTES), (folder / "small" / file, stubs.SMALL_WIDTH, stubs.SMALL_BYTES)):
+    less = Image.open(small).convert("RGB") if small else image
+    for path, shown, width, limit in ((folder / file, image, stubs.PICTURE_WIDTH, stubs.PICTURE_BYTES), (folder / "small" / file, less, stubs.SMALL_WIDTH, stubs.SMALL_BYTES)):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(squeeze(image, width, limit))
+        path.write_bytes(squeeze(shown, width, limit))
         made.append(path)
     return made[0], made[1]
 

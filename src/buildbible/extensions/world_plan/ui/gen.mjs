@@ -147,10 +147,10 @@ export function gen(app) {
     const here = mine(), pinned = here.filter(c => c.pinned), rest = stale().length, steps = back.get(kind)?.length;
     if (!here.length) return null;
     const words = making?.kind === kind ? `Готово ${making.done} из ${making.all}` : pinned.length ? `${count(pinned.length, 'вариант закреплён', 'варианта закреплено', 'вариантов закреплено')}: ${pinned.map(c => c.n).join(', ')}` : 'Ничего не закреплено';
-    return el('div', { class: 'wp-gen-foot' }, el('span', { class: 'wp-pinned', role: 'status' }, icon(pinned.length ? 'lock' : 'unlock', 16), words),
+    return el('div', { class: `wp-gen-foot is-short${making?.kind === kind ? ' is-making' : ''}` }, el('span', { class: 'wp-pinned', role: 'status' }, icon(pinned.length ? 'lock' : 'unlock', 16), words),
       steps ? button('Вернуть прежние', { class: 'wp-before', disabled: Boolean(making), title: 'Варианты до последней генерации', on: before }, 'undo') : null,
-      button(rest ? `Перегенерировать остальные ${rest}` : 'Закреплено всё', { class: 'wp-gold', disabled: Boolean(making) || !rest, on: make }, 'refresh'),
-      button('Применить выбранный в проект', { class: 'is-yes', disabled: Boolean(making) || !chosen[kind], title: chosen[kind] ? '' : 'Сначала выбери вариант', on: apply }, 'done'));
+      button(rest ? ['Перегенерировать ', el('i', {}, 'остальные '), rest] : 'Закреплено всё', { class: 'wp-gold', disabled: Boolean(making) || !rest, on: make }, 'refresh'),
+      button(['Применить', el('i', {}, ' выбранный в проект')], { class: 'is-yes', disabled: Boolean(making) || !chosen[kind], title: chosen[kind] ? '' : 'Сначала выбери вариант', on: apply }, 'done'));
   }
 
   const mode = {
@@ -161,7 +161,7 @@ export function gen(app) {
       const setPage = rows => host.replaceChildren(...rows);
       big?.paint();
       if (!kinds.length) { setPage(wrong ? [el('p', { class: 'k-bad' }, wrong), button('Прочитать ещё раз', { on: start }, 'refresh')] : [el('p', { class: 'wp-note' }, 'Открываю генератор…')]); return; }
-      const size = mine()[0]?.size ? `, ${mine()[0].size}` : '';
+      const size = mine()[0]?.size ? `, ${mine()[0].size.replaceAll(' ', '\u00a0')}` : '';
       setPage([el('div', { class: 'wp-gen' }, controls(), el('section', { class: 'k-panel wp-gen-right', 'aria-label': 'Варианты' },
         el('header', { class: 'wp-head' }, el('h2', {}, `${count(of().layouts.length, 'вариант', 'варианта', 'вариантов')} планировки (${of().title}${size})`), el('p', { class: 'wp-note' }, mine().length ? 'Закрепи понравившийся вариант целиком или по частям, остальное сделай заново.' : 'Задай правила слева и нажми «Предложить варианты».')),
         el('ul', { class: 'wp-cards' }, of().layouts.map((_, i) => card(i + 1))), foot()))]);

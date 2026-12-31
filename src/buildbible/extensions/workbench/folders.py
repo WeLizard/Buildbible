@@ -46,7 +46,7 @@ def project_path(value: Any) -> PurePosixPath:
     if not isinstance(value, str) or not value.strip() or len(value) > 400 or "\x00" in value or "\\" in value:
         raise ValueError("Путь пишется относительно папки проекта, через /")
     path = PurePosixPath(value.strip().strip("/"))
-    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts) or ":" in path.parts[0]:
+    if path.is_absolute() or not path.parts or any(part in ("", ".", "..") for part in path.parts) or ":" in path.parts[0]:
         raise ValueError(f"Путь должен быть внутри проекта: {value}")
     return path
 

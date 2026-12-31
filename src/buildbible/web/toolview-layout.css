@@ -8,6 +8,7 @@
 .tv-bar.is-bare > .tv-name { flex-wrap: wrap; }
 .tv-bar.is-stacked .tv-title { white-space: normal; overflow-wrap: anywhere; }
 .tv-bar.is-low > .tv-modes { justify-self: stretch; }
+.tv-bar.is-low > .tv-modes:not(.is-steps) { flex-wrap: wrap; }  /* a mode past the side of the row is a mode nobody knows of */
 
 .tv-bar.is-stacked {
   grid-template-columns: minmax(0, 1fr);
@@ -32,7 +33,6 @@
 }
 
 @media (max-width: 930px) {
-  .tv-bar.is-low > .tv-modes { flex-wrap: wrap; }
   .tv-bar.is-low > .tv-modes.is-steps {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -49,6 +49,22 @@
   .tv-bar.is-low > .tv-modes:has([data-mode^="shop:"]):has(> :nth-child(7)) {
     max-width: min(100%, 25rem);
   }
+}
+
+/* On a phone the modes of a tool are one row that a finger moves: in three rows they take the room of the tool itself.
+   A light at a side tells there is more; the mode that is open is brought into sight (fitBar). */
+@media (max-width: 480px) {
+  .tv-bar.is-low > .tv-modes:not(.is-steps, :has([data-mode^="shop:"])) {
+    --end: rgba(111, 211, 220, .34);
+    flex-wrap: nowrap;
+    background:
+      linear-gradient(to right, var(--sheet) 40%, transparent) left / 40px 100% no-repeat local,
+      linear-gradient(to left, var(--sheet) 40%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to right, var(--end), transparent) left / 16px 100% no-repeat,
+      linear-gradient(to left, var(--end), transparent) right / 16px 100% no-repeat,
+      var(--sheet);
+  }
+  .tv-bar.is-low > .tv-modes:not(.is-steps, :has([data-mode^="shop:"])) .tv-mode { max-width: none; white-space: nowrap; }
 }
 
 /* Even with a long title the same four controls belong next to the name, until it takes more than three lines there. */

@@ -157,3 +157,29 @@ def test_recheck_identity_role_and_contents(own):
     _write(product / "data/prop/other.json", {"id": "prop:other", "card": "art/other/card.json"})
     with pytest.raises(ValueError):
         dr.input_file(c, models[1]["ref"])
+
+
+def test_list_names_only_files_that_are_there_and_checks_a_folder_once(own, monkeypatch):
+    from buildbible.onboarding import conveyor_sources as cs, viewer_files as vf
+    c, _, product = own
+    data = cs.load(c)
+    props = next(s for s in data["sources"] if s["id"] == "props")
+    props["card"]["fields"]["textures"] = "{card>..}/maps/*.png"
+    names = [f"{part}_{kind}.png" for part in ("body", "lid", "base", "knob") for kind in ("basecolor", "normal", "roughness")]
+    for name in names:
+        _write(product / "art/cup/maps" / name, name)
+    cs.save(c, data, "agent:tester")
+    key = cards.card(c, "prop:cup")["resource"]
+    whole, asked = vf.resolve, []
+    monkeypatch.setattr(vf, "resolve", lambda root, rel, *a: asked.append(rel) or whole(root, rel, *a))
+    listed = [r for r in resources.catalog(c)["source_files"] if r["thing"] == key]
+    monkeypatch.undo()
+    assert {r["file"] for r in listed} >= set(names)
+    assert len(asked) == len(set(asked)) and not [rel for rel in asked if rel.endswith(".png")]
+    # the list and the card opened by itself, with every file checked in full, name the same files
+    full = [s for s in dr.detail(c, key)["sources"]]
+    assert [(r["role"], r["path"]) for r in listed] == [(r["role"], r["path"]) for r in full]
+    # a file the owner named by hand that has gone since is not offered
+    cat = dr.Catalog(cards._Book(c))
+    assert cat.listed("art/cup/maps/body_normal.png").name == "body_normal.png"
+    assert cat.listed("art/cup/maps/none.png") is None and cat.listed("../outside.png") is None

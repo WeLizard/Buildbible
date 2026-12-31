@@ -81,6 +81,7 @@ class Catalog:
                 node = (None, source)
                 self.nodes[identity(node)] = node
         self.product = None
+        self._reader = None
         self._named = {}
         self._submitted = {}
 
@@ -106,8 +107,7 @@ class Catalog:
     def _files(self, node):
         if node not in self._named:
             self._named[node] = [(field, path.replace("\\", "/"))
-                                 for field, row in self.book.values(node, physics=False).items()
-                                 if row["field"]["type"] == "files"
+                                 for field, row in self.book.values(node, physics=False, type="files").items()
                                  for path in row.get("value") or () if isinstance(path, str)]
         return self._named[node]
 
@@ -125,6 +125,13 @@ class Catalog:
         if self.product is None:
             self.product = cards.cs.product_of(self.companion)
         return viewer_files.resolve(self.product, rel)
+
+    def listed(self, rel):
+        """The file to be named in a list, None when it is not there. Every folder is checked once for the whole list: a check of each step
+        of the way for each of some thousand files held the Studio for seconds. A file that is opened goes by ``path``."""
+        if self._reader is None:
+            self._reader = self.book.reader or cards.cs._Reader(cards.cs.product_of(self.companion))
+        return self._reader.inside(rel)
 
     def sources(self, key, *, pin=False, only=None, role_filter=None):
         node = self.require(key)
@@ -167,9 +174,11 @@ class Catalog:
                 if role in self._blocked(node) or role in self._blocked(other):
                     continue
                 try:
-                    path = self.path(rel)
+                    path = self.path(rel) if pin else self.listed(rel)
                     sha = jobs.sha_file(path) if pin else ""
                 except (OSError, ValueError):
+                    continue
+                if path is None:
                     continue
                 seen.add((role, rel))
                 yield {"thing": key, "resource_id": info["resource_id"], "name": info["name"], "thing_kind": info["kind"], "state": "source",

@@ -139,6 +139,30 @@ def pid_alive(pid: int, *, started_by: Optional[float] = None) -> bool:
         return True
 
 
+def birth_mark(pid: int) -> Optional[str]:
+    """What tells this process from any other that ever has the same number: when the system began it, on a clock
+    nobody moves. None when the system does not tell (the process is gone, or it is neither Windows nor Linux)."""
+    if pid <= 0:
+        return None
+    if WINDOWS:
+        handle = _k32.OpenProcess(QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return None
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if not _k32.GetProcessTimes(handle, *(ctypes.byref(t) for t in times)):
+                return None
+            return str(times[0].dwHighDateTime << 32 | times[0].dwLowDateTime)
+        finally:
+            _k32.CloseHandle(handle)
+    try:  # ticks since the computer started, and which start of the computer it was
+        with open("/proc/sys/kernel/random/boot_id", encoding="ascii") as boot, \
+                open(f"/proc/{pid}/stat", encoding="ascii", errors="replace") as stat:
+            return f"{boot.read().strip()}:{stat.read().rsplit(')', 1)[-1].split()[19]}"
+    except (OSError, IndexError):
+        return None
+
+
 def group_empty(pgid: int) -> bool:
     """Read-only check. A dead leader alone does not establish that the group is empty."""
     if pgid <= 0:

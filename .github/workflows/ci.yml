@@ -117,6 +117,9 @@ jobs:
       - name: Browser check that a movement is judged on its own screen
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'review' }}
         run: python -m pytest tools/e2e/movement_home_check.py -q -p no:cacheprovider
+      - name: Browser check that a movement opens on the body of its character
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'review' }}
+        run: python -m pytest tools/e2e/movement_body_check.py -q -p no:cacheprovider
       - name: World plan (a thing is pulled, a wall goes with its rooms and doors, another's changes stay beside mine)
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'review' }}
         run: python -m pytest tools/e2e/world_check.py -q -p no:cacheprovider

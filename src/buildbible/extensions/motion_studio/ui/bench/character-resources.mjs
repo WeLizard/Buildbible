@@ -2,6 +2,16 @@
 // unambiguous card in this project, never promote an incoming file to approved.
 const norm = value => String(value || '').trim().toLowerCase();
 const glb = item => /\.glb$/i.test(item.path);
+export const folder = /(?:^|\/)(?:characters?|heroes|npcs?|rigs?)\//i;
+export const technical = /(?:^|[/_.-])(?:animations?|clips?|mocap|performance|references?|previews?|accessories|props?|exports?|checks?|tests?|backup|bak|prev|previous|old|archive|tmp|orig|v\d+)(?=[/_.-]|$)/i;
+export const stem = file => norm(file.name).replace(/\.[^.]+$/, '');
+
+/** The models that are a character by their name: the stand of the rig offers them and his movements are put on them.
+ *  The best of them and its peers, a file in a folder of characters has no peers outside of such folders. */
+export function namesakes(names, files, best) {
+  const named = files.filter(f => names.includes(stem(f)) && !technical.test(f.path)), first = best(names, named);
+  return first ? [first, ...named.filter(f => f !== first && folder.test(f.path) === folder.test(first.path))] : [];
+}
 const versions = (slot, state) => (slot?.[state] || []).filter(glb).map(f => ({ ...f, state }));
 
 // A model under review is a candidate: nothing moves on to it by itself.
@@ -81,11 +91,13 @@ export function movementCharacter(index, data, movement, fallback) {
   // Old projects can have a named source but no package. Never take a package
   // under review, a kept candidate, or an arbitrary namesake by timestamp.
   const possible = index.models.filter(f => !f.pack && f.source !== 'companion' && f.name && !f.temp);
-  const primary = fallback(movement.names || [], possible);
-  if (!primary) return null;
-  const same = possible.filter(f => f !== primary && norm(f.name) === norm(primary.name) && fallback(movement.names || [], [f]));
-  if (same.length) return null;
-  return { root: primary.source, path: primary.path };
+  const names = [...(movement.names || []), group.title].map(norm);
+  // A GLB has its pictures inside and is what the stand opens; an engine keeps its own copy of the other formats. Files of one size are taken
+  // for copies, and the newest of them goes: a model saved anew may keep its size. Of different ones a person chooses.
+  const named = namesakes(names, possible, fallback), whole = named.filter(glb), found = whole.length ? whole : named;
+  if (!found.length || found.some(f => f !== found[0] && !(f.size && f.size === found[0].size))) return null;
+  const { source, path } = found.reduce((a, b) => (b.modified || 0) > (a.modified || 0) ? b : a);
+  return { root: source, path };
 }
 
 export function reviewOptions(index, data, snapshot, revisions) {

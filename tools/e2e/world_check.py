@@ -16,7 +16,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[2] / part) for part in ("sr
 
 import world_project as town  # noqa: E402
 from buildbible.onboarding import world_map as wm  # noqa: E402
-from studio_stand import SIZES, owner_page, running  # noqa: E402
+from studio_stand import SIZES, edge_flaws, owner_page, running  # noqa: E402
 
 
 class Stand:
@@ -128,10 +128,11 @@ class Stand:
         return self.frame.locator(".wp-card").filter(has=self.frame.get_by_role("heading", name=words))
 
     def settled(self):
-        """What was asked to be drawn is drawn, and what was changing its size smoothly has come to it."""
+        """What was asked to be drawn is drawn, and what was changing its size smoothly has come to it.
+        What lies in a folded block is not waited for: the browser puts off the end of its changes until it is unfolded."""
         self.inner.evaluate("""async () => {
             await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-            await Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect.getComputedTiming().endTime)).map(a => a.finished.catch(() => null)));
+            await Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect.getComputedTiming().endTime) && a.effect.target?.checkVisibility()).map(a => a.finished.catch(() => null)));
         }""")
 
     def at(self, x, z):
@@ -200,6 +201,7 @@ def stand(browser, tmp_path):
     with running(tmp_path / "state") as studio, owner_page(browser, studio, product, companion, files) as (page, project):
         town.put_map(companion)
         made = Stand(studio[1], page, product, companion, project)
+        made.files = files
         made.open()
         yield made
     assert {p.relative_to(product).as_posix(): p.read_bytes() for p in product.rglob("*") if p.is_file()} == files, "the project's own files are not touched"
@@ -225,6 +227,25 @@ def test_the_district_a_thing_is_put_moved_and_taken_back(stand):
     assert (edit["op"], edit["x"], edit["z"], edit["scale"]) == ("place", 24, 12, 2)
     stand.reload()
     expect(stand.frame.locator(".wp-part", has_text="Правки").locator("li")).to_have_count(1)
+
+
+def test_a_map_from_a_file_keeps_its_name_and_takes_another(stand):
+    dump = {**town.district(), "objects": [town.slab("Земля", -30, -30, 30, 30, y=0.0), town.box("house-1__house", -10, 0, -6, -2, 5, 4), town.box("Скала", 8, 0, 8, 14, 6, 13)], "instances": [], "lights": []}
+    stand.frame.locator("input[type=file]").set_input_files({"name": "Тихий остров.json", "mimeType": "application/json", "buffer": json.dumps(dump).encode()})
+    maps = stand.frame.get_by_role("combobox", name="Карта")
+    expect(maps).to_have_value("tikhiy-ostrov")
+    expect(maps.locator("option:checked")).to_have_text("Тихий остров")
+    expect(stand.frame.locator(".wp-layers")).to_contain_text("Камни и скалы")
+    expect(stand.frame.locator(".wp-right")).to_contain_text("Дом 1")
+    for name, seen in (("Остров бурь", "Остров бурь"), ("", "tikhiy-ostrov")):
+        stand.button("Назвать карту").click()
+        window = stand.frame.get_by_role("dialog", name="Название карты")
+        window.get_by_role("textbox").fill(name)
+        window.get_by_role("button", name="Сохранить").click()
+        expect(window).to_have_count(0)
+        expect(maps.locator("option:checked")).to_have_text(seen)
+    stand.reload()
+    expect(maps.locator("option:checked")).to_have_text("tikhiy-ostrov")
 
 
 def test_roads_and_a_platform_are_drawn_by_clicks(stand):
@@ -258,6 +279,84 @@ def test_the_house_opens_from_the_district_and_a_thing_carries_what_stands_on_it
     edits = {e["target"]: e for e in stand.kept("edits.json")["edits"]}
     assert (edits["obj-table"]["x"], edits["obj-table"]["z"]) == (-12, 6.5) and (edits["obj-cup"]["x"], edits["obj-cup"]["y"]) == (-11.8, 0.75), "the cup goes with the table"
     assert not stand.changes(), "a moved thing is no change of the plan"
+
+
+def test_what_stands_in_the_scene_without_the_plan_is_moved_like_the_rest(stand):
+    dump = town.scene()
+    dump["instances"] += [town.stands("basket", "House/Fill/G3/basket/Model", "Assets/Props/basket.fbx", [-14, 0, 12], [0.6, 0.4, 0.6]),
+                          town.stands("vase", "House/Furniture/O1_Table/OnTop/vase/Model", "Assets/Props/vase.fbx", [-12.9, 0.95, 7.2], [0.3, 0.4, 0.3], foot=0.2)]    # a model made about its middle
+    town.put_map(stand.companion, dump)
+    stand.reload()
+    stand.inside("G3", "G")
+    stand.click(-14, 12)
+    expect(stand.head).to_have_text("Корзина")
+    expect(stand.frame.locator(".wp-right .wp-chosen")).to_contain_text("Стоит в сцене")
+    stand.pull((-14, 12), (-13, 11.5))
+    stand.save()
+    edit, = stand.kept("edits.json")["edits"]
+    assert (edit["op"], edit["target"], edit["x"], edit["z"], edit["y"]) == ("move", "basket", pytest.approx(-13, abs=0.1), pytest.approx(11.5, abs=0.1), 0)
+    stand.inside("G2", "G")
+    stand.click(-12.9, 7.2)
+    expect(stand.head).to_have_text("Ваза")
+    expect(stand.frame.locator(".wp-facts")).to_contain_text("Стол")
+    stand.pull((-12.9, 7.2), (-12.6, 7.1))
+    assert stand.value("Высота") == .95, "it stands on the table with its bottom and does not sink into it"
+    stand.pull((-12.6, 7.1), (-14, 8.2))
+    assert stand.value("Высота") == .2
+    # it is taken away, sent, and the scene is exported without it: the list still knows what it was, and it can be put back
+    stand.inside("G3", "G")
+    stand.click(-13, 11.5)
+    stand.button("Убрать из сцены").click()
+    stand.save()
+    dump["instances"] = [i for i in dump["instances"] if i["id"] != "basket"]
+    town.put_map(stand.companion, dump)
+    stand.reload()
+    stand.inside("G3", "G")
+    expect(stand.frame.locator(".wp-right")).to_contain_text("Корзина")
+    assert "GlobalObjectId" not in stand.frame.locator(".wp-right").inner_text()
+    stand.click(-14, 12)
+    expect(stand.head).to_have_text("Корзина")
+    stand.button("Вернуть на место").click()
+    stand.save()
+    assert [e["target"] for e in stand.kept("edits.json")["edits"]] == ["vase"]
+
+
+def test_the_pictures_and_drawings_of_the_house_lie_beside_its_plan(stand):
+    from PIL import Image
+    folder = stand.product / "docs/house/drawings"
+    folder.mkdir()
+    Image.new("RGB", (640, 480), "#c8b28a").save(folder / "G_render.png")
+    Image.new("RGB", (640, 480), "#8ab2c8").save(folder / "U_render.png")
+    script = "<script>parent.document.title = 'no'</script>"
+    (folder / "07_SECTION_S1.svg").write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="400" height="200">{script}<rect width="40" height="20" fill="#7a5"/></svg>', encoding="utf-8")
+    (folder / "ATLAS.pdf").write_bytes(b"%PDF-1.4\n")
+    stand.files.update({f"docs/house/drawings/{p.name}": p.read_bytes() for p in folder.iterdir()})   # the project has them: the tool only reads
+    stand.reload()
+    stand.inside(level="G")
+    part = stand.frame.locator(".wp-part", has_text="Материалы плана")
+    part.scroll_into_view_if_needed()
+    seen = "() => [...document.querySelectorAll('.wp-papers img')].map(i => i.complete && i.naturalWidth > 0)"
+    stand.inner.wait_for_function(f"() => ({seen})().length === 2 && ({seen})().every(Boolean)")
+    expect(part.locator(".wp-good-name")).to_have_text(["Рендер", "Разрез S1"])
+    expect(part.get_by_role("link")).to_have_attribute("download", "ATLAS.pdf")
+    part.locator(".wp-good").first.click()
+    window = stand.frame.get_by_role("dialog", name="Материалы плана")
+    expect(window.get_by_role("img")).to_have_attribute("alt", "Рендер · Первый этаж")
+    window.get_by_role("button", name="Следующий").click()
+    expect(window.get_by_role("img")).to_have_attribute("alt", "Рендер · Второй этаж")
+    window.get_by_role("combobox", name="Что показать").select_option(label="Разрез S1 — 07_SECTION_S1.svg")
+    stand.inner.wait_for_function("() => document.querySelector('.wp-paper-in img')?.naturalWidth > 0")
+    assert stand.inner.evaluate("() => document.title") != "no", "a script inside a drawing does not run"
+    window.get_by_role("button", name="Крупно").click()
+    expect(window.get_by_role("button", name="Вписать в окно")).to_be_focused()
+    stand.page.keyboard.press("Escape")
+    expect(window).to_have_count(0)
+    stand.inside(level="U")
+    expect(part.locator(".wp-good").first).to_have_attribute("data-path", "docs/house/drawings/U_render.png")
+    Image.new("RGB", (64, 48), "#333333").save(folder / "U_sketch.png")
+    stand.files["docs/house/drawings/U_sketch.png"] = (folder / "U_sketch.png").read_bytes()
+    stand.frame.get_by_role("button", name="Перечитать").first.click()      # the floor stays open, a new picture is there; nothing breaks while the plan is read anew
+    expect(part.locator(".wp-good-name")).to_have_text(["Рендер", "Набросок", "Разрез S1"])
 
 
 def test_a_wall_goes_with_both_rooms_and_the_doors_in_it(stand):
@@ -745,6 +844,64 @@ def test_both_plans_go_together_and_a_change_is_found_on_them(stand):
     stand.page.mouse.wheel(0, -300)
     stand.settled()
     assert view()[0] != view()[1]
+
+
+# what is smaller than a finger: a tick is aimed at with its words
+SMALL = """() => [...document.querySelectorAll('.wp-app :is(button, a[href], input:not([type=hidden]), select, textarea, summary)')].filter(n => n.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+  .map(n => [n, (n.matches('[type=checkbox], [type=radio]') && n.closest('label') || n).getBoundingClientRect()]).filter(([, b]) => b.width > 1 && Math.min(b.width, b.height) < 36)
+  .map(([n, b]) => `${n.getAttribute('aria-label') || n.textContent || n.className}: ${Math.round(b.width)}x${Math.round(b.height)}`)"""
+
+
+@pytest.mark.parametrize("mode", ["", "Редактор дома", "Генератор карт", "Проверка карты", "Наполнение", "Отправка в игру"])
+def test_on_a_phone_the_plan_is_in_sight_and_every_control_is_for_a_finger(stand, mode):
+    if mode == "Генератор карт":
+        stand.generator()
+        stand.card("Центральная площадь").get_by_role("button", name="Закрепить", exact=True).click()
+    elif mode == "Наполнение":
+        stand.filling("G2")
+    elif mode == "Отправка в игру":
+        stand.sending()
+    elif mode:
+        stand.inside("G2")
+        if mode == "Проверка карты":
+            stand.checked()
+    for width, height in ((390, 844), (360, 740)):
+        stand.page.set_viewport_size({"width": width, "height": height})
+        stand.settled()
+        assert not stand.inner.evaluate(SMALL), width
+        assert not edge_flaws(stand.page), width
+        assert stand.page.locator(".tv-modes").bounding_box()["height"] < 56, f"{width}: the modes stand in one row"
+        now = stand.page.locator('.tv-mode[aria-pressed="true"]').bounding_box()
+        assert now["x"] >= 0 and now["x"] + now["width"] <= width, f"{width}: the open mode is out of sight"
+        if mode == "Генератор карт":
+            assert stand.frame.locator(".wp-gen-foot").bounding_box()["height"] < 64, f"{width}: the buttons under the plans take one row"
+        elif mode != "Отправка в игру":
+            assert stand.frame.locator(".wp-stage").bounding_box()["y"] < height * .6, f"{width}: the plan begins too low"
+
+
+@pytest.mark.parametrize("width, height", [(1440, 900), (1024, 768), (600, 900)])
+def test_a_mode_looks_the_same_whatever_was_open_before_it(stand, width, height):
+    """What one mode leaves in the page after itself does not stretch the others."""
+    stand.page.set_viewport_size({"width": width, "height": height})
+    modes = [("district", lambda: stand.mode("Редактор района")), ("house", stand.inside), ("gen", lambda: stand.mode("Генератор карт")), ("fill", stand.filling),
+             ("check", stand.checked), ("send", stand.sending)]
+
+    def looks(mode):
+        mode[1]()
+        stand.inner.wait_for_function("id => document.querySelector('.wp-board').dataset.mode === id && !window.BBWorld.busy", arg=mode[0])
+        stand.settled()
+        return stand.inner.evaluate("""() => [...document.querySelectorAll('.wp-app, .wp-board, .wp-stage, .wp-left, .wp-right, .wp-page')].filter(n => n.checkVisibility())
+            .map(n => { const b = n.getBoundingClientRect(); return `${n.className} ${[b.x, b.y, b.width, b.height].map(Math.round)}`; })""")
+
+    fresh = []
+    for mode in modes:
+        looks(modes[0])             # the page comes back in the mode it was left in: with the district, and nothing else has been open yet
+        stand.reload()
+        fresh.append(looks(mode))
+    for mode in modes:
+        looks(mode)
+    for mode, was in [*zip(modes, fresh), *reversed([*zip(modes, fresh)])]:
+        assert looks(mode) == was, mode[0]
 
 
 @pytest.mark.parametrize("mode", ["", "Редактор дома", "Генератор карт", "Проверка карты", "Наполнение", "Отправка в игру"])

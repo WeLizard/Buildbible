@@ -76,6 +76,15 @@ public static class WorldUnityCheck
         Step("hands", scene);
         Step("home", scene);
         EditorSceneManager.SaveScene(scene);
+
+        Box("BB King-size", new Vector3(-12, .3f, 12), new Vector3(2, .6f, 2));                    // a bed of the scene that is only called like ours
+        Step("taken", scene);
+        var stool = GameObject.Find("BB stool").transform;
+        stool.SetParent(new GameObject("Hall").transform, true);
+        Box("Own cup", stool.position, new Vector3(.1f, .1f, .1f)).transform.SetParent(stool, true);
+        BuildBibleWorld.Export(scene, null);
+        Step("given", scene);
+        scene = EditorSceneManager.OpenScene("Assets/Scenes/Town.unity", OpenSceneMode.Single);
         Step("lost", scene);
         scene = EditorSceneManager.OpenScene("Assets/Scenes/Town.unity", OpenSceneMode.Single);
         Step("found", scene);

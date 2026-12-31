@@ -148,9 +148,12 @@ WIDTHS = [*range(1600, 400, -50), 400, 360]
 
 def drawn(places) -> None:
     """What follows the size of the window has followed it: it does so together with a frame, and a busy machine may be late with one by
-    more than any pause by the clock."""
+    more than any pause by the clock. A size that changes smoothly (a button at the border between two layouts) is taken to its end: what is
+    measured is how the page stands, not how it gets there."""
     for one in places:
-        one.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        one.evaluate("""() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
+            for (const move of document.getAnimations()) if (move instanceof CSSTransition) move.finish();
+            requestAnimationFrame(done); })))""")
 
 
 def flaws_at_every_width(page) -> dict:

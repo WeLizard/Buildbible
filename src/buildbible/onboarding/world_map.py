@@ -25,6 +25,7 @@ import json
 import math
 import re
 import struct
+from bisect import bisect_left, bisect_right
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,12 +36,16 @@ from . import inspect_gltf as gl
 
 FORMAT, EDITS_FORMAT, REPORT_FORMAT = "buildbible.world", "buildbible.world-edits", "buildbible.world-apply"
 VERSION = 1
-ANALYSIS_VERSION = 11
-DUMP, EDITS, REPORT, LAYERS, THINGS = "scene.world.json", "edits.json", "apply_report.json", "layers.json", "things.json"
+ANALYSIS_VERSION = 14
+DUMP, EDITS, REPORT, LAYERS, THINGS, ABOUT, TAKEN = "scene.world.json", "edits.json", "apply_report.json", "layers.json", "things.json", "about.json", "taken.json"
+SEND, STANDING = "send", "standing.json"      # what of the edits stands in the engine, by its own word
 MAP_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 EDIT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}\Z")
+EDITS_ROOT = "BuildBible World"      # where the engine keeps what the edits have made; each is called "BB <edit id>"
+EDIT_PREFIX = "BB "
 MAX_DUMP_BYTES = 512 * 1024 * 1024
 MAX_EDITS = 2000
+MAX_TITLE = 80
 MAX_POINTS = 400
 MAX_CELLS = 6_000_000
 CATALOG = Path(__file__).resolve().parents[3] / "catalog" / "world_layers.json"
@@ -86,10 +91,25 @@ def list_maps(companion: Path) -> List[Dict[str, Any]]:
         if not d.is_dir() or not MAP_ID.match(d.name) or not dump.is_file():
             continue
         head = _dump_head(dump)
-        out.append({"map": d.name, "source": head.get("source") or {}, "bytes": dump.stat().st_size,
+        out.append({"map": d.name, "title": str((_read_json(d / ABOUT) or {}).get("title") or ""), "source": head.get("source") or {}, "bytes": dump.stat().st_size,
                     "edits": len((_read_json(d / EDITS) or {}).get("edits") or []),
                     "report": (_read_json(d / REPORT) or {}).get("applied_at")})
     return out
+
+
+def name_map(companion: Path, map_id: str, title: Any) -> Dict[str, Any]:
+    """What a person calls the map; an empty name gives back the one of its file. The folder of the map is not renamed: the engine knows it."""
+    folder = map_dir(companion, map_id)
+    if not (folder / DUMP).is_file():
+        raise WorldError(f"Карты {map_id} нет")
+    if title is not None and not isinstance(title, str):
+        raise WorldError("Название карты — текст")
+    said = " ".join((title or "").split())
+    if len(said) > MAX_TITLE:
+        raise WorldError(f"Название карты — до {MAX_TITLE} знаков")
+    about = {**(_read_json(folder / ABOUT) or {}), "title": said}
+    atomic_write_file_cas(folder / ABOUT, json.dumps(about, ensure_ascii=False, indent=1) + "\n")
+    return {"map": map_id, "title": said}
 
 
 def _read_json(path: Path) -> Optional[Dict[str, Any]]:
@@ -168,12 +188,14 @@ def words_of(text: str) -> List[str]:
 
 
 def _layer_of_words(words: Sequence[str], layers: List[Dict[str, Any]]) -> Optional[str]:
-    """The layer of the first word that some layer knows ("Ограды участка" is a fence, not a plot)."""
-    for w in words:
-        for layer in layers:
-            exact, prefix = layer["_match"]
-            if w in exact or (prefix and w.startswith(prefix)):
-                return layer["id"]
+    """The layer of the first word that some layer knows ("Ограды участка" is a fence, not a plot). A word that may tell what a thing
+    is made of or stands by (``last``: a stone, a cliff) counts when no other layer knows the name: «CliffHouse» is a house."""
+    for late in (False, True):
+        for w in words:
+            for layer in layers:
+                exact, prefix = layer["_match"]
+                if bool(layer.get("last")) == late and (w in exact or (prefix and w.startswith(prefix))):
+                    return layer["id"]
     return None
 
 
@@ -301,9 +323,91 @@ def read_dump(path: Path) -> Dict[str, Any]:
     for key in ("objects", "instances", "lights", "catalog"):
         if not isinstance(data.get(key, []), list):
             raise WorldError(f"В выгрузке поле {key} — не список")
-        data.setdefault(key, [])
+        data[key] = [r for r in data.get(key) or [] if isinstance(r, dict)]
+    told = bool(data.get("tells_edits"))
+    data["objects"] = [o for o in data["objects"] if _numbers(o.get("bounds"), 6) and not _by_edits(o, told)]
+    data["instances"] = [i for i in data["instances"] if i.get("id") and _numbers(i.get("bounds"), 6) and _numbers(i.get("pos"), 3) and not _by_edits(i, told)]
+    data["lights"] = [l for l in data["lights"] if not _by_edits(l, told)]
     _upright(data)
     return data
+
+
+def _numbers(value: Any, many: int) -> bool:
+    return isinstance(value, list) and len(value) == many and all(type(v) in (int, float) and math.isfinite(v) for v in value)
+
+
+def _standing(folder: Path) -> set:
+    """The numbers of the edits that stand in the engine."""
+    rows = (_read_json(folder / SEND / STANDING) or {}).get("applied")
+    return {str(r["id"]) for r in rows if isinstance(r, dict) and r.get("id")} if isinstance(rows, list) else set()
+
+
+def _by_edits(row: Dict[str, Any], told: bool) -> bool:
+    """What the edits have put into the scene comes back with its next export: the plan knows it by the edits and does not show it twice.
+    The engine marks it by the number of its edit (``told``); in an export of an older adapter it is known by where it lies."""
+    if told:
+        return bool(row.get("edit"))
+    steps = str(row.get("path") or row.get("name") or "").split("/")
+    return steps[0] == EDITS_ROOT and any(s.startswith(EDIT_PREFIX) for s in steps[1:])
+
+
+def scene_of(folder: Path) -> Dict[str, Any]:
+    """The dump of a map with what the edits have taken out of the scene: it is no more in the export, and here it can be put back."""
+    dump = read_dump(folder / DUMP)
+    kept = (_read_json(folder / TAKEN) or {}).get("things")
+    if isinstance(kept, dict) and kept and (dump.get("source") or {}).get("kind") != "made":     # a map made here is never exported from the engine
+        have, sha, stands = {str(r.get("id")) for part in ("objects", "instances") for r in dump[part]}, sha256_file(folder / DUMP), _standing(folder)
+        for ident, one in kept.items():
+            row = one.get("row") if isinstance(one, dict) else None
+            if ident not in have and isinstance(row, dict) and one.get("of") in ("objects", "instances") and _still(one, sha, stands):
+                dump[one["of"]].append({**row, "away": True})
+                dump["objects"] += [{**p, "away": True} for p in one.get("parts") or [] if isinstance(p, dict) and str(p.get("id")) not in have]
+    return dump
+
+
+def _still(one: Dict[str, Any], sha: Any, stands: set) -> bool:
+    """A thing that was put back is told of here until the engine has it again: till the next export made after its removal is off."""
+    return one.get("till") in (None, sha) or one.get("by") in stands
+
+
+def taken_key(folder: Path) -> str:
+    """What ``scene_of`` adds to the dump depends on, for those who keep what they have made of it."""
+    return "".join(sha256_file(p) for p in (folder / TAKEN, folder / SEND / STANDING) if p.is_file()) if (folder / TAKEN).is_file() else ""
+
+
+def _remember_taken(folder: Path, dump: Dict[str, Any], analysis: Dict[str, Any], edits: List[Dict[str, Any]]) -> None:
+    """Keeps what the edits take out of the scene. One that is put back is kept until the export tells of it again (``_still``)."""
+    if (dump.get("source") or {}).get("kind") == "made":
+        return
+    was = (_read_json(folder / TAKEN) or {}).get("things")
+    kept, sha = {k: dict(v) for k, v in was.items() if isinstance(v, dict)} if isinstance(was, dict) else {}, analysis.get("dump_sha256")
+    gone, stands = {str(e["target"]): e["id"] for e in edits if e["op"] == "remove"}, _standing(folder)
+    here = {str(r.get("id")): (part, n) for part in ("objects", "instances") for n, r in enumerate(dump[part]) if not r.get("away")}
+    if not gone and not kept:
+        return
+    layers = {v["i"]: v for v in analysis.get("objects") or []}
+
+    def plain(n: int) -> Dict[str, Any]:
+        return {**{k: v for k, v in dump["objects"][n].items() if k not in ("tris", "islands", "make")}, **({"layer": layers[n]["layer"], "group": layers[n]["group"]} if n in layers else {})}
+    whole = {i for i in gone if i in here and here[i][0] == "instances"}
+    parts: Dict[str, List[Dict[str, Any]]] = {}
+    for n, o in enumerate(dump["objects"] if whole else ()):       # a prefab is seen from above by its meshes
+        if o.get("instance") in whole and not o.get("away"):
+            parts.setdefault(o["instance"], []).append(plain(n))
+    for ident, by in gone.items():
+        if ident in here:
+            part, n = here[ident]
+            kept[ident] = {"of": part, "by": by, "row": plain(n) if part == "objects" else dump[part][n], **({"parts": parts[ident]} if ident in parts else {})}
+        elif ident in kept:
+            kept[ident].pop("till", None)
+            kept[ident]["by"] = by
+    for ident in [k for k in kept if k not in gone]:
+        if ident in here or not _still(kept[ident], sha, stands):
+            del kept[ident]
+        else:
+            kept[ident].setdefault("till", sha)
+    if kept != was:
+        atomic_write_file_cas(folder / TAKEN, json.dumps({"format": "buildbible.world-taken/1", "things": kept}, ensure_ascii=False, separators=(",", ":")))
 
 
 def _upright(dump: Dict[str, Any]) -> None:
@@ -316,7 +420,7 @@ def _upright(dump: Dict[str, Any]) -> None:
     for c in dump["catalog"]:
         if not isinstance(c, dict) or "scale" in c or not c.get("in_scene"):
             continue
-        best = 0.35   # near 45 degrees the two sides cannot be told apart
+        best = 0.3   # near 45 degrees the two sides cannot be told apart
         for i in copies.get(str(c.get("id")), []):
             a = math.radians(i.get("yaw") or 0)
             p, q, b = abs(math.cos(a)), abs(math.sin(a)), i["bounds"]
@@ -540,6 +644,85 @@ def _tris2(tris: Sequence[float]):
         yield (tris[k], tris[k + 2]), (tris[k + 3], tris[k + 5]), (tris[k + 6], tris[k + 8]), (tris[k + 1] + tris[k + 4] + tris[k + 7]) / 3
 
 
+def one_body(obj: Dict[str, Any]) -> str:
+    """A mesh with hard edges falls into its faces: each is told as a part of its own. ``hull`` - they are one thing as wide as its hull
+    (a rock), ``parts`` - one thing of another shape (a coast, a fence round a yard), "" - truly many things in one mesh."""
+    boxes = obj.get("islands") or []
+    if len(boxes) < 2:
+        return ""
+    if max(_touching(boxes)) < 0.98 * len(boxes):     # a face or two may hang in the air
+        return ""
+    ring, (x0, _y0, z0, x1, _y1, z1) = obj.get("hull") or [], obj["bounds"]
+    cell = max(x1 - x0, z1 - z0) / 48
+    if len(ring) < 3 or cell <= 0:
+        return "parts"
+    on = [b for b in boxes if (b[3] - b[0]) * (b[5] - b[2]) < 0.9 * (x1 - x0) * (z1 - z0)]
+    if len(on) < len(boxes) and sum(n > 1 for n in _touching(on)) > 1:     # benches on one slab: the slab joins them, it does not make them one
+        return ""
+    taken = {(i, k) for b in boxes for i in range(int((b[0] - x0) / cell), int((b[3] - x0) / cell) + 1) for k in range(int((b[2] - z0) / cell), int((b[5] - z0) / cell) + 1)}
+    inside_ = [(i, k) for i in range(int((x1 - x0) / cell) + 1) for k in range(int((z1 - z0) / cell) + 1) if contains(ring, x0 + (i + 0.5) * cell, z0 + (k + 0.5) * cell)]
+    return "hull" if sum(c in taken for c in inside_) >= 0.9 * len(inside_) else "parts"
+
+
+def _touching(boxes: List[List[float]], near: float = 0.02, long: int = 24) -> List[int]:
+    """How many boxes there are in every heap of those that touch, [0] - there are none. The few longest are looked at apart: a board as long
+    as the whole fence would make every one of them a neighbour of every other."""
+    if not boxes:
+        return [0]
+    by_width = sorted(range(len(boxes)), key=lambda i: boxes[i][3] - boxes[i][0])
+    longest, order = by_width[-long:], sorted(by_width[:-long], key=lambda i: boxes[i][0])
+    starts, wide = [boxes[i][0] for i in order], max((boxes[i][3] - boxes[i][0] for i in order), default=0) + near
+    left, sizes = set(range(len(boxes))), []
+    while left:
+        todo, size = [left.pop()], 0
+        while todo:
+            at = todo.pop()
+            a, size = boxes[at], size + 1
+            for i in [*order[bisect_left(starts, a[0] - wide):bisect_right(starts, a[3] + near)], *longest]:
+                b = boxes[i]
+                if i in left and a[0] <= b[3] + near and b[0] <= a[3] + near and a[2] <= b[5] + near and b[2] <= a[5] + near and a[1] <= b[4] + near and b[1] <= a[4] + near:
+                    left.discard(i)
+                    todo.append(i)
+        sizes.append(size)
+    return sizes
+
+
+def _bits(row: int) -> Iterable[int]:
+    while row:
+        low = row & -row
+        yield low.bit_length() - 1
+        row ^= low
+
+
+def edge_of(boxes: List[List[float]]) -> List[List[float]]:
+    """The line round everything the boxes cover together, seen from above, in pieces ``[x0, z0, x1, z1]``."""
+    xs, zs = sorted({v for b in boxes for v in (b[0], b[3])}), sorted({v for b in boxes for v in (b[2], b[5])})
+    at_x, at_z = {v: n for n, v in enumerate(xs)}, {v: n for n, v in enumerate(zs)}
+    rows = [0] * len(zs)                       # what is covered between two lines, a bit for every square; over the last line there is nothing
+    for b in boxes:
+        across = (1 << at_x[b[3]]) - (1 << at_x[b[0]])
+        for j in range(at_z[b[2]], at_z[b[5]]):
+            rows[j] |= across
+    out, begun, below = [], {}, 0
+    for j, row in enumerate(rows):
+        ends = list(_bits((row ^ below) ^ ((row ^ below) << 1)))
+        out += [[xs[a], zs[j], xs[b], zs[j]] for a, b in zip(ends[::2], ends[1::2])]
+        sides = set(_bits(row ^ (row << 1)))
+        out += [[xs[i], zs[begun.pop(i)], xs[i], zs[j]] for i in [i for i in begun if i not in sides]]
+        for i in sides:
+            begun.setdefault(i, j)
+        below = row
+    return out
+
+
+def contains(polygon: Sequence[Sequence[float]], x: float, z: float) -> bool:
+    odd = False
+    for (ax, az), (bx, bz) in zip(polygon, [*polygon[1:], *polygon[:1]]):
+        if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+            odd = not odd
+    return odd
+
+
 def _cluster(boxes: List[List[float]], gap: float) -> List[List[float]]:
     """Merge island boxes that touch within ``gap`` in X/Z (one lamp = its pole, arm and shade)."""
     boxes = [list(b) for b in boxes]
@@ -574,7 +757,7 @@ def analyse(dump: Dict[str, Any], rules: Dict[str, Any], cell: float = 0.25) -> 
         group = group_of(obj, rules)
         xs += [b[0], b[3]]
         zs += [b[2], b[5]]
-        view.append({"i": i, "layer": layer, "group": group})
+        view.append({"i": i, "layer": layer, "group": group, **({"body": one_body(obj)} if obj.get("islands") else {})})
         by_group.setdefault(group, set()).add(layer)
     if not xs:
         raise WorldError("В выгрузке нет объектов с размерами")
@@ -796,12 +979,12 @@ def view_data(companion: Path, map_id: str) -> Dict[str, Any]:
     The part made from the dump is kept in ``out/view.json`` until the dump or the analysis changes."""
     analysis = build(companion, map_id)
     folder = map_dir(companion, map_id)
-    key = f"{analysis.get('dump_sha256')}:{analysis.get('rules')}:{analysis.get('version')}"
+    key = f"{analysis.get('dump_sha256')}:{analysis.get('rules')}:{analysis.get('version')}:{taken_key(folder)}"
     cached = _read_json(folder / "out" / "view.json")
     if cached and cached.get("key") == key:
         view = cached["view"]
     else:
-        view = _view_of_dump(read_dump(folder / DUMP), analysis)
+        view = _view_of_dump(scene_of(folder), analysis)
         atomic_write_file_cas(folder / "out" / "view.json",
                               json.dumps({"key": key, "view": view}, ensure_ascii=False, separators=(",", ":")))
     screen = {l["id"]: l.get("screen") for l in load_rules(companion)["layers"]}  # colours of the dark screen are not a part of the reading
@@ -823,11 +1006,17 @@ def _view_of_dump(dump: Dict[str, Any], analysis: Dict[str, Any]) -> Dict[str, A
         if shape_of.get(v["layer"]) == "area" and obj.get("tris"):
             row["tris"] = [t for k, t in enumerate(obj["tris"]) if k % 3 != 1]
             row["ty"] = [round(t, 2) for t in obj["tris"][1::3]]  # heights of the vertices: the ground under a point
-        elif obj.get("islands"):
+        elif obj.get("islands") and v.get("body") == "parts" and shape_of.get(v["layer"]) != "area" and (edge := edge_of(obj["islands"])):
+            row["edge"] = edge      # faces of one thing: no lines between them
+        elif obj.get("islands") and v.get("body") != "hull":
             row["islands"] = [[b[0], b[2], b[3], b[5]] for b in obj["islands"]]
+            if v.get("body"):
+                row["one"] = True
         else:
             row["hull"] = obj.get("hull")
         shapes.append(row)
+    shapes += [{"id": o.get("id"), "name": o.get("name"), "path": o.get("path"), "layer": o.get("layer") or "prop", "group": o.get("group") or "", "b": o["bounds"], "inst": o.get("instance"), "hull": o.get("hull")}
+               for o in objects if o.get("away")]
     return {"analysis": {k: v for k, v in analysis.items() if k != "objects"}, "shapes": shapes,
             "points": dump.get("points") or [], "instances": dump.get("instances") or [], "lights": dump.get("lights") or [], "catalog": dump.get("catalog") or []}
 
@@ -954,7 +1143,6 @@ def check_edits(doc: Dict[str, Any], dump: Optional[Dict[str, Any]] = None, know
 
 
 NOT_GROUND = ("building", "fence")
-EDIT_PREFIX = "BB "  # the engine names what the edits made "BB <edit id>"
 
 
 class GroundIndex:
@@ -968,8 +1156,6 @@ class GroundIndex:
         for v in analysis.get("objects") or []:
             obj = objects[v["i"]] if v["i"] < len(objects) else {}
             if shape.get(v["layer"]) != "area" or v["layer"] in NOT_GROUND or not obj.get("tris"):
-                continue
-            if str(obj.get("name") or "").startswith(EDIT_PREFIX):  # made by edits: a platform does not stand on itself
                 continue
             t = obj["tris"]
             for k in range(0, len(t) - 8, 9):
@@ -1054,7 +1240,7 @@ def save_edits(companion: Path, map_id: str, doc: Dict[str, Any], base_sha256: O
     a lawn that has no collider; the engine prefers its own surface near that height."""
     folder = map_dir(companion, map_id)
     dump_path = folder / DUMP
-    dump = read_dump(dump_path) if dump_path.is_file() else None
+    dump = scene_of(folder) if dump_path.is_file() else None
     before = (_read_json(folder / EDITS) or {}).get("edits") or []
     targets, samples = known_things(companion, map_id)
     was = [e for e in before if isinstance(e, dict)]
@@ -1072,6 +1258,8 @@ def save_edits(companion: Path, map_id: str, doc: Dict[str, Any], base_sha256: O
                                     expected_sha256=base_sha256)
     except OptimisticLockError:
         raise EditsConflict("Правки уже изменил кто-то другой после того, как их прочитали: перечитайте и повторите") from None
+    if dump is not None:
+        _remember_taken(folder, dump, analysis, clean["edits"])
     return {"sha256": sha, "edits": len(clean["edits"])}
 
 

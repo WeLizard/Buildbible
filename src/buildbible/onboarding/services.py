@@ -59,7 +59,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from . import heavy, programs
-from .proctree import pid_alive
+from .proctree import birth_mark, pid_alive
 from ..storage.safe_io import read_settled
 
 REGISTRY_SCHEMA = "buildbible.texture_backends/1"  # the registry's existing format name
@@ -696,10 +696,14 @@ def _record_key(spec: Dict[str, Any], project: Optional[str]) -> Optional[str]:
 
 
 def _named_in(path: Path) -> Tuple[int, bool]:
-    """The pid in a record, and whether it is still the process the record is about. After a restart of the computer Windows gives
-    the number to any program: what began later than the record was written is not ours, and is never stopped as ours."""
+    """The pid in a record, and whether it is still the process the record is about. After a restart of the computer the number
+    goes to any program: one with another birth mark is not ours, and is never stopped as ours. A record without a mark (an older
+    one, or a system that tells none) is judged by the time: what began later than it was written is not ours."""
     record = json.loads(path.read_text(encoding="utf-8"))
-    pid, at = int(record["pid"]), record.get("started_at")
+    pid, at, mark = int(record["pid"]), record.get("started_at"), record.get("born")
+    now = birth_mark(pid) if mark else None
+    if now:
+        return pid, now == mark and pid_alive(pid)
     return pid, pid_alive(pid, started_by=at + 1 if isinstance(at, (int, float)) else None)
 
 
@@ -936,7 +940,7 @@ def start(state_dir: Path, ident: str, project: Optional[str] = None,
                 raise ValueError(f"{spec['title']} did not start: {exc.strerror or exc}") from exc
         record = _record_file(state_dir, ident, key)
         record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text(json.dumps({"pid": pid, "started_at": time.time(), "argv": argv, "log_from": log_from,
+        record.write_text(json.dumps({"pid": pid, "born": birth_mark(pid), "started_at": time.time(), "argv": argv, "log_from": log_from,
                                       **({"project": key} if key else {})}), encoding="utf-8")
         return {**_status(state_dir, ident, spec, project), "result": "started"}
 

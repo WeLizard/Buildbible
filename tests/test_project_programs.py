@@ -4,6 +4,7 @@ The "programs" here are tiny Python scripts; projects are made-up folders in the
 """
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -174,21 +175,33 @@ def test_entries_are_shown_for_their_projects_and_started_for_the_project_asked(
 
 
 def test_a_number_given_to_another_program_is_not_stopped_as_ours(tmp_path, state):
-    """After a restart of the computer Windows gives the number of a program of ours to any other one: «Остановить» would end it."""
+    """After a restart of the computer the number of a program of ours goes to any other one: «Остановить» would end it."""
     marker = tmp_path / "marker.txt"
     services.add(state, "editor", _program(marker))
     services.start(state, "editor")
     _wait(marker.exists, what="the program wrote its marker")
     pid, record = _pid(state, "editor"), services._record_file(state, "editor")
     written = record.read_text(encoding="utf-8")
+    ours = json.loads(written)
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
-        if proctree.WINDOWS:
-            record.write_text(json.dumps({**json.loads(written), "started_at": time.time() - 3600}), encoding="utf-8")
+        others = [{**ours, "pid": other.pid}] if ours["born"] else []
+        if proctree.WINDOWS:  # a record of an older version has no mark: the time tells
+            others.append({**ours, "born": None, "started_at": time.time() - 3600})
+        assert others or not sys.platform.startswith(("win", "linux"))
+        for stale in others:
+            record.write_text(json.dumps(stale), encoding="utf-8")
             assert services.started_pids(state) == []
             with pytest.raises(ValueError, match="was not started by BuildBible"):
                 services.stop(state, "editor")
-            assert pid_alive(pid), "a program that began after the record was written is somebody else's"
+            assert pid_alive(stale["pid"]), "somebody else's program goes on"
+        # the clock of the computer was put right since: ours stays ours
+        if ours["born"]:
+            record.write_text(json.dumps({**ours, "started_at": time.time() - 3600}), encoding="utf-8")
+            assert services.started_pids(state) == [pid]
     finally:
+        other.kill()
+        other.wait()
         record.write_text(written, encoding="utf-8")
         assert services.started_pids(state) == [pid]
         assert services.stop(state, "editor")["result"] == "stopped" and not pid_alive(pid)

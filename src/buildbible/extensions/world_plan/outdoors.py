@@ -18,7 +18,7 @@ from .plan import box_of, turned
 CELL = 0.12          # a gap is told to within ten centimetres: enough for a gate, and a district is walked in seconds
 GATES = {"gate", "gates", "wicket", "калитка", "ворота"}
 SURFACES = ("road", "sidewalk", "path", "green", "sand", "lot", "marking")
-WORDS = {"platform": "площадка", "fence": "забор", "building": "стена", "tree": "кусты", "vehicle": "машина", "water": "вода", "pole": "столб", "light": "фонарь", "prop": "вещь"}
+WORDS = {"platform": "площадка", "fence": "забор", "building": "стена", "tree": "кусты", "vehicle": "машина", "water": "вода", "pole": "столб", "light": "фонарь", "rock": "камень", "prop": "вещь"}
 NEAR = 1.2          # so near to its walls a house is reached
 SLOPE = 0.27        # steeper is no ramp
 FORD = 0.35          # so deep one wades

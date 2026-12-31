@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import time
 from pathlib import Path
 
@@ -23,6 +24,14 @@ def box(name, x0, y0, z0, x1, y1, z1, path=None):
     faces = [(2, 3, 6), (3, 7, 6), (0, 4, 1), (1, 4, 5), (0, 1, 2), (1, 3, 2),
              (4, 6, 5), (5, 6, 7), (0, 2, 4), (2, 6, 4), (1, 5, 3), (3, 5, 7)]
     return wm.describe_mesh(name, path or ("District/" + name), v, faces)
+
+
+def stands(ident, path, prefab, pos, size, yaw=0, scale=1.0, foot=0.0):
+    """A prefab of the scene: its box is the one of a box turned and scaled. ``foot`` - how far below the point it is held by its bottom is."""
+    a = math.radians(yaw)
+    w, h, d = (v * scale for v in size)
+    wide, deep = (w * abs(math.cos(a)) + d * abs(math.sin(a))) / 2, (w * abs(math.sin(a)) + d * abs(math.cos(a))) / 2
+    return {"id": ident, "name": path.split("/")[-1], "path": path, "prefab": prefab, "pos": pos, "yaw": yaw, "bounds": [pos[0] - wide, pos[1] - foot, pos[2] - deep, pos[0] + wide, pos[1] - foot + h, pos[2] + deep]}
 
 
 def district():

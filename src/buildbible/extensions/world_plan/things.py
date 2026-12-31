@@ -30,9 +30,10 @@ def load(companion: Optional[Path] = None) -> Rules:
             own = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raise wm.WorldError(f"Правила вещей проекта не читаются: {path.name}") from None
-        for part in ("families", "things", "rooms"):
+        for part in ("families", "names", "things", "rooms"):
             if isinstance(own.get(part), dict):   # the project's own words come before the common ones
                 rules[part] = {**own[part], **{k: v for k, v in rules[part].items() if k not in own[part]}}
+    _check(rules)
     for name, t in rules["things"].items():
         if t.get("at") and (t["at"] not in PLACES or len(t.get("size") or []) != 3):
             raise wm.WorldError(f"Правила вещей: у «{name}» место — одно из {', '.join(PLACES)}, и нужен size из трёх чисел")
@@ -43,8 +44,46 @@ def load(companion: Optional[Path] = None) -> Rules:
     return rules
 
 
+def _check(rules: Rules) -> None:
+    """Words written by hand: one word instead of a list is a list of one; a kind that is no kind is told by its name."""
+    def words(value: Any, where: str) -> List[str]:
+        rows = [value] if isinstance(value, str) else value if value is not None else []
+        if not isinstance(rows, list) or not all(isinstance(w, str) for w in rows):
+            raise wm.WorldError(f"Правила вещей: {where} — нужен список слов")
+        return [w for w in rows if w.strip(" *")]
+
+    rules["names"] = {title: words(any_of, f"имя «{title}»") for title, any_of in (rules.get("names") or {}).items()}
+    rules["stuff"] = words(rules.get("stuff"), "stuff")
+    for name, t in rules["things"].items():
+        if not isinstance(t, dict) or not isinstance(t.get("title"), str):
+            raise wm.WorldError(f"Правила вещей: у вида «{name}» нужно название title")
+        t.update({k: words(t.get(k), f"вид «{name}», {k}") for k in ("words", "not") if k in t})
+    for name, room in rules["rooms"].items():
+        if not isinstance(room, dict) or not isinstance(room.get("title"), str):
+            raise wm.WorldError(f"Правила вещей: у комнаты «{name}» нужно название title")
+        room["words"] = words(room.get("words"), f"комната «{name}», words")
+        if not all(isinstance(need, list) and len(need) > 1 and isinstance(need[0], str) for need in room.get("needs") or []):
+            raise wm.WorldError(f"Правила вещей: у комнаты «{name}» needs — список пар «вид, сколько»")
+
+
+def _rank(words: Sequence[str], rule: str) -> Tuple[int, int]:
+    """How much a rule says of a name, (-1, 0) - nothing: in English the last word tells what the thing is («wall clock» is a clock), and of two
+    rules that end at one word the longer knows more. Russian words have no such order."""
+    last, parts = 0, rule.lower().split()
+    for part in parts:
+        at = [n for n, w in enumerate(words) if w == part or part.endswith("*") and w.startswith(part[:-1])]
+        if not at:
+            return -1, 0
+        last = max(last, at[-1] if part[0].isascii() else 0)
+    return last, len(parts)
+
+
+def _best(words: Sequence[str], any_of: Iterable[str]) -> Tuple[int, int]:
+    return max((_rank(words, r) for r in any_of), default=(-1, 0))
+
+
 def _has(words: Sequence[str], rule: str) -> bool:
-    return all(any(w == part or part.endswith("*") and w.startswith(part[:-1]) for w in words) for part in rule.lower().split())
+    return _rank(words, rule)[1] > 0
 
 
 def matches(name: str, rules: Iterable[str]) -> bool:
@@ -56,7 +95,15 @@ def kind_of(name: str, rules: Rules) -> str:
     """The kind of a thing by the words of its name, or ""."""
     words = wm.words_of(_TAG.sub("", name))
     named = next((k for k, t in rules["things"].items() if wm.words_of(t["title"]) == words), "")   # a stand-in is called by the title of its kind
-    return named or next((k for k, t in rules["things"].items() if any(_has(words, r) for r in t.get("words") or []) and not any(_has(words, r) for r in t.get("not") or [])), "")
+    fits = [] if named else [k for k, t in rules["things"].items() if any(_has(words, r) for r in t.get("words") or []) and not any(_has(words, r) for r in t.get("not") or [])]
+    if not fits or rules["things"][fits[0]].get("family") != "build":
+        return named or next(iter(fits), "")
+    # «wall_clock» is no piece of a wall, «wall_stone» is: what the thing is made of does not count
+    words = [w for w in words if not any(_has([w], r) for r in rules.get("stuff") or [])]
+    piece = _best(words, rules["things"][fits[0]]["words"])
+    others = [(_best(words, rules["things"][k].get("words") or []), -n, k) for n, k in enumerate(fits) if rules["things"][k].get("family") != "build"]
+    best = max(others, default=((-1, 0), 0, ""))
+    return best[2] if best[0] > piece else "" if _own_name(words, rules)[1] >= piece else fits[0]
 
 
 def role_of(area: Dict[str, Any], rules: Rules) -> str:
@@ -69,6 +116,33 @@ def role_of(area: Dict[str, Any], rules: Rules) -> str:
 def said(name: str) -> str:
     """«(Prb)BookPile1» → «Book Pile 1»: the name of a file as words."""
     return re.sub(r"(?<=[a-zа-яё])(?=[A-ZА-ЯЁ0-9])", " ", re.sub(r"[_\s]+", " ", _TAG.sub("", name))).strip() or name
+
+
+def _own_name(words: Sequence[str], rules: Rules) -> Tuple[str, Tuple[int, int]]:
+    """The word people have for the thing, and how sure it is (``_rank``)."""
+    best = "", (-1, 0)
+    for title, any_of in (rules.get("names") or {}).items():
+        rank = _best(words, any_of)
+        if rank > best[1]:
+            best = title, rank
+    return best
+
+
+def known(name: str, rules: Rules) -> bool:
+    return bool(_own_name(wm.words_of(_TAG.sub("", name)), rules)[0] or kind_of(name, rules))
+
+
+def called(name: str, rules: Rules) -> str:
+    """The name of one thing in words of people: its own («Ведро»), or of its kind («Стол»), or the name of the file as words."""
+    words = wm.words_of(_TAG.sub("", name))
+    kind, (own, sure) = rules["things"].get(kind_of(name, rules)) or {}, _own_name(words, rules)
+    if kind.get("family") == "build":
+        return said(name)
+    fits = [t for t in rules["things"].values() if t.get("at") and t.get("family") != "build" and not any(_has(words, r) for r in t.get("not") or [])]
+    last = max(fits, key=lambda t: _best(words, t.get("words") or []), default={})
+    if last and _best(words, last.get("words") or []) > sure:   # «stone_bench» is a bench, not a stone, and «pie_table» is a table
+        return last["title"]
+    return own or kind.get("at") and kind["title"] or said(name)   # a kind without a place is many different things
 
 
 def _key(ident: str) -> tuple:
@@ -131,4 +205,4 @@ def shots(cards: Iterable[Dict[str, Any]], idents: Iterable[str]) -> Dict[str, D
     return {i: files[i] for i in idents if i in files}
 
 
-__all__ = ["Rules", "kind_of", "load", "manners", "matches", "role_of", "said", "shots", "stand", "stock"]
+__all__ = ["Rules", "called", "kind_of", "known", "load", "manners", "matches", "role_of", "said", "shots", "stand", "stock"]

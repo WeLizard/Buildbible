@@ -2,13 +2,10 @@ import { el as controls } from '../dom.mjs';
 // A movement group is a character. A take, an asset revision or a directory full
 // of tests is not another character. Always open the exact key that was shown.
 import { characterFor } from './moves.mjs';
-import { characterLink, linkOf, rigGroups } from './character-resources.mjs';
+import { characterLink, folder, linkOf, namesakes, rigGroups, stem, technical } from './character-resources.mjs';
 import { glbSceneBytes, hasWeightedMesh } from './glb.mjs';
 
 const lower = s => String(s || '').trim().toLowerCase();
-const folder = /(?:^|\/)(?:characters?|heroes|npcs?|rigs?)\//i;
-const technical = /(?:^|[/_.-])(?:animations?|clips?|mocap|performance|references?|previews?|accessories|props?|exports?|checks?|tests?|backup|bak|prev|previous|old|archive|tmp|orig|v\d+)(?=[/_.-]|$)/i;
-const stem = file => lower(file.name).replace(/\.glb$/, '');
 const pageSize = 12;
 
 export function rigCatalog(models, data, current, index = {}) {
@@ -63,9 +60,7 @@ export function rigCatalog(models, data, current, index = {}) {
       continue;
     }
     const names = [...group.names, lower(group.title)];
-    const matches = eligible.filter(f => names.includes(stem(f)));
-    const best = characterFor(names, matches);
-    const peers = best ? matches.filter(f => folder.test(f.path) === folder.test(best.path)) : [];
+    const peers = namesakes(names, eligible, characterFor);
     // An imported rig can be the playable counterpart of an unrigged source.
     // Only consider exact names, and never an iteration, take or technical export.
     const imports = [...all.values()].filter(f => f.source === 'companion' && !f.history && !attempts.has(f.key) && !bound.has(f.key)
@@ -325,7 +320,10 @@ export function rigPicker({ env, B, press, moves }, on, candidate = false) {
     } else if (!candidate && mode === 'people' && !q) {
       busy.hidden = false;
       fileBox.hidden = pending;
-      busy.textContent = pending ? 'Ищу персонажей…' : 'Нет привязанных персонажей. Выбери GLB из проекта.';
+      busy.textContent = pending ? 'Ищу персонажей…' : index.large || 'Нет привязанных персонажей. Выбери GLB из проекта.';
+    } else if (index.large) {
+      busy.hidden = false;
+      busy.textContent = index.large;
     }
     showFile();
   }

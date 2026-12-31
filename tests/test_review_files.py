@@ -234,5 +234,7 @@ def test_a_cut_list_keeps_the_newest_files(tmp_path):
         path.write_bytes(b"x")
         os.utime(path, (1_700_000_000 + n, 1_700_000_000 + n))
     found = vf.find_files(tmp_path, ("video",), 4, 5.0)
-    assert found["truncated"] is True
+    assert found["truncated"] is True and found["stopped"] is False
+    cut = vf.find_files(tmp_path, ("video",), 40, -1.0)     # out of time at the first name
+    assert cut["truncated"] is True and cut["stopped"] is True and len(cut["files"]) < 30
     assert [f["name"] for f in found["files"]] == ["take_29.mp4", "take_28.mp4", "take_27.mp4", "take_26.mp4"]
