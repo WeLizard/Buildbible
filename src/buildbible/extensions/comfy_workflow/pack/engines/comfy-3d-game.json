@@ -31,7 +31,7 @@
    "placeholder": "C:/Program Files/Blender Foundation/Blender 5.0/blender.exe"
   }
  ],
- "about": "Бесплатно и без интернета: схема владельца «3 — Картинка в модель с текстурами для игры» в его ComfyUI. Делает детальную модель и облегчённую модель для игры с развёрткой и запечёнными текстурами; «Граней не больше» — бюджет облегчённой. Схема читается из ComfyUI при каждом запуске: правка в ComfyUI сразу действует здесь. Нужны ComfyUI с расширениями схемы и Blender. Около 10–20 минут. Если дать ещё виды слева, сзади и справа, форма делается по всем сразу: для этого в ComfyUI нужен файл весов для нескольких видов (настройка «Веса для нескольких видов»), без него движок смотрит только на вид спереди.",
+ "about": "Бесплатно и без интернета. Делает детальную модель и облегчённую модель для игры с развёрткой и запечёнными текстурами; «Граней не больше» — бюджет облегчённой. Нужны ComfyUI, Blender и видеокарта от 8 ГБ (так пишет автор схемы). Около 10–20 минут. Если дать ещё виды слева, сзади и справа, форма делается по всем сразу: для этого в ComfyUI нужен файл весов для нескольких видов (настройка «Веса для нескольких видов»), без него движок смотрит только на вид спереди. Схема идёт вместе с BuildBible (автор PixelArtistry, MIT). Хотите свою — сохраните её в ComfyUI под именем «3D-модели для игры/3 — Картинка в модель с текстурами для игры»: движок возьмёт её. Если в ComfyUI не хватает расширений или весов, движок назовёт их и скажет, где взять.",
  "body": {
   "idle": ["texture"],
   "defaults": {
@@ -50,6 +50,27 @@
   "free_after": true,
   "startup_timeout": 20,
   "workflow": "workflows/3D-модели для игры/3 — Картинка в модель с текстурами для игры.json",
+  "scheme": "schemes/3d-game.json",
+  "scheme_set": [
+   {"node": 94, "name": "target_resolution", "value": 1024},
+   {"node": 325, "name": "resolution", "value": 1024},
+   {"node": 328, "name": "target_tris", "value": 300000},
+   {"node": 328, "name": "relative_voxel_size", "value": 0.003},
+   {"node": 328, "name": "timeout_seconds", "value": 900},
+   {"node": 331, "name": "texture_size", "value": 2048},
+   {"node": 335, "name": "voxel_rebuild", "value": false},
+   {"node": 335, "name": "timeout_seconds", "value": 900},
+   {"node": 341, "name": "normal_map_resolution", "value": 2048},
+   {"node": 341, "name": "base_color_resolution", "value": 2048},
+   {"node": 341, "name": "roughness_resolution", "value": 2048},
+   {"node": 341, "name": "metallic_resolution", "value": 2048},
+   {"node": 341, "name": "emission_resolution", "value": 2048},
+   {"node": 341, "name": "ao_resolution", "value": 2048},
+   {"node": 341, "name": "bake_roughness_texture", "value": false},
+   {"node": 341, "name": "bake_metallic_texture", "value": false},
+   {"node": 341, "name": "bake_emission_texture", "value": false},
+   {"node": 341, "name": "bake_ao_texture", "value": false}
+  ],
   "rank": 10,
   "timeout": 5400,
   "stage": "Модель для игры в ComfyUI",

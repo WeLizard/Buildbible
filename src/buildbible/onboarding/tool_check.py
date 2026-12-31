@@ -112,13 +112,13 @@ def check(folder: Path) -> Dict[str, Any]:
     told: Dict[str, Any] = {"folder": str(folder), "tools": [], "operations": [], "problems": [], "advice": [], "memo": []}
     with tempfile.TemporaryDirectory(prefix="bb-tool-check-", ignore_cleanup_errors=True) as state:
         jobs.load_operations(Path(state))
-        before = set(jobs._OWNER)
         try:
             jobs.register_plugin_path(Path(state), folder)
         except ValueError as exc:
             told["problems"].append(str(exc))
             return told
-        mine = [key for key in jobs._OWNER if key not in before]
+        given = jobs._modules_of(folder, jobs._registered(Path(state))[0]["module"])
+        mine = [key for key, module in jobs._OWNER.items() if module in given]
         problem = jobs.list_plugins(Path(state))[0]["problem"]
         if problem:
             told["problems"].append(f"не загрузился: {problem}")

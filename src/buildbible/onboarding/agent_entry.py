@@ -71,6 +71,7 @@ def _tool_guide(scope: str) -> dict[str, Any]:
         steps.append({"tool": "search_operations", "arguments": {**project, "query": "<intent>"}})
     else:
         steps.extend(search)
+        steps.append({"tool": "where_to_look", "arguments": {"topic": "<direction or need, when nothing here fits>"}})
     cli = ["buildbible guide", "buildbible guide <tool-id>"]
     if not profile:
         cli.append("buildbible tool-help <authorized-companion> <tool-id> [--operation <operation-id>]")

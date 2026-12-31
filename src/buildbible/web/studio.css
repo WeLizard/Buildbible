@@ -2084,6 +2084,7 @@ button.cat-card-open:focus-visible { outline: 2px solid var(--paper-dim); outlin
 /* Licence chips carry a square in the colour of the licence class. */
 .lic-free { --lic: var(--ok); }
 .lic-copyleft { --lic: #9fb7f0; }
+.lic-terms { --lic: #e8d27a; }
 .lic-noncommercial { --lic: var(--signal); }
 .lic-none { --lic: var(--stop); }
 .cat-chip.is-lic::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 1px; background: var(--lic); }

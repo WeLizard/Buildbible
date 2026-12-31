@@ -102,8 +102,7 @@ def scripts_path(state_dir: Path) -> Path:
 
 
 def _clip(value: Any, limit: int = DESCRIPTION) -> str:
-    text = " ".join(str(value or "").split())
-    return text if len(text) <= limit else text[: limit - 1] + "…"
+    return toolbelt.shortened(value or "", limit)
 
 
 def _row(ident: str, title: str, kind: str, status: str, *, where: str = "", detail: str = "",
@@ -401,13 +400,14 @@ def _candidates(state_dir: Path, program_rows: List[Dict[str, Any]],
         if cand and (row["status"] in PRESENT or row["status"] == "missing"):
             present_programs[cand] = row
     return candidate_rows(data.get("candidates", []), decisions if isinstance(decisions, dict) else {},
-                          present_programs, project_needs)
+                          present_programs, project_needs, environment.inspect_environment(Path(state_dir)))
 
 
 def candidate_rows(candidates: Iterable[Dict[str, Any]], decisions: Dict[str, Any],
                    present_programs: Dict[str, Dict[str, Any]],
-                   project_needs: Dict[str, set]) -> List[Dict[str, Any]]:
-    """Ready-made things of the catalog as rows of the registry, with the owner's decisions on them."""
+                   project_needs: Dict[str, set], env: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """Ready-made things of the catalog as rows of the registry, with the owner's decisions on them; with
+    ``env`` also why this computer cannot run one (``unfit``)."""
     rows = []
     for c in candidates:
         program = present_programs.get(c["id"])
@@ -421,6 +421,7 @@ def candidate_rows(candidates: Iterable[Dict[str, Any]], decisions: Dict[str, An
                          decision_reason=decision.get("reason") if isinstance(decision, dict) else None,
                          fits=_fits(c.get("needs"), project_needs), needs=list(c.get("needs") or []),
                          license=c.get("license"), data_leaves_machine=c.get("data_leaves_machine"),
+                         unfit="; ".join(environment.beyond(c.get("requirements") or {}, env)) if env else None,
                          install=next(iter(c.get("install") or {}), None)))
     return rows
 

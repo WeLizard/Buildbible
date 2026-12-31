@@ -281,8 +281,13 @@
       const main = item.for.length ? item.for.join(', ') : item.tool;
       const words = [facts.filter(Boolean).join(', '), item.why].filter(Boolean).join(': ');
       return el('span', { title: item.about || null }, main, words ? el('span', { class: 'w' }, ` — ${words}`) : null,
+        (item.others || []).length ? el('span', { class: 'w' }, `; замены: ${item.others.join(', ')}`) : null,
+        item.unfit ? el('span', { class: 'w' }, `; этот компьютер не потянет: ${item.unfit}`) : null,
         item.connected ? el('span', { class: 'wz-here' }, ' ✓ подключено') : null);
     }
+
+    const look = g => (g.look || []).length ? el('span', { class: 'gap-look' }, ' — поискать: ', ...g.look.flatMap((p, i) => [i ? ', ' : null,
+      el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.title)]).filter(Boolean)) : null;
 
     function shelf(cls, title, note, rows) {
       return rows.length ? el('div', { class: `wz-shelf is-${cls}` }, el('h4', {}, title, ' ', el('small', {}, note)), el('ul', {}, ...rows)) : null;
@@ -300,7 +305,7 @@
         shelf('get', 'Нужно поставить', '', s.get.map(i => el('li', {}, toolRow(i)))),
         shelf('may', 'Пригодится', 'отметьте, что взять', handy),
         shelf('none', 'Пока нечем', 'готового не нашлось', s.gaps.map(g => el('li', {}, g.need,
-          g.declined ? el('span', { class: 'w' }, ` — от «${g.declined}» вы отказались`) : null)))].filter(Boolean);
+          g.declined ? el('span', { class: 'w' }, ` — от «${g.declined}» вы отказались`) : null, look(g))))].filter(Boolean);
       const parts = last.groups.find(g => g.mix === 'parts');
       dom.tools.replaceChildren(...(all.length ? all : [el('p', { class: 'wz-empty' },
         parts && parts.options.some(o => o.level) ? 'Отметьте вид или что будет в проекте: инструменты появятся здесь.'

@@ -625,10 +625,14 @@ def register_connected_routes(app: FastAPI, proj_service: ProjectService, db_pat
     machine: dict = {}
 
     @app.get("/api/catalog")
-    def catalog_overview():
+    def catalog_overview(where: bool = False):
+        """The candidates; with ``where`` the map instead: what does each piece of work and where to look for more."""
         if not machine:
             from ..onboarding.environment import inspect_environment
             machine.update(inspect_environment(state_dir))
+        if where:
+            from ..onboarding import where_to_look
+            return {"where": where_to_look.guide(state_dir, machine, machine_rows())}
         return catalog.overview(state_dir, machine)
 
     @app.post("/api/catalog/{candidate_id}/decision")

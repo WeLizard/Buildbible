@@ -1151,10 +1151,8 @@ def _run_context(companion: Path, run_id: str):
     path = _run_dir(companion, run_id) / "run.json"
     if not path.is_file():
         raise FileNotFoundError("Такого запуска нет")
-    summary = json.loads(path.read_text(encoding="utf-8"))
-    live = _ACTIVE.get(run_id)
-    if live is not None:
-        summary = live.summary
+    live = _ACTIVE.get(run_id)  # a live run is read from memory, as in load_summary: its thread rewrites the file
+    summary = live.summary if live is not None else json.loads(path.read_text(encoding="utf-8"))
     cat = load_catalog()
     runner = cat["runners"].get(summary.get("runner"))
     if runner is None:

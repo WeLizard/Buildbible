@@ -60,6 +60,7 @@ from urllib.parse import urlsplit
 
 from . import heavy, programs
 from .proctree import pid_alive
+from ..storage.safe_io import read_settled
 
 REGISTRY_SCHEMA = "buildbible.texture_backends/1"  # the registry's existing format name
 SERVICE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -138,7 +139,7 @@ def _load(state_dir: Path) -> Dict[str, Any]:
     if not path.is_file():
         return {"schema": REGISTRY_SCHEMA, "backends": {}, "services": {}}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads((read_settled(path) or b"").decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise ValueError("The backend registry cannot be read") from exc
     if not isinstance(data, dict):

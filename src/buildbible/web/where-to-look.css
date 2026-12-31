@@ -1,0 +1,51 @@
+/* «Инструменты | Где искать» on the page of ready-made tools (catalog.js, where-to-look.js). */
+.cat-modes { margin: 0 0 18px; }
+.cat-modes button { min-height: 36px; padding: 6px 18px; font-size: .95rem; }
+.wl { container-type: inline-size; }
+.wl-topics { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.wl-topics > button.cat-f { margin: 0; border-radius: var(--round); }
+.wl-picks { display: none; gap: 12px; margin-bottom: 16px; }
+.wl-pick, .wl-field { display: flex; flex-direction: column; gap: 5px; font-family: var(--font-ui); font-size: .9rem; color: var(--graphite); }
+.wl-pick select { width: 100%; min-height: 40px; }
+.wl-split { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.wl-needs, .wl-tools, .wl-places { list-style: none; margin: 0; padding: 0; }
+.wl-needs { border: 1px solid var(--line); border-radius: var(--round-box); background: var(--sheet); overflow: hidden; }
+.wl-needs li + li { border-top: 1px solid var(--line-soft); }
+button.wl-need { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 14px; border: 0; border-radius: 0; background: none;
+  color: var(--paper-dim); font-size: .97rem; font-weight: 500; text-align: left; white-space: normal; }
+button.wl-need:hover { background: var(--sheet-up); color: var(--paper); }
+button.wl-need[aria-pressed="true"] { background: var(--chosen); box-shadow: inset 3px 0 0 var(--chosen-edge); color: var(--paper); }
+button.wl-need:focus-visible { outline-offset: -2px; }
+.wl-n { flex: none; color: var(--graphite); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.wl-work { min-width: 0; padding: 18px 24px 22px; border: 1px solid var(--line); border-radius: var(--round-box); background: var(--sheet); }
+.wl-work h3 { margin: 0; font-family: var(--font-ui); font-size: 1.35rem; font-weight: 600; color: var(--paper); }
+.wl-why { margin: 4px 0 0; color: var(--paper-dim); }
+.wl-sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; }
+.wl-work section { min-width: 0; margin-top: 20px; }
+@container (min-width: 1100px) { .wl-sides { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.wl-work h4 { margin: 0 0 8px; font-family: var(--font-ui); font-size: 1rem; font-weight: 600; color: var(--paper); }
+.wl-work h4 small { margin-left: 10px; font-size: .88rem; font-weight: 400; color: var(--graphite); }
+.wl-tool { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 9px 0; border-top: 1px solid var(--line-soft); }
+.wl-tool-name { font-family: var(--font-ui); font-weight: 600; color: var(--paper); }
+.wl-tool .wl-about { flex: 1 1 100%; }
+.wl-tool:is(.is-unfit, .is-declined) :is(.wl-tool-name, .wl-about) { opacity: .7; }
+.wl-tool .cat-chip { white-space: normal; }
+button.wl-open { padding: 0; border: 0; background: none; font: inherit; text-align: left; white-space: normal; }
+:is(button, a).wl-open, a.wl-place { color: var(--link); text-decoration: none; }
+:is(button, a).wl-open:hover, a.wl-place:hover { text-decoration: underline; }
+.wl-about { margin: 0; color: var(--graphite); font-size: .93rem; line-height: 1.45; overflow-wrap: anywhere; }
+.wl-field { max-width: 460px; }
+.wl-field + .wl-about { margin-top: 6px; }
+#view-catalog input.wl-words { width: 100%; min-height: 40px; padding: 8px 12px; background: var(--ink-bg); color: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--round); }
+.wl-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 0 24px; margin-top: 12px; }
+.wl-places li { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-top: 1px solid var(--line-soft); }
+a.wl-place { font-family: var(--font-ui); font-weight: 600; }
+.wl-share { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--paper-dim); }
+@container (max-width: 760px) {
+  .wl-topics, .wl-needs { display: none; }
+  .wl-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+  .wl-split { grid-template-columns: minmax(0, 1fr); }
+  .wl-work { padding: 14px 16px 18px; }
+}
+.gap-look { display: inline; color: var(--graphite); font-size: .88rem; }
+.gap-look a { color: var(--link); }

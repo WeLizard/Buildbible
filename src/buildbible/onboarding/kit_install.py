@@ -772,7 +772,7 @@ def _stands(place: _Place, entry: Dict[str, Any]) -> bool:
 
 def _shown(place: _Place, item: Dict[str, Any], row: Optional[Dict[str, Any]], entry: Optional[Dict[str, Any]],
            group: str, ticked: bool = True) -> Dict[str, Any]:
-    out = {k: item.get(k) for k in ("ref", "tool", "for", "kind", "kind_title", "about", "why", "how", "site", "license")}
+    out = {k: item.get(k) for k in ("ref", "tool", "for", "kind", "kind_title", "about", "why", "how", "site", "license", "others", "unfit")}
     out.update(group=group, ticked=ticked, on=False, does=[], problem=None)
     if entry is not None and _stands(place, entry):
         out.update(on=True, check=entry.get("check"), notes=entry.get("notes") or [], changed=bool(entry["steps"]),

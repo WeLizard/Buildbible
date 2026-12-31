@@ -54,6 +54,17 @@ def _clip(value: Any, limit: int) -> str:
     return str(value if value is not None else "")[:limit]
 
 
+def shortened(value: Any, limit: int) -> str:
+    """The beginning of a text for a person to read: whole words, and a sign that there is more."""
+    text = " ".join(str(value if value is not None else "").split())
+    if len(text) <= limit:
+        return text
+    head = text[: limit - 1]
+    if not text[limit - 1].isspace() and " " in head[limit // 2:]:
+        head = head[: head.rindex(" ")]
+    return head.rstrip(" ,;:.—-") + "…"
+
+
 def program_name(command: Any) -> str:
     """Basename of the executable in a command string or argv list; never arguments."""
     if isinstance(command, (list, tuple)):
@@ -107,7 +118,7 @@ def _front_matter_description(text: str) -> str:
                 else:
                     break
             value = " ".join(parts)
-        return _clip(_unquote(value), MAX_DESCRIPTION)
+        return shortened(_unquote(value), MAX_DESCRIPTION)
     return ""
 
 

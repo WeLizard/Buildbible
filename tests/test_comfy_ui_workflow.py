@@ -1,9 +1,10 @@
-"""V-116: the executor that runs the owner's own ComfyUI schemes (3D models from a picture, from the game Bible's
-3D Lab).
+"""V-116, V-204: the executor that runs ComfyUI schemes, the person's own or the ones that come with BuildBible (3D models
+from a picture, textures).
 
 A fake ComfyUI on a local port keeps a scheme in its user files, takes the upload and the prompt, answers the
 history and serves the files: the test sees exactly the prompt that would reach the real server.
 """
+import hashlib
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -82,7 +83,7 @@ ENGINE = {
 
 class FakeComfy:
     def __init__(self, status="success"):
-        self.status = status
+        self.status, self.has_scheme = status, True
         self.prompts, self.calls, self.files = [], [], {}
         fake = self
 
@@ -107,7 +108,7 @@ class FakeComfy:
                     return self._send(INFO)
                 if path.path.startswith("/api/userdata/"):
                     assert "/" not in path.path[len("/api/userdata/"):], "the scheme's path goes as one segment"
-                    return self._send(scheme())
+                    return self._send(scheme()) if fake.has_scheme else self.send_error(404)
                 if path.path == "/queue":
                     return self._send({"queue_running": [], "queue_pending": []})
                 if path.path.startswith("/history/"):
@@ -174,7 +175,7 @@ def test_editor_scheme_becomes_an_api_prompt():
 
 
 def test_unknown_node_or_disabled_node_is_named():
-    with pytest.raises(ValueError, match="не знает узел Note"):
+    with pytest.raises(ValueError, match="не знает узла Note"):
         ui_graph.api_prompt(scheme(), {k: v for k, v in INFO.items() if k != "Note"}, [99])
     broken = scheme()
     broken["nodes"][4]["mode"] = 2
@@ -488,3 +489,87 @@ def test_real_ultratex_engines_are_described():
         assert engine.body["checks"] == {"model": "single-uv"}
         assert set(engine.body["siblings"]) == {"basecolor", "orm"}
     assert engines.SLOTS["model-texture-from-image"].inputs == ["model", "image"]
+
+
+# ---- the schemes that come with BuildBible ----
+
+SHIPPED = {"comfy-3d-solid", "comfy-3d-solid-2k", "comfy-3d-game", "ultratex-6", "ultratex-10"}
+
+
+def _shipped_engines():
+    pipelines.register_pack(executor.PACK)
+    return {e.id: e for e in engines.ENGINES.values() if e.executor == ui_graph.KIND and e.id in SHIPPED}
+
+
+def test_a_comfyui_without_the_scheme_runs_the_one_from_the_pack(comfy, blender, tmp_path):
+    (tmp_path / "pack").mkdir()
+    (tmp_path / "pack" / "ours.json").write_text(json.dumps(scheme()), encoding="utf-8")
+    told = json.loads(json.dumps(ENGINE))
+    told["body"].update(scheme="ours.json", scheme_set=[{"node": 10, "name": "steps", "value": 33}])
+    engine = engines.parse_engine(told, tmp_path / "pack")
+    image = tmp_path / "cat.png"
+    image.write_bytes(b"png")
+
+    def steps():
+        ui_graph.run(engine, {"comfy_url": comfy.url, "blender": str(blender)}, {"image": image}, {"faces": 3000, "seed": 1}, tmp_path)
+        return comfy.prompts[-1]["10"]["inputs"]["steps"]
+    assert steps() == 12, "the person's own scheme goes first, as he saved it"
+    comfy.has_scheme = False
+    assert steps() == 33, "the copy goes with the engine's changes"
+    del engine.body["scheme"]
+    with pytest.raises(ValueError, match="404"):
+        steps()
+
+
+def test_a_comfyui_that_is_off_is_not_taken_for_one_without_a_scheme(tmp_path):
+    engine = _shipped_engines()["comfy-3d-game"]
+    with pytest.raises(ValueError, match="Нет связи"):
+        ui_graph.scheme_of(engine, "http://127.0.0.1:1")
+
+
+def test_lost_extensions_are_named_all_at_once_with_their_pages():
+    known = ui_graph._sources()["extensions"]
+    said = ui_graph._lacking_nodes([known[0]["nodes"][0], known[1]["nodes"][0], "SomethingNew"])
+    assert known[0]["title"] in said and known[0]["source"] in said and known[1]["source"] in said
+    assert "не знает узла SomethingNew" in said and "обновите ComfyUI" in said
+
+
+def test_files_of_weights_are_found_in_any_folder_or_named_with_their_page():
+    info = {"Load": {"input": {"required": {"name": [["sub\\one.safetensors", "two.pt"]], "note": ["STRING"]}}},
+            "New": {"input": {"required": {"name": ["COMBO", {"options": []}]}}}}
+    prompt = {"1": {"class_type": "Load", "inputs": {"name": "one.safetensors", "note": "not a list.safetensors"}}}
+    ui_graph.find_weights(prompt, info)
+    assert prompt["1"]["inputs"] == {"name": "sub\\one.safetensors", "note": "not a list.safetensors"}
+    known = ui_graph._sources()["weights"][0]
+    prompt = {"1": {"class_type": "New", "inputs": {"name": known["file"]}}, "2": {"class_type": "Load", "inputs": {"name": "mine.ckpt"}}}
+    with pytest.raises(ValueError) as why:
+        ui_graph.find_weights(prompt, info)
+    assert f"{known['file']} → models/{known['folder']} ({known['source']}" in str(why.value) and "mine.ckpt" in str(why.value)
+
+
+def test_every_shipped_scheme_fits_its_engine_and_has_its_papers():
+    folder, told = executor.PACK / "schemes", ui_graph._sources()
+    papers = {one["file"]: one for one in told["schemes"]}
+    assert set(papers) == {p.name for p in folder.glob("*.json")} - {"sources.json"}
+    license_text = (folder / "LICENSE.txt").read_text(encoding="utf-8")
+    assert "MIT License" in license_text and "PixelArtistry" in license_text and "Comfy Org" in license_text
+    for name, one in papers.items():
+        raw = (folder / name).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(raw).hexdigest() == one["sha256"], f"{name}: the author's file is changed; changes go to scheme_set"
+        assert one["license"] == "MIT" and len(one["commit"]) == 40 and one["source"].startswith("https://")
+    extensions = {cls for one in told["extensions"] for cls in one["nodes"]}
+    files = {one["file"] for one in told["weights"]}
+    used = {"extensions": set(), "files": set()}
+    for engine in _shipped_engines().values():
+        body, graph = engine.body, executor._graph(engine, "scheme")
+        nodes = {n["id"]: n for n in graph["nodes"]}
+        named = [e["node"] for e in body["inputs"] + body["scheme_set"]] + body["seeds"] + list(body["outputs"].values())
+        assert not [n for n in named if n not in nodes], f"{engine.id}: the engine names a node its scheme has not"
+        for node in nodes.values():
+            used["extensions"] |= {node["type"]} & extensions
+            values = node.get("widgets_values") or []
+            used["files"] |= {v for v in values if isinstance(v, str) and v.endswith(ui_graph.WEIGHTS)} if isinstance(values, list) else set()
+        # nobody else has the owner's folders, and the person reads the text of the engine
+        assert "владельц" not in engine.about and "PixelArtistry" in engine.about
+    assert used["extensions"] == extensions, "an extension nobody needs, or one nobody named"
+    assert used["files"] <= files and files - used["files"] == {"pixal3d_multiview_int8_convrot.safetensors"}

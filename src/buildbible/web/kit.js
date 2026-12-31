@@ -152,7 +152,9 @@
         mark,
         el('div', { class: 'kt-body' },
           el(can(item) ? 'label' : 'span', { class: 'kt-name', for: can(item) ? `kt-${item.ref}` : null }, need || item.tool),
-          fact ? el('p', { class: 'kt-fact' }, fact) : null, does ? el('p', { class: 'kt-does' }, does) : null,
+          fact ? el('p', { class: 'kt-fact' }, fact) : null,
+          !item.on && (item.others || []).length ? el('p', { class: 'kt-fact' }, `Замены: ${item.others.join(', ')}`) : null,
+          !item.on && item.unfit ? el('p', { class: 'kt-fact' }, `Этот компьютер не потянет: ${item.unfit}`) : null, does ? el('p', { class: 'kt-does' }, does) : null,
           text ? el('p', { class: 'kt-state', title: item.on && item.check && item.check.at ? `Проверено ${AT.format(new Date(item.check.at))}` : null }, text) : null,
           ...notes.map(n => el('p', { class: 'wz-note' }, n)),
           details(item)),
@@ -171,10 +173,13 @@
         el('ul', { class: 'kt-list' }, ...items.map(row))) : null;
     }
 
+    const look = g => (g.look || []).length ? el('span', { class: 'gap-look' }, ' Поискать: ', ...g.look.flatMap((p, i) => [i ? ', ' : null,
+      el('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer' }, p.title)]).filter(Boolean)) : null;
+
     function gaps() {
       return data.gaps.length ? el('section', { class: 'kt-group', 'aria-label': 'Пока нечем' },
         el('h2', {}, 'Пока нечем', el('small', {}, 'готового не нашлось')),
-        el('ul', { class: 'kt-gaps' }, ...data.gaps.map(g => el('li', {}, g.need, g.declined ? ` — от «${g.declined}» вы отказались` : '')))) : null;
+        el('ul', { class: 'kt-gaps' }, ...data.gaps.map(g => el('li', {}, g.need, g.declined ? ` — от «${g.declined}» вы отказались.` : '.', look(g))))) : null;
     }
 
     function foot() {

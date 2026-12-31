@@ -154,3 +154,13 @@ def test_studio_shows_tools_section_from_the_api_text_only():
     assert "Загружаю каталог" in (web / "catalog.js").read_text(encoding="utf-8")
     # accepting a handed-in stage needs no comment: an empty one is sent as a plain default
     assert "fallback: 'Принято владельцем'" in (web / "route.js").read_text(encoding="utf-8")
+
+
+def test_a_long_description_ends_with_a_whole_word():
+    text = "Use for broad surveys, multi-angle investigations, or exhaustive comparisons"
+    assert toolbelt.shortened(text, 200) == text
+    assert toolbelt.shortened(text, 54) == "Use for broad surveys, multi-angle investigations, or…"
+    assert toolbelt.shortened(text, 52) == "Use for broad surveys, multi-angle investigations…"
+    assert all(len(toolbelt.shortened(text, n)) <= n for n in range(10, 80))
+    assert toolbelt.shortened("x" * 300, 200) == "x" * 199 + "…"
+    assert toolbelt.shortened(None, 200) == ""

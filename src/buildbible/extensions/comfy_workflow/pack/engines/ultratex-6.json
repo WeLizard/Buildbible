@@ -4,7 +4,7 @@
  "slot": "model-texture-from-image",
  "executor": "comfy-ui-workflow",
  "runtime": "ultratex",
- "about": "Бесплатно и без интернета: схема владельца «UltraTex — 1 Standard 6 views PBR» в его ComfyUI. Шесть ракурсов модели раскрашиваются по картинке и запекаются в её развёртку.",
+ "about": "Бесплатно и без интернета. Шесть ракурсов модели раскрашиваются по картинке и запекаются в её развёртку. Нужны ComfyUI и видеокарта на 12–16 ГБ; для карт на 6–8 ГБ у автора есть отдельная схема «Low VRAM GGUF»: github.com/pixelartistry/PixelArtistry-UltraTex. Модель FLUX.2 Klein, на которой он стоит, — для некоммерческой работы. Схема идёт вместе с BuildBible (автор PixelArtistry, MIT). Хотите свою — сохраните её в ComfyUI под именем «Текстуры и изображения для игры/UltraTex/UltraTex - 1 Standard 6 views PBR»: движок возьмёт её. Если в ComfyUI не хватает расширений или весов, движок назовёт их и скажет, где взять.",
  "settings": [
   {
    "key": "comfy_url",
@@ -20,6 +20,10 @@
    "comfy_url"
   ],
   "workflow": "workflows/Текстуры и изображения для игры/UltraTex/UltraTex - 1 Standard 6 views PBR.json",
+  "scheme": "schemes/ultratex-6.json",
+  "scheme_set": [
+   {"node": 23, "name": "texture_size", "value": 4096}
+  ],
   "rank": 10,
   "timeout": 3600,
   "gpu": true,

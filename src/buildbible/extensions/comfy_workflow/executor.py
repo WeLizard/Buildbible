@@ -56,6 +56,14 @@ SIZE = re.compile(r"^(\d{2,5})\s*[xх×]\s*(\d{2,5})\b")
 
 # ---- HTTP ----------------------------------------------------------------------------------------------
 
+class Refused(ValueError):
+    """ComfyUI answered, and the answer is no: ``code`` is the HTTP status."""
+
+    def __init__(self, text: str, code: int):
+        super().__init__(text)
+        self.code = code
+
+
 def _http(url: str, *, data: Optional[bytes] = None, headers: Optional[Dict[str, str]] = None,
           method: Optional[str] = None, timeout: float = 60.0) -> bytes:
     request = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
@@ -63,7 +71,7 @@ def _http(url: str, *, data: Optional[bytes] = None, headers: Optional[Dict[str,
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout) as resp:
             return resp.read()
     except urllib.error.HTTPError as exc:
-        raise ValueError(f"ComfyUI ответил {exc.code} ({url}): {exc.read().decode('utf-8', 'replace')[:1200]}") from exc
+        raise Refused(f"ComfyUI ответил {exc.code} ({url}): {exc.read().decode('utf-8', 'replace')[:1200]}", exc.code) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise ValueError(f"Нет связи с {url}: {exc}") from exc
 

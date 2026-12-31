@@ -22,6 +22,7 @@ and remains under its own license.
 | TileForge | MIT, by the author of BuildBible | `tileforge/LICENSE` |
 | React, React DOM, Lucide, Motion | MIT, ISC, MIT | `face_capture/ui/assets/`, `texture_workbench/ui/forge/assets/` (built from `tools/face-capture`, `tools/pbr-forge`) |
 | three.js, React Three Fiber | MIT | the same two builds |
+| ComfyUI workflows by [PixelArtistry](https://pixel-artistry.com): [Watertight Meshes](https://github.com/pixelartistry/PixelArtistry-Watertight-Meshes), [UltraTex](https://github.com/pixelartistry/PixelArtistry-UltraTex); based on the [templates](https://github.com/Comfy-Org/workflow_templates) of Comfy Org | MIT | `comfy_workflow/pack/schemes/`, text in `LICENSE.txt`; the files are as published, commits and sha256 in `sources.json`. The extensions and models they use are not included |
 | MediaPipe Tasks Vision, LiteRT | Apache-2.0 | `face_capture/ui/assets/`; the wasm files and the models are downloaded by the user from their authors |
 
 The figures in `motion_studio/ui/figures/` (a man, a woman, animals, a wyvern) were made by the author of BuildBible in

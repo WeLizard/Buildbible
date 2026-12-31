@@ -59,7 +59,7 @@ BuildBible не включает их в себя и ничего не став�
 
 ## Каталог: skills, MCP-серверы и открытые программы
 
-Записей в каталоге: 93. Источник каждой закреплён на проверенной версии. Студия советует из них под ваш проект.
+Записей в каталоге: 120. Источник каждой закреплён на проверенной версии. Студия советует из них под ваш проект.
 
 ### 3D и игры
 
@@ -88,6 +88,45 @@ BuildBible не включает их в себя и ничего не став�
 | [UltraTex](https://github.com/yiboz2001/UltraTex) | Научный код текстурирования 3D-моделей: многовидовая диффузия 2048×2048 на FLUX.1-dev или FLUX.2-Klein с LoRA и обучением; веса для албедо и металличности-шероховатости | MIT (код); базовые модели FLUX.1-dev и FLUX.2-Klein 9B — отдельные условия, возможны ограничения коммерческого использования |
 | [SUPRA-Tex](https://github.com/Supra-3D/SUPRA-Tex) | Из одной картинки делает 3D-модель с PBR-текстурами (базовый цвет, металличность, шероховатость) с точным совпадением деталей и надписей, а также текстурирует готовую сетку | MIT (код и веса 3D-достройки); адаптер материалов — Qwen Research License (некоммерческая); DINOv3 — своя лицензия |
 | [Mixar (исходники приложения)](https://github.com/Mixar-AI/mixar-app) | ИИ-редактор 3D на основе Blender 5.2: агент в чате, слоистая покраска текстур, генерация 3D по тексту и картинке, мудборд, поиск ассетов | GPL-3.0-or-later |
+| [Instant Meshes](https://github.com/wjakob/instant-meshes) | Перестраивает сетку модели в ровные четырёхугольники или треугольники | BSD-3-Clause |
+| [QuadriFlow](https://github.com/hjwdzh/QuadriFlow) | Строит квадратную сетку из треугольной | README называет MIT, текст LICENSE.txt — вариант BSD; часть Eigen в сборке по умолчанию под LGPL |
+| [AutoRemesher](https://github.com/huxingyi/autoremesher) | Автоматически превращает плотную сетку в квадратную | MIT (у зависимостей свои лицензии) |
+| [RetopoFlow](https://github.com/CGCookie/retopoflow) | Инструменты ручной ретопологии внутри Blender | GPL-3.0 (код); остальные материалы репозитория под GPL не подпадают |
+| [UniMate](https://github.com/Friedrich-M/UniMate) | По тексту анимирует скелеты разного строения: людей, животных, предметы | Код MIT; веса CC-BY-NC-4.0 |
+| [MotionBricks](https://github.com/NVlabs/MotionBricks) | Генерирует и сшивает движения персонажа в реальном времени по заданным позам и целям (не по свободному тексту) | Код Apache-2.0; модели NVIDIA Open Model Agreement; примеры движений — только для оценки технологий NVIDIA |
+| [HY-Motion 1.0](https://github.com/Tencent-Hunyuan/HY-Motion-1.0) | Делает движение человека по тексту | Tencent HY-Motion 1.0 Community License; не действует в ЕС, Великобритании и Южной Корее |
+| [MoMask](https://github.com/EricGuo5513/momask-codes) | Делает и редактирует движение человека по тексту | MIT (код); у SMPL, SMPL-X и наборов данных свои лицензии |
+| [GEM-X](https://github.com/NVlabs/GEM-X) | Восстанавливает движение тела и рук по видео | Код Apache-2.0 (часть файлов OpenMDW-1.1); веса NVIDIA Open Model License |
+| [SAM 3D Body](https://github.com/facebookresearch/sam-3d-body) | По одной картинке восстанавливает позу и форму всего тела, с руками | SAM License (код и веса) |
+| [GVHMR](https://github.com/zju3dv/GVHMR) | Восстанавливает движение человека по видео в мировых координатах | GVHMR Project Registration License 1.0; SMPL и SMPL-X — отдельные лицензии |
+| [MediaPipe Face Landmarker](https://github.com/google-ai-edge/mediapipe) | По камере или видео даёт точки лица, коэффициенты мимики (blendshapes) и положение головы | Apache-2.0 (репозиторий MediaPipe); лицензия файла модели отдельно не проверена |
+| [NVIDIA Audio2Face-3D](https://github.com/NVIDIA/Audio2Face-3D-SDK) | Делает анимацию лица и губ по звуку речи | SDK и плагины MIT; обучающий код Apache; модели NVIDIA Open Model License; NIM — отдельная лицензия NVIDIA |
+| [OpenSeeFace](https://github.com/emilianavt/OpenSeeFace) | Следит за лицом по вебкамере и передаёт точки и положение головы по UDP, например в Unity | BSD-2-Clause (код и модели); у библиотек в сборках свои лицензии |
+| [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) | По картинке делает 3D-модель с PBR-материалами | MIT (код и веса); DINOv3, RMBG-2.0, nvdiffrast и nvdiffrec имеют свои условия |
+| [Hunyuan3D 2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) | По картинке делает форму модели и PBR-текстуры | Tencent Hunyuan 3D 2.1 Community License; не действует в ЕС, Великобритании и Южной Корее |
+| [Pixal3D](https://github.com/TencentARC/Pixal3D) | По одной или нескольким картинкам делает 3D-модель, ближе к исходному ракурсу | MIT, Tencent (код и веса); у сторонних компонентов свои лицензии |
+| [TripoSG](https://github.com/VAST-AI-Research/TripoSG) | По картинке или наброску делает форму 3D-модели | MIT (код и веса); демо-удаление фона RMBG-1.4 некоммерческое |
+
+### Видео и звук
+
+| Что | Что даёт | Лицензия |
+| --- | --- | --- |
+| [FFmpeg Skill](https://github.com/kajisho5/ffmpeg-skill) | 42 локальные операции над видео и звуком: нарезка, сборка, субтитры, нормализация громкости, экспорт и проверка результата; доступны скриптами и через MCP. | MIT (код набора); лицензия FFmpeg зависит от его сборки |
+| [WhisperX](https://github.com/m-bain/whisperX) | Расшифровывает речь, уточняет таймкоды слов, экспортирует субтитры и при отдельном включении размечает смену говорящих | BSD-2-Clause (код); модели распознавания, выравнивания и диаризации имеют отдельные лицензии |
+| [Blockout](https://github.com/wassermanproductions/blockout) | Предвизуализация сцен: серые макеты по реальным размерам, актёры и камера по точкам на таймлайне, выдача референса с картой глубины и подготовленным ComfyUI-графом | Apache-2.0 (при распространении сохранять NOTICE); в Windows-сборку входит FFmpeg под GPL-3.0-or-later как отдельный компонент |
+| [Circle Take](https://github.com/wassermanproductions/circle-take) | Комната просмотра дублей для ИИ-видео: дубли по планам, локальные проверки (дрейф персонажа, мерцание, анатомия, непрерывность), сравнение, выбор лучших и список пересъёмок с точными промптами и сидами | Apache-2.0; веса моделей скачиваются при первом запуске из OpenCV Zoo и MediaPipe под их лицензиями |
+| [ScriptBreak](https://github.com/wassermanproductions/scriptbreak) | Разбор сценария: сцены, персонажи, локации, реквизит, шот-лист, таймлайн, график съёмок и Day Out of Days, экспорт «самовыполняющихся» промпт-паков для любой нейросети | Apache-2.0 (NOTICE требует сохранить авторство) |
+| [Master Canvas](https://github.com/wassermanproductions/master-canvas) | Локальная доска предпродакшена для ИИ-видео: карточки шотов, промпты, референсы, порядок кадров и пакеты передачи (Markdown, JSON, HTML-раскадровка, PDF, ZIP) | MIT |
+| [Slate (студия промптов для ИИ-кино)](https://github.com/wassermanproductions/slate) | Студия подготовки промптов: проект, сцены, шоты, «библия» фильма, планы покрытия, непрерывность, музыка и голоса; собирает промпты под выбранный генератор | Apache-2.0 (NOTICE требует сохранить авторство) |
+| [Wan 2.2](https://github.com/Wan-Video/Wan2.2) | Делает видео из картинки или текста, до 720p | Apache-2.0 (код и модели) |
+| [LTX-2 (LTX-2.5)](https://github.com/Lightricks/LTX-2) | Делает видео со звуком из картинки или текста | Код Apache-2.0; веса LTX-2.5 — LTX-2.x Community License (LTX-2.3 — LTX-2 Community License) |
+| [HunyuanVideo 1.5](https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5) | Делает видео из картинки или текста | Tencent Hunyuan Community License; не действует в ЕС, Великобритании и Южной Корее |
+| [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) | Делает видео со звуком из текста, картинок, видео и звука | MiniMax H3 Community License; не действует в ЕС, Великобритании, Южной Корее и США |
+| [SeedVR2 (узел ComfyUI)](https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler) | Увеличивает и восстанавливает видео и картинки | Apache-2.0 (узел, код и веса ByteDance SeedVR2) |
+| [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | Увеличивает картинки и видео с восстановлением деталей | BSD-3-Clause |
+| [FlashVSR](https://github.com/OpenImagingLab/FlashVSR) | Увеличивает разрешение видео одношаговой диффузией | Apache-2.0 (код и веса v1.1) |
+| [TAPNet / BootsTAPIR](https://github.com/google-deepmind/tapnet) | Следит за выбранными точками по всему видео | Apache-2.0 (код и веса) |
+| [CoTracker3](https://github.com/facebookresearch/co-tracker) | Следит за множеством точек на видео | CC-BY-NC-4.0 (основная часть; отдельные файлы MIT и Apache-2.0) |
 
 ### Для любого проекта
 
@@ -104,18 +143,6 @@ BuildBible не включает их в себя и ничего не став�
 | [Стиль ответов: следующее действие первым](https://github.com/ayghri/i-have-adhd) | Один skill, меняющий форму ответов агента для читателя, которому трудно держать внимание: следующее действие в начале, пронумерованные шаги, повтор текущего состояния, без отступлений, конкретные оценки времени, видимые достижения | MIT |
 | [Grill Me: интервью по плану](https://github.com/mattpocock/skills) | Два skills: «grill-me» запускает «grilling» — агент допрашивает владельца по плану или замыслу, выстраивает дерево решений и задаёт все вопросы текущего уровня сразу, с рекомендуемым ответом на каждый, пока не будет общего понимания | MIT |
 | [Roast Me: разбор собственных промптов](https://github.com/ericrisco/rsc-harness) | Один skill: по журналам прошлых сессий агента (Claude, Codex, Gemini) оценивает качество формулировок и расход вычислений, называет вредные привычки, составляет памятку выбора модели под тип задачи | MIT |
-
-### Видео и звук
-
-| Что | Что даёт | Лицензия |
-| --- | --- | --- |
-| [FFmpeg Skill](https://github.com/kajisho5/ffmpeg-skill) | 42 локальные операции над видео и звуком: нарезка, сборка, субтитры, нормализация громкости, экспорт и проверка результата; доступны скриптами и через MCP. | MIT (код набора); лицензия FFmpeg зависит от его сборки |
-| [WhisperX](https://github.com/m-bain/whisperX) | Расшифровывает речь, уточняет таймкоды слов, экспортирует субтитры и при отдельном включении размечает смену говорящих | BSD-2-Clause (код); модели распознавания, выравнивания и диаризации имеют отдельные лицензии |
-| [Blockout](https://github.com/wassermanproductions/blockout) | Предвизуализация сцен: серые макеты по реальным размерам, актёры и камера по точкам на таймлайне, выдача референса с картой глубины и подготовленным ComfyUI-графом | Apache-2.0 (при распространении сохранять NOTICE); в Windows-сборку входит FFmpeg под GPL-3.0-or-later как отдельный компонент |
-| [Circle Take](https://github.com/wassermanproductions/circle-take) | Комната просмотра дублей для ИИ-видео: дубли по планам, локальные проверки (дрейф персонажа, мерцание, анатомия, непрерывность), сравнение, выбор лучших и список пересъёмок с точными промптами и сидами | Apache-2.0; веса моделей скачиваются при первом запуске из OpenCV Zoo и MediaPipe под их лицензиями |
-| [ScriptBreak](https://github.com/wassermanproductions/scriptbreak) | Разбор сценария: сцены, персонажи, локации, реквизит, шот-лист, таймлайн, график съёмок и Day Out of Days, экспорт «самовыполняющихся» промпт-паков для любой нейросети | Apache-2.0 (NOTICE требует сохранить авторство) |
-| [Master Canvas](https://github.com/wassermanproductions/master-canvas) | Локальная доска предпродакшена для ИИ-видео: карточки шотов, промпты, референсы, порядок кадров и пакеты передачи (Markdown, JSON, HTML-раскадровка, PDF, ZIP) | MIT |
-| [Slate (студия промптов для ИИ-кино)](https://github.com/wassermanproductions/slate) | Студия подготовки промптов: проект, сцены, шоты, «библия» фильма, планы покрытия, непрерывность, музыка и голоса; собирает промпты под выбранный генератор | Apache-2.0 (NOTICE требует сохранить авторство) |
 
 ### Архитектура и градостроение
 

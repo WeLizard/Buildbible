@@ -1844,6 +1844,626 @@
         ]
       },
       "notes": "Только для собственных сборок и библиотек с разрешающей лицензией; разбирать чужие закрытые программы не нужно. Установка — отдельная программа, BuildBible её не ставит."
+    },
+    {
+      "id": "wan-2-2",
+      "name": "Wan 2.2",
+      "kind": "model",
+      "group": "Видео и звук",
+      "source": "https://github.com/Wan-Video/Wan2.2",
+      "commit": "1ea34ff48f87168174e12956e200b1d908b1c5ff",
+      "license": "Apache-2.0 (код и модели)",
+      "gives": "Делает видео из картинки или текста, до 720p",
+      "needs": [
+        "генерация видео"
+      ],
+      "runs": "Локальный Python и PyTorch; есть поддержка в ComfyUI",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ],
+        "min_vram_gb": 24
+      },
+      "notes": "24 ГБ названы для модели TI2V-5B с выгрузкой на процессор (--offload_model, --t5_cpu). Для 14B (I2V-A14B) README называет от 80 ГБ.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "ltx-2",
+      "name": "LTX-2 (LTX-2.5)",
+      "kind": "model",
+      "group": "Видео и звук",
+      "source": "https://github.com/Lightricks/LTX-2",
+      "commit": "c3a7efb18256cba2d76cc32f5b47811d7c9ad642",
+      "license": "Код Apache-2.0; веса LTX-2.5 — LTX-2.x Community License (LTX-2.3 — LTX-2 Community License)",
+      "gives": "Делает видео со звуком из картинки или текста",
+      "needs": [
+        "генерация видео"
+      ],
+      "runs": "Локальный Python и PyTorch; веса 22B скачиваются с Hugging Face после принятия условий",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Компании с годовой выручкой от 10 млн долларов обязаны купить лицензию на любое коммерческое использование. Прежняя линия LTX-Video (Lightricks/LTX-Video) имеет свои лицензии весов. Минимум видеопамяти официально не назван.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "hunyuanvideo-1-5",
+      "name": "HunyuanVideo 1.5",
+      "kind": "model",
+      "group": "Видео и звук",
+      "source": "https://github.com/Tencent-Hunyuan/HunyuanVideo-1.5",
+      "commit": "60783e704160023913bee78f0b47036d393d4dfa",
+      "license": "Tencent Hunyuan Community License; не действует в ЕС, Великобритании и Южной Корее",
+      "gives": "Делает видео из картинки или текста",
+      "needs": [
+        "генерация видео"
+      ],
+      "runs": "Локальный Python на видеокарте NVIDIA; README называет Linux",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ],
+        "gpu_vendor": [
+          "nvidia"
+        ],
+        "min_vram_gb": 14
+      },
+      "notes": "14 ГБ — с выгрузкой модели на процессор. Использовать модель и её результаты вне разрешённой территории нельзя. При более чем 100 млн активных пользователей в месяц нужно отдельное разрешение.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "minimax-h3",
+      "name": "MiniMax H3",
+      "kind": "model",
+      "group": "Видео и звук",
+      "source": "https://huggingface.co/MiniMaxAI/MiniMax-H3",
+      "commit": "12253298adb81e36757eabebb81d2ba1c0cc70cc",
+      "license": "MiniMax H3 Community License; не действует в ЕС, Великобритании, Южной Корее и США",
+      "gives": "Делает видео со звуком из текста, картинок, видео и звука",
+      "needs": [
+        "генерация видео"
+      ],
+      "runs": "Локально: vLLM, diffusers или ComfyUI; веса с Hugging Face",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Лицензия запрещает использовать модель и её результаты в ЕС, Великобритании, Южной Корее и США без отдельного разрешения MiniMax. Коммерческим продуктам с выручкой свыше 20 млн долларов в год нужно письменное разрешение; в интерфейсе коммерческого продукта должно быть видно «MiniMax H3». Результаты нельзя применять для улучшения других моделей. Тем, кто даёт генерацию другим людям, нужны защитные меры и жалобный канал. Минимум видеопамяти не назван.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "seedvr2-comfyui",
+      "name": "SeedVR2 (узел ComfyUI)",
+      "kind": "program",
+      "group": "Видео и звук",
+      "source": "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler",
+      "commit": "f7362118d67db1045f4374428a0f5c814c7d0b7a",
+      "license": "Apache-2.0 (узел, код и веса ByteDance SeedVR2)",
+      "gives": "Увеличивает и восстанавливает видео и картинки",
+      "needs": [
+        "увеличение видео и картинок"
+      ],
+      "runs": "Узел ComfyUI или отдельная командная строка; ставится через ComfyUI-Manager",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Неофициальный узел для модели ByteDance-Seed/SeedVR (commit e4de8c24441a67e1b7df56abea10645059bb1185). По README узла, на 8 ГБ и меньше нужны веса GGUF Q4, BlockSwap и тайлинг VAE; это не проверенный минимум, поэтому он не записан в требования.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "real-esrgan",
+      "name": "Real-ESRGAN",
+      "kind": "program",
+      "group": "Видео и звук",
+      "source": "https://github.com/xinntao/Real-ESRGAN",
+      "commit": "a4abfb2979a7bbff3f69f58f58ae324608821e27",
+      "license": "BSD-3-Clause",
+      "gives": "Увеличивает картинки и видео с восстановлением деталей",
+      "needs": [
+        "увеличение видео и картинок"
+      ],
+      "runs": "Готовые исполняемые файлы ncnn-vulkan или Python и PyTorch",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Последний коммит основной ветки — апрель 2024 года. Минимум видеопамяти не назван; большие кадры режутся на плитки (-t).",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "flashvsr",
+      "name": "FlashVSR",
+      "kind": "model",
+      "group": "Видео и звук",
+      "source": "https://github.com/OpenImagingLab/FlashVSR",
+      "commit": "0d403ee351905cb1d5eb802855cc4c1f0f4cf929",
+      "license": "Apache-2.0 (код и веса v1.1)",
+      "gives": "Увеличивает разрешение видео одношаговой диффузией",
+      "needs": [
+        "увеличение видео и картинок"
+      ],
+      "runs": "Локальный Python и PyTorch; нужно собрать расширение Block-Sparse Attention",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Авторы проверяли ускорение на NVIDIA A100, A800 и H200. Минимум видеопамяти не назван.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "tapnet-bootstapir",
+      "name": "TAPNet / BootsTAPIR",
+      "kind": "model",
+      "group": "Видео и звук",
+      "source": "https://github.com/google-deepmind/tapnet",
+      "commit": "ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b",
+      "license": "Apache-2.0 (код и веса)",
+      "gives": "Следит за выбранными точками по всему видео",
+      "needs": [
+        "слежение за точками в ролике"
+      ],
+      "runs": "Локальный Python (JAX или PyTorch)",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Наборы данных TAP-Vid имеют отдельную лицензию CC BY, TAPVid-3D — свою. Минимум видеопамяти не назван.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "cotracker3",
+      "name": "CoTracker3",
+      "kind": "model",
+      "group": "Видео и звук",
+      "source": "https://github.com/facebookresearch/co-tracker",
+      "commit": "82e02e8029753ad4ef13cf06be7f4fc5facdda4d",
+      "license": "CC-BY-NC-4.0 (основная часть; отдельные файлы MIT и Apache-2.0)",
+      "gives": "Следит за множеством точек на видео",
+      "needs": [
+        "слежение за точками в ролике"
+      ],
+      "runs": "Локальный Python и PyTorch",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Только некоммерческое использование. Замена для коммерции — TAPNet/BootsTAPIR (Apache-2.0).",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "instant-meshes",
+      "name": "Instant Meshes",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/wjakob/instant-meshes",
+      "commit": "7b3160864a2e1025af498c84cfed91cbfb613698",
+      "license": "BSD-3-Clause",
+      "gives": "Перестраивает сетку модели в ровные четырёхугольники или треугольники",
+      "needs": [
+        "ретопология"
+      ],
+      "runs": "Отдельная программа C++ с окном и командной строкой",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Последний коммит основной ветки — ноябрь 2019 года; проект не развивается.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "quadriflow",
+      "name": "QuadriFlow",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/hjwdzh/QuadriFlow",
+      "commit": "810b7a0967c35b0dc85b4464e3835e26a756c967",
+      "license": "README называет MIT, текст LICENSE.txt — вариант BSD; часть Eigen в сборке по умолчанию под LGPL",
+      "gives": "Строит квадратную сетку из треугольной",
+      "needs": [
+        "ретопология"
+      ],
+      "runs": "Программа C++, собирается из исходников",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Последний коммит — декабрь 2019 года. Сборка с -DBUILD_FREE_LICENSE=ON убирает LGPL-часть. Gurobi нужен только для сравнения.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "autoremesher",
+      "name": "AutoRemesher",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/huxingyi/autoremesher",
+      "commit": "1068b15b6297fe530ff4f86a403e1b1365be322e",
+      "license": "MIT (у зависимостей свои лицензии)",
+      "gives": "Автоматически превращает плотную сетку в квадратную",
+      "needs": [
+        "ретопология"
+      ],
+      "runs": "Отдельная программа C++/Qt для Windows, Linux и macOS",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Использует Geogram, libigl и другие библиотеки; их условия — в ACKNOWLEDGEMENTS.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "retopoflow",
+      "name": "RetopoFlow",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/CGCookie/retopoflow",
+      "commit": "ac2570c5292c1dd90190fd3641b4dbc42cf4bd63",
+      "license": "GPL-3.0 (код); остальные материалы репозитория под GPL не подпадают",
+      "gives": "Инструменты ручной ретопологии внутри Blender",
+      "needs": [
+        "ретопология"
+      ],
+      "runs": "Дополнение Blender",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {},
+      "notes": "Авторы продают его в Blender Market и раздают на GitHub Releases (релиз v3.4.10 от 2026-01-29). Архив из зелёной кнопки Code не годится.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "unimate",
+      "name": "UniMate",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/Friedrich-M/UniMate",
+      "commit": "b78c7807df7cf4231d4e67f8d0ece29c5e11025b",
+      "license": "Код MIT; веса CC-BY-NC-4.0",
+      "gives": "По тексту анимирует скелеты разного строения: людей, животных, предметы",
+      "needs": [
+        "генерация движений персонажей"
+      ],
+      "runs": "Локальный Python и PyTorch",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Готовые веса — только некоммерческие. На выходе 60 кадров при 30 кадрах в секунду. Наборы данных сохраняют лицензии источников (Mixamo, Objaverse-XL).",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "motionbricks",
+      "name": "MotionBricks",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/NVlabs/MotionBricks",
+      "commit": "54fc563aeaaf819a753d72cc9fdc6713989cdd43",
+      "license": "Код Apache-2.0; модели NVIDIA Open Model Agreement; примеры движений — только для оценки технологий NVIDIA",
+      "gives": "Генерирует и сшивает движения персонажа в реальном времени по заданным позам и целям (не по свободному тексту)",
+      "needs": [
+        "генерация движений персонажей"
+      ],
+      "runs": "Локальный Python с TensorRT на видеокарте NVIDIA",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ],
+        "gpu_vendor": [
+          "nvidia"
+        ]
+      },
+      "notes": "Авторы проверяли на RTX 4090; минимум видеопамяти не назван. Нужен Git LFS.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "hy-motion",
+      "name": "HY-Motion 1.0",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/Tencent-Hunyuan/HY-Motion-1.0",
+      "commit": "c71ea6c694d8f221c742ff435d9447fa88f91707",
+      "license": "Tencent HY-Motion 1.0 Community License; не действует в ЕС, Великобритании и Южной Корее",
+      "gives": "Делает движение человека по тексту",
+      "needs": [
+        "генерация движений персонажей"
+      ],
+      "runs": "Локальный Python и PyTorch",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ],
+        "min_vram_gb": 24
+      },
+      "notes": "24 ГБ — для облегчённой модели Lite, полная — 26 ГБ; при --num_seeds=1, коротком тексте и ролике до 5 секунд расход меньше, число не названо. Результаты тоже нельзя использовать вне разрешённой территории. При более чем 1 млн активных пользователей в месяц нужно отдельное разрешение.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "momask",
+      "name": "MoMask",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/EricGuo5513/momask-codes",
+      "commit": "94a6636c9c463b7a9414c3401a6f1b67e6c51824",
+      "license": "MIT (код); у SMPL, SMPL-X и наборов данных свои лицензии",
+      "gives": "Делает и редактирует движение человека по тексту",
+      "needs": [
+        "генерация движений персонажей"
+      ],
+      "runs": "Локальный Python и PyTorch; есть демо, работающее на процессоре",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Не обновлялся с сентября 2024 года. Модели обучены на HumanML3D и KIT, чьи условия нужно проверить отдельно.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "gem-x",
+      "name": "GEM-X",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/NVlabs/GEM-X",
+      "commit": "4aef1452e5df171deff4f293c08e643eb450981e",
+      "license": "Код Apache-2.0 (часть файлов OpenMDW-1.1); веса NVIDIA Open Model License",
+      "gives": "Восстанавливает движение тела и рук по видео",
+      "needs": [
+        "движение из ролика"
+      ],
+      "runs": "Локальный Python и PyTorch",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Веса для рук лежат в отдельном репозитории nvidia/EgoHand-v1 с собственным доступом; его лицензия здесь не проверена. Минимум видеопамяти не назван.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "sam-3d-body",
+      "name": "SAM 3D Body",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/facebookresearch/sam-3d-body",
+      "commit": "b5c765a0d89d789985e186d396315e7590887b94",
+      "license": "SAM License (код и веса)",
+      "gives": "По одной картинке восстанавливает позу и форму всего тела, с руками",
+      "needs": [
+        "движение из ролика"
+      ],
+      "runs": "Локальный Python и PyTorch; веса на Hugging Face выдают после ручного одобрения",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Работает по отдельным изображениям, а не по ролику целиком. Лицензия запрещает военное, ядерное, оружейное применение и шпионаж. Минимум видеопамяти не назван.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "gvhmr",
+      "name": "GVHMR",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/zju3dv/GVHMR",
+      "commit": "07baa88d928103957f43689edb19abf5a8fba2f5",
+      "license": "GVHMR Project Registration License 1.0; SMPL и SMPL-X — отдельные лицензии",
+      "gives": "Восстанавливает движение человека по видео в мировых координатах",
+      "needs": [
+        "движение из ролика"
+      ],
+      "runs": "Локальный Python и PyTorch",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Для проектов нужна регистрация. Коммерция разрешена, только если главная цель функции — здоровье, физическая активность или качество жизни; захват движения общего назначения и анимацию для развлечений авторы сейчас не лицензируют. Минимум видеопамяти не назван.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "mediapipe-face-landmarker",
+      "name": "MediaPipe Face Landmarker",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/google-ai-edge/mediapipe",
+      "commit": "970ce83054012091b4844729142d1be3a55a5614",
+      "license": "Apache-2.0 (репозиторий MediaPipe); лицензия файла модели отдельно не проверена",
+      "gives": "По камере или видео даёт точки лица, коэффициенты мимики (blendshapes) и положение головы",
+      "needs": [
+        "мимика с камеры"
+      ],
+      "runs": "Библиотека для Python, веба, Android и iOS; считает на устройстве",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Требования к видеокарте не названы.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "audio2face-3d",
+      "name": "NVIDIA Audio2Face-3D",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/NVIDIA/Audio2Face-3D-SDK",
+      "commit": "1ca0f02535ed774f5dbcd724a31cd486368dc783",
+      "license": "SDK и плагины MIT; обучающий код Apache; модели NVIDIA Open Model License; NIM — отдельная лицензия NVIDIA",
+      "gives": "Делает анимацию лица и губ по звуку речи",
+      "needs": [
+        "губы и мимика по голосу"
+      ],
+      "runs": "Библиотека C++/Python с CUDA и TensorRT; плагины для Unreal и Maya",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "gpu_vendor": [
+          "nvidia"
+        ],
+        "min_vram_gb": 4
+      },
+      "notes": "4 ГБ — рекомендация README SDK. Модели Audio2Emotion можно применять только вместе с Audio2Face; обучающий пример данных — только для оценки. Общая страница проекта — github.com/NVIDIA/Audio2Face-3D (commit 4d61b6b81ad7b5108512ea0eab10d8712ea4a236).",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "openseeface",
+      "name": "OpenSeeFace",
+      "kind": "program",
+      "group": "3D и игры",
+      "source": "https://github.com/emilianavt/OpenSeeFace",
+      "commit": "50c09741897010faad721a218b2bbe14ecad6251",
+      "license": "BSD-2-Clause (код и модели); у библиотек в сборках свои лицензии",
+      "gives": "Следит за лицом по вебкамере и передаёт точки и положение головы по UDP, например в Unity",
+      "needs": [
+        "мимика с камеры"
+      ],
+      "runs": "Python и ONNX Runtime на процессоре; есть компоненты Unity",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Выдаёт точки и признаки лица; выражения настраиваются калибровкой на каждого человека, готового набора ARKit-blendshapes в README не обещано.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "trellis-2",
+      "name": "TRELLIS.2",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/microsoft/TRELLIS.2",
+      "commit": "75fbf0183001ed9876c8dbb35de6b68552ee08bd",
+      "license": "MIT (код и веса); DINOv3, RMBG-2.0, nvdiffrast и nvdiffrec имеют свои условия",
+      "gives": "По картинке делает 3D-модель с PBR-материалами",
+      "needs": [
+        "модель по картинке"
+      ],
+      "runs": "Локальный Python и PyTorch; авторы проверяли только Linux",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ],
+        "gpu_vendor": [
+          "nvidia"
+        ],
+        "min_vram_gb": 24
+      },
+      "notes": "Конвейер загружает briaai/RMBG-2.0 и facebook/dinov3: проверьте их условия перед коммерцией. Сборка без Python — запись trellis-cpp.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "hunyuan3d-2-1",
+      "name": "Hunyuan3D 2.1",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1",
+      "commit": "cb8965df64dd1b462fd77cbe86d7728e6b2e23ef",
+      "license": "Tencent Hunyuan 3D 2.1 Community License; не действует в ЕС, Великобритании и Южной Корее",
+      "gives": "По картинке делает форму модели и PBR-текстуры",
+      "needs": [
+        "модель по картинке"
+      ],
+      "runs": "Локальный Python и PyTorch",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ],
+        "min_vram_gb": 10
+      },
+      "notes": "10 ГБ — только форма; текстуры 21 ГБ, всё вместе 29 ГБ. Результаты нельзя использовать вне разрешённой территории. При более чем 1 млн активных пользователей в месяц нужно отдельное разрешение.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "pixal3d",
+      "name": "Pixal3D",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/TencentARC/Pixal3D",
+      "commit": "f7cf38429b0bd264f1995f0f8743a88b1c728b94",
+      "license": "MIT, Tencent (код и веса); у сторонних компонентов свои лицензии",
+      "gives": "По одной или нескольким картинкам делает 3D-модель, ближе к исходному ракурсу",
+      "needs": [
+        "модель по картинке"
+      ],
+      "runs": "Локальный Python и PyTorch; есть режим экономии памяти --low_vram",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ]
+      },
+      "notes": "Конвейер загружает briaai/RMBG-2.0 и facebook/dinov3 (по pipeline.json): проверьте их условия перед коммерцией. Минимум видеопамяти не назван.",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "triposg",
+      "name": "TripoSG",
+      "kind": "model",
+      "group": "3D и игры",
+      "source": "https://github.com/VAST-AI-Research/TripoSG",
+      "commit": "a2fce33522cebc080247ad35ab811aeeedc19581",
+      "license": "MIT (код и веса); демо-удаление фона RMBG-1.4 некоммерческое",
+      "gives": "По картинке или наброску делает форму 3D-модели",
+      "needs": [
+        "модель по картинке"
+      ],
+      "runs": "Локальный Python и PyTorch с CUDA",
+      "data_leaves_machine": false,
+      "clients": [],
+      "requirements": {
+        "tools": [
+          "python3"
+        ],
+        "gpu_vendor": [
+          "nvidia"
+        ],
+        "min_vram_gb": 8
+      },
+      "notes": "Для коммерции замените RMBG-1.4 или подавайте картинку с прозрачностью. Необязательный декодер FlashVDM имеет лицензию Tencent и некоммерческую зависимость diso; по умолчанию выключен. Текстуры не делает.",
+      "checked_at": "2026-12-31"
     }
   ]
 }

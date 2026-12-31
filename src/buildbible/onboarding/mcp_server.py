@@ -777,6 +777,16 @@ def _register_tools(server, companion: Path, agent: str, selective: bool):
 
     @server.tool()
     @_explained
+    def where_to_look(topic: str = "", words: str = "") -> str:
+        """What people do a kind of work with, what to take instead, and where to look for something new. Without
+        ``topic``: the directions. With a direction or a need («ретопология»): known tools with licences and whether
+        this computer can run them, then outside places with ready search links; ``words`` replaces the search words.
+        Reads only: nothing is fetched or installed."""
+        from .where_to_look import told
+        return told(_state_dir(), topic, words)
+
+    @server.tool()
+    @_explained
     def list_operations() -> str:
         """The operations the workbenches offer: id, title, input names (each is `asset@sha256`), outputs
         and the parameter schema. Start one with start_job."""

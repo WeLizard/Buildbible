@@ -286,7 +286,8 @@ def fits(requirements: Dict[str, Any], env: Dict[str, Any]) -> Tuple[bool, List[
     """
     hw, reasons = env["hardware"], []
     vram = max((g.get("vram_gb") or 0 for g in hw["gpus"]), default=0)
-    if requirements.get("min_vram_gb") and vram < requirements["min_vram_gb"]:
+    # A card sold as 16 GB reports 15.9: the need is compared with the size on the box.
+    if requirements.get("min_vram_gb") and vram + 0.5 < requirements["min_vram_gb"]:
         reasons.append(f"нужно {requirements['min_vram_gb']} ГБ видеопамяти, есть {vram}")
     if requirements.get("min_ram_gb") and (hw.get("ram_gb") or 0) < requirements["min_ram_gb"]:
         reasons.append(f"нужно {requirements['min_ram_gb']} ГБ ОЗУ, есть {hw.get('ram_gb')}")
@@ -297,10 +298,17 @@ def fits(requirements: Dict[str, Any], env: Dict[str, Any]) -> Tuple[bool, List[
     vendors = {g["vendor"] for g in hw["gpus"]}
     if requirements.get("gpu_vendor") and not vendors & set(requirements["gpu_vendor"]):
         reasons.append(f"нужна видеокарта {'/'.join(requirements['gpu_vendor'])}")
-    missing = [t for t in requirements.get("tools", []) if t not in env["tools"]]
+    # On Windows Python answers to «python».
+    missing = [t for t in requirements.get("tools", []) if t not in env["tools"] and not (t == "python3" and "python" in env["tools"])]
     if missing:
         reasons.append(f"не установлено: {', '.join(missing)}")
     return not reasons, reasons
+
+
+def beyond(requirements: Dict[str, Any], env: Dict[str, Any]) -> List[str]:
+    """What this machine cannot give at all: memory of the card, its maker, the system. A program that is only
+    not installed yet is no reason against a candidate."""
+    return fits({k: v for k, v in requirements.items() if k != "tools"}, env)[1]
 
 
 def diff_environment(old: Optional[Dict[str, Any]], new: Dict[str, Any]) -> List[str]:

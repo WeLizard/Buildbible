@@ -588,6 +588,7 @@ def test_a_look_that_was_cut_short_begins_again_and_a_failed_one_when_asked(boar
     _do(board, "build_give", cell="model-body", file=_asset(companion, "body", bare_model(), "glb"))
     done = _wait(lambda: (lambda c: c if c.get("report") else None)(looks()), what="the second try")
     assert done["try"] == 1 and done["job"] not in cut
+    _wait(lambda: sum(line[0] == "look" for line in LOG) == 2, what="the first one, only called cut short, writes its line too")
     monkeypatch.setattr(jobs, "start_job", real)
     _wait(lambda: jobs.job_state(companion, cut[0])["finished"], what="the first one is only said to be cut short: it ends too")
 

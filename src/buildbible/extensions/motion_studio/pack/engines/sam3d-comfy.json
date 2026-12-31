@@ -3,7 +3,7 @@
  "title": "SAM-3D / ComfyUI (видео → движение)",
  "slot": "video-to-motion",
  "executor": "motion-command",
- "about": "Сценарий владельца гонит ролик через граф SAM-3D в ComfyUI и кладёт motion.glb в папку результата.",
+ "about": "Для тех, у кого уже есть свой скрипт: он проводит ролик через граф SAM-3D в ComfyUI и кладёт motion.glb в папку результата. Готового скрипта в поставке нет; без него движение из ролика делают другие движки этого списка.",
  "runtime": "sam3d",
  "settings": [
   {"key": "comfy_url", "label": "URL сервера ComfyUI", "placeholder": "http://127.0.0.1:8188"},

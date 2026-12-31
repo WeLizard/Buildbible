@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 from typing import Callable, Any
 from . import changes as ch, duty
+from ..storage.safe_io import read_settled
 
 _NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$")
 _ACTIVE = {"pending", "sending", "sent", "uncertain"}
@@ -40,9 +41,10 @@ def _binding(companion: Path) -> dict:
 def _read(companion: Path) -> dict:
     path = _dir(companion) / "window-wake.json"
     try:
-        row = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
+        body = read_settled(path)
+        if body is None:
+            return {}
+        row = json.loads(body.decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise ValueError("Повреждён журнал пробуждения; автоматическая отправка остановлена") from exc
     if (

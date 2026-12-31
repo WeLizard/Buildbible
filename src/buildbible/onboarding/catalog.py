@@ -131,6 +131,11 @@ def decide(state_dir: Path, candidate_id: str, decision: str, reason: str = "") 
     return entry
 
 
+def vram_unknown(candidate: Dict[str, Any]) -> bool:
+    """A model whose author names no video memory: «fits this machine» would be a guess."""
+    return candidate["kind"] == "model" and not (candidate.get("requirements") or {}).get("min_vram_gb")
+
+
 def overview(state_dir: Path, env: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     catalog = load_catalog()
     env = env or inspect_environment(Path(state_dir))
@@ -138,7 +143,7 @@ def overview(state_dir: Path, env: Optional[Dict[str, Any]] = None) -> Dict[str,
     rows = []
     for c in catalog["candidates"]:
         ok, reasons = fits(c.get("requirements") or {}, env)
-        rows.append({**c, "fits": ok, "fit_reasons": reasons, "decision": decisions.get(c["id"])})
+        rows.append({**c, "vram_unknown": vram_unknown(c), "fits": ok, "fit_reasons": reasons, "decision": decisions.get(c["id"])})
     return {"checked_at": catalog.get("checked_at"), "about": catalog.get("about"),
             "machine": {"tier": env["hardware"]["tier"], "tools": sorted(env["tools"])},
             "candidates": rows, "problems": validate(catalog)}

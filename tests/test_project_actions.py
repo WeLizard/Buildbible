@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -413,3 +414,26 @@ def test_a_pinned_action_is_not_hidden(scripted):
         actions.dismiss(companion, docs["id"])
     actions.revoke(companion, docs["id"])
     assert docs["id"] in {a["id"] for a in actions.listing(companion)["proposed"]}, "unpinned goes back to the proposals"
+
+
+def test_a_run_is_there_while_its_record_is_being_rewritten(tmp_path):
+    """Windows refuses a reader for the moment of the replacement: the owner was told there is no such run."""
+    run = "run-0123456789ab"
+    path = tmp_path / actions.RUNS / f"{run}.json"
+    record = {"id": run, "action": "act-01234567", "state": "done", "output": ""}
+    ch._write_json(path, record)
+    stop = threading.Event()
+
+    def rewrite():
+        while not stop.is_set():
+            ch._write_json(path, record)
+
+    writer = threading.Thread(target=rewrite)
+    writer.start()
+    try:
+        end = time.monotonic() + 1.5
+        while time.monotonic() < end:
+            assert actions.run_state(tmp_path, run)["state"] == "done"
+    finally:
+        stop.set()
+        writer.join()

@@ -1,0 +1,36 @@
+{
+ "schema": "bb.schemes/1",
+ "about": "Чьи схемы ComfyUI лежат в этой папке и что им нужно. Файлы схем — такие, какими их опубликовал автор (sha256), лицензия — LICENSE.txt. Отличия, с которыми их запускает BuildBible, — scheme_set в описании движка. extensions и weights — откуда взять то, чего не хватает; BuildBible сам их не скачивает.",
+ "schemes": [
+  {"file": "3d-solid.json", "author": "PixelArtistry", "source": "https://github.com/pixelartistry/PixelArtistry-Watertight-Meshes", "commit": "be44271acfc93ff7a11df00915d0f5857c7bd0e2", "path": "workflows/PixelArtistry_01_Image_to_Watertight_Mesh.json", "license": "MIT", "sha256": "5e7f9c1d934e9e8ed9a195bfbcc9233b3d2cc6848738a569d7f12aaae0b905b7"},
+  {"file": "3d-solid-2k.json", "author": "PixelArtistry", "source": "https://github.com/pixelartistry/PixelArtistry-Watertight-Meshes", "commit": "be44271acfc93ff7a11df00915d0f5857c7bd0e2", "path": "workflows/PixelArtistry_01b_Image_to_Watertight_Mesh_2K.json", "license": "MIT", "sha256": "1a71038e45e7a334b7d41e3a06542fa289557e7e7f80268c9f9119c43529d19c"},
+  {"file": "3d-game.json", "author": "PixelArtistry", "source": "https://github.com/pixelartistry/PixelArtistry-Watertight-Meshes", "commit": "be44271acfc93ff7a11df00915d0f5857c7bd0e2", "path": "workflows/PixelArtistry_02_Image_to_GameReady_Asset.json", "license": "MIT", "sha256": "a55a144b975d8b2431d9b96e500011a24218554da002c9443df5cbd67523cff7"},
+  {"file": "ultratex-6.json", "author": "PixelArtistry", "source": "https://github.com/pixelartistry/PixelArtistry-UltraTex", "commit": "19d1631bbafc049fa44fd5a82adede5da2f683a6", "path": "workflows/UltraTex - 1 Standard 6 views PBR.json", "license": "MIT", "sha256": "bdc592e8804e502ae4e8db584bb3b1f2e8804f43d2ef13aef3b106604303133c"},
+  {"file": "ultratex-10.json", "author": "PixelArtistry", "source": "https://github.com/pixelartistry/PixelArtistry-UltraTex", "commit": "19d1631bbafc049fa44fd5a82adede5da2f683a6", "path": "workflows/UltraTex - 2 Advanced 10 views PBR.json", "license": "MIT", "sha256": "eaf47639cd737a62b74782b19bc2aead3343474b9d1b555ddb24faf0cb36ddb4"}
+ ],
+ "extensions": [
+  {"title": "WTiVo", "source": "https://github.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode", "license": "GPL-3.0", "nodes": ["WTiVoNativeMeshToMesh"]},
+  {"title": "Mesh Quad Reconstruct", "source": "https://github.com/Mstafa-awad/ComfyUI-Mesh-Quad-Reconstruct", "license": "MIT", "nodes": ["MeshReconstructWithQuad"]},
+  {"title": "LODTailor Mesh Trimmer", "source": "https://github.com/Mstafa-awad/LODTailor-The-Mesh-Trimmer-ComfyuiNode", "license": "GPL-3.0", "nodes": ["LODTailorTheMeshTrimmer"]},
+  {"title": "LODTailor Bake Forger", "source": "https://github.com/Mstafa-awad/LODTailor-Bake-Forger", "license": "GPL-3.0", "nodes": ["LODTailorBakeForger"]},
+  {"title": "WTiVo Fast Merge by Distance", "source": "https://github.com/Mstafa-awad/WTiVo-FastMergeByDistance", "license": "MIT", "nodes": ["WTiVoFastMergeByDistance"]},
+  {"title": "Memory Cleaner", "source": "https://github.com/Mstafa-awad/ComfyUI-Memory-Cleaner", "license": "GPL-3.0", "nodes": ["MemoryCleaner"]},
+  {"title": "ComfyUI-UltraTex", "source": "https://github.com/visualbruno/ComfyUI-UltraTex", "license": "MIT", "nodes": ["UltraTexLoadMesh", "UltraTexForegroundDecoder", "UltraTexLoraLoader", "UltraTexPrep", "UltraTexSampler", "UltraTexBake", "UltraTexRotateRig", "UltraTexRenderViews"]}
+ ],
+ "weights": [
+  {"file": "pixal3d_int8_convrot.safetensors", "folder": "diffusion_models", "source": "https://huggingface.co/Comfy-Org/Pixal3D"},
+  {"file": "pixal3d_multiview_int8_convrot.safetensors", "folder": "diffusion_models", "source": "https://huggingface.co/Comfy-Org/Pixal3D"},
+  {"file": "trellis_2_int8_convrot.safetensors", "folder": "diffusion_models", "source": "https://huggingface.co/Comfy-Org/TRELLIS.2"},
+  {"file": "trellis_2_shape_vae_bf16.safetensors", "folder": "vae", "source": "https://huggingface.co/Comfy-Org/Pixal3D"},
+  {"file": "trellis_2_texture_vae_bf16.safetensors", "folder": "vae", "source": "https://huggingface.co/Comfy-Org/Pixal3D"},
+  {"file": "dino_v3_L_naf_fp32.safetensors", "folder": "clip_vision", "source": "https://huggingface.co/Comfy-Org/Pixal3D"},
+  {"file": "moge_2_vitl_normal_fp16.safetensors", "folder": "geometry_estimation", "source": "https://huggingface.co/Comfy-Org/MoGe"},
+  {"file": "birefnet.safetensors", "folder": "background_removal", "source": "https://huggingface.co/Comfy-Org/BiRefNet"},
+  {"file": "flux-2-klein-base-9b-fp8.safetensors", "folder": "diffusion_models", "source": "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9b-fp8", "note": "сначала примите условия на странице: модель для некоммерческой работы"},
+  {"file": "qwen_3_8b_fp8mixed.safetensors", "folder": "text_encoders", "source": "https://huggingface.co/Comfy-Org/flux2-klein-9B"},
+  {"file": "flux2-vae.safetensors", "folder": "vae", "source": "https://huggingface.co/Comfy-Org/flux2-dev"},
+  {"file": "ultratex_flux2.safetensors", "folder": "loras", "source": "https://www.modelscope.ai/models/Yibo-Zhang/UltraTex", "note": "там это flux2/lora/dit_lora.safetensors, переименуйте"},
+  {"file": "ultratex_flux2_mr.safetensors", "folder": "loras", "source": "https://www.modelscope.ai/models/Yibo-Zhang/UltraTex", "note": "там это flux2_mr/lora/dit_lora.safetensors, переименуйте"},
+  {"file": "ultratex_flux2_decoder.pt", "folder": "ultratex", "source": "https://www.modelscope.ai/models/Yibo-Zhang/UltraTex", "note": "там это flux2/decoder.pt, переименуйте"}
+ ]
+}

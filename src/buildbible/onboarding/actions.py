@@ -44,7 +44,7 @@ from typing import Any, Dict, List, Optional
 
 from . import changes as ch
 from . import checks, programs
-from ..storage.safe_io import is_inside, plain_path, read_settled
+from ..storage.safe_io import is_inside, plain_path
 from .proctree import Tree, pid_alive
 
 FILE = Path("onboarding") / "actions.json"
@@ -553,10 +553,7 @@ def _load_run(path: Path) -> Optional[Dict[str, Any]]:
     # Asked before the file is read: a run leaves _running only after its result is in the file (_watch).
     with _guard:
         ours = path.stem in _running
-    try:
-        record = json.loads(read_settled(path) or b"null")
-    except (OSError, ValueError):
-        return None
+    record = ch._read_json(path, None)
     if record is None:
         return None
     if record.get("state") == "running" and not ours and not pid_alive(int(record.get("pid") or 0)):

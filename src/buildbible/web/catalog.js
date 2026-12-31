@@ -6,18 +6,21 @@
   'use strict';
   const KIND = { skills: 'skills', mcp: 'MCP-сервер', program: 'программа', model: 'модель' };
   const KIND_MANY = { skills: 'skills', mcp: 'MCP-серверы', program: 'программы', model: 'модели' };
+  const REQUIRES = { tools: 'Программы на машине', min_vram_gb: 'Видеопамять, ГБ', min_ram_gb: 'Оперативная память, ГБ', min_disk_gb: 'Место на диске, ГБ',
+    gpu_vendor: 'Видеокарта', os: 'Система' };
   const DECISION = { wanted: 'Нужно', not_needed: 'Не нужно' };
 
   // Licence class from the free-text licence, in one place. Every recognised licence is listed in the
   // order it appears; the card's class is the strictest one found (a weight or a part with stricter terms
-  // makes the whole candidate stricter). Order of strictness: free < copyleft < noncommercial < none.
+  // makes the whole candidate stricter). Order of strictness: free < copyleft < terms < noncommercial < none.
   const LICENSE_CLASS = {
     free: { label: 'свободная', hint: 'Можно использовать и в коммерческой работе; сохраняйте уведомление об авторах.' },
     copyleft: { label: 'копилефт', hint: 'Изменённый код этой программы раздаётся на тех же условиях; код в свой проект не копировать.' },
+    terms: { label: 'с условиями', hint: 'Свои условия автора: бывают ограничения по странам, выручке или применению. Прочитайте их до продажи результата.' },
     noncommercial: { label: 'некоммерческая', hint: 'Есть части только для некоммерческого или исследовательского использования.' },
     none: { label: 'нет лицензии', hint: 'Лицензия не указана или все права защищены: пользоваться можно только с разрешения автора.' },
   };
-  const LICENSE_RANK = ['free', 'copyleft', 'noncommercial', 'none'];
+  const LICENSE_RANK = ['free', 'copyleft', 'terms', 'noncommercial', 'none'];
   const LICENSE_KEYWORDS = [
     [/\bAGPL-\d[\d.]*(?:-or-later)?/g, 'copyleft'],
     [/\bLGPL-\d[\d.]*(?:-or-later)?/g, 'copyleft'],
@@ -25,6 +28,7 @@
     [/\bMPL-\d[\d.]*/g, 'copyleft'],
     [/\bEUPL-\d[\d.]*/g, 'copyleft'],
     [/\bCC-BY-NC[\w.-]*/g, 'noncommercial'],
+    [/(?:Community|Open Model|Registration|\bSAM)\s+License(?:\s+\d[\d.]*)?|Open Model Agreement/g, 'terms', 'условия автора'],
     [/\bCC-BY-SA-\d[\d.]*/g, 'copyleft'],
     [/\bCC-BY-\d[\d.]*/g, 'free'],
     [/\bCC0[\w.-]*/g, 'free'],
@@ -77,6 +81,7 @@
     dec: c => c.decision ? c.decision.decision : 'open',
     group: c => c.group,
   };
+  let mode = 'tools'; // or 'where': the map of places (where-to-look.js)
   const st = { q: '', kind: '', lic: '', fits: '', data: '', dec: '', group: '', grouped: false, picked: null, focusReason: false };
   let data = null;
   let ui = null; // the page skeleton, built once per visit
@@ -121,7 +126,8 @@
   function chipsFor(c, withGroup) {
     const lic = LICENSE_CLASS[c._lic.cls];
     return [
-      c.fits ? chip('подходит этой машине', 'is-ok')
+      c.fits && c.vram_unknown ? chip('видеопамять не названа', 'is-quiet', 'Автор не сказал, сколько видеопамяти нужно: на этой машине не проверено')
+        : c.fits ? chip('подходит этой машине', 'is-ok')
         : chip('не подходит этой машине', 'is-stop', c.fit_reasons.join('; ') || null),
       c.data_leaves_machine ? chip('данные уходят наружу', 'is-signal') : null,
       chip(c._lic.short, `is-lic lic-${c._lic.cls}`, `${lic.label}: ${c.license}`),
@@ -176,8 +182,7 @@
 
   function requirementRows(c) {
     const req = c.requirements || {};
-    const rows = Object.entries(req).map(([k, v]) => el('li', {},
-      `${k === 'tools' ? 'Программы на машине' : k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`));
+    const rows = Object.entries(req).map(([k, v]) => el('li', {}, `${REQUIRES[k] || k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`));
     const out = [rows.length ? el('ul', { class: 'cat-list' }, ...rows) : el('p', {}, 'Особых требований нет.')];
     if (!c.fits && c.fit_reasons.length) out.push(el('p', { class: 'cat-bad' }, `Почему не подходит: ${c.fit_reasons.join('; ')}`));
     return out;
@@ -214,7 +219,7 @@
       c.clients && c.clients.length ? section('Работает с агентами', el('p', {}, c.clients.join(', '))) : null,
       section('Лицензия', el('p', {}, c.license || 'не указана'),
         el('p', { class: `cat-lic-class lic-${c._lic.cls}` }, el('strong', {}, lic.label), ` — ${lic.hint}`)),
-      c.notes ? section('Заметки', el('p', {}, c.notes)) : null,
+      c.notes || c.checked_at ? section('Заметки', c.notes ? el('p', {}, c.notes) : null, c.checked_at ? el('p', { class: 'cx-muted' }, `Проверено ${c.checked_at}.`) : null) : null,
       section('Что будет установлено', ...installRows(c.install)));
     return node;
   }
@@ -306,9 +311,10 @@
 
   function refresh() { drawFilters(); drawGrid(); }
 
-  function pick(id) {
+  function pick(id, reveal) {
     st.picked = id;
     refresh();
+    if (reveal) ui.cards.querySelector(`.cat-card[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' });
     const node = id && document.getElementById('cat-detail');
     if (!node) return;
     if (!wide) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -351,7 +357,13 @@
         grouped, el('span', { class: 'cat-spacer' }), count, reset),
       el('div', { class: 'cat-facets' }, ...facets.map(f => f.node)));
     const body = document.getElementById('cat-body');
-    body.replaceChildren(ui.summary, ui.problems, toolbar, split, ui.checked);
+    const modes = el('div', { class: 'segmented cat-modes', role: 'group', 'aria-label': 'Что показать' },
+      ...[['tools', 'Инструменты'], ['where', 'Где искать']].map(([id, title]) => el.action({ 'data-mode': id, on: { click: () => show(id) } }, title)));
+    const where = el('div', { class: 'cat-where' });
+    const tools = el('div', { class: 'cat-tools' }, ui.summary, toolbar, split, ui.checked);
+    Object.assign(ui, { modes, where, tools });
+    body.replaceChildren(modes, ui.problems, tools, where);
+    show(mode);
     if (window.ResizeObserver) {
       const watch = new ResizeObserver(() => {
         if (!split.isConnected) { watch.disconnect(); return; }
@@ -363,6 +375,29 @@
       watch.observe(split);
     }
     wide = (split.clientWidth || window.innerWidth) >= 1180;
+  }
+
+  async function show(next) {
+    mode = next;
+    ui.modes.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    });
+    ui.tools.hidden = mode !== 'tools';
+    ui.where.hidden = mode !== 'where';
+    if (mode !== 'where' || ui.where.dataset.ready) return;
+    const host = ui.where;
+    host.dataset.ready = 'yes';
+    host.replaceChildren(el('p', { class: 'cx-muted cat-loading', role: 'status' }, 'Смотрю, что есть на компьютере…'));
+    try {
+      const { where } = await api('/api/catalog?where=1');
+      const open = id => { Object.assign(st, { q: '', kind: '', lic: '', fits: '', data: '', dec: '', group: '' }); show('tools'); pick(id, true); };
+      open.has = id => !!byId(id);
+      globalThis.BBWhere.mount(host, { data: where, chip, license: licenseOf, open });
+    } catch (e) {
+      delete host.dataset.ready;
+      host.replaceChildren(el('div', { class: 'cx-warn', role: 'alert' }, e.message));
+    }
   }
 
   function prepare(raw) {
@@ -401,7 +436,7 @@
     data = prepare(raw);
     if (!ui) build();
     drawSummary();
-    ui.checked.textContent = `Коммиты и лицензии проверены ${data.checked_at}. Класс лицензии определяется по тексту лицензии — по самому строгому условию.`;
+    ui.checked.textContent = `Коммиты и лицензии проверены ${data.checked_at}, у новых записей дата проверки стоит в карточке. Класс лицензии определяется по тексту лицензии — по самому строгому условию.`;
     refresh();
   }
 

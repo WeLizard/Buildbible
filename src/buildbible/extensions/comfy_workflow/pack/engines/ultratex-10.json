@@ -4,7 +4,7 @@
  "slot": "model-texture-from-image",
  "executor": "comfy-ui-workflow",
  "runtime": "ultratex",
- "about": "Бесплатно и без интернета: схема владельца «UltraTex — 2 Advanced 10 views PBR». Десять ракурсов: меньше непрокрашенных мест, но дольше и нужно больше видеопамяти.",
+ "about": "Бесплатно и без интернета. Десять ракурсов: меньше непрокрашенных мест, но дольше и нужно больше видеопамяти. Нужны ComfyUI и видеокарта на 16 ГБ. Модель FLUX.2 Klein, на которой он стоит, — для некоммерческой работы. Схема идёт вместе с BuildBible (автор PixelArtistry, MIT). Хотите свою — сохраните её в ComfyUI под именем «Текстуры и изображения для игры/UltraTex/UltraTex - 2 Advanced 10 views PBR»: движок возьмёт её. Если в ComfyUI не хватает расширений или весов, движок назовёт их и скажет, где взять.",
  "settings": [
   {
    "key": "comfy_url",
@@ -20,6 +20,13 @@
    "comfy_url"
   ],
   "workflow": "workflows/Текстуры и изображения для игры/UltraTex/UltraTex - 2 Advanced 10 views PBR.json",
+  "scheme": "schemes/ultratex-10.json",
+  "scheme_set": [
+   {"node": 18, "name": "resolution", "value": 2048},
+   {"node": 23, "name": "resolution", "value": 2048},
+   {"node": 24, "name": "resolution", "value": 2048},
+   {"node": 26, "name": "texture_size", "value": 4096}
+  ],
   "rank": 20,
   "timeout": 3600,
   "gpu": true,

@@ -186,14 +186,27 @@ def _fake_agent_home(tmp_path_factory, monkeypatch):
 EXTENSIONS = "buildbible.extensions."
 
 
+@pytest.fixture(scope="session")
+def _shipped_registers():
+    """What the program itself registers. The registers are one for the whole process, and the files of tests come in any
+    order (CI hands them out to several processes)."""
+    from buildbible.onboarding import jobs
+
+    jobs.load_operations()
+    return [(t, dict(t)) for t in (jobs.OPERATIONS, jobs.TOOLS)]
+
+
 @pytest.fixture(autouse=True)
-def _same_extensions_after_a_reload():
+def _same_extensions_after_a_reload(_shipped_registers):
     """A test that reloads the workbench leaves new module objects behind, while the test files imported the old ones:
     a later test would patch a module nobody uses any more. After such a test everything is put back as it was."""
     from buildbible.onboarding import jobs
 
+    for table, shipped in _shipped_registers:
+        for name, value in shipped.items():
+            table.setdefault(name, value)
     modules = {n: (m, dict(vars(m))) for n, m in list(sys.modules.items()) if n.startswith(EXTENSIONS)}
-    tables = [(t, dict(t)) for t in (jobs.OPERATIONS, jobs.TOOLS, jobs.LOAD_ERRORS)]
+    tables = [(t, dict(t)) for t in (jobs.OPERATIONS, jobs.TOOLS, jobs.LOAD_ERRORS, jobs._OWNER)]
     yield
     if all(sys.modules.get(n) is m for n, (m, _) in modules.items()):
         return

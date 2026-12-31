@@ -1,8 +1,11 @@
-"""Executor ``comfy-ui-workflow``: runs a scheme the owner keeps in his ComfyUI, as he saved it (V-116, from the
-3D Lab of the game Bible).
+"""Executor ``comfy-ui-workflow``: runs a scheme of ComfyUI's editor: the person's own one, else the one that comes
+with BuildBible (V-116, from the 3D Lab of the game Bible; V-204).
 
-No copy of the scheme lives in BuildBible: it is read from ComfyUI itself (``/api/userdata``) at every run, so a
-change the owner makes in ComfyUI is the change BuildBible runs. The scheme is in the format of ComfyUI's editor
+The person's scheme is read from ComfyUI itself (``/api/userdata``) at every run, so a change made in ComfyUI is the
+change BuildBible runs. When ComfyUI has no scheme by that name, the engine's own copy from ``pack/schemes`` is taken:
+an engine works on a computer where nobody has ever saved a scheme. Whose the copies are, and where the extensions and
+the files of weights they need come from, is said in ``pack/schemes/sources.json``: what ComfyUI lacks is named to the
+person at once and in full, before anything is sent. The scheme is in the format of ComfyUI's editor
 (nodes with widget values and links); it is turned into the API format with ComfyUI's own ``/object_info``: the
 widgets of each node are matched to its inputs in their order, a bypassed node passes its one input through, and
 only the nodes the outputs need are sent.
@@ -11,6 +14,8 @@ The engine's ``body`` says what a job changes in the scheme, by the names of nod
 (a widget's place differs from node to node, its name does not):
 
 - ``workflow`` — the scheme's path among the user files of ComfyUI (``workflows/<folder>/<name>.json``);
+- ``scheme`` — the copy in the pack folder, for a ComfyUI without that file; ``scheme_set`` — ``{"node", "name",
+  "value"}``: what is changed in the copy alone, so that the author's file lies here as he published it;
 - ``inputs`` — ``{"node", "name", "value"}``: a value, a template as in ``comfy-workflow`` (``{{image}}``,
   ``{{mesh}}``, ``{{seed}}``, ``{{faces}}``, ``{{prefix}}``, ``{{runtime.<setting>}}``); an entry with ``"if"``
   naming a setting is used only when that setting is filled in;
@@ -67,6 +72,7 @@ def _is_widget(definition: Any) -> bool:
 def api_prompt(graph: Dict[str, Any], info: Dict[str, Any], output_nodes: List[Any]) -> Dict[str, Any]:
     """The API prompt of an editor scheme: the nodes the outputs need, their widget values and links."""
     nodes = {str(node["id"]): node for node in graph.get("nodes") or []}
+    absent: List[str] = []
     links = {link[0]: link for link in graph.get("links") or []}
     wanted: Set[str] = set()
 
@@ -95,11 +101,15 @@ def api_prompt(graph: Dict[str, Any], info: Dict[str, Any], output_nodes: List[A
         visit(str(ident))
     prompt: Dict[str, Any] = {}
     for ident in sorted(wanted, key=int):
+        cls = nodes[ident]["type"]
+        if not isinstance((info.get(cls) or {}).get("input"), dict) and cls not in absent:
+            absent.append(cls)
+    if absent:
+        raise ValueError(_lacking_nodes(absent))
+    for ident in sorted(wanted, key=int):
         node = nodes[ident]
         cls = node["type"]
-        spec = (info.get(cls) or {}).get("input")
-        if not isinstance(spec, dict):
-            raise ValueError(f"ComfyUI не знает узел {cls}: не установлено расширение?")
+        spec = info[cls]["input"]
         connected = {p["name"]: links[p["link"]] for p in node.get("inputs", []) if p.get("link") in links}
         widget_ports = {p["name"] for p in node.get("inputs", []) if p.get("widget")}
         values = list(node.get("widgets_values") or [])
@@ -133,6 +143,65 @@ def api_prompt(graph: Dict[str, Any], info: Dict[str, Any], output_nodes: List[A
     return prompt
 
 
+# ---- what the ComfyUI lacks ------------------------------------------------------------------------------
+
+WEIGHTS = (".safetensors", ".pt", ".pth", ".gguf", ".ckpt", ".onnx", ".bin")
+
+
+def _sources() -> Dict[str, Any]:
+    return json.loads((ex.PACK / "schemes" / "sources.json").read_text(encoding="utf-8"))
+
+
+def _lacking_nodes(absent: List[str]) -> str:
+    """Unknown nodes as the extensions they come from; a node no known extension has is named by itself."""
+    known, left = _sources()["extensions"], list(absent)
+    said = []
+    for one in known:
+        mine = [cls for cls in left if cls in one["nodes"]]
+        if mine:
+            said.append(f"{one['title']} ({one['source']})")
+            left = [cls for cls in left if cls not in mine]
+    parts = [f"Этому ComfyUI не хватает расширений: {'; '.join(said)}. Поставьте их и перезапустите ComfyUI."] if said else []
+    if left:
+        parts.append(f"ComfyUI не знает узл{'ы' if len(left) > 1 else 'а'} {', '.join(left)}: обновите ComfyUI или поставьте расширение, из которого {'они' if len(left) > 1 else 'он'}.")
+    return " ".join(parts)
+
+
+def find_weights(prompt: Dict[str, Any], info: Dict[str, Any]) -> None:
+    """Every file of weights the prompt names, called the way this ComfyUI calls it (it may lie in a folder of its own).
+    Those that are not there are named all together, each with its folder and address."""
+    absent: List[str] = []
+    for node in prompt.values():
+        told = info.get(node["class_type"]) or {}
+        for name, value in node["inputs"].items():
+            if not isinstance(value, str) or not value.lower().endswith(WEIGHTS):
+                continue
+            spec = told.get("input") or {}
+            definition = ({**(spec.get("optional") or {}), **(spec.get("required") or {})}).get(name) or [None]
+            if definition[0] != "COMBO" and not isinstance(definition[0], list):
+                continue  # not a list of files: nothing to look the name up in
+            found = ex.named_in(ex.options_of(told, name), value)
+            if found:
+                node["inputs"][name] = found
+            elif value not in absent:
+                absent.append(value)
+    if absent:
+        known = {one["file"]: one for one in _sources()["weights"]}
+        said = [f"{name} → models/{known[name]['folder']} ({known[name]['source']}{'; ' + known[name]['note'] if known[name].get('note') else ''})"
+                if name in known else name for name in absent]
+        raise ValueError(f"В ComfyUI нет файлов весов: {'; '.join(said)}. Положите их и запустите снова.")
+
+
+def scheme_of(engine: engines.Engine, base: str) -> Tuple[Dict[str, Any], bool]:
+    """The scheme to run, and whether it is the copy that comes with BuildBible: the person's own one goes first."""
+    try:
+        return _scheme(base, engine.body["workflow"]), False
+    except ex.Refused as exc:
+        if exc.code != 404 or not engine.body.get("scheme"):
+            raise
+    return ex._graph(engine, "scheme"), True
+
+
 def _scheme(base: str, path: str) -> Dict[str, Any]:
     raw = ex._http(f"{base}/api/userdata/{urllib.parse.quote(path, safe='')}", timeout=30.0)
     try:
@@ -161,10 +230,13 @@ def _pick(runtime: Dict[str, Any], setting: str, values: Dict[str, Any]) -> Any:
 
 
 def prepare(engine: engines.Engine, runtime: Dict[str, Any], graph: Dict[str, Any], known: Dict[str, Any],
-            info: Dict[str, Any]) -> Dict[str, Any]:
-    """The API prompt of the scheme with the job's values in the inputs the engine names."""
+            info: Dict[str, Any], shipped: bool = False) -> Dict[str, Any]:
+    """The API prompt of the scheme with the job's values in the inputs the engine names; ``shipped`` — the scheme is
+    the copy from the pack, with the engine's own changes to it."""
     body = engine.body
     prompt = api_prompt(graph, info, list((body.get("outputs") or {}).values()))
+    for entry in (body.get("scheme_set") or []) if shipped else []:
+        _set(prompt, entry["node"], entry["name"], entry["value"])
     for entry in body.get("inputs") or []:
         if entry.get("if") and not runtime.get(entry["if"]):
             continue
@@ -294,6 +366,8 @@ def problem(engine: engines.Engine, settings: Dict[str, Any]) -> Optional[str]:
     if not isinstance(engine.body.get("workflow"), str) or not engine.body.get("outputs"):
         return "в описании движка нет workflow или outputs"
     try:
+        if engine.body.get("scheme"):
+            ex._graph(engine, "scheme")
         engines.program_paths(engine, engines.merged_settings(engine, settings))
     except ValueError as exc:
         return str(exc)
@@ -313,7 +387,7 @@ def run(engine: engines.Engine, settings: Dict[str, Any], inputs: Dict[str, Path
             checked[name] = glb_check.CHECKS[check](inputs[name])
     jobs.report_progress(0.02, f"{engine.title}: подключение к ComfyUI")
     base = ex._wake(runtime, float(body.get("startup_timeout", 20)))
-    graph = _scheme(base, body["workflow"])
+    graph, shipped = scheme_of(engine, base)
     jobs.report_progress(0.05, "Отправка входов в ComfyUI")
     seed = int(params.get("seed", 1))
     known = {**{f"runtime.{k}": v for k, v in runtime.items()}, **params, **engines.program_paths(engine, runtime),
@@ -323,10 +397,11 @@ def run(engine: engines.Engine, settings: Dict[str, Any], inputs: Dict[str, Path
     sides = [name for name in rule["inputs"] if name in inputs]
     alone = _one_side(rule, runtime, info) if sides else ""
     known.update({name: ex._upload(base, Path(path)) for name, path in inputs.items() if not (alone and name in sides)})
-    prompt = prepare(engine, runtime, graph, known, info)
+    prompt = prepare(engine, runtime, graph, known, info, shipped)
     if sides and not alone:
         weights = ex.named_in(ex.options_of(info.get(rule["weights"]["loader"]), rule["weights"]["name"]), runtime[rule["weights"]["setting"]])
         add_views(prompt, rule, {name: known[name] for name in sides}, str(weights), _spans({n: Path(inputs[n]) for n in ("image", *sides)}))
+    find_weights(prompt, info)
     (out / "prompt.json").write_text(json.dumps(prompt, ensure_ascii=False, indent=1), encoding="utf-8")
     if checked:
         (out / "checks.json").write_text(json.dumps(checked, ensure_ascii=False, indent=1), encoding="utf-8")

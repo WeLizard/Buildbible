@@ -3,7 +3,7 @@
  "title": "FreeVideo (MiniMax H3)",
  "slot": "image-to-video",
  "executor": "comfy-workflow",
- "about": "Граф FreeVideo на ComfyUI, обычно на втором ПК; ComfyAgent будит его, если он спит.",
+ "about": "Ролик из картинки на модели MiniMax H3 в ComfyUI с расширением FreeVideo. ComfyUI может стоять и на другом компьютере в вашей сети: укажите его адрес. ComfyAgent нужен, только если тот ComfyUI запускают по требованию.",
  "runtime": "freevideo",
  "settings": [
   {
