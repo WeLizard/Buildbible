@@ -1,0 +1,54 @@
+name: Page of future tools
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/site/**", "tools/build_site.py", "tools/e2e/site_check.py", "catalog/stubs.json", "docs/images/future.jpg", "src/buildbible/web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and walk through the page
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the browser of the check
+        run: |
+          python -m pip install pytest pytest-timeout playwright
+          python -m playwright install --with-deps chromium
+      - name: Go through the page as a stranger does
+        run: python -m pytest tools/e2e/site_check.py -q -p no:cacheprovider
+      - name: Build
+        run: python tools/build_site.py --out _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

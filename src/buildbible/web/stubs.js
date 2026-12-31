@@ -6,6 +6,8 @@
 // When the catalog has pictures for it (/static/stubs/<file>), the sheet opens with them, each signed «макет» or
 // «снимок работающего», and the sketch waits behind the switch «Схема».
 // Data is shown as text only (el(), textContent); the layout of zones is checked by the server (onboarding/stubs.py).
+// The page of future tools on the web (tools/site) draws the same sheets from its own folder: ``BBStubsAt`` says where it
+// keeps the list and the pictures, ``outside`` leaves out what only makes sense inside of the Studio.
 (function () {
   'use strict';
 
@@ -14,10 +16,11 @@
   let cache = null;   // the promise of /api/stubs
 
   const el = globalThis.BBControls.shell;
+  const AT = { list: '/api/stubs', pictures: '/static/stubs/', ...globalThis.BBStubsAt };
 
   function load(again) {
     if (!cache || again) {
-      cache = fetch('/api/stubs').then(async res => {
+      cache = fetch(AT.list).then(async res => {
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Список заглушек не открылся');
         return body;
@@ -118,7 +121,7 @@
 
   // A picture that does not open gives its place to ``instead``.
   function image(picture, small, instead) {
-    const img = el('img', { src: `/static/stubs/${small ? 'small/' : ''}${encodeURIComponent(picture.file)}`, alt: small ? '' : picture.caption,
+    const img = el('img', { src: `${AT.pictures}${small ? 'small/' : ''}${encodeURIComponent(picture.file)}`, alt: small ? '' : picture.caption,
       width: small ? 480 : 1600, height: small ? 270 : 900, loading: 'lazy', decoding: 'async' });
     img.addEventListener('error', () => img.replaceWith(instead()), { once: true });
     return img;
@@ -180,7 +183,7 @@
 
   // ---- the sheet ------------------------------------------------------------------------------------------
 
-  const badge = () => el('span', { class: 'sb-badge', title: 'Этого ещё нет: макет и описание будущей работы' }, 'Заглушка');
+  const badge = outside => el('span', { class: 'sb-badge', title: 'Этого ещё нет: макет и описание будущей работы' }, outside === true ? 'Ещё нет' : 'Заглушка');
 
   // A link to another part: a stub opens its own sheet, anything else stays a word.
   function linkChips(data, titles, open) {
@@ -193,16 +196,16 @@
     });
   }
 
-  function titleBlock(stub) {
+  function titleBlock(stub, outside) {
     const cell = (k, v, wide) => el('div', { class: `sb-tb-cell${wide ? ' wide' : ''}` }, el('span', { class: 'sb-tb-k' }, k), el('span', { class: 'sb-tb-v' }, v));
     return el('div', { class: 'sb-tb', role: 'group', 'aria-label': 'Штамп' },
       cell('Наименование', stub.title, true),
       cell('Вид', KIND[stub.kind] || stub.kind), cell('Раздел', stub.group),
-      cell('Карточки', stub.cards.join(', ')), el('div', { class: 'sb-tb-cell stage' }, el('span', { class: 'sb-tb-k' }, 'Стадия'), badge()));
+      outside ? null : cell('Карточки', stub.cards.join(', ')), el('div', { class: 'sb-tb-cell stage' }, el('span', { class: 'sb-tb-k' }, 'Стадия'), badge(outside)));
   }
 
   function sheet(stub, options = {}) {
-    const data = options.data || { stubs: [] };
+    const data = options.data || { stubs: [] }, outside = options.outside === true;
     const width = stub.layout[0].split(/\s+/).length;
     const legendRows = [];
     const zones = stub.zones.map((z, i) => {
@@ -229,20 +232,20 @@
     const hint = el('p', { class: 'sb-hint cx-muted' });
     const switcher = drawn && el('div', { class: 'wz-seg sb-views', role: 'group', 'aria-label': 'Что показать' },
       [['picture', 'Картинка'], ['sketch', 'Схема']].map(([view, title]) => el.action({ 'data-view': view, on: { click: () => turn(view) } }, title)));
-    draw.append(...[switcher, drawn || grid, titleBlock(stub)].filter(Boolean));
+    draw.append(...[switcher, drawn || grid, titleBlock(stub, outside)].filter(Boolean));
     const turn = view => { // the pressed button stays where it is, the focus with it
       sheetBox.dataset.view = view;
       const [on, off] = view === 'picture' ? [drawn, grid] : [grid, drawn];
       if (off && off.parentNode) off.replaceWith(on);
       if (switcher) [...switcher.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
-      hint.textContent = view === 'picture' ? 'Кнопки на картинке не нажимаются: она показывает, каким задуман экран. Работать он начнёт, когда будет построен по карточкам ниже.'
-        : 'Это макет: кнопок на нём нет, работать он начнёт, когда будет построен по карточкам ниже.';
+      hint.textContent = (view === 'picture' ? 'Кнопки на картинке не нажимаются: она показывает, каким задуман экран.' : 'Это макет: кнопок на нём нет.')
+        + (outside ? '' : ' Работать он начнёт, когда будет построен по карточкам ниже.');
     };
     turn(drawn ? 'picture' : 'sketch');
 
     const list = (title, items) => el('div', { class: 'sb-col' }, el('h4', {}, title), el('ul', {}, items.map(t => el('li', {}, t))));
     return el('article', { class: `sb${options.embedded ? ' sb-embedded' : ''}`, 'data-stub': stub.id },
-      options.embedded ? el('header', { class: 'sb-head' }, el('h3', {}, stub.title), badge()) : null,
+      options.embedded ? el('header', { class: 'sb-head' }, el('h3', {}, stub.title), badge(outside)) : null,
       el('p', { class: 'sb-about' }, stub.about),
       sheetBox,
       hint,
@@ -251,10 +254,10 @@
         el('div', { class: 'sb-cols' }, list('Вход', stub.inputs), list('Выход', stub.outputs), list('Агенту', stub.agent))),
       el('dl', { class: 'sb-facts' },
         el('dt', {}, 'Что есть сейчас'), el('dd', {}, stub.exists),
-        el('dt', {}, 'Откуда взялось'), el('dd', {}, stub.source),
+        ...(outside ? [] : [el('dt', {}, 'Откуда взялось'), el('dd', {}, stub.source)]),
         el('dt', {}, 'Получает от'), el('dd', { class: 'sb-chips' }, linkChips(data, stub.links.from, options.open)),
         el('dt', {}, 'Отдаёт в'), el('dd', { class: 'sb-chips' }, linkChips(data, stub.links.to, options.open)),
-        el('dt', {}, 'Карточки'), el('dd', {}, `${stub.cards.join(', ')} — в очереди TASKS.md`)));
+        ...(outside ? [] : [el('dt', {}, 'Карточки'), el('dd', {}, `${stub.cards.join(', ')} — в очереди TASKS.md`)])));
   }
 
   // An empty section drawn the same way: what will stand here in phantom lines, what it is for and the first step.
@@ -325,5 +328,5 @@
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fillPlaces); else fillPlaces();
-  window.BBStubs = { load, byId, sheet, card, overview, badge, empty, glyph };
+  window.BBStubs = { load, byId, sheet, card, overview, badge, empty, glyph, thumb, pictures, kind: stub => KIND[stub.kind] || stub.kind };
 })();

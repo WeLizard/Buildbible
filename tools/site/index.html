@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Будущие инструменты BuildBible</title>
+  <meta name="description" content="{{cards}} того, чего в BuildBible ещё нет. Отметьте нужные, допишите, как удобно вам, и отправьте подборку в обсуждения.">
+  <meta name="theme-color" content="#111a21">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Будущие инструменты BuildBible">
+  <meta property="og:description" content="{{cards}} с картинками экранов. Отметьте то, что нужно вам, и отправьте подборку в обсуждения.">
+  <meta property="og:url" content="{{here}}">
+  <meta property="og:image" content="{{here}}preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="{{here}}">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="site.css?{{stamp}}">
+</head>
+<body data-here="{{here}}">
+  <header class="st-top">
+    <a class="st-brand" href="{{home}}"><img src="favicon.svg" alt="" width="30" height="30"><span>BuildBible</span></a>
+    <nav aria-label="BuildBible">
+      <a href="{{home}}/releases/latest">Скачать</a>
+      <a href="{{home}}">GitHub</a>
+      <a href="{{home}}/discussions">Обсуждения</a>
+    </nav>
+  </header>
+  <main id="page">
+    <div class="st-intro">
+      <h1>Будущие инструменты</h1>
+      <p>Здесь {{cards}} того, чего в BuildBible ещё нет. Отметьте то, что нужно вам, и допишите, как было бы удобно. Готовую подборку можно отправить в обсуждения: так видно, что делать первым.</p>
+    </div>
+    <div id="shelf"><p class="cx-muted" id="reading">Читаю карточки…</p></div>
+    <p id="trouble" role="alert" hidden>Карточки не открылись: часть страницы не загрузилась. <a href="">Откройте её ещё раз</a> или посмотрите <a href="{{home}}/blob/HEAD/catalog/stubs.json">весь список файлом</a>.</p>
+    <noscript><p>Карточки рисует скрипт этой страницы. Без него весь список лежит файлом: <a href="{{home}}/blob/HEAD/catalog/stubs.json">catalog/stubs.json</a>.</p></noscript>
+  </main>
+  <footer class="st-foot">
+    <p>Страница ничего не отправляет и не считает. Подборка и заметки лежат в вашем браузере.</p>
+    <p><a href="{{home}}/blob/HEAD/docs/MAKE_A_TOOL.md">Как сделать инструмент</a> <a href="{{home}}/issues/new?template=tool.yml">Предложить свой</a></p>
+  </footer>
+  <script>
+    globalThis.BBStubsAt = { list: 'stubs.json?{{stamp}}', pictures: 'pictures/' };
+    // A script that has not come leaves nobody to say so: the page itself does.
+    globalThis.trouble = () => { document.getElementById('shelf').hidden = true; document.getElementById('trouble').hidden = false; };
+    addEventListener('error', ev => { if (ev.target.tagName === 'SCRIPT') trouble(); }, true);
+  </script>
+  <script src="controls.js?{{stamp}}"></script>
+  <script src="words.js?{{stamp}}"></script>
+  <script src="stubs.js?{{stamp}}"></script>
+  <script src="site.js?{{stamp}}"></script>
+</body>
+</html>
