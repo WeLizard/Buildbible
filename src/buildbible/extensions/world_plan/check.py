@@ -79,7 +79,7 @@ def trunk(thing: Dict[str, Any], words: set) -> Dict[str, Any]:
 
 def standing(plan: Dict[str, Any], edits: Iterable[Dict[str, Any]] = (), samples: Optional[Dict[str, Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """The things of the house where they stand with the edits of the map over them."""
-    edits, samples = list(edits or []), {**(samples or {}), **{c["id"]: c for c in plan.get("catalog") or []}}
+    edits, samples = list(edits or []), {**{c["id"]: c for c in plan.get("catalog") or []}, **(samples or {})}   # the scene itself knows best how big a thing is in it
     moves = {e["target"]: e for e in edits if e.get("op") == "move"}
     gone = {e["target"] for e in edits if e.get("op") == "remove"}
     out = []
@@ -97,7 +97,7 @@ def standing(plan: Dict[str, Any], edits: Iterable[Dict[str, Any]] = (), samples
         if e.get("op") != "place":
             continue
         sample = samples.get(e.get("prefab")) or {}
-        size = [v * e.get("scale", 1) for v in e.get("stub") or sample.get("size") or [1, 1, 1]]
+        size = [v * e.get("scale", 1) for v in e.get("stub") or sample.get("size") or e.get("size") or [1, 1, 1]]
         ground = e.get("ground", True)
         level = level_at(plan, e["x"], 1e6 if ground and e.get("y") is None else e.get("y", 0), e["z"]) if not e.get("level") else e["level"]
         if level is None:

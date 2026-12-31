@@ -147,12 +147,14 @@ def create_guest_app(
     display_name: str = "BuildBible",
     base_path: str = "/guest",
     public_gateway: bool = False,
+    account_url: str = "/authelia/",
 ) -> FastAPI:
     """Create an isolated, read-only guest viewer for one project snapshot.
 
     ``snapshot_root`` is resolved once and only the named files in
     :data:`DOCUMENTS` are ever read. The app has no owner token, writes,
-    uploads, arbitrary paths, or HTML source routes.
+    uploads, arbitrary paths, or HTML source routes. ``account_url`` is the page of the gateway where a
+    person changes how he signs in; empty when it has none.
     """
     if not project_id or len(project_id) > 128 or "\n" in project_id:
         raise ValueError("Нужен явный project_id одного проекта")
@@ -239,8 +241,9 @@ def create_guest_app(
                              f'<div class="muted">Открыть документ</div></a>')
         if not cards:
             cards.append('<p class="muted">В этом снимке пока нет доступных документов.</p>')
-        account = ('<p><a href="/authelia/">Управление входом</a></p>' if public_gateway else
-                   f'<form method=post action="{base}/logout"><button type=submit>Выйти</button></form>')
+        account = f'<form method=post action="{base}/logout"><button type=submit>Выйти</button></form>'
+        if public_gateway:
+            account = f'<p><a href="{html.escape(account_url)}">Управление входом</a></p>' if account_url else ""
         body = f'<p class="muted">Гостевой просмотр · проект {html.escape(display_name)}</p><section class=cards>{"".join(cards)}</section>{account}'
         return _html_page(display_name, body, base=base)
 

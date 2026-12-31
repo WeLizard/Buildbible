@@ -23,7 +23,7 @@ const box4 = ([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], sor
 
 export function house(app) {
   const hidden = new Set(app.kept.houseHidden || ['zones', 'points', 'below']);
-  let base = null, plan = null, seen = '', level = '', room = '', held = null, draft = [], cursor = null, tape = [], stock = { filter: '', id: '' }, search = '', busy = '', wrong = '', turning = false, zone = 'keepclear', opening = null;
+  let base = null, plan = null, seen = '', level = '', room = '', held = null, draft = [], cursor = null, tape = [], stock = '', search = '', busy = '', wrong = '', turning = false, zone = 'keepclear', opening = null;
   const { sheet } = app;
 
   // ---- the plan ----
@@ -73,7 +73,7 @@ export function house(app) {
   }
   const onFloor = () => standing().filter(s => s.level === level);
   const visible = () => onFloor().filter(s => !hidden.has(s.t.item ? 'items' : 'things'));
-  const sampleOf = id => plan?.catalog.find(c => c.id === id) || app.data?.catalog.find(c => c.id === id) || null;
+  const sampleOf = id => app.data?.catalog.find(c => c.id === id) || plan?.catalog.find(c => c.id === id) || null;
   const chosenThing = () => { const { sel } = app; return sel && (sel.kind === 'thing' || sel.kind === 'edit') ? standing().find(s => s.sel.kind === sel.kind && s.sel.id === sel.id) || null : null; };
   const chosenWall = () => (app.sel?.kind === 'wall' ? wallOf(rooms(), app.sel.area, app.sel.i, plan.wall) : null);
 
@@ -150,7 +150,7 @@ export function house(app) {
       if (w) { g.strokeStyle = INK.choice; line([across(w.axis, w.at, w.from), across(w.axis, w.at, w.to)]); }
       else { const cut = cutHere(); if (cut) { g.setLineDash([6, 4]); line(cut.line); g.setLineDash([]); sheet.tag(g, ...sheet.toScreen(...cut.line[0].map((v, i) => (v + cut.line[1][i]) / 2)), cut.words, { ink: INK.edit, size: 11 }); } }
     } else if (tool === 'links' || tool === 'windows') { const o = openingHere(tool); if (o) { sheet.path(g, slotOf(o, plan)); g.fillStyle = 'rgba(255, 180, 84, .6)'; g.fill(); } }
-    else if (tool === 'thing' && stock.id) { const c = sampleOf(stock.id); if (c) { sheet.path(g, footprint(x, z, c.size[0], c.size[2])); g.fillStyle = 'rgba(87, 212, 144, .22)'; g.fill(); g.strokeStyle = INK.add; g.lineWidth = 1.5; g.stroke(); } }
+    else if (tool === 'thing' && stock) { const c = app.store.find(stock); if (c) { sheet.path(g, footprint(x, z, c.size[0], c.size[2])); g.fillStyle = 'rgba(87, 212, 144, .22)'; g.fill(); g.strokeStyle = INK.add; g.lineWidth = 1.5; g.stroke(); } }
     else if (tool === 'paths' && draft.length) { g.setLineDash([7, 5]); line([...draft, cursor]); g.setLineDash([]); sheet.tag(g, ...sheet.toScreen(x, z).map((v, i) => v - (i ? 18 : 0)), `${n2(lengthOf([...draft, cursor]))} м`, { size: 11 }); }
     if (tape.length) measured(g, tape.length === 1 && tool === 'ruler' ? [...tape, cursor] : tape);
   }
@@ -179,8 +179,9 @@ export function house(app) {
   }
   function pick(p) {
     const { x, z } = p, near = reach(), show = id => !hidden.has(id);
-    const thing = visible().filter(s => inPolygon(x, z, outlineOf(s.t, s.pose))).sort((a, b) => a.t.size[0] * a.t.size[2] - b.t.size[0] * b.t.size[2])[0];
+    const thing = visible().filter(s => inPolygon(x, z, outlineOf(s.t, s.pose))).sort((a, b) => a.t.size[0] * a.t.size[2] - b.t.size[0] * b.t.size[2])[0], r = roomAt(plan, level, x, z);
     if (thing) return thing.sel;
+    if (mode.things) return r ? { kind: 'areas', id: r.id } : null;
     for (const name of ['links', 'windows']) if (show(name)) { const o = plan[name].find(q => q.level === level && inPolygon(x, z, slotOf({ ...q, width: q.width + near }, { wall: plan.wall + near }))); if (o) return { kind: name, id: o.id }; }
     if (show('points')) { const o = plan.points.find(q => q.level === level && Math.hypot(q.at[0] - x, q.at[2] - z) < near * 1.4); if (o) return { kind: 'points', id: o.id }; }
     if (show('paths')) { const o = plan.paths.find(q => q.level === level && fromLine(q.points, x, z) < near); if (o) return { kind: 'paths', id: o.id }; }
@@ -189,7 +190,6 @@ export function house(app) {
     if (w) return { kind: 'wall', area: w.edges[0].area, i: w.edges[0].i };
     if (show('stairs')) { const o = plan.stairs.find(q => q.levels?.includes(level) && inPolygon(x, z, q.polygon || [])); if (o) return { kind: 'stairs', id: o.id }; }
     if (show('zones')) { const o = plan.zones.filter(q => q.level === level && inPolygon(x, z, q.polygon)).sort((a, b) => areaOf(a.polygon) - areaOf(b.polygon))[0]; if (o) return { kind: 'zones', id: o.id }; }
-    const r = roomAt(plan, level, x, z);
     return r ? { kind: 'areas', id: r.id } : null;
   }
 
@@ -308,11 +308,12 @@ export function house(app) {
     });
   }
   function place([x, z]) {
-    const c = sampleOf(stock.id);
+    const c = app.store.find(stock);
     if (!c) { toast('Сначала выбери вещь в списке справа'); return; }
-    const y = heightFor({ t: { id: '', item: false, stands: 'surface' } }, x, z);
-    app.change(work => { app.sel = { kind: 'edit', id: work.add({ op: 'place', prefab: c.id, name: c.name, x, z, y: round(y, 3), yaw: 0, ground: false, ...(c.centre ? { centre: true } : {}) }).id }; });
+    app.change(work => { app.sel = { kind: 'edit', id: work.add({ op: 'place', prefab: c.id, name: c.title || c.name, x, z, y: restAt(x, z, c.floor), yaw: 0, ground: false, centre: true, size: c.size }).id }; });
   }
+  /** On what height a new thing stands: on the thing under it, unless its kind stands on the floor. */
+  const restAt = (x, z, floor = false) => round(floor ? floorAt(plan, level, x, z) : heightFor({ t: { id: '', item: false, stands: 'surface' } }, x, z), 3);
   function finish() { const at = draft; draft = []; if (at.length > 1) change(() => { app.sel = { kind: 'paths', id: make('paths', 'WAY', { level, name: 'Новый путь', kind: 'ordinary', width: .8, points: at }) }; }); app.draw(); }
 
   function takeAway() {
@@ -389,13 +390,13 @@ export function house(app) {
   const back = (name, r) => (base.plan[name]?.some(q => q.id === r.id) && app.work.changes[name]?.[r.id] ? button('Вернуть, как было', { class: 'is-small', on: () => change(() => app.work.forget(name, r.id)) }, 'undo') : null);
   const title = r => (r ? r.name || r.id : 'улица'), roomName = id => title(find('areas', id)) || id || 'улица', leads = o => (o.between || []).map(id => (find('areas', id) ? find('areas', id).name : id ? 'улица' : 'снаружи')).join(' — ');
 
+  const box = (words, kind, ...body) => el('section', { class: 'wp-chosen' }, el('h2', {}, words), kind ? el('p', { class: 'wp-kind' }, kind) : null, body);
   function chosenPart() {
-    const { sel } = app, box = (words, kind, ...body) => el('section', { class: 'wp-chosen' }, el('h2', {}, words), kind ? el('p', { class: 'wp-kind' }, kind) : null, body);
-    const it = chosenThing();
-    if (it) return thingPart(it, box);
-    if (sel?.kind === 'wall') { const w = chosenWall(); if (w) return wallPart(w, box); }
+    const { sel } = app, it = chosenThing();
+    if (it) return thingPart(it);
+    if (sel?.kind === 'wall') { const w = chosenWall(); if (w) return wallPart(w); }
     const r = sel && find(sel.kind, sel.id);
-    if (!r) return floorPart(box);
+    if (!r) return floorPart();
     const cut = button('Удалить', { class: 'is-small', on: takeAway }, 'trash');
     if (sel.kind === 'areas') {
       const b = boxOf(r.polygon), inside = onFloor().filter(s => inPolygon(s.pose.x, s.pose.z, r.polygon)).length;
@@ -413,20 +414,20 @@ export function house(app) {
     if (sel.kind === 'zones') return box(r.name || r.id, `Зона · ${origin('zones', r)}`, naming('zones', r), kinds('zones', r, ZONES), numbers(field('zones', r, 'height', 'Высота', { min: 0, max: 100, unit: 'м' })), noted('zones', r), el('div', { class: 'wp-does' }, back('zones', r), cut));
     return box(r.name || (r.kind === 'fence' ? 'Забор' : 'Перила'), origin(sel.kind, r), r.points ? numbers(field(sel.kind, r, 'height', 'Высота', { min: .05, max: 20, unit: 'м' })) : null, facts([r.points && ['Длина', `${n1(lengthOf(r.points))} м`], r.at && ['Место', `x ${n2(r.at[0])}, z ${n2(r.at[2])}`]]), el('div', { class: 'wp-does' }, back(sel.kind, r), cut));
   }
-  function floorPart(box) {
+  function floorPart() {
     const l = here(), names = rooms();
     if (!l) return box('В плане пока нет этажей', '', el('div', { class: 'wp-does' }, button('Добавить этаж', { class: 'is-yes', on: addLevel }, 'plus')));
     const own = !base.plan.levels.some(q => q.id === l.id);
     return box(l.name, `Этаж · ${origin('levels', l)}`, naming('levels', l), l.y === undefined ? null : numbers(field('levels', l, 'y', 'Уровень пола', { min: -500, max: 2000, unit: 'м' }), l.walls ? field('levels', l, 'height', 'Высота', { min: 1, max: 100, unit: 'м' }) : null),
       facts([['Комнат', String(names.length)], ['Площадь', `${n1(names.reduce((s, r) => s + areaOf(r.polygon), 0))} м²`]]), own ? el('div', { class: 'wp-does' }, button('Удалить этаж', { class: 'is-small', on: () => { const id = l.id; change(() => { for (const name of ['areas', 'links', 'windows', 'guards', 'paths', 'zones']) for (const r of plan[name]) if (r.level === id) drop(name, r.id); for (const r of plan.stairs) if (r.levels.includes(id)) drop('stairs', r.id); drop('levels', id); level = ''; }); mode.fit(); } }, 'trash')) : null);
   }
-  function wallPart(w, box) {
+  function wallPart(w) {
     const both = [...new Set(w.edges.map(e => e.area))].map(id => find('areas', id)), two = both.length === 2 && !w.outer && joined(both[0].polygon, both[1].polygon, plan.wall), held_ = inWall([...plan.links, ...plan.windows].filter(o => o.level === level), w).length;
     const shift_ = v => { const [lo, hi] = room4(rooms(), w, plan.wall), by = Math.min(hi, Math.max(lo, v - w.at)), got = movedWall(rooms(), plan.links.filter(o => o.level === level), plan.windows.filter(o => o.level === level), w, by); change(() => { for (const [name, rows] of Object.entries(got)) for (const [id, f] of Object.entries(rows)) patch(name, id, f); rejoin(); }); };
     return box(w.outer ? 'Наружная стена' : 'Стена', both.map(r => r.name).join(' — '), numbers(number(w.axis === 'x' ? 'X' : 'Z', w.at, shift_, { step: mode.step || .05, unit: 'м' })), facts([['Длина', `${n2(w.to - w.from)} м`], ['Толщина', `${n2(w.high - w.low)} м`], ['Дверей и окон', String(held_)]]),
       el.note({}, 'Потяни стену: комнаты по обе стороны, двери и окна в ней пойдут следом.'), two ? el('div', { class: 'wp-does' }, button('Убрать стену', { class: 'is-small', title: 'Две комнаты станут одной', on: () => unite(w) }, 'trash')) : null);
   }
-  function thingPart(it, box) {
+  function thingPart(it) {
     const { t, pose, state } = it, e = it.sel.kind === 'edit' ? app.work.find(it.sel.id) : app.work.moveOf(t.id), told = e && app.told(e.id), free = !t.locked && state !== 'gone', set = how => app.change(() => put(it, { ...it.pose, ...how })), top = carried(plan.objects, t.id);
     const at = roomAt(plan, it.level, pose.x, pose.z), removed = state === 'gone' && app.work.edits.find(x => x.op === 'remove' && x.target === t.id);
     return box(t.name, [state === 'new' ? 'Поставлена здесь' : state === 'moved' ? 'будет сдвинута' : state === 'gone' ? 'будет убрана' : 'По плану проекта', at?.name].filter(Boolean).join(' · '),
@@ -438,14 +439,8 @@ export function house(app) {
       told ? el('p', { class: told.status === 'applied' ? 'wp-ok' : 'k-bad' }, `${told.status === 'applied' ? 'Встало в сцену' : 'Не встало в сцену'}${told.message ? `: ${told.message}` : ''}`) : null,
       el('div', { class: 'wp-does' }, free ? button('15°', { class: 'is-small', title: 'Повернуть (R)', on: () => turnBy(it, 15) }, 'turn') : null, state === 'moved' || removed ? button('Вернуть на место', { class: 'is-small', on: () => app.change(work => work.dropFor(t.id)) }, 'undo') : null, free ? button(state === 'new' ? 'Удалить' : 'Убрать из сцены', { class: 'is-small', on: takeAway }, 'trash') : null));
   }
-  function shop() {
-    const all = [...plan.catalog, ...app.data.catalog.filter(c => !plan.catalog.some(k => k.id === c.id))], box = el('div', {}), fill = () => {
-      const q = stock.filter.trim().toLowerCase(), hit = all.filter(c => !q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
-      box.replaceChildren(list(hit.slice(0, 200).map(c => row(c.name, `${n2(c.size[0])} × ${n2(c.size[2])} м, высота ${n2(c.size[1])}`, () => { stock.id = c.id; app.show(); }, { chosen: c.id === stock.id, id: c.id })), 'Такой вещи в наборе нет.'));
-    };
-    fill();
-    return el('section', { class: 'wp-chosen' }, el('h2', {}, 'Какую вещь поставить'), el.search({ class: 'k-input', placeholder: 'Название вещи', value: stock.filter, on: { input: ev => { stock.filter = ev.target.value; fill(); } } }), el('div', { class: 'wp-stock' }, box));
-  }
+  const goods = app.store.shelf({ label: 'Какую вещь поставить', pick: r => { stock = r.id; app.show(); } });
+  const shop = () => goods.view(stock);
   function thingsPart() {
     const at = room && find('areas', room), on = onFloor(), all = on.filter(s => !at || inPolygon(s.pose.x, s.pose.z, at.polygon)).sort((a, b) => a.t.name.localeCompare(b.t.name, 'ru')), box = el('div', {}), fill = () => {
       const q = search.trim().toLowerCase();
@@ -480,7 +475,9 @@ export function house(app) {
 
   const mode = {
     id: 'house', title: 'Редактор дома', clear: true, rail: RAIL, tool: 'select', step: app.kept.houseStep ?? .05,
-    paint, down, drag, up, key, left, right, strip, head, floors, load, pickLevel, pickRoom, takeAway,
+    paint, down, drag, up, key, left, right, strip, head, floors, load, pickLevel, pickRoom, takeAway, restAt, visible,
+    things: false,   // «Наполнение»: only things are taken by the hand, the walls stay
+    get room() { return room; }, tell: (name, id, fields) => change(() => patch(name, id, fields)), thingPart: () => { const it = plan && chosenThing(); return it ? thingPart(it) : null; },
     get plan() { return now(); }, get level() { return level; }, get house() { return base?.house || ''; }, get base() { return base; }, standing, sampleOf,
     hint: () => busy || (plan ? HINTS[mode.tool] || '' : ''),
     begin() { draft = []; tape = []; held = null; cursor = null; },

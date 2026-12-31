@@ -1,6 +1,8 @@
 """The public HTTPS gateway wrapper around the one full Studio and the read-only guest view."""
+import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from buildbible.server.app import create_app
@@ -73,6 +75,18 @@ def test_guest_through_gateway_sees_only_guest_view_without_login(tmp_path):
     # Without the gateway state the guest app refuses instead of showing a login page.
     direct = TestClient(guest, base_url=ORIGIN)
     assert direct.get("/guest/").status_code == 401
+
+
+@pytest.mark.parametrize("url, link", [("/account?a=1&b=2", 'href="/account?a=1&amp;b=2"'), ("", "")])
+def test_the_page_of_the_gateway_for_signing_in_is_named_in_the_settings(tmp_path, monkeypatch, url, link):
+    (tmp_path / "snapshot").mkdir()
+    config = {"origin": ORIGIN, "snapshot_root": str(tmp_path / "snapshot"), "project_id": "demo", "gateway_key": KEY,
+              "owner_user": "owner", "guest_user": "guest", "account_url": url}
+    (tmp_path / "public.json").write_text(json.dumps(config), encoding="utf-8")
+    monkeypatch.setenv("BUILDBIBLE_PUBLIC_STUDIO_CONFIG", str(tmp_path / "public.json"))
+    monkeypatch.setenv("BUILDBIBLE_STATE_DIR", str(tmp_path / "state"))
+    home = TestClient(create_configured_public_studio(), base_url=ORIGIN).get("/guest/", headers=GUEST).text
+    assert ("Управление входом" in home) == bool(url) and link in home
 
 
 def test_local_studio_session_has_no_public_gateway_marker(tmp_path):

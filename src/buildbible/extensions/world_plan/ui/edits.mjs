@@ -98,7 +98,7 @@ export function outlineAt(thing, pose) {
   });
 }
 
-export const sizeOf = (edit, sample) => { const s = edit.stub || sample?.size || [1, 1, 1], k = edit.scale || 1; return s.map(v => v * k); };
+export const sizeOf = (edit, sample) => { const s = edit.stub || sample?.size || edit.size || [1, 1, 1], k = edit.scale || 1; return s.map(v => v * k); };
 /** The points of an edit on the plan. */
 export function pointsOf(edit, thing, sample) {
   if (edit.points) return pairs(edit.points);

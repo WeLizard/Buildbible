@@ -56,7 +56,7 @@ export function makeSheet({ label, paint, on, inset = () => [0, 0] }) {
   const font = () => (face ||= getComputedStyle(document.body).fontFamily);
 
   function settle() {
-    const { box: [x0, z0, x1, z1], whole, most, edge } = want, [over, under] = inset(); want = null;
+    const { box: [x0, z0, x1, z1], whole, most, edge } = want, part = inset(), tight = Math.max(1, (part[0] + part[1]) / Math.max(1, sheet.h * .55)), [over, under] = part.map(v => v / tight); want = null;   // the bars over the plan never leave it without room
     const s = Math.min((sheet.w - LEFT - edge) / Math.max(.5, x1 - x0), (sheet.h - TOP - edge - over - under) / Math.max(.5, z1 - z0));
     view.s = clamp(s, .2, most); view.cx = (x0 + x1) / 2; view.cz = (z0 + z1) / 2 + (over - under) / 2 / view.s;
     if (whole) view.whole = view.s;

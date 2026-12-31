@@ -50,52 +50,74 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
+        id: install
         run: |
           python -m pip install -e ".[test]" playwright
           python -m playwright install --with-deps chromium
+      # Each check runs even when one before it failed: one run shows everything that is broken.
       - name: Browser check of the security gate
         run: python tools/e2e/studio_security_check.py
       - name: Browser check that every tool page scrolls by hand
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/tool_pages_check.py -q -p no:cacheprovider
       - name: Browser check of project discovery and relocation
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python tools/e2e/studio_depot_check.py
       - name: Browser check of an answer to a task and the decision on it
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/task_answer_check.py -q -p no:cacheprovider
       - name: Browser check of the texture workbench with real saves
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/textures_check.py -q -p no:cacheprovider
       - name: Browser check of the dossier with a real card and model
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/dossier_check.py -q -p no:cacheprovider
       - name: Browser check of the build of a character
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/build_check.py -q -p no:cacheprovider
       - name: Browser check of the workshop of effects
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/effects_check.py -q -p no:cacheprovider
       - name: Browser check of the main page
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/home_check.py -q -p no:cacheprovider
       - name: Browser check of the project's models against its rules
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/mesh_check_page.py -q -p no:cacheprovider
       - name: Browser check of remarks and seams drawn right on a model
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/mesh_look_check.py -q -p no:cacheprovider
       - name: Browser check of the shelf of models
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/models_check.py -q -p no:cacheprovider
       - name: Browser check of the project's documents as pages
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/documents_check.py -q -p no:cacheprovider
       - name: Browser check of a face read from a video
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/face_check.py -q -p no:cacheprovider
       - name: Browser check of videos and GIFs made by a real decoder
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           python -m pytest tools/e2e/video_check.py -q -p no:cacheprovider
       - name: Browser check of the owner's bin with real files
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/review_bin_check.py -q -p no:cacheprovider
       - name: World plan (a thing is pulled, a wall goes with its rooms and doors, another's changes stay beside mine)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/world_check.py -q -p no:cacheprovider
       - name: Browser check of the review on the full screen
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/review_full_check.py -q -p no:cacheprovider
       - name: Browser check of the pictures of future tools
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/stub_pictures_check.py -q -p no:cacheprovider
       - name: Browser check of a tool added from a folder and of a report about BuildBible
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/taking_part_check.py -q -p no:cacheprovider
       - name: Browser check that no edge cuts a frame or is crossed by a button on any screen
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/edges_check.py -q -p no:cacheprovider
       - name: Retain project folder evidence
         if: always()

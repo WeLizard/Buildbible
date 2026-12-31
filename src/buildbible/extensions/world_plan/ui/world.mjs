@@ -5,11 +5,13 @@ import { pageTakes, question } from '/static/kit/work.mjs';
 import { check } from './check.mjs';
 import { district } from './district.mjs';
 import { Work } from './edits.mjs';
+import { fill } from './fill.mjs';
 import { boxOf, groundOf, n1, n2, snapped } from './geometry.mjs';
 import { house } from './house.mjs';
 import { choice, give } from './parts.mjs';
 import { outlineOf, topOf } from './plan.mjs';
 import { makeSheet } from './sheet.mjs';
+import { store } from './store.mjs';
 
 export const TOOL = 'world';
 const asked = new URLSearchParams(location.search), project = projectOf(asked.get('project') || ''), memory = remembered(`bb-world:${project.id}`), root = document.getElementById('app');
@@ -149,7 +151,7 @@ async function bring(file) {
 
 const file = el.file({ accept: '.glb,.gltf,.json', hidden: true, on: { change: () => { const [f] = file.files; file.value = ''; if (f) bring(f); } } });
 const top = el('div', { class: 'wp-top' }), rail = el('div', { class: 'wp-rail-in', role: 'toolbar', 'aria-label': 'Инструменты' }), railBox = el('div', { class: 'k-panel wp-rail' }, slides(rail, 'Инструменты'));
-const left = el('aside', { class: 'k-panel wp-left', 'aria-label': 'Слои' }), right = el('aside', { class: 'k-panel wp-right', 'aria-label': 'Выбранное' });
+const left = el('aside', { class: 'k-panel wp-left', 'aria-label': 'Слои и вещи' }), right = el('aside', { class: 'k-panel wp-right', 'aria-label': 'Выбранное' });
 const strip = el('div', { class: 'wp-strip' }), corner = el('div', { class: 'wp-corner' }), level = el('span', { class: 'wp-level' }), measure = el('i', { class: 'wp-measure' }), place = el('span', {}), scale = el('span', {}), keep = el('div', { class: 'wp-keep' }), foot = el('div', { class: 'wp-foot' }, corner, keep), over = el('p', { class: 'wp-over', role: 'status' });
 const over2 = el('div', { class: 'wp-over2' }), stage = el('section', { class: 'k-panel wp-stage', 'aria-label': 'Карта' }), page = el('div', { class: 'wp-page' }), board = el('div', { class: 'wp-board' }, railBox, left, stage, right, page), none = el('div', { class: 'k-panel wp-none' });
 
@@ -230,9 +232,8 @@ function paint() {
   if (mode.page) { redraw(page, () => mode.page(page)); return; }
   redraw(rail, () => setChildren(rail, mode.rail.map(t => (t ? railButton(t) : el('i', { class: 'wp-gap', 'aria-hidden': 'true' })))));
   const held = [left.scrollTop, right.scrollTop];
-  redraw(left, () => setChildren(left, mode.left()));
-  const rows = app.data ? [mode.right()].flat() : [];   // a pane that is the same stays in the page: one who walks in it is not stopped by another floor on the plan
-  if (!rows.length || rows.length !== right.childNodes.length || rows.some((node, i) => node !== right.childNodes[i])) redraw(right, () => setChildren(right, rows));
+  for (const [host, rows] of [[left, [mode.left()].flat()], [right, app.data ? [mode.right()].flat() : []]])   // a pane that is the same stays in the page: one who walks in it is not stopped, a long list keeps its place
+    if (!rows.length || rows.length !== host.childNodes.length || rows.some((node, i) => node !== host.childNodes[i])) redraw(host, () => setChildren(host, rows));
   [left.scrollTop, right.scrollTop] = held;
   redraw(strip, () => setChildren(strip, mode.strip()));
   redraw(keep, paintKeep);
@@ -248,7 +249,8 @@ function noMap() {
 
 // ---- the start ---------------------------------------------------------------------------------------------
 
-for (const make of [district, house, check]) { const mode = make(app); app.modes.set(mode.id, mode); }
+app.store = store(app);
+for (const make of [district, house, fill, check]) { const mode = make(app); app.modes.set(mode.id, mode); }
 const first = [asked.get('mode'), app.kept.mode].find(id => app.modes.has(id)) || 'district';
 
 function go(id) {

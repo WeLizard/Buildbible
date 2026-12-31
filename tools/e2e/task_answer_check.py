@@ -208,7 +208,7 @@ def test_the_main_page_shows_the_answer_and_leads_to_the_words_of_the_list(stand
     page.locator("#home .hm-w").filter(has_text="Окна").locator(".hm-w-title").click()
     queue = page.locator("#attention-body")
     decide = queue.locator(".at-decide")
-    expect(decide.locator(".ta-side.is-now img")).to_be_visible()
+    expect(decide.locator(".ta-side.is-alone img")).to_be_visible()
     decide.get_by_role("button", name="Принять", exact=True).click()
     expect(queue.locator(".at-done")).to_contain_text("Принято: ")
     queue.locator(".at-q").filter(has_text="ждёт вашего слова").click()
@@ -248,9 +248,9 @@ def test_an_old_answer_keeps_its_picture(stand):
     stand.answer("T2", "Второй", shows=[{"now": "art/fence_now.png"}])
     stand.open()
     open_task(page, "T2")
-    expect(task.locator(".ta-side.is-now img")).to_have_js_property("naturalWidth", 500)
+    expect(task.locator(".ta-side.is-alone img")).to_have_js_property("naturalWidth", 500)
     task.locator(".ta-past summary").click()
-    expect(task.locator(".ta-past .ta-side.is-now img")).to_have_js_property("naturalWidth", 320)
+    expect(task.locator(".ta-past .ta-side.is-alone img")).to_have_js_property("naturalWidth", 320)
 
 
 def test_an_accepted_task_comes_back_by_the_button_and_by_the_tick(stand):
@@ -314,7 +314,7 @@ def test_many_marks_go_through_the_door_of_the_site(stand):
     stand.open()
     open_task(page, "T2")
     task.get_by_role("button", name="Метка на картинке").click()
-    layer = task.locator(".ta-side.is-now .ta-layer")
+    layer = task.locator(".ta-side.is-alone .ta-layer")
     for n in range(6):
         layer.click(position={"x": 30 + 30 * n, "y": 40})
         expect(task.get_by_label(f"Метка {n + 1}: что не так")).to_be_focused()

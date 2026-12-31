@@ -1,5 +1,6 @@
 """Resource links stay attached to one project's thing, package role and exact asset revision."""
 import json
+import time
 
 import pytest
 from pydantic import BaseModel
@@ -369,7 +370,10 @@ def test_pipeline_thing_is_project_scoped_and_reaches_each_step_job(resource_pro
             pipelines.start_run(companion, "owner", "resource-flow", {}, {}, thing="t-deadbeef")
         resource_id = conveyor.thing(companion, thing)["resource_id"]
         run = pipelines.start_run(companion, "owner", "resource-flow", {}, {}, thing=resource_id)
-        state = pipelines.run_state(companion, run["id"])
+        end = time.monotonic() + 30
+        while (state := pipelines.run_state(companion, run["id"]))["status"] == "running" and time.monotonic() < end:
+            time.sleep(0.05)    # the steps are made in the background
+        assert state["status"] == "done"
         assert state["thing"] == thing and state["resource_id"] == resource_id
         for step in state["steps"]:
             job_id = step["takes"][0]["job"]

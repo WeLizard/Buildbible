@@ -126,7 +126,8 @@ namespace BuildBible.World
 
             var roots = instanceRoots.Keys.ToArray();
             var rootIds = roots.Select(g => idOf[g]).ToArray();
-            var catalog = new Dictionary<string, (string name, Vector3 size, int count)>();
+            var catalog = new Dictionary<string, (string name, Vector3 size, int count, float scale)>();
+            var scales = new Dictionary<string, List<float>>();
             w.Key("instances").Open('[');
             for (int n = 0; n < roots.Length; n++)
             {
@@ -137,9 +138,21 @@ namespace BuildBible.World
                 w.Open('{').Key("id").Str(rootIds[n]).Key("name").Str(g.name).Key("path").Str(PathOf(g.transform)).Key("prefab").Str(asset)
                     .Key("pos").Vec(g.transform.position).Key("yaw").Num(g.transform.eulerAngles.y).Key("bounds").Box(b).Close('}');
                 if (!string.IsNullOrEmpty(asset))
-                    catalog[asset] = catalog.TryGetValue(asset, out var c) ? (c.name, c.size, c.count + 1) : (Path.GetFileNameWithoutExtension(asset), b.size, 1);
+                {
+                    catalog[asset] = catalog.TryGetValue(asset, out var c) ? (c.name, c.size, c.count + 1, 1) : (Path.GetFileNameWithoutExtension(asset), b.size, 1, 1);
+                    if (!scales.TryGetValue(asset, out var many)) scales[asset] = many = new List<float>();
+                    many.Add(Largest(g.transform.lossyScale));
+                }
             }
             w.Close(']');
+            foreach (var asset in scales.Keys)
+            {   // as big as the scene has it, but not turned: the box of a copy is wider when the copy stands askew
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(asset);
+                if (go == null || !Measure(go, out var size) || Largest(go.transform.localScale) < 1e-6f) continue;
+                var many = scales[asset].OrderBy(v => v).ToArray();
+                var k = many[many.Length / 2] / Largest(go.transform.localScale);
+                catalog[asset] = (catalog[asset].name, size * k, catalog[asset].count, k);
+            }
 
             var lights = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Light>(false)).Where(l => l.enabled).ToArray();
             var lightIds = Ids(lights.Select(l => (UnityEngine.Object)l.gameObject).ToArray());
@@ -158,11 +171,11 @@ namespace BuildBible.World
                     var asset = AssetDatabase.GUIDToAssetPath(guid);
                     if (catalog.ContainsKey(asset)) continue;
                     var go = AssetDatabase.LoadAssetAtPath<GameObject>(asset);
-                    if (go != null && Measure(go, out var size)) catalog[asset] = (go.name, size, 0);
+                    if (go != null && Measure(go, out var size)) catalog[asset] = (go.name, size, 0, 1);
                 }
             w.Key("catalog").Open('[');
             foreach (var kv in catalog.OrderBy(k => k.Value.name))
-                w.Open('{').Key("id").Str(kv.Key).Key("name").Str(kv.Value.name).Key("size").Vec(kv.Value.size).Key("in_scene").Num(kv.Value.count).Close('}');
+                w.Open('{').Key("id").Str(kv.Key).Key("name").Str(kv.Value.name).Key("size").Vec(kv.Value.size).Key("in_scene").Num(kv.Value.count).Key("scale").Num(kv.Value.scale).Close('}');
             w.Close(']');
             w.Close('}');
             var file = Path.Combine(dir, "scene.world.json");
@@ -263,10 +276,12 @@ namespace BuildBible.World
 
         static bool Measure(GameObject asset, out Vector3 size)
         {
-            var box = BoundsOf(asset, asset.transform.worldToLocalMatrix);
+            var box = BoundsOf(asset, Matrix4x4.identity);   // with the turn and the scale of the asset itself: so it comes to the scene
             size = box?.size ?? Vector3.zero;
             return box != null;
         }
+
+        static float Largest(Vector3 v) => Mathf.Max(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
 
         /// <summary>The box of everything that is drawn in it, seen from the given frame.</summary>
         static Bounds? BoundsOf(GameObject asset, Matrix4x4 root)
@@ -319,7 +334,7 @@ namespace BuildBible.World
             public string id, op, prefab, target, kind = "road", material_from, name, note;
             public float x, y, z, yaw, scale = 1, width = 6, lift = 0.03f, top, y_from, y_to;
             public bool ground = true, centre;
-            public float[] points, ground_y;
+            public float[] points, ground_y, size, stub;
             public float Hint(int i) => ground_y != null && i < ground_y.Length ? ground_y[i] : float.NaN;
         }
 
@@ -388,6 +403,7 @@ namespace BuildBible.World
             {
                 case "place":
                 {
+                    if (e.stub != null && e.stub.Length == 3) return Stub(e, root, existing, name, out message);
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(e.prefab);
                     if (prefab == null) throw new Exception("нет образца " + e.prefab);
                     var go = existing;
@@ -403,13 +419,17 @@ namespace BuildBible.World
                     var y = e.ground ? Ground(e.x, e.z, go, e.Hint(0), out message) : e.y;
                     var turn = Quaternion.Euler(0, e.yaw, 0);
                     go.transform.localScale = prefab.transform.localScale * e.scale;
-                    if (e.centre)
-                    {   // a raw model with its origin anywhere: the middle of its bottom comes to the place
-                        go.transform.SetPositionAndRotation(Vector3.zero, prefab.transform.rotation);
-                        var b = BoundsOf(go, Matrix4x4.identity) ?? new Bounds();
-                        go.transform.SetPositionAndRotation(new Vector3(e.x, y, e.z) - turn * new Vector3(b.center.x, b.min.y, b.center.z), turn * prefab.transform.rotation);
+                    go.transform.SetPositionAndRotation(Vector3.zero, prefab.transform.rotation);
+                    var b = BoundsOf(go, Matrix4x4.identity) ?? new Bounds();
+                    if (e.size != null && e.size.Length == 3 && Largest(b.size) > 1e-4f)
+                    {   // as big as the plan shows it, whatever scale the model was imported with
+                        var k = e.scale * Mathf.Max(e.size) / Largest(b.size);
+                        go.transform.localScale *= k;
+                        b = new Bounds(b.center * k, b.size * k);
                     }
-                    else go.transform.SetPositionAndRotation(new Vector3(e.x, y, e.z), turn);
+                    // a raw model with its origin anywhere: the middle of its bottom comes to the place
+                    var off = e.centre ? turn * new Vector3(b.center.x, b.min.y, b.center.z) : Vector3.zero;
+                    go.transform.SetPositionAndRotation(new Vector3(e.x, y, e.z) - off, turn * prefab.transform.rotation);
                     return go;
                 }
                 case "move":
@@ -458,6 +478,29 @@ namespace BuildBible.World
                 }
             }
             throw new Exception("неизвестная правка " + e.op);
+        }
+
+        /// <summary>A plain box as big as the thing will be: it is walked around and seen in the scene until the model is made.</summary>
+        static GameObject Stub(Edit e, GameObject root, GameObject existing, string name, out string message)
+        {
+            message = "заглушка: модели пока нет";
+            var go = existing;
+            if (go == null || PrefabUtility.IsPartOfPrefabInstance(go) || go.GetComponent<BoxCollider>() == null)
+            {
+                if (go != null) Undo.DestroyObjectImmediate(go);
+                go = ObjectFactory.CreatePrimitive(PrimitiveType.Cube);
+                SceneManager.MoveGameObjectToScene(go, root.scene);
+                go.transform.SetParent(root.transform, true);
+                go.name = name;
+                var pipeline = UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline;
+                if (pipeline != null && pipeline.defaultMaterial != null) go.GetComponent<MeshRenderer>().sharedMaterial = pipeline.defaultMaterial;
+            }
+            Undo.RecordObject(go.transform, name);
+            var size = new Vector3(e.stub[0], e.stub[1], e.stub[2]) * e.scale;
+            go.transform.localScale = size;
+            var y = e.ground ? Ground(e.x, e.z, go, e.Hint(0), out _) : e.y;
+            go.transform.SetPositionAndRotation(new Vector3(e.x, y + size.y / 2, e.z), Quaternion.Euler(0, e.yaw, 0));
+            return go;
         }
 
         static GameObject Find(string id)

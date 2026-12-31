@@ -24,7 +24,7 @@ class Stand:
     def __init__(self, base, page, product, companion, project):
         self.base, self.page, self.product, self.companion, self.project = base, page, product, companion, project
         self.frame, self.folder = page.frame_locator(".tv-shop-frame"), companion / "world" / town.MAP
-        self.keep, self.head = self.frame.locator(".wp-keep"), self.frame.locator(".wp-chosen h2")
+        self.keep, self.head = self.frame.locator(".wp-keep"), self.frame.locator(".wp-right .wp-chosen h2")
 
     def open(self):
         self.page.wait_for_function("() => window.BBTools?.shops?.().some(t => t.id === 'world')")
@@ -45,6 +45,7 @@ class Stand:
 
     def tool(self, words):
         self.frame.locator(".wp-tool", has_text=words).click()
+        self.settled()
 
     def inside(self, room="", level=""):
         self.mode("Редактор дома")
@@ -62,6 +63,25 @@ class Stand:
     def answered(self):
         self.inner.wait_for_function("() => { const { mode } = window.BBWorld; return mode.answer && !mode.stale && !mode.hint(); }")
         self.settled()
+
+    def filling(self, room="", level=""):
+        """«Наполнение» with the house in it and one of its rooms."""
+        self.mode("Наполнение")
+        self.inner.wait_for_function("() => window.BBWorld.mode.id === 'fill' && window.BBWorld.store.rows.length")
+        self.frame.get_by_role("combobox", name="Где ставить").select_option(town.HOUSE)
+        expect(self.frame.locator(".wp-floors")).to_be_visible()
+        for ident in filter(None, (level, room)):
+            self.frame.locator(f".wp-tiles [data-id={ident}]").click()
+        self.settled()
+
+    def take(self, words):
+        """A thing of the warehouse into the hand."""
+        self.frame.get_by_role("searchbox", name="Найти на складе").fill(words)
+        self.frame.locator(".wp-good[data-id]").first.click()
+        self.settled()
+
+    def put(self):
+        return [e for e in self.inner.evaluate("() => window.BBWorld.work.edits") if e["op"] == "place"]
 
     def settled(self):
         """What was asked to be drawn is drawn, and what was changing its size smoothly has come to it."""
@@ -146,7 +166,7 @@ def test_the_district_a_thing_is_put_moved_and_taken_back(stand):
     stand.frame.locator(".wp-stock [data-id='Assets/Bench.prefab']").click()
     stand.click(20, 10)
     stand.tool("Перемещение")
-    expect(stand.head).to_have_text("Bench")
+    expect(stand.head).to_have_text("Скамья")
     stand.pull((20, 10), (24, 12))
     assert (stand.value("X"), stand.value("Z")) == (24, 12)
     stand.tool("Масштаб")
@@ -254,7 +274,7 @@ def test_a_window_a_stair_a_way_and_a_new_floor(stand):
 def test_a_thing_from_the_list_stands_on_the_floor_of_its_room(stand):
     stand.inside("U1", "U")
     stand.tool("Мебель")
-    stand.frame.get_by_placeholder("Название вещи").fill("диван")
+    stand.frame.get_by_role("searchbox", name="Найти на складе").fill("диван")
     stand.frame.locator(".wp-stock [data-id='Assets/Props/Sofa.fbx']").click()
     stand.click(-15, 9)
     stand.tool("Выбор")
@@ -263,6 +283,74 @@ def test_a_thing_from_the_list_stands_on_the_floor_of_its_room(stand):
     stand.save()
     edit, = stand.kept("edits.json")["edits"]
     assert (edit["y"], edit["yaw"], edit["centre"]) == (3, 15, True), "the floor above is three metres up"
+
+
+def test_a_room_is_filled_by_its_kind_and_what_the_hand_moved_stays(stand):
+    stand.filling("G2")
+    stand.button("Наполнить: Кухня").click()
+    told = stand.frame.locator(".wp-told")
+    expect(told).to_contain_text("Нет на складе, стоят заглушки")
+    first = stand.put()
+    assert first and all(-14.9 <= e["x"] <= -10.2 and 5.2 <= e["z"] <= 8.9 for e in first)
+    expect(stand.frame.locator("[data-part=fill-missing], .wp-part", has_text="Нет на складе").locator("[data-id='Мойка']")).to_be_visible()
+    sink = next(e for e in first if e["name"] == "Мойка")
+    stand.click(sink["x"], sink["z"])
+    expect(stand.head.first).to_have_text("Мойка")
+    stand.page.keyboard.press("r")
+    moved = next(e for e in stand.put() if e["id"] == sink["id"])
+    assert moved["yaw"] != sink["yaw"]
+    stand.frame.locator(".wp-tiles [data-id=G2]").click()
+    before = stand.inner.evaluate("() => JSON.stringify(window.BBWorld.work.edits)")
+    stand.button("Другая расстановка").click()
+    stand.inner.wait_for_function("was => JSON.stringify(window.BBWorld.work.edits) !== was", arg=before)
+    second = stand.put()
+    assert moved in second and sum(e["name"] == "Мойка" for e in second) == 1, "what was moved by hand stays and is counted"
+    assert {(e["name"], e["x"], e["z"]) for e in second} != {(e["name"], e["x"], e["z"]) for e in first}
+    stand.save()
+    assert stand.kept("edits.json")["edits"] == second
+    stand.checked()
+    assert not stand.inner.evaluate("() => window.BBWorld.mode.answer.problems.filter(p => p.kind === 'shut' || p.kind === 'cut').length"), "everyone still gets everywhere"
+
+
+def test_things_are_put_one_by_the_wall_in_a_row_by_a_brush_and_rubbed_out(stand):
+    stand.filling("U1", "U")
+    stand.take("диван")
+    stand.click(-15, 12.4)
+    sofa, = stand.put()
+    assert (sofa["prefab"], sofa["y"], sofa["yaw"]) == ("Assets/Props/Sofa.fbx", 3, 180) and 12.3 < sofa["z"] < 12.4, "its back is by the wall"
+    stand.take("стул")
+    stand.button("Рядом").click()
+    stand.pull((-17, 8), (-13, 8))
+    chairs = [e for e in stand.put() if e["name"] == "Стул"]
+    assert len(chairs) == 6 and {e["z"] for e in chairs} == {8} and {e["yaw"] for e in chairs} == {180}
+    stand.frame.get_by_role("button", name="Отменить последнее").click()
+    assert len(stand.put()) == 1, "a row is one step back"
+    stand.button("Рассыпать").click()
+    stand.pull((-17, 8), (-13, 8))
+    strewn = len(stand.put()) - 1
+    assert strewn > 2
+    stand.button("Ластик").click()
+    stand.pull((-17, 8), (-13, 8))
+    assert len(stand.put()) < strewn
+    stand.frame.get_by_role("button", name="Отменить последнее").click()
+    assert len(stand.put()) == strewn + 1
+
+
+def test_a_stand_in_gives_its_place_to_a_thing_of_the_warehouse(stand):
+    stand.filling("U1", "U")
+    stand.frame.locator(".wp-good.is-stub").click()
+    stand.frame.get_by_role("combobox", name="Что это будет").select_option(label="Диван")
+    stand.click(-15, 9)
+    stub, = stand.put()
+    assert stub["name"] == "Диван" and "prefab" not in stub and len(stub["stub"]) == 3
+    stand.button("Выбор").click()
+    stand.click(stub["x"], stub["z"])
+    stand.take("диван")
+    stand.button("Поставить вместо неё «Диван»").click()
+    thing, = stand.put()
+    assert thing["prefab"] == "Assets/Props/Sofa.fbx" and "stub" not in thing and thing["id"] == stub["id"]
+    stand.save()
+    assert stand.kept("edits.json")["edits"] == [thing]
 
 
 def test_what_another_has_saved_meanwhile_stays_beside_mine(stand):
@@ -344,10 +432,14 @@ def test_the_district_is_walked_from_the_street_to_the_house(stand):
     expect(stand.frame.get_by_role("combobox", name="Этаж")).to_be_visible()
 
 
-@pytest.mark.parametrize("mode", ["", "Редактор дома", "Проверка карты"])
+@pytest.mark.parametrize("mode", ["", "Редактор дома", "Проверка карты", "Наполнение"])
 def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
     if mode == "Редактор дома":
         stand.inside()
+    elif mode == "Наполнение":
+        stand.filling("G2")
+        stand.button("Наполнить: Кухня").click()
+        expect(stand.frame.locator(".wp-told")).to_be_visible()
     elif mode:
         stand.inside()
         stand.checked()
@@ -360,4 +452,9 @@ def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
         assert not cut, f"{width}: words are cut: {cut}"
         strip = stand.frame.locator(".wp-strip").bounding_box()
         stage = stand.frame.locator(".wp-stage").bounding_box()
+        if mode == "Наполнение":
+            goods = stand.frame.locator(".wp-goods .wp-good").first.bounding_box()
+            stub, top = stand.frame.locator(".wp-good.is-stub").bounding_box(), stand.frame.locator(".wp-left .wp-stock").bounding_box()
+            assert goods["height"] > 60 and top["height"] > 100 and stub["y"] >= top["y"] + top["height"] - 1, f"{width}: the warehouse is squeezed"
+        assert stage["height"] >= 300, f"{width}: the plan has no room"
         assert strip["x"] >= stage["x"] and strip["x"] + strip["width"] <= stage["x"] + stage["width"] + 1, f"{width}: the strip is out of the sheet"

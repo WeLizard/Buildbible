@@ -334,7 +334,7 @@ def _tell_things(folder: Path, house: str, plan: Dict[str, Any]) -> None:
     """Ids the map's edits may point at besides those of the dump (``world_map.known_things``)."""
     held = _json(folder / THINGS) or {}
     houses = held.get("houses") if isinstance(held.get("houses"), dict) else {}
-    houses[house] = {"targets": {o["id"]: o["name"] for o in plan["objects"] if not o["id"].startswith("plan:")}, "catalog": [c["id"] for c in plan["catalog"]]}
+    houses[house] = {"targets": {o["id"]: o["name"] for o in plan["objects"] if not o["id"].startswith("plan:")}, "catalog": {c["id"]: c["size"] for c in plan["catalog"]}}
     atomic_write_file_cas(folder / THINGS, json.dumps({"format": "buildbible.world-things/1", "houses": houses}, ensure_ascii=False, separators=(",", ":")))
 
 

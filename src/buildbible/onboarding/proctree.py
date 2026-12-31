@@ -354,7 +354,8 @@ def run_output(argv: List[str], timeout: float = 5.0, cwd: Optional[str] = None)
                 return out.read().decode("utf-8", "replace").strip()
             finally:
                 try:
-                    if tree.proc.returncode is None:
+                    # On Windows a leader that has ended does not end its worker, and closing the job does not wait for it.
+                    if WINDOWS or tree.proc.returncode is None:
                         tree.kill(grace=1.0)
                 finally:
                     tree.close()

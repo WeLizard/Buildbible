@@ -64,7 +64,7 @@
 .wp-keep > span { display: inline-flex; align-items: center; gap: 7px; color: var(--graphite); }
 .wp-keep > span > i { font-style: normal; } .wp-keep.is-dirty > span { color: var(--signal); } .wp-keep > span { white-space: pre; }
 /* the saving bar and the scale stay in one row: a bar that grows with the first edit would cover the plan the hand works on */
-@container (max-width: 660px) { .wp-keep > span > i { display: none; } .k-page .wp-revert { gap: 0; padding-inline: 9px; font-size: 0; } }
+@container (max-width: 790px) { .wp-keep > span > i { display: none; } .k-page .wp-revert { gap: 0; padding-inline: 9px; font-size: 0; } }
 @container (max-width: 460px) { .wp-corner { padding: 4px 8px; } .wp-corner .wp-axes, .wp-corner .wp-level { display: none; } .wp-strip .is-snap { font-size: 0; gap: 0; } }
 .wp-over { position: absolute; top: 82px; left: 50px; right: 12px; width: fit-content; max-width: calc(100% - 62px); margin: 0 auto; padding: 5px 12px; border-radius: var(--round); background: rgba(31, 71, 83, .92); color: var(--paper); font-size: .87rem; pointer-events: none; }
 .wp-over.is-busy { background: rgba(20, 31, 39, .95); }
@@ -161,4 +161,30 @@
   .wp-row-main { min-height: 44px; }
   .wp-floors { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; } 
   .k-page .wp-tiles > button { min-height: 40px; }
+}
+
+/* «Наполнение»: the warehouse, the plan with the ways to put things over it, and what is in the hand */
+.wp-app h2 > small { margin-left: 8px; color: var(--graphite); font-size: .84rem; font-weight: 400; }
+.wp-goods { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; margin: 0; padding: 0; }
+.wp-goods > .wp-goods-none { grid-column: 1 / -1; } .wp-goods-end { display: block; height: 1px; }
+.k-page .wp-good { display: grid; grid-template-rows: auto 1fr; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg); color: var(--paper); font: inherit; text-align: left; cursor: pointer; }
+.k-page .wp-good:hover:not(:disabled) { border-color: var(--line-strong); } .k-page .wp-good[aria-pressed="true"] { border-color: var(--link); background: var(--chosen); } .k-page .wp-good:disabled { opacity: .45; cursor: default; }
+.wp-pic { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: var(--sheet-up); color: var(--graphite); } .wp-pic img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.wp-good-name { min-width: 0; padding: 5px 8px 6px; overflow-wrap: anywhere; font-size: .84rem; line-height: 1.25; } .wp-good-name small { display: block; color: var(--graphite); font-size: .76rem; }
+.wp-shelf { --slide-on: var(--sheet); } .wp-shelf .k-seg.is-free { flex-wrap: nowrap; gap: 5px; overflow-x: auto; } .wp-shelf .k-seg.is-free > button { min-height: 28px; padding: 3px 9px; font-size: .84rem; }
+.wp-board[data-mode="fill"] { grid-template: "left stage right" minmax(0, 1fr) / clamp(250px, 22vw, 310px) minmax(0, 1fr) clamp(260px, 21vw, 310px); }
+.wp-board[data-mode="fill"] > .wp-rail { display: none; } .wp-board[data-mode="fill"] > .wp-left { align-self: stretch; overflow: hidden; }
+.wp-shelf-box { display: flex; flex-direction: column; height: 100%; } .wp-shelf-box > .wp-shelf { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; } .wp-shelf-box .wp-stock { flex: 1 1 auto; min-height: 0; max-height: none; margin-inline: -14px; padding: 0 14px 8px; }
+.wp-shelf-foot { flex: none; display: grid; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line-soft); }
+.k-page .wp-good.is-stub { grid-template: auto / 58px minmax(0, 1fr); align-items: center; height: auto; } .wp-good.is-stub > .wp-pic { aspect-ratio: auto; height: 48px; color: var(--signal); }
+.wp-strip > .k-slide { min-width: 0; max-width: 100%; } .k-page .wp-how > button { min-height: 28px; padding: 3px 10px; font-size: .86rem; } .wp-back { display: flex; gap: 4px; }
+.k-page .wp-gold:not(:disabled) { border-color: color-mix(in srgb, var(--signal) 70%, transparent); background: color-mix(in srgb, var(--signal) 15%, var(--sheet)); color: var(--signal); } .k-page .wp-gold:hover:not(:disabled) { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 24%, var(--sheet)); }
+.wp-told { display: grid; gap: 5px; } .wp-told p { margin: 0; font-size: .87rem; line-height: 1.4; }
+.wp-set { display: grid; gap: 4px; } .wp-set > span { color: var(--graphite); font-size: .82rem; } .wp-set .wp-list { max-height: 210px; overflow-y: auto; }
+.wp-right > .wp-chosen + .wp-chosen { border-top: 1px solid var(--line-soft); }
+@media (max-width: 1080px) { .wp-board[data-mode="fill"] { grid-template: "left stage" minmax(0, 1.5fr) "left right" minmax(0, 1fr) / clamp(214px, 28vw, 270px) minmax(0, 1fr); flex: none; height: max(740px, 100dvh - 330px); } .wp-board[data-mode="fill"] > .wp-left { max-height: none; }
+  .wp-app:has(> .wp-board[data-mode="fill"]) { height: auto; min-height: 100dvh; } .wp-board[data-mode="fill"] .wp-goods { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); } .wp-board[data-mode="fill"] .wp-good-name { font-size: .78rem; } }
+@media (max-width: 719px) {
+  .wp-board[data-mode="fill"] { grid-template: "stage" auto "left" auto "right" auto / minmax(0, 1fr); height: auto; } .wp-shelf-box .wp-stock { max-height: 330px; } .wp-what .k-btn { flex: 1 1 auto; justify-content: center; }
+  .k-page .wp-how > button { min-height: 38px; } .wp-shelf .k-seg.is-free > button { min-height: 36px; } .k-page .wp-back > button { min-width: 38px; min-height: 38px; }
 }

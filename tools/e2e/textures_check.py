@@ -131,7 +131,7 @@ def test_the_library_sorts_itself_and_finds_by_every_filter(stand):
     expect(stand.cards).to_have_count(1)
     frame.get_by_role("button", name="Сбросить").click()
     frame.get_by_role("checkbox", name="Есть карта рельефа").check()
-    expect(stand.card("stone_slab_basecolor")).to_be_visible()
+    expect(stand.card("stone_slab")).to_be_visible()
     expect(stand.cards).to_have_count(1)
     frame.get_by_role("button", name="Сбросить").click()
     frame.get_by_role("combobox", name="Папка").select_option(label=f"{ROOTS}/decals")
@@ -431,7 +431,7 @@ def test_work_that_nobody_kept_waits_in_the_library(stand):
 def test_a_whole_material_goes_into_the_card_of_a_thing(stand):
     page, frame = stand.page, stand.frame
     set_route(stand.companion, "owner", "Игра", ["game"])
-    stand.card("stone_slab_basecolor").click()
+    stand.card("stone_slab").click()
     stand.side.get_by_role("button", name="В карточку вещи").click()
     window = page.locator("dialog.pk-dialog")
     expect(window.locator(".pk-file:not(.off)")).to_have_count(3)

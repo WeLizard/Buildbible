@@ -16,11 +16,11 @@ const RAIL = [
 const HINTS = { place: 'Выбери вещь справа и щёлкни по карте', road: 'Щёлкай по оси дороги. Enter или двойной щелчок — готово, Esc — бросить', platform: 'Щёлкай по углам. Enter или двойной щелчок — готово, Esc — бросить', ramp: 'Щёлкни там, где пандус начинается, потом там, где кончается' };
 
 export function district(app) {
-  const look = { road: 'road', width: WIDTHS.road, rise: .5, ramp: 3, prefab: '', filter: '', list: 'lots', ...app.kept.look };
+  const look = { road: 'road', width: WIDTHS.road, rise: .5, ramp: 3, prefab: '', list: 'lots', ...app.kept.look };
   const hidden = new Set(app.kept.hidden || ['prop']);
   let paths = {}, layerOf = new Map(), held = null, draft = [], cursor = null, lately = null;
   const { sheet } = app;
-  const remember = () => { app.keep('look', { ...look, filter: '' }); app.keep('hidden', [...hidden]); };
+  const remember = () => { app.keep('look', { ...look }); app.keep('hidden', [...hidden]); };
   const layer = id => app.data.analysis.layers.find(l => l.id === id);
   const color = l => l?.screen || l?.color || '#8c919b';
 
@@ -174,7 +174,7 @@ export function district(app) {
   }
   function drafted(g) {
     const { tool } = mode;
-    if (tool === 'place' && cursor && look.prefab) { const c = sample(look.prefab); if (c) { sheet.path(g, footprint(...cursor, c.size[0], c.size[2])); g.fillStyle = 'rgba(87, 212, 144, .22)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK.add; g.stroke(); } }
+    if (tool === 'place' && cursor && look.prefab) { const c = app.store.find(look.prefab); if (c) { sheet.path(g, footprint(...cursor, c.size[0], c.size[2])); g.fillStyle = 'rgba(87, 212, 144, .22)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK.add; g.stroke(); } }
     if (!draft.length) return;
     const all = cursor ? [...draft, cursor] : draft;
     if (tool === 'road' || tool === 'ramp') { g.strokeStyle = 'rgba(255, 180, 84, .35)'; sheet.band(g, all, tool === 'road' ? look.width : look.ramp); }
@@ -203,8 +203,9 @@ export function district(app) {
     if (!app.data) return false;
     const x = app.snap(p.x), z = app.snap(p.z), { tool } = mode;
     if (tool === 'place') {
-      if (!look.prefab) { toast('Сначала выбери вещь в списке справа'); return true; }
-      app.change(work => { app.sel = { kind: 'edit', id: work.add({ op: 'place', prefab: look.prefab, x, z, yaw: 0, ground: true }).id }; });
+      const c = app.store.find(look.prefab);
+      if (!c) { toast('Сначала выбери вещь в списке справа'); return true; }
+      app.change(work => { app.sel = { kind: 'edit', id: work.add({ op: 'place', prefab: c.id, name: c.title || c.name, x, z, yaw: 0, ground: true, centre: true, size: c.size }).id }; });
       return true;
     }
     if (['road', 'platform', 'ramp'].includes(tool)) {
@@ -285,18 +286,10 @@ export function district(app) {
   }
 
   function right() {
-    return [mode.tool === 'place' ? stock() : chosen(), places(), editsPart()];
+    return [mode.tool === 'place' ? goods.view(look.prefab) : chosen(), places(), editsPart()];
   }
 
-  function stock() {
-    const box = el('div', {}), fill = () => {
-      const q = look.filter.trim().toLowerCase(), all = app.data.catalog.filter(c => !q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q));
-      box.replaceChildren(list(all.slice(0, 200).map(c => row(c.name, `${n1(c.size[0])} × ${n1(c.size[2])} м, высота ${n1(c.size[1])}${c.in_scene ? ` · в сцене ${c.in_scene}` : ''}`, () => { look.prefab = c.id; remember(); app.show(); app.draw(); }, { chosen: c.id === look.prefab, id: c.id })),
-        app.data.catalog.length ? 'Такой вещи в наборе нет.' : 'В этой выгрузке нет набора вещей: он приходит из сцены движка.'));
-    };
-    fill();
-    return el('section', { class: 'wp-chosen' }, el('h2', {}, 'Какую вещь поставить'), el.search({ class: 'k-input', placeholder: 'Название вещи', value: look.filter, on: { input: ev => { look.filter = ev.target.value; fill(); } } }), el('div', { class: 'wp-stock' }, box));
-  }
+  const goods = app.store.shelf({ label: 'Какую вещь поставить', pick: r => { look.prefab = r.id; remember(); app.show(); app.draw(); } });
 
   function chosen() {
     const { sel, work } = app, e = chosenEdit(), it = movable();
@@ -357,7 +350,7 @@ export function district(app) {
 
   const mode = {
     id: 'district', title: 'Редактор района', rail: RAIL, tool: 'select', step: app.kept.step ?? .5,
-    paint, down, drag, up, key, left, right, strip, thing, sample, titleOf: title, nameOf, editPoints, takeAway, hidden,
+    paint, down, drag, up, key, left, right, strip, thing, sample, titleOf: title, nameOf, editPoints, takeAway, hidden, chosen,
     hint: () => HINTS[mode.tool] || (mode.tool === 'size' && app.sel && chosenEdit()?.op !== 'place' ? 'Размер меняется у вещей, поставленных здесь. У вещей сцены он остаётся, какой был' : ''),
     begin() { draft = []; cursor = null; },
     hover(p) { const at = [app.snap(p.x), app.snap(p.z)]; cursor = at; if (draft.length || mode.tool === 'place') app.draw(); sheet.canvas.style.cursor = ['place', 'road', 'platform', 'ramp'].includes(mode.tool) ? 'crosshair' : ''; },

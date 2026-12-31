@@ -2,16 +2,16 @@
 
 The maps of scenes and their edits are read and written by the Studio's own addresses (``server/world_routes.py`` over
 ``onboarding/world_map.py``), agents use the same through ``world_maps``, ``world_map``, ``world_edits`` and ``world_save_edits``.
-The plans of houses (``world_plan/plan.py``) and the check of who gets where (``check.py``, ``outdoors.py``) are the actions
-of this tool, for the page and for an agent alike.
+The plans of houses (``world_plan/plan.py``), the check of who gets where (``check.py``, ``outdoors.py``), the warehouse of things
+(``things.py``) and the filling of a room (``fill.py``) are the actions of this tool, for the page and for an agent alike.
 """
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ...onboarding import jobs, world_map as wm
-from ..world_plan import check, outdoors, plan, solid
+from ...onboarding import conveyor, jobs, world_map as wm
+from ..world_plan import check, fill, outdoors, plan, solid, things
 from .folders import GUIDES, project_folders
 
 TOOL = "world"
@@ -40,6 +40,19 @@ def _action(name: str, payload: Dict[str, Any], state_dir: Optional[Path]) -> Di
         return plan.save(product, companion, map_id, house, payload.get("changes"), payload.get("base"), who, payload.get("title") or "")
     if name == "check":
         return _check(product, companion, map_id, house, payload)
+    if name == "stock":
+        return _stock(product, companion, map_id, house, payload)
+    if name == "fill":
+        if not house:
+            raise ValueError("Наполняется комната дома: укажи house и room")
+        now, edits, samples = _asked(product, companion, map_id, house, payload)
+        seed = payload.get("seed", 1)
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError("seed — целое число")
+        rules = things.load(companion)
+        return {"house": house, **fill.furnish(now, edits, samples, things.stock(rules, samples.values(), now["catalog"]), rules, str(payload.get("room") or ""), seed)}
+    if name == "request":
+        return _request(companion, payload)
     if name == "solids":
         now, edits, samples = _asked(product, companion, map_id, house, payload)
         return {"house": house, "solids": solid.solids(now, edits, samples) if house else solid.outside(_district(product, companion, map_id, now, edits, samples)[0])}
@@ -57,6 +70,37 @@ def _asked(product: Optional[Path], companion: Path, map_id: str, house: Optiona
     got = plan.opened(product, companion, map_id, house)
     changes = plan.check_changes(payload["changes"]) if payload.get("changes") is not None else got["changes"]
     return dict(plan.merged(got["plan"], changes), title=got["title"]), edits, samples
+
+
+def _stock(product: Optional[Path], companion: Path, map_id: str, house: Optional[str], payload: Dict[str, Any]) -> Dict[str, Any]:
+    """What can be put on the map, with pictures of the models, and what kind of room every room of the house is."""
+    from ..model_library import shelf
+
+    rules = things.load(companion)
+    now, _edits, samples = _asked(product, companion, map_id, house, {**payload, "edits": []})
+    own = now["catalog"] if house else []
+    cards = shelf.shelf(product, companion)["cards"] if product else []
+    rows = things.stock(rules, samples.values(), own, pictures=things.shots(cards, [*samples, *(str(c.get("id")) for c in own)]))
+    have = {r["family"] for r in rows}
+    return {"things": rows, "families": [[k, v] for k, v in rules["families"].items() if k in have], "kinds": {k: {"title": t["title"], "size": t["size"], **things.manners(t["size"], t)} for k, t in rules["things"].items() if t.get("size")},
+            "roles": [[k, r["title"]] for k, r in rules["rooms"].items()], "rooms": {a["id"]: things.role_of(a, rules) for a in now["areas"]} if house else {}}
+
+
+def _request(companion: Path, payload: Dict[str, Any]) -> Dict[str, Any]:
+    """A model the map lacks goes to the list of things of the project, once: what is there by this name already is told instead."""
+    name, size, where = str(payload.get("name") or "").strip(), payload.get("size"), str(payload.get("where") or "").strip()[:300]
+    spec = conveyor.active_spec(companion)
+    if spec is None:
+        raise ValueError("В этом проекте пока нет списка вещей: он появится, когда будет согласован маршрут")
+    had = next((t for t in conveyor.state(companion, milestone=False)["things"] if t["name"].strip().casefold() == name.casefold()), None)
+    if had:
+        return {"thing": had["id"], "name": had["name"], "was": True}
+    kind = next((k["id"] for k in spec["kinds"] if k["id"] == "prop"), None) or next((k["id"] for k in spec["kinds"] if k["part"] == "content"), None)
+    if not kind:
+        raise ValueError("В списке вещей проекта нет вида, к которому относится модель предмета")
+    said = " × ".join(f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",") for v in size) if isinstance(size, list) and len(size) == 3 and all(isinstance(v, (int, float)) for v in size) else ""
+    idea = " ".join(p for p in ("Нужна модель: на плане вместо неё стоит заглушка.", said and f"Место под неё {said} м (ширина, высота, глубина).", where and f"Где стоит: {where}.") if p)
+    return {"thing": conveyor.add_thing(companion, "owner", kind, name, idea=idea)["target"], "name": name, "was": False}
 
 
 def _check(product: Optional[Path], companion: Path, map_id: str, house: Optional[str], payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -118,6 +162,13 @@ def _check_view(answer: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, An
     return {**{k: v for k, v in answer.items() if k != "bodies"}, "bodies": [{**{k: v for k, v in b.items() if k != "floors"}, "route": b["route"] and {k: b["route"][k] for k in ("to", "length", "seconds")}} for b in answer["bodies"]]}
 
 
+def _stock_view(answer: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any]:
+    """The warehouse for an agent: by the words of a name, without the pictures."""
+    asked = str(payload.get("q") or "").casefold().split()
+    rows = [r for r in answer["things"] if all(w in f"{r['title']} {r['name']} {r['kind']} {r['id']}".casefold() for w in asked)]
+    return {"found": len(rows), "things": [{k: r[k] for k in ("id", "name", "title", "kind", "size", "in_scene") if r.get(k)} for r in rows[:80]], "kinds": {k: v["title"] for k, v in answer["kinds"].items()}, "rooms": answer["rooms"]}
+
+
 AGENT_ACTIONS = {
     "houses": jobs.AgentAction("Дома карты, у которых есть план внутри: снятый проектом или нарисованный здесь.", {"map": "имя карты из world_maps"}),
     "house": jobs.AgentAction("План одного дома: этажи; с level — комнаты, двери, окна, лестницы, пути, зоны и вещи этого этажа с координатами в метрах сцены.",
@@ -127,6 +178,11 @@ AGENT_ACTIONS = {
                                    {"map": "имя карты", "house": "дом", "changes": "все изменения дома: прежние и новые", "base": "changes_sha256 из house", "title": "имя нового дома"}, author="author"),
     "check": jobs.AgentAction("Пройти план всеми телами: где узко, что заставлено, куда не войти, где тупик. С house — дом внутри, без него — район от улицы до каждого дома. Проверяется сохранённое; ничего не меняет.",
                               {"map": "имя карты", "house": "дом из houses; без него — район", "route": "{from, to}: комнаты дома (id) или дома района"}, view=_check_view),
+    "stock": jobs.AgentAction("Склад: что можно поставить на карту — вид, размер в метрах и id для правки place (prefab). С house — ещё и вещи плана дома и виды его комнат.",
+                              {"map": "имя карты", "house": "дом из houses", "q": "слова: вид или название вещи"}, view=_stock_view, narrow="Назови вещь: q"),
+    "fill": jobs.AgentAction("Наполнить комнату: чего ей не хватает по её виду, и где это встанет, никому не загородив дорогу. Чего нет на складе, стоит заглушкой (stub). Ничего не сохраняет: "
+                             "edits из ответа добавь к прежним и сохрани через world_save_edits. Тот же seed даёт ту же расстановку.",
+                             {"map": "имя карты", "house": "дом", "room": "id комнаты", "seed": "целое число: другое число — другая расстановка"}),
 }
 
 

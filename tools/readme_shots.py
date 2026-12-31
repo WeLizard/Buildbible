@@ -42,7 +42,8 @@ class Camera:
         self.page.wait_for_timeout(150)
         self.folder.mkdir(parents=True, exist_ok=True)
         from PIL import Image
-        Image.open(io.BytesIO(self.page.screenshot())).convert("RGB").save(self.folder / f"{name}.jpg", quality=88, optimize=True, progressive=True)
+        # A computer without a video card draws a model slowly, and the picture waits for a whole frame.
+        Image.open(io.BytesIO(self.page.screenshot(timeout=180000))).convert("RGB").save(self.folder / f"{name}.jpg", quality=88, optimize=True, progressive=True)
         print("снимок", name, flush=True)
 
     def open(self, tab=None):
@@ -119,7 +120,10 @@ def shoot(folder: Path, box: Path, only) -> None:
                     scene(camera)
                 except Exception as problem:  # one screen that has changed does not take the others away
                     print("не снято", name, str(problem).splitlines()[0], flush=True)
-                    page.screenshot(path=str(folder / f"_{name}.png"))
+                    try:
+                        page.screenshot(path=str(folder / f"_{name}.png"), timeout=60000)
+                    except Exception:
+                        page.goto("about:blank")  # the page is too busy even for that: the next screen opens it anew
         context.close()
         browser.close()
 

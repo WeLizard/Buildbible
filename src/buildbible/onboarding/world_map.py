@@ -34,7 +34,7 @@ from . import inspect_gltf as gl
 
 FORMAT, EDITS_FORMAT, REPORT_FORMAT = "buildbible.world", "buildbible.world-edits", "buildbible.world-apply"
 VERSION = 1
-ANALYSIS_VERSION = 10
+ANALYSIS_VERSION = 11
 DUMP, EDITS, REPORT, LAYERS, THINGS = "scene.world.json", "edits.json", "apply_report.json", "layers.json", "things.json"
 MAP_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 EDIT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}\Z")
@@ -301,7 +301,29 @@ def read_dump(path: Path) -> Dict[str, Any]:
         if not isinstance(data.get(key, []), list):
             raise WorldError(f"В выгрузке поле {key} — не список")
         data.setdefault(key, [])
+    _upright(data)
     return data
+
+
+def _upright(dump: Dict[str, Any]) -> None:
+    """The size of a thing across and along its front. An export without ``scale`` told the box of the first copy of the thing in the
+    scene, turned as it stands there: a wardrobe by the side wall came out as deep as it is wide."""
+    copies: Dict[str, List[Dict[str, Any]]] = {}
+    for i in dump["instances"]:
+        if isinstance(i, dict) and i.get("prefab") and isinstance(i.get("bounds"), list) and len(i["bounds"]) == 6:
+            copies.setdefault(str(i["prefab"]), []).append(i)
+    for c in dump["catalog"]:
+        if not isinstance(c, dict) or "scale" in c or not c.get("in_scene"):
+            continue
+        best = 0.35   # near 45 degrees the two sides cannot be told apart
+        for i in copies.get(str(c.get("id")), []):
+            a = math.radians(i.get("yaw") or 0)
+            p, q, b = abs(math.cos(a)), abs(math.sin(a)), i["bounds"]
+            wide, deep, by = b[3] - b[0], b[5] - b[2], p * p - q * q
+            w, d = (wide * p - deep * q) / by if by else 0, (deep * p - wide * q) / by if by else 0
+            if abs(by) > best and w > 0 and d > 0:
+                best = abs(by)
+                c["size"] = [round(w, 3), round(b[4] - b[1], 3), round(d, 3)]
 
 
 _COMPONENTS = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}
@@ -819,11 +841,12 @@ def _num(value, name, lo=-1e5, hi=1e5) -> float:
     return float(value)
 
 
-def known_things(companion: Path, map_id: str) -> Tuple[List[str], List[str]]:
-    """Ids of things and samples told besides the dump (``things.json``): the plan of a house names its furniture one by one."""
+def known_things(companion: Path, map_id: str) -> Tuple[List[str], Dict[str, Any]]:
+    """Ids of things, and samples with their sizes, told besides the dump (``things.json``): the plan of a house names its furniture one by one."""
     houses = (_read_json(map_dir(companion, map_id) / THINGS) or {}).get("houses")
     rows = [h for h in houses.values() if isinstance(h, dict)] if isinstance(houses, dict) else []
-    return [str(k) for h in rows for k in h.get("targets") or {}], [str(k) for h in rows for k in h.get("catalog") or []]
+    samples = [h.get("catalog") for h in rows]
+    return [str(k) for h in rows for k in h.get("targets") or {}], {str(k): c[k] if isinstance(c, dict) else None for c in samples for k in c or []}
 
 
 def check_edits(doc: Dict[str, Any], dump: Optional[Dict[str, Any]] = None, known: Iterable[str] = (), samples: Iterable[str] = ()) -> Dict[str, Any]:
@@ -865,9 +888,19 @@ def check_edits(doc: Dict[str, Any], dump: Optional[Dict[str, Any]] = None, know
                 clean["y"] = _num(e.get("y"), f"{where}: y")
         if op == "place":
             prefab = e.get("prefab")
-            if not isinstance(prefab, str) or not prefab or len(prefab) > 400 or (dump is not None and prefab not in catalog):
-                raise WorldError(f"{where}: prefab — образец из каталога выгрузки")
-            clean["prefab"] = prefab
+            for part, low, high in (("stub", 0.05, 50), ("size", 0.001, 500)):   # stub - a plain box until there is a model; size - as big as the plan shows it
+                if e.get(part) is not None:
+                    if not isinstance(e[part], list) or len(e[part]) != 3:
+                        raise WorldError(f"{where}: {part} — ширина, высота и глубина в метрах")
+                    clean[part] = [_num(v, f"{where}: {part}", low, high) for v in e[part]]
+            if "stub" in clean:
+                if prefab or not str(e.get("name") or "").strip():
+                    raise WorldError(f"{where}: заглушке нужно название вещи (name), образца (prefab) у неё нет")
+                clean.pop("size", None)
+            elif not isinstance(prefab, str) or not prefab or len(prefab) > 400 or (dump is not None and prefab not in catalog):
+                raise WorldError(f"{where}: prefab — образец из каталога выгрузки, а если модели нет — stub: [ширина, высота, глубина] и name")
+            else:
+                clean["prefab"] = prefab
             if e.get("name") is not None:
                 clean["name"] = str(e["name"])[:120]
             if e.get("scale", 1) != 1:
@@ -989,6 +1022,15 @@ def _ground_hints(clean: Dict[str, Any], ground: GroundIndex, samples: Optional[
             e["ground_y"] = [round(mid if y is None else y, 3) for y in ys]
 
 
+def _sizes(clean: Dict[str, Any], dump: Optional[Dict[str, Any]], samples: Dict[str, Any]) -> None:
+    """``size`` of a placed thing: as the plan shows it. The engine brings the model to it, whatever scale it was imported with."""
+    known = {**samples, **{str(c.get("id")): c.get("size") for c in (dump or {}).get("catalog", [])}}
+    for e in clean["edits"]:
+        size = known.get(e.get("prefab") or "") if e["op"] == "place" else None
+        if isinstance(size, list) and len(size) == 3 and all(isinstance(v, (int, float)) and v > 0 for v in size):
+            e["size"] = [float(v) for v in size]
+
+
 def save_edits(companion: Path, map_id: str, doc: Dict[str, Any], base_sha256: Optional[str], who: str) -> Dict[str, Any]:
     """Write the map's edits after checking them against its dump; ``base_sha256`` guards a concurrent writer.
 
@@ -1004,6 +1046,7 @@ def save_edits(companion: Path, map_id: str, doc: Dict[str, Any], base_sha256: O
     if dump is not None:
         analysis = build(companion, map_id)
         _ground_hints(clean, GroundIndex(dump, analysis), _samples(dump, analysis))
+    _sizes(clean, dump, samples)
     clean["based_on"] = {"dump_sha256": sha256_file(dump_path) if dump else None,
                          "exported_at": ((dump or {}).get("source") or {}).get("exported_at")}
     clean["saved_at"], clean["saved_by"] = now(), who

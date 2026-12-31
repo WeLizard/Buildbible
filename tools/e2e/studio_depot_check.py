@@ -193,8 +193,12 @@ def main():
                 context.route('**/*', network)
                 page.goto(base + '/auth/bootstrap?code=' + app.state.session_mgr.issue_bootstrap_code())
                 places = page.locator('#cx-places')
-                # First visit: one question and one button.
+                # A new Studio opens on the first steps; whoever skips them gets one question and one button.
+                steps = page.locator('#first-steps')
+                expect(steps.get_by_role('heading', name='Первые шаги', exact=True)).to_be_visible()
+                steps.get_by_role('button', name='Пропустить и открыть Студию', exact=True).click()
                 expect(places.locator('.pl-empty')).to_be_visible()
+                checks['Новая Студия открывает «Первые шаги»; их можно пропустить и сразу добавить папку'] = True
                 places.get_by_role('button', name='Выбрать папку…', exact=True).click()
                 with page.expect_response(response_for('/api/places', 'POST')) as saved:
                     pick_folder(depot)
@@ -596,10 +600,14 @@ def main():
                     const rows = [...document.querySelectorAll('#cx-depot .cx-depot-row')];
                     const foot = document.querySelector('#cx-depot .cx-depot-foot').getBoundingClientRect();
                     const view = document.getElementById('view-connected').getBoundingClientRect();
+                    const panel = document.getElementById('cx-depot');
                     return {last: rows[rows.length - 1].getBoundingClientRect().bottom, foot: foot.top, footBottom: foot.bottom,
+                            frame: parseFloat(getComputedStyle(panel).borderBottomWidth), panel: panel.getBoundingClientRect().bottom,
                             view: view.bottom}}""")
                 assert geometry['last'] <= geometry['foot'] + 1, geometry
-                assert abs(geometry['footBottom'] - geometry['view']) <= 1, geometry  # nothing shows below the foot
+                # Nothing shows below the foot: only the line of the panel's own frame, and the panel ends with the screen.
+                assert abs(geometry['panel'] - geometry['frame'] - geometry['footBottom']) <= 0.1, geometry
+                assert abs(geometry['panel'] - geometry['view']) <= 1, geometry
                 page.evaluate("document.getElementById('view-connected').scrollTo(0, 400)")
                 page.wait_for_timeout(100)
                 geometry = page.evaluate("""() => {

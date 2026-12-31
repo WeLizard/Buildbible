@@ -14,6 +14,7 @@ from test_capability_library import installed_text_stats_provider
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 EDITOR = "C:/Tools/custom.exe" if os.name == "nt" else "/opt/tools/custom"
+GRAPHIFY = "C:/Graphify/graphify.exe" if os.name == "nt" else "/opt/graphify/graphify"
 
 
 def _text(result):
@@ -101,7 +102,7 @@ def test_profile_mcp_lists_scoped_tools_imports_assets_and_reads_job_json(tmp_pa
         assert custom["executable"] == EDITOR and custom["registered"]
         host_tools = json.loads(_text(await session.call_tool("search_tools", {"query": "graphify"})))
         runtime = next(row for row in host_tools["runtimes"] if row["id"] == "graphify")
-        assert runtime["paths"]["executable"] == "C:/Graphify/graphify.exe"
+        assert runtime["paths"]["executable"] == GRAPHIFY
         assert "config" not in runtime["paths"] and "config_path" not in runtime["paths"]
         assert "secret" not in json.dumps(runtime).lower()
 
@@ -154,7 +155,7 @@ def test_profile_mcp_lists_scoped_tools_imports_assets_and_reads_job_json(tmp_pa
         "start": {"argv": [EDITOR]},
     })
     services.set_runtime(state_dir, "graphify", {
-        "executable": "C:/Graphify/graphify.exe", "config_path": "https://user:secret@example.invalid/key",
+        "executable": GRAPHIFY, "config_path": "https://user:secret@example.invalid/key",
         "api_secret": "do-not-return-this", "version": "1.2.3",
     })
     tools_result, other, projects = asyncio.run(

@@ -266,7 +266,8 @@ def create_configured_public_studio() -> PublicStudio:
     studio = create_app(allowed_hosts=[urlsplit(origin).hostname])
     guest = create_guest_app(snapshot_root=Path(config["snapshot_root"]), project_id=config["project_id"],
                              public_origin=origin, public_gateway=True,
-                             display_name=config.get("display_name", "BuildBible"))
+                             display_name=config.get("display_name", "BuildBible"),
+                             account_url=config.get("account_url", "/authelia/"))
     queue = None
     pc_queue = config.get("pc_queue")
     if config.get("server_shell", False) and pc_queue:
