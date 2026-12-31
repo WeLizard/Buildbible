@@ -258,6 +258,31 @@ def test_the_settings_of_folders_wait_for_the_list_itself(tmp_path):
         browser.close()
 
 
+def test_an_open_menu_of_the_project_is_not_drawn_anew_under_the_hand(tmp_path):
+    """The registers are read after the page is drawn, and the page is drawn again with them: a menu opened in between stays."""
+    held = []
+    with running(tmp_path / "state") as studio, sync_playwright() as pw:
+        browser = pw.chromium.launch(args=["--disable-gpu"])
+        with owner_page(browser, studio, tmp_path / "Cat", tmp_path / "Cat-bb", {"README.md": b"# Cat"}) as (page, _project):
+            page.route("**/registers", held.append, times=1)
+            choose(page, "Cat")
+            more = page.locator("#cx-detail .tb-more")
+            more.click()
+            item = page.get_by_role("menuitem", name="Подключение и папки")
+            expect(item).to_be_visible()
+            drawn = more.element_handle()
+            page.wait_for_timeout(300)
+            assert held, "the page did not ask for the registers"
+            with page.expect_response("**/registers"):
+                held[0].continue_()
+            page.wait_for_timeout(600)
+            expect(item).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(item).to_be_hidden()
+            page.wait_for_function("e => !e.isConnected", arg=drawn, timeout=5000)  # closed: the page takes what came
+        browser.close()
+
+
 def test_the_menu_of_tools_stands_as_it_was_until_it_is_read():
     studio = Studio()
     with opened(studio) as page:

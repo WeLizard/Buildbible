@@ -61,11 +61,15 @@
       draw(true);
       try { const got = await ask(action); says = ''; show(got); if (got.work.step) follow(); } catch (e) { says = e.message; draw(); }
     };
+    let buttons = '';  // what the row of buttons now holds: while a download is followed the window is drawn anew every 0.7 s
     const mine = draw = waiting => {
       const step = data.work.step;
       setChildren(body, ...(step ? going() : about()),
         step ? null : el('label', { class: 'up-auto' }, el('input', { type: 'checkbox', checked: data.auto, on: { change: ev => act(ev.target.checked ? 'auto_on' : 'auto_off') } }),
           el('span', {}, 'Раз в день проверять, нет ли новой версии. О вас и вашем компьютере ничего не передаётся.')));
+      const now = JSON.stringify([step, data.can, data.newer && data.newer.version, !!waiting]);
+      if (now === buttons) return;  // the same buttons stay: a finger on one of them is not lost under a new one
+      buttons = now;
       setChildren(foot, step === 'download' || step === 'wait' ? el.action({ class: 'secondary', disabled: waiting, on: { click: () => act('stop') } }, 'Не обновлять сейчас') : null,
         !step && data.can ? el.action({ class: 'primary', disabled: waiting, on: { click: () => act('install') } }, `Обновить до ${data.newer.version}`) : null,
         !step ? el.action({ class: 'secondary', disabled: waiting, on: { click: () => act('ask') } }, 'Проверить сейчас') : null,

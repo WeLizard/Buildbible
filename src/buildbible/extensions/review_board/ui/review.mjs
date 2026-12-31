@@ -1,6 +1,6 @@
 // «Просмотр и оценка»: videos, pictures and recordings of a project with the owner's mark and words on each (V-170). The marks are
 // kept by extensions/workbench/review_board.py; which files need him and how they are ordered is decided in rules.mjs.
-import { api, bar, button, count, el, icon, inside, link, number, projectOf, remembered, segmented, setChildren, windowOf } from '/static/kit/kit.mjs';
+import { api, bar, button, count, el, icon, inside, link, number, openTool, projectOf, remembered, segmented, setChildren, windowOf } from '/static/kit/kit.mjs';
 import { binWindow, lostWords, slipOf } from './bin.mjs';
 import { cardOf } from './card.mjs';
 import * as R from './rules.mjs';
@@ -33,7 +33,8 @@ const panel = el('section', { class: 'k-panel rb-panel', 'aria-label': 'Отбо
   el('div', { class: 'rb-row' }, projectBox, el('span', { class: 'rb-hides' }, kindRow), tileRow),
   el('div', { class: 'rb-row is-second' }, moreButton, pickedNow, el('span', { class: 'rb-hides' }, placeBox, searchBox, sortRow, settingsButton), binButton, freshButton));
 const grid = el('div', { class: 'rb-grid' }), end = el('div', { class: 'rb-end', 'aria-hidden': 'true' }), empty = el('div', { class: 'rb-empty', role: 'status' }, el('p', {}, 'Читаю файлы проекта…')), undo = el('div', { class: 'rb-undo', role: 'status', hidden: true });
-document.getElementById('app').append(panel, trouble, empty, grid, end, undo);
+const moved = el.note({ class: 'rb-moved', hidden: true });
+document.getElementById('app').append(panel, trouble, moved, empty, grid, end, undo);
 
 const top = bar({ refresh: () => load(true) });
 
@@ -42,7 +43,7 @@ const top = bar({ refresh: () => load(true) });
 function boardOf(id) {
   const memory = remembered(`bb-review:${id}`), kept = memory.value, asked = wanted.get('kind');
   const own = {
-    attention: new Map(), readIds: new Set(),
+    attention: new Map(), readIds: new Set(), movements: new Map(),  // files that are judged in «Анимация персонажа»: key → {code, open}
     refresh: () => own === B && load(false),
     async readReplies(replies) {
       const { ids } = await act(own, 'read_replies', { ids: replies.map(n => n.id) });
@@ -104,7 +105,7 @@ function open(id) {
 const sources = (board = B) => R.sourcesOf(board.about);
 /** The place is «all», «root:<source>» or «dir:<source>:<folder>». */
 const placeNow = () => { const [, what, root, folder] = /^(all|root|dir)(?::([^:]+))?(?::(.*))?$/s.exec(B.place) || ['', 'all']; return { what, root, folder: folder || '' }; };
-const walkOf = root => B.walks[root]?.[B.kind];
+const walkOf = root => R.ofBoard(B.walks[root]?.[B.kind], B);
 /** The sources of the chosen place: the common list is made of those that belong to it, one chosen by name need not. */
 const placeSources = () => { const { what, root } = placeNow(); return sources().filter(s => (what === 'all' ? !R.isApart(s, B) : s.id === root)); };
 const placeThere = () => { const { what, root, folder } = placeNow(); return what === 'all' || (sources().some(s => s.id === root) && (what === 'root' || (walkOf(root) || []).some(f => R.folderOf(f.path) === folder))); };
@@ -116,6 +117,12 @@ function filesHere() {
   return (walkOf(root) || []).filter(f => what === 'root' || R.folderOf(f.path) === folder);
 }
 
+/** The movements whose files would lie in the chosen place, were they judged here. */
+function movedHere() {
+  const { what, root, folder } = placeNow(), raw = id => B.walks[id]?.[B.kind] || [];
+  return R.movedAway(what === 'all' ? placeSources().flatMap(s => raw(s.id)) : raw(root).filter(f => what === 'root' || R.folderOf(f.path) === folder), B, B.query);
+}
+
 /** ``files`` false: only the marks, notes and names are read. The marks and the folders are asked for at once: neither waits for the other. */
 async function load(files) {
   const board = B;
@@ -123,7 +130,7 @@ async function load(files) {
   try {
     if (!board.about) await (board.begun ||= begin(board).finally(() => { board.begun = null; }));
     if (board !== B) return;
-    const { rules } = board, since = board.clock, marks = act(board, 'list_verdicts', { attention: true, seen: board.sign });
+    const { rules } = board, since = board.clock, marks = act(board, 'list_verdicts', { attention: true, movements: Boolean(files), seen: board.sign });
     const [said] = await Promise.all([marks, files && walk(board)]);
     if (board !== B) return;
     takeMarks(board, said, since, rules);
@@ -156,6 +163,7 @@ function takeMarks(board, said, since, rules) {
     if (board.attention.has(key)) attention.set(key, board.attention.get(key)); else attention.delete(key);
     if (board.verdicts.has(key)) verdicts.set(key, board.verdicts.get(key)); else verdicts.delete(key);
   }
+  if (said.movements) board.movements = new Map(Object.entries(said.movements));
   Object.assign(board, { verdicts, attention, notes: new Map(Object.entries(said.agent_comments || {})), info: new Map(Object.entries(said.media_info || {})), roots: rules === board.rules ? said.board_settings?.roots || {} : board.roots, bin: since < board.binAt ? board.bin : said.bin || 0,
     notesError: said.agent_comments_error || '', infoError: said.media_info_error || '', rootsError: said.board_settings_error || '', guideError: said.guide_error || '' });
 }
@@ -215,6 +223,7 @@ function paint() {
   binButton.title = B.bin ? 'Корзина: вернуть убранное или удалить навсегда' : 'Корзина пуста'; binButton.setAttribute('aria-label', `Корзина: ${B.bin || 'пусто'}`);
   B.stay = kept;
   paintGrid(places, here, busy);
+  paintMoved();
   paintTrouble();  // after the cards: it tells of those that are not among them
   const large = viewer.card && B.cards.get(viewer.card.key);
   viewer.check(large?.node.isConnected ? large : null);
@@ -231,6 +240,17 @@ function paintPlaces() {
   const { what, folder } = placeNow();
   if (what === 'dir' && ![...placeBox.options].some(o => o.value === B.place)) placeBox.append(el.option({ value: B.place }, folder || 'Без папки'));  // its files are being read
   placeBox.value = B.place;
+}
+
+/** Where the recordings of movements are: they are judged on another screen, and he may look for one here. */
+function paintMoved() {
+  const away = B.reading && !B.movements.size ? [] : movedHere(), [first] = away, named = B.query && away.length <= 4;
+  const words = !first ? '' : named ? `${away.map(m => m.code).join(', ')}: записи движения лежат в «Анимации персонажа».`
+    : `Записи движений лежат в «Анимации персонажа»: ${count(away.length, 'движение', 'движения', 'движений')}.`;
+  moved.hidden = !first;
+  if (moved.dataset.words === words + (first?.key || '')) return;
+  moved.dataset.words = words + (first?.key || '');
+  setChildren(moved, words, first && inside() ? [' ', link(named ? `Открыть ${first.code}` : 'Перейти', () => openTool('motion-studio', B.id, named ? { open: first.key } : {}))] : null);
 }
 
 function paintTrouble() {

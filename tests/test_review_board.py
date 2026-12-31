@@ -532,6 +532,34 @@ def test_media_info_series_groups_iterations_and_old_entries_stay_valid(tmp_path
         review_board._run_action("set_media_info", _media_payload(series=7), tmp_path)
 
 
+def test_attempts_with_one_name_are_put_on_one_card_by_one_press(review_board_env, tmp_path):
+    state, owner, _phone, pid = review_board_env
+    for name in ("walk.mp4", "walk_v2.mp4", "walk_new.mp4", "run.mp4"):
+        (tmp_path / "prod/videos" / name).write_bytes(name.encode())
+    (tmp_path / "prod/other").mkdir()
+    (tmp_path / "prod/other/walk.mp4").write_bytes(b"another walk")
+    ask = lambda action, **more: owner.post("/api/workbench/tools/review-board/action", json={"action": action, "payload": {"project_id": pid, **more}})  # noqa: E731
+    walk, second, new = (f"product:videos/{name}" for name in ("walk.mp4", "walk_v2.mp4", "walk_new.mp4"))
+    assert ask("set_media_info", item_key=second, title="Походка, вторая", generator="Съёмка").status_code == 200
+    assert sorted(ask("list_takes", item_key=second).json()["takes"]) == sorted([walk, new])
+    assert ask("list_takes", item_key="product:videos/run.mp4").json()["takes"] == []
+    joined = ask("join_takes", item_key=second).json()["entries"]
+    assert {key: entry["series"] for key, entry in joined.items()} == {walk: "videos/walk", second: "videos/walk", new: "videos/walk"}
+    kept = ask("list_media_info").json()["media_info"]
+    assert set(kept) == {walk, second, new}, "the walk of another folder is another work"
+    assert (kept[second]["title"], kept[second]["generator"], kept[walk]["title"]) == ("Походка, вторая", "Съёмка", "walk.mp4")
+    # A series one of them has is taken by the others; two different ones are not merged behind his back.
+    ask("set_media_info", item_key=walk, title="walk.mp4", series="Походка")
+    ask("set_media_info", item_key=second, title="walk_v2.mp4")
+    ask("set_media_info", item_key=new, title="walk_new.mp4")
+    assert {entry["series"] for entry in ask("join_takes", item_key=new).json()["entries"].values()} == {"Походка"}
+    ask("set_media_info", item_key=second, title="walk_v2.mp4", series="Бег")
+    refused = ask("join_takes", item_key=new)
+    assert refused.status_code == 422 and "«Бег», «Походка»" in refused.json()["detail"]
+    assert ask("join_takes", item_key="product:videos/run.mp4").status_code == 422
+    assert not {"list_takes", "join_takes"} & set(review_board.AGENT_ACTIONS), "an agent says the series itself"
+
+
 def test_media_info_keeps_what_the_file_is_made_from_until_it_is_said_anew(tmp_path):
     act = lambda **more: review_board._run_action("set_media_info", _media_payload(**more), tmp_path)["entry"]  # noqa: E731
     assert "made_from" not in act()

@@ -947,6 +947,10 @@ def _run_action(action: str, payload: Dict[str, Any], state_dir: Optional[Path])
         return review_attention.read_replies(state_dir, payload)
     if action == "request_review":
         return review_attention.request_review(state_dir, payload)
+    if action == "list_takes":
+        return review_attention.takes(state_dir, payload)
+    if action == "join_takes":
+        return review_attention.join_takes(state_dir, payload)
     if action in review_iterations.REQUESTS:
         return review_iterations.run(action, payload, state_dir)
     if action == "list_verdicts":
@@ -980,10 +984,13 @@ def _run_action(action: str, payload: Dict[str, Any], state_dir: Optional[Path])
         attention = {}
         if payload.get("attention"):  # «kept»: as it was told last time, when it was
             attention["read_replies"] = review_attention.read_ids(state_dir, pid)
-            known = review_opening.kept(state_dir, pid, "attention") if payload["attention"] == "kept" else None
-            attention["attention"] = known if isinstance(known, dict) else review_attention.snapshot(state_dir, pid, verdicts=verdicts, comments=comments, info=media_info)
-            if not isinstance(known, dict):
-                review_opening.keep(state_dir, pid, "attention", attention["attention"])
+            anew = {"attention": payload["attention"] != "kept", "movements": bool(payload.get("movements"))}
+            known = {what: None if asked else review_opening.kept(state_dir, pid, what) for what, asked in anew.items()}
+            if missing := [what for what, v in known.items() if not isinstance(v, dict)]:
+                for what, v in review_attention.inbox(state_dir, pid, missing, verdicts=verdicts, comments=comments, info=media_info).items():
+                    review_opening.keep(state_dir, pid, what, v)
+                    known[what] = v
+            attention.update(known)
         guide_error = ""
         if not media_info_error and not settings_error:
             from .review_guide import grouped_info

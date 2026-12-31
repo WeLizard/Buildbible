@@ -118,7 +118,7 @@ def index(state: Path, pid: str, board_rows: list, *, bindings=None) -> dict:
     info = review_board._load_media_info(state, pid)
     def feedback(key):
         row = verdicts.get(key) or {}
-        return {"stale": review_guide.outdated(row, review_movements._time(roots, key)),
+        return {"stale": review_guide.outdated(row, review_movements._time(roots, key)), "updated_at": row.get("updated_at", ""),
                 "remarks": review_board.told(None, pid, row.get("remarks"))}
 
     gone = review_bin.gone(state, pid)

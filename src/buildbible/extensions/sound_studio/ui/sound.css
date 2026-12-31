@@ -49,7 +49,7 @@
   .sn-form { padding: 14px; }
   .sn-record .k-wave:has(.k-wave-empty:not([hidden])) { padding-block-start: 10px; }
   .sn-record .k-wave-field:has(.k-wave-empty:not([hidden])) { height: 100px; }
-  .sn-kind .k-seg, .sn-kind .k-seg > button { flex: 1 1 0; min-width: 0; }
+  .sn-kind .k-seg, .sn-kind .k-seg > button { flex: 1 1 auto; min-width: 0; } /* by their words: half of 360 px is too little for the longer one */
   .sn-prompt { padding-right: 12px; padding-bottom: 34px; }
   .sn-length, .sn-run { flex-basis: 100%; }
   .sn-tools { flex-basis: 100%; }

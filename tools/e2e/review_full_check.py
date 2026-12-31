@@ -203,6 +203,28 @@ def test_he_decides_and_writes_while_he_looks(board):
     expect(board.card(WALK).locator(".rb-remarks")).to_contain_text("нога едет по полу")
 
 
+def test_attempts_with_one_name_become_one_card(board, film):
+    """Two takes of one work without a series stood as two cards; one press in «О файле» makes them versions (V-99)."""
+    folder = board.product / "take"
+    (folder / "walk_v2.webm").write_bytes(film)
+    board.page.locator('.tv-actions [data-act="refresh"]').click()
+    expect(board.cards).to_have_count(4)
+    board.card(WALK).locator(".rb-about").click()
+    dialog = board.frame.get_by_role("dialog", name="О файле")
+    expect(dialog.locator(".rb-takes")).to_contain_text("Рядом ещё одна попытка — walk_v2.webm")
+    board.look("takes-beside")
+    dialog.get_by_role("button", name="Собрать в одну карточку").click()
+    expect(dialog).to_have_count(0)
+    expect(board.cards).to_have_count(3)
+    newest = board.card("product:take/walk_v2.webm")
+    newest.get_by_role("button", name="v2 / 2").click()
+    expect(board.cards).to_have_count(4)
+    # Once they are together nothing is offered, and a file of another name has nobody beside it.
+    newest.locator(".rb-about").click()
+    expect(dialog.get_by_label("Серия")).to_have_value("take/walk")
+    expect(dialog.locator(".rb-takes")).to_be_hidden()
+
+
 def test_a_stretch_is_pulled_out_plays_round_and_is_told_by_six_frames(board):
     large, mouse = board.enlarge(WALK), board.page.mouse
     video, lane = board.at(0), large.locator(".k-lane").bounding_box()
@@ -538,7 +560,7 @@ def test_a_stroke_of_another_moment_does_not_carry_the_words_away(board):
     board.at(4)
     board.stroke((.6, .7), (.8, .7))
     large.get_by_role("button", name="Сохранить", exact=True).click()
-    before = board.remarks(WALK, 6)
+    before = board.pictured(WALK, 6)  # with the pictures: they come after the words and would tell the two lists apart
     mouse.click(*board.on(.7, .7))
     expect(hint).to_contain_text("Обводка выбрана")
     board.at(1)
@@ -772,7 +794,16 @@ def test_he_goes_through_the_whole_list_without_leaving(board):
 
 
 def test_a_file_goes_to_the_bin_from_the_whole_screen(board):
+    """The bin lets go only of what has gone the whole route of a movement, and movements are shown by another screen (V-203,
+    movement_home_check.py). The board's own part, the next file and the way back, is checked on a movement it is told to keep."""
+    def kept_here(route):
+        if route.request.post_data_json.get("action") != "list_verdicts":
+            return route.fallback()
+        answer = route.fetch()
+        route.fulfill(response=answer, json={**answer.json(), "movements": {}})
+
     old, _ = _accepted_replacement(board)
+    board.page.route("**/review-board/action", kept_here)
     board.page.locator('[data-act="refresh"]:visible').first.click()
     board.frame.locator(".rb-iter").click()   # two versions of one result: both are shown side by side
     expect(board.cards).to_have_count(5)
@@ -871,6 +902,38 @@ def test_a_remark_he_only_opened_stays_as_it_was(board):
     large.get_by_role("button", name="Участок", exact=True).click()   # pressed: the part goes
     expect(board.field).to_have_value("")
     assert board.remarks(WALK, 2)[0] == now
+
+
+def test_a_press_is_not_lost_when_the_picture_of_another_remark_comes(board):
+    """The picture comes seconds after the words, and the list is painted again with it: what he is pressing at that moment is pressed."""
+    large, held = board.enlarge(WALK), []
+    board.pull(1, 3)
+    board.save_words("левая рука")
+    board.pictured(WALK)
+
+    def later(route):
+        if route.request.post_data_json["payload"].get("picture_mode") == "attach":
+            held.append(route)
+        else:
+            route.fallback()
+
+    board.page.route("**/review-board/action", later)
+    board.pull(3.5, 5)
+    board.save_words("правая рука")
+    for _ in range(100):
+        if held:
+            break
+        board.page.wait_for_timeout(100)
+    assert held, "the picture is on its way"
+    row = large.locator(".rb-said").filter(has_text="левая рука")
+    expect(row).to_be_visible()
+    row.hover()
+    board.page.mouse.down()
+    held[0].continue_()
+    board.pictured(WALK, 2)
+    expect(large.locator(".rb-status")).to_have_text("Сохранено")
+    board.page.mouse.up()
+    expect(board.field).to_have_value("левая рука")
 
 
 def test_a_place_outside_the_stretch_is_on_the_sheet_too(board):

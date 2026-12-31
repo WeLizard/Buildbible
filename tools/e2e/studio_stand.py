@@ -1,6 +1,7 @@
 """A real Studio for a browser check: on its own free port, with its own state, and the owner's page opened in it."""
 from __future__ import annotations
 
+import re
 import socket
 import threading
 import time
@@ -103,10 +104,98 @@ def stuck_out(place) -> list:
     return place.evaluate(_STUCK_OUT)
 
 
+# Words and controls that a box around them has cut off. A name shortened with «…» is whole for him when it is told in full on hover.
+_CUT_OFF = """() => {
+  const out = [], hides = style => ['hidden', 'clip'].includes(style.overflowX), scrolls = style => ['auto', 'scroll'].includes(style.overflowX);
+  const name = n => `${n.tagName.toLowerCase()}${n.id && '#' + n.id}.${String(n.className.baseVal ?? n.className).trim()} «${(n.getAttribute('aria-label') || n.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 30)}»`;
+  for (const n of document.querySelectorAll('body *')) {
+    if (n.closest('svg, option, template') || !n.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    const at = n.getBoundingClientRect(), style = getComputedStyle(n);
+    if (at.width < 2 || at.height < 2) continue;
+    if (hides(style) && n.scrollWidth > n.clientWidth + 1 && style.webkitLineClamp === 'none' && !n.matches('input, textarea, select') && !(style.textOverflow === 'ellipsis' && n.closest('[title]'))
+      && [...n.childNodes].some(c => c.nodeType === Node.TEXT_NODE && c.data.trim())) out.push(`${name(n)}: ${n.clientWidth} of ${n.scrollWidth} are seen`);
+    if (!n.matches('button, input:not([type=hidden]), select, textarea, a[href], summary')) continue;
+    let inner = n, box = n.parentElement;
+    for (; box && box !== document.body && getComputedStyle(inner).position !== 'fixed'; inner = box, box = box.parentElement) {
+      const around = getComputedStyle(box);
+      if (scrolls(around) || box.matches('.node-canvas-container')) { inner = null; break; }   // he scrolls to it, or moves the sheet it lies on
+      if (!hides(around)) continue;
+      const whole = box.getBoundingClientRect(), by = Math.max(whole.left - at.left, at.right - whole.right);
+      if (by > 1.5) out.push(`${name(n)} is hidden by ${by.toFixed(0)} behind ${name(box)}`);
+      inner = null; break;
+    }
+    if (inner && Math.max(-at.left, at.right - innerWidth) > 1.5) out.push(`${name(n)} is out of the window by ${Math.max(-at.left, at.right - innerWidth).toFixed(0)}`);
+  }
+  if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`the page is wider than the window: ${document.documentElement.scrollWidth} of ${innerWidth}`);
+  return out;
+}"""
+
+
+def cut_off(place) -> list:
+    """Words and controls of a page (or of a frame) that are not seen whole."""
+    return place.evaluate(_CUT_OFF)
+
+
+def seen_pages(place) -> list:
+    """A page with every page that is open inside of it."""
+    return [f for f in place.frames if f.parent_frame is None or f.frame_element().is_visible()] if isinstance(place, Page) else [place]
+
+
+# From a wide window down to a phone. The places between matter: a grid makes its cards wide and narrow in turn while the window
+# grows, and a line gives up its parts one by one.
+WIDTHS = [*range(1600, 400, -50), 400, 360]
+
+
+def drawn(places) -> None:
+    """What follows the size of the window has followed it: it does so together with a frame, and a busy machine may be late with one by
+    more than any pause by the clock."""
+    for one in places:
+        one.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+
+
+def flaws_at_every_width(page) -> dict:
+    """What sticks out or is cut off while the window goes through ``WIDTHS``: the flaw without its numbers → how it looked first, and where."""
+    found, height = {}, page.viewport_size["height"]
+    places = seen_pages(page)
+    for width in WIDTHS:
+        page.set_viewport_size({"width": width, "height": height})
+        drawn(places)
+        for flaw in (flaw for one in places for flaw in cut_off(one) + stuck_out(one)):
+            found.setdefault(re.sub(r"-?\d+(\.\d+)?", "#", flaw), [flaw, []])[1].append(width)
+    page.set_viewport_size({"width": WIDTHS[0], "height": height})
+    return {flaw: f"{widths[0]}…{widths[-1]}, {len(widths)} of {len(WIDTHS)}" for flaw, widths in found.values()}
+
+
+TOOLS = "[...document.querySelectorAll('#nav-daily .nav-tool')]"  # the lines of the tools in the menu
+_SHOWN = """() => [...document.querySelectorAll('button, input, select, textarea, a[href], summary')].filter(n => n.checkVisibility()).length"""
+
+
+def open_tool(page, name):
+    """Opens the tool of the menu and waits until nothing more appears on its page (or on the Studio itself, for a tool without one)."""
+    page.evaluate(f"name => {TOOLS}.find(n => n.textContent.trim() === name).click()", name)
+    page.wait_for_timeout(600)
+    before = -1
+    for _ in range(20):
+        frame = page.locator(".tv-shop-frame:visible")
+        place = (frame.first.element_handle().content_frame() if frame.count() else None) or page
+        now = place.evaluate(_SHOWN) if place.evaluate("document.readyState") == "complete" else -1
+        if now > 0 and now == before:
+            break
+        before = now
+        page.wait_for_timeout(600)
+
+
+def tools_of_the_menu(page) -> list:
+    page.wait_for_function(f"() => {TOOLS}.length > 8")   # the menu comes in parts
+    page.wait_for_load_state("networkidle")
+    return page.evaluate(f"() => {TOOLS}.map(n => n.textContent.trim())")
+
+
 def edge_flaws(place) -> list:
     """What an edge spoils: a frame of the chosen control that is cut off, a button that lies over the line of its panel. A page is
     looked at with every page that is open inside of it."""
-    places = [f for f in place.frames if f.parent_frame is None or f.frame_element().is_visible()] if isinstance(place, Page) else [place]
+    places = seen_pages(place)
+    drawn(places)
     held = [one.evaluate_handle("() => document.activeElement") for one in places]
     flaws = [flaw for one in places for flaw in cut_frames(one) + stuck_out(one)]
     for at in held:   # the measure goes through every control: an open menu inside of a frame is to have its focus back, or Esc does not reach it
@@ -149,5 +238,6 @@ def owner_page(browser, studio, product: Path, companion: Path, files: dict):
     assert made.ok, made.text()
     page.reload()
     yield page, made.json()["project_id"]
+    page.unroute_all(behavior="ignoreErrors")  # a request the check has taken over may still be on its way: its end is not an error of the next check
     context.close()
     assert not errors, "\n".join(errors)

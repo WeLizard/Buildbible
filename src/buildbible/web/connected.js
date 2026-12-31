@@ -2154,6 +2154,8 @@
     if (!detail) return false;
     const active = document.activeElement;
     if (active && detail.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return true;
+    // An open menu is being read: drawn anew, it would vanish from under the hand.
+    if (detail.querySelector('.tb-more-wrap > [aria-expanded="true"]')) return true;
     // A form with typed text always counts; an empty one only where the owner sees it and opened it. The standing
     // empty «Новое поручение» form of the «Агенты» tab and the decision under an answer do not: with them a project never
     // got its questions drawn.

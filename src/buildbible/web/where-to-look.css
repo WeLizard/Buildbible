@@ -47,5 +47,8 @@ a.wl-place { font-family: var(--font-ui); font-weight: 600; }
   .wl-split { grid-template-columns: minmax(0, 1fr); }
   .wl-work { padding: 14px 16px 18px; }
 }
+@media (max-width: 600px) {  /* a phone: a place or a program is aimed at with a finger, not only read (they were 26 px high) */
+  .wl-places a.wl-place, :is(button, a).wl-open { display: inline-block; padding-block: 6px; }
+}
 .gap-look { display: inline; color: var(--graphite); font-size: .88rem; }
 .gap-look a { color: var(--link); }

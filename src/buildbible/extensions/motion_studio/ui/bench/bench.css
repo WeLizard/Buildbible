@@ -628,6 +628,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bn-win-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 11px 12px 11px 20px; border-bottom: 1px solid var(--line); }
 :is(.bench, .bn-forms) .bn-win-head h2 { flex: 1; font-size: 16px; }
 .bn-win-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 20px 20px; font-size: 13.5px; }
+.bn-win-body > p + :is(.bn-acts, .bn-video-cols) { margin-top: 12px; }
 .is-atlas .bn-win-body { overflow: hidden; padding: 0; display: flex; }
 .is-atlas .bn-win-body > :not(.bn-atlas) { margin: 20px; }
 

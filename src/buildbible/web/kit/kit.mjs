@@ -5,7 +5,7 @@
 export { besideOf } from '../beside.js';
 
 import './controls.js';
-export const { el, setChildren } = globalThis.BBControls;
+export const { el, repaint, setChildren } = globalThis.BBControls;
 
 /** A part of the page is drawn anew under the hands of the person: the keyboard stays on the part of the same name, and in a
  *  text on the same letter. */

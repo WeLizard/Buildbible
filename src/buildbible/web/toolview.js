@@ -369,17 +369,18 @@
   }
 
   /** Words on the actions while they fit beside the title and the modes, then their signs, then the modes right after the title
-   *  instead of the middle, then on a line of their own, then no chip beside a title that is still cut. */
+   *  instead of the middle, then on a line of their own, then no chip beside a title that is still cut, then the title in several
+   *  lines, and the actions under it when beside them it would take more than three. */
   function fitBar() {
     const { bar } = shell(), name = bar.querySelector('.tv-name'), actions = bar.querySelector('.tv-actions'), modes = bar.querySelector('.tv-modes');
     // A card menu keeps its label. The narrow third column of is-near would overlap the modes.
     const compact = actions?.querySelector('.tv-thing') ? ['is-low'] : ['is-near', 'is-low'];
-    const steps = ['is-tight', ...(modes ? compact : []), 'is-bare', 'is-stacked'];
-    bar.classList.remove('is-tight', 'is-near', 'is-low', 'is-bare', 'is-stacked');
+    const steps = ['is-tight', ...(modes ? compact : []), 'is-bare', 'is-stacked', 'is-tall'];
+    bar.classList.remove('is-tight', 'is-near', 'is-low', 'is-bare', 'is-stacked', 'is-tall');
     if (!name || !actions || !bar.clientWidth) return;
     const gap = row => (parseFloat(getComputedStyle(row).columnGap) || 0) * (row.children.length - 1);
     const cut = name.firstElementChild, wide = n => n.scrollWidth > n.clientWidth;
-    const lacks = () => cut.clientWidth < 1 || wide(cut) || (modes && !bar.classList.contains('is-low') &&
+    const lacks = () => cut.clientWidth < 1 || wide(cut) || cut.offsetHeight > 3 * parseFloat(getComputedStyle(cut).lineHeight) + 1 || (modes && !bar.classList.contains('is-low') &&
       (wide(modes) || modes.getBoundingClientRect().right > actions.firstElementChild.getBoundingClientRect().left)) ||
       [...actions.children].reduce((sum, c) => sum + c.offsetWidth, gap(actions)) > actions.clientWidth + 1;
     for (const less of steps) { if (!lacks()) break; bar.classList.add(less); if (less === 'is-low') bar.classList.remove('is-near'); }

@@ -5,12 +5,13 @@ import { el as controls } from '../dom.mjs';
 
 import { icon } from './icons.mjs';
 import { openMovementVideos } from './movement-videos.mjs';
+import { MARKS, answersBox, unread, verdictForm } from './said.mjs';
+import { openWindow } from './windows.mjs';
 
 export const REVIEW_TABS = ['video', 'capture', 'body', 'game'];
 const VIDEO = /\.(mp4|webm|mov|m4v|mkv|avi)$/i;
 const WHAT = [['fix', 'Исправить'], ['drop', 'Убрать'], ['keep', 'Так и оставить']];
 const WHERE = [['motion', 'в движении'], ['video', 'в видео'], ['model', 'в модели'], ['game', 'в игре']];
-const MARKS = { like: { do: 'Принять', done: 'принято' }, rework: { do: 'Переделать', done: 'на переделке' }, dislike: { do: 'Отклонить', done: 'отклонено' } };
 const PLAIN_PARTS = ['Голова', 'Лицо', 'Глаза и взгляд', 'Корпус', 'Левая рука', 'Правая рука', 'Левая кисть, пальцы', 'Правая кисть, пальцы', 'Левая нога', 'Правая нога', 'Стопы', 'Хвост', 'Уши', 'Волосы', 'Одежда', 'Предмет', 'Камера и фон'];
 
 /** The tab of a stage: the first is a video, the second a capture, the last the game, all between — the character. */
@@ -88,19 +89,20 @@ const day = at => new Date(at).toLocaleDateString('ru', { day: 'numeric', month:
  */
 export function mountMoves(ctx) {
   const { env, el, press, section, toast } = ctx;
-  const M = { data: null, error: '', old: false, loading: false, q: '', show: '', code: '', stage: 0, key: '', draft: null, typed: new Map(), routeDraft: new Map(), reconsider: new Map(), saving: '', closed: new Set(), loose: null, begun: null, run: 0 };
+  const M = { data: null, error: '', old: false, loading: false, q: '', show: '', code: '', stage: 0, key: '', draft: null, typed: new Map(), routeDraft: new Map(), reconsider: new Map(), saving: '', closed: new Set(), loose: null, begun: null, binned: null, leaving: '', film: false, broken: '', aside: null, reading: null, again: null, run: 0 };
 
   const moves = () => M.data?.movements || [];
   const current = () => moves().find(m => m.code === M.code) || (M.begun?.code === M.code ? M.begun : null);
   const attempts = () => current()?.steps[M.stage] || [];
   /** The result chosen in the list: it may still be on its way to the scene. */
-  const chosen = () => attempts().find(i => i.key === M.key) || newest(attempts());
+  const chosen = () => (M.aside?.key === M.key ? M.aside : attempts().find(i => i.key === M.key) || newest(attempts()));
   /** The result that is open now. A file opened by itself, outside of any movement, is spoken of too. */
   const item = () => {
     const it = chosen(), key = ctx.openKey();
-    return !key || (it && [it.key, it.model, it.video].includes(key)) ? it : M.loose?.key === key ? M.loose : null;
+    return !key || (it && (M.broken === it.key || isOf(it, key))) ? it : M.loose?.key === key ? M.loose : null;
   };
   async function opened(key) {
+    M.broken = '';
     if (!key || M.loose?.key === key) return;
     M.loose = null;
     const { run } = M;
@@ -115,8 +117,15 @@ export function mountMoves(ctx) {
   const count = need => moves().filter(m => m.now.need === need).length;
   const waitingAt = tab => moves().filter(m => m.now.need === 'review' && stageTab(m.now.stage, m.steps.length) === tab).length;
 
-  async function load(quiet = false) {
-    if (M.loading || !env.pid()) return;
+  /** Asked for while a reading is on its way, the list is read once more after it: that one may have begun before the last change. */
+  function load(quiet = false) {
+    if (!env.pid()) return Promise.resolve();
+    const { run } = M;
+    if (M.reading) return M.again ||= M.reading.then(() => { if (run !== M.run) return null; M.again = null; return load(quiet); });
+    const reading = read(quiet).finally(() => { if (M.reading === reading) M.reading = null; });
+    return M.reading = reading;
+  }
+  async function read(quiet) {
     const { run } = M;
     M.loading = true;
     if (!quiet) ctx.repaint();
@@ -141,11 +150,25 @@ export function mountMoves(ctx) {
     // a movement that waits for its next stage is opened where there is something to look at
     const last = m.steps.reduce((a, s, i) => (s.length ? i : a), 0);
     M.reconsider.clear();
-    Object.assign(M, { code, stage: stage ?? Math.min(m.now.stage, last), key, draft: null });
+    Object.assign(M, { code, stage: stage ?? Math.min(m.now.stage, last), key, draft: null, film: false, broken: '', aside: null, saving: '' });
     const it = chosen();
     M.key = it?.key || '';
     return ctx.show(m, M.stage, it);
   }
+
+  /** Another view of a movement, a material or a copy with a mark of its own (movement-videos.mjs): it is judged, marked and put away
+   *  like an attempt, and opens no stage. */
+  const asideOf = v => ({ key: v.key, video: v.key, model: '', modified: v.modified, written: v.modified, verdict: v.stale ? '' : v.verdict, was: v.stale ? v.verdict : '', stale: v.stale, comment: v.comment, updated_at: v.updated_at,
+    remarks: v.remarks || [], answers: v.answers || [], attention: v.attention, aside: v.role });
+  function showAside(code, stage, it) {
+    const m = moves().find(x => x.code === code);
+    if (!m) return Promise.resolve();
+    M.reconsider.clear();
+    Object.assign(M, { code, stage, key: it.key, draft: null, film: false, broken: '', aside: it, saving: '' });
+    return ctx.show(m, stage, it);
+  }
+  const openAside = (code, v) => showAside(code, v.stage, asideOf(v));
+  const videosOf = (m, key = '') => { ctx.stop(); openMovementVideos(ctx, M.data, { attempt: open, aside: v => openAside(v.code, v), read: () => load(true) }, m, key); };
 
   /** A movement made by hand from the first pose on: it is in the project only when its first attempt is given. */
   function begin(m, stage) { Object.assign(M, { begun: m, code: m.code, stage, key: '', draft: null }); }
@@ -163,9 +186,12 @@ export function mountMoves(ctx) {
     if (m.legacy_final) return 'Принято ранее · маршрут не задан';
     return { review: `${title}: ждёт оценки`, redo: `${title}: переделать`, make: `Дальше: ${title}`, done: 'Готово' }[need];
   };
+  /** Where an agent has answered him and he has not read it: {stage, it}, or {video} for what is no attempt. */
+  const answeredAt = m => m.steps.flatMap((s, stage) => s.map(it => ({ stage, it }))).find(x => unread(x.it).length) || (m.answered_beside?.length ? { video: m.answered_beside[0] } : null);
   const matches = m => {
     const q = M.q.trim().toLowerCase();
     if (q) return `${m.code} ${m.title}`.toLowerCase().includes(q);
+    if (M.show === 'answers') return Boolean(answeredAt(m)) || m.code === M.code;
     return M.show === 'all' || m.now.need === M.show || m.code === M.code;
   };
 
@@ -197,25 +223,24 @@ export function mountMoves(ctx) {
     if (!env.pid()) return el('p', { class: 'bn-muted bn-pad' }, 'Подключите проект в Студии: его движения появятся здесь.');
     if (M.error) return el('div', { class: 'bn-pad' }, el('p', { class: 'bn-muted' }, M.error), M.old ? null : press('Прочитать снова', () => load()));
     if (!M.data) return el('p', { class: 'bn-muted bn-pad' }, 'Читаю движения проекта…');
-    const videos = press('Видео движений', () => {
-      ctx.stop();
-      openMovementVideos(ctx, M.data, open, current());
-    }, { hint: 'Дополнительные ракурсы, копии и материалы без привязки' });
+    const videos = press('Видео движений', () => videosOf(current()), { hint: 'Дополнительные ракурсы, копии и материалы без привязки' });
     const begin_ = press('Новое движение', () => ctx.begin(), { icon: 'make', cls: 'is-main bn-begin', hint: 'Кто двигается, на какой модели и откуда взять движение' });
     if (!moves().length) return el('div', { class: 'bn-moves is-none' }, el('div', { class: 'bn-pad' }, begin_, videos), ctx.batch(), el('p', { class: 'bn-muted bn-pad' }, 'Движений пока нет: начните первое.'));
-    const chip = (id, title) => el('button', { type: 'button', class: 'bn-chip', 'aria-pressed': String(M.show === id && !M.q), on: { click: () => { M.show = id; M.q = ''; ctx.repaint(); } } }, title, id === 'all' ? null : el('b', {}, String(count(id))));
+    const answered = moves().filter(answeredAt).length;
+    const chip = (id, title) => el('button', { type: 'button', class: 'bn-chip', 'aria-pressed': String(M.show === id && !M.q), on: { click: () => { M.show = id; M.q = ''; ctx.repaint(); } } }, title, id === 'all' ? null : el('b', {}, String(id === 'answers' ? answered : count(id))));
     const groups = new Map();
     moves().filter(matches).forEach(m => { const g = m.group || 'Движения'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(m); });
     return el('div', { class: 'bn-moves' },
       el('div', { class: 'bn-pad bn-find' }, el('div', { class: 'bn-chips' }, begin_, videos),
         controls.search({ placeholder: 'Найти движение', value: M.q, 'data-focus': 'find-move', 'aria-label': 'Найти движение', on: { input: ev => { M.q = ev.target.value; ctx.repaintLeft(); } } }),
-        el('div', { class: 'bn-chips' }, chip('review', 'Ждут меня'), chip('make', 'Сделать'), chip('redo', 'Переделать'), chip('all', 'Все'))),
+        el('div', { class: 'bn-chips' }, chip('review', 'Ждут меня'), chip('make', 'Сделать'), chip('redo', 'Переделать'), answered || M.show === 'answers' ? chip('answers', 'Ответы') : null, chip('all', 'Все'))),
       ctx.batch(),
       groups.size ? null : el('p', { class: 'bn-muted bn-pad' }, M.q ? 'Такого движения нет.' : 'Здесь пусто: всё оценено.'),
       [...groups].map(([title, rows]) => el('div', { class: 'bn-move-group' },
         el('button', { type: 'button', class: 'bn-group-name', 'aria-expanded': String(!M.closed.has(title)), on: { click: () => { if (M.closed.has(title)) M.closed.delete(title); else M.closed.add(title); ctx.repaintLeft(); } } }, title, el('small', {}, String(rows.length))),
         M.closed.has(title) ? null : rows.map(m => el('div', { class: `bn-move is-${m.now.need}${m.code === M.code ? ' is-now' : ''}` },
-          el('button', { type: 'button', class: 'bn-move-name', title: `${m.code}: ${shortTitle(m)}`, on: { click: () => open(m.code) } }, el('span', {}, shortTitle(m)), el('small', {}, m.code === shortTitle(m) ? '' : `${m.code} · `, says(m))),
+          el('button', { type: 'button', class: 'bn-move-name', title: `${m.code}: ${shortTitle(m)}`, on: { click: () => { const at = M.show === 'answers' && !M.q ? answeredAt(m) : null; open(m.code, at?.stage ?? null, at?.it?.key); if (at?.video) videosOf(m, at.video); } } }, el('span', {}, shortTitle(m)),
+            el('small', {}, m.code === shortTitle(m) ? '' : `${m.code} · `, says(m), answeredAt(m) ? ' · агент ответил' : '')),
           el('span', { class: 'bn-dots' }, m.steps.map((_, i) => dot(m, i))))))));
   }
 
@@ -228,7 +253,7 @@ export function mountMoves(ctx) {
     // a word on a remark of the earlier version («исправлено») does not make the file seen
     const stale = Boolean(it.stale) && updated_at === before && Boolean(verdict || comment.trim() || remarks.length);
     Object.assign(it, { verdict: stale ? '' : verdict, was: stale ? verdict : '', comment, updated_at, remarks, stale });
-    if (res.attention) it.attention = res.attention;
+    if ('attention' in res) it.attention = res.attention || undefined;  // after a reconsidered verdict nothing may guard it any more
     return it;
   }
 
@@ -237,6 +262,13 @@ export function mountMoves(ctx) {
     const { run, code, stage, draft } = M;
     if (error.status !== 422) return;
     await load(true);
+    if (M.aside === it) {
+      const { videos } = await env.board('list_movement_videos', { project_id: env.pid(), code, limit: 500 }), v = videos.find(x => x.key === it.key);
+      if (run !== M.run || M.aside !== it || !v || v.modified === it.written) return;
+      await openAside(code, v);
+      M.draft = draft;
+      return;
+    }
     const now = run === M.run && M.code === code && attempts().find(i => i.key === it.key);
     if (!now || !it.written || now.written === it.written) return;
     await open(code, stage, it.key);
@@ -294,31 +326,71 @@ export function mountMoves(ctx) {
     const protectedNow = Boolean(it.attention?.protected), gate = M.reconsider.get(it.key);
     if (gate && gate.token !== it.attention?.token) M.reconsider.delete(it.key);
     const allowed = !protectedNow || Boolean(gate?.allowed && gate.token === it.attention?.token);
-    const b = id => el('button', { type: 'button', class: `bn-verdict is-${id}`, disabled: !allowed, 'aria-pressed': String(it.verdict === id && !it.stale), title: MARKS[id].do, on: { click: () => judge(it, !protectedNow && it.verdict === id && !it.stale ? '' : id) } },
-      icon(id, 24), MARKS[id].do);
     const reconsider = protectedNow ? press(gate?.armed && gate.token === it.attention.token ? 'Подтвердить пересмотр' : allowed ? 'Разрешён один вердикт' : 'Пересмотреть', () => {
       const currentGate = M.reconsider.get(it.key);
       if (currentGate?.armed && currentGate.token === it.attention?.token) M.reconsider.set(it.key, { token: it.attention.token, allowed: true });
       else if (!currentGate?.allowed || currentGate.token !== it.attention?.token) M.reconsider.set(it.key, { token: it.attention.token, armed: true, allowed: false });
       ctx.repaintRight();
     }, { cls: 'is-low', disabled: allowed, hint: it.attention.reason || 'Даст право выставить один вердикт только этой версии.' }) : null;
-    const all = attempts();
+    const all = attempts(), both = it.video && it.model && stageTab(M.stage, current().steps.length) !== 'video';
+    const look = film => { Object.assign(M, { film, broken: '' }); return ctx.show(current(), M.stage, film ? { ...it, model: '' } : it); };  // the same attempt: its movement on the figure or the video of it
     return section(null,
+      it.aside ? el('p', { class: 'bn-muted bn-aside' }, `${{ view: 'Дополнительный ракурс', evidence: 'Проверочный материал', alias: 'Копия' }[it.aside]}: ${it.key.split('/').pop()}. Оценка не меняет приёмку этапов. `, all.length ? press('К попыткам', () => open(M.code, M.stage), { cls: 'is-low' }) : null) : null,
+      M.broken === it.key ? el('p', { class: 'bn-warn' }, it.video ? 'Модель этой попытки не открылась. Показано её видео.' : 'Модель этой попытки не открылась. Оценить её можно и так.') : null,
       all.length > 1 ? el('div', { class: 'bn-tries', role: 'group', 'aria-label': 'Попытки' }, all.map((a, i) => el('button', { type: 'button', class: 'bn-chip', 'aria-pressed': String(a === it), title: a.note || a.key.split('/').pop(),
         on: { click: () => open(M.code, M.stage, a.key) } }, `${i + 1}`, a.verdict ? el('i', { class: `bn-mark-of is-${a.verdict}`, title: MARKS[a.verdict].done }, icon(a.verdict, 14)) : null)), el('span', { class: 'bn-muted' }, `попытка от ${day(it.modified * 1000)}`)) : null,
+      both ? el('div', { class: 'bn-seg', role: 'group', 'aria-label': 'Что показать' }, [[false, 'Модель'], [true, 'Видео']].map(([film, title]) => el('button', { type: 'button', 'aria-pressed': String((M.film || M.broken === it.key) === film), on: { click: () => look(film) } }, title))) : null,
       reviewNote(it) ? el('p', { class: it.review_covered_by != null ? 'bn-muted' : 'bn-warn' }, reviewNote(it)) : it.stale ? el('p', { class: 'bn-warn' }, `Файл обновился после ${it.was ? `оценки «${MARKS[it.was].done}»` : 'ваших замечаний'}: посмотрите заново.`) : null,
       protectedNow ? el('p', { class: 'bn-warn' }, it.attention.reason || 'Эта версия защищена от обычной переоценки.', reconsider) : null,
       it.stale && it.comment?.trim() ? el('p', { class: 'bn-muted' }, `О прежней версии вы сказали: «${it.comment.trim()}»`) : null,
-      el('div', { class: 'bn-verdicts' }, b('like'), b('rework'), b('dislike')),
-      el('textarea', { rows: 3, disabled: protectedNow, title: protectedNow ? (it.attention.reason || 'Комментарий к этой версии закрыт для изменения.') : '', placeholder: 'Комментарий ко всему ролику', 'aria-label': 'Комментарий', 'data-focus': `say:${it.key}`, value: M.typed.get(it.key) ?? ofNow(it),
-        on: { input: ev => { if (protectedNow) return; M.typed.set(it.key, ev.target.value); M.saving = ''; }, change: () => { if (M.typed.has(it.key) && !protectedNow) judge(it, it.stale ? '' : it.verdict); } } }),
-      el('p', { class: 'bn-muted bn-saved', 'aria-live': 'polite' }, M.saving || (it.updated_at ? `Оценка от ${day(it.updated_at)}` : 'Оценка сохраняется сразу, агент её увидит.')));
+      ...verdictForm(el, { now: it.stale ? '' : it.verdict, disabled: !allowed, pick: id => judge(it, id || (protectedNow ? it.verdict : '')), keep: () => { if (M.typed.has(it.key) && !protectedNow) judge(it, it.stale ? '' : it.verdict); },
+        field: { rows: 3, disabled: protectedNow, title: protectedNow ? (it.attention.reason || 'Комментарий к этой версии закрыт для изменения.') : '', 'data-focus': `say:${it.key}`, value: M.typed.get(it.key) ?? ofNow(it),
+          on: { input: ev => { if (protectedNow) return; M.typed.set(it.key, ev.target.value); M.saving = ''; } } } }),
+      el('p', { class: 'bn-muted bn-saved', 'aria-live': 'polite' }, M.saving || (it.updated_at ? `Оценка от ${day(it.updated_at)}` : 'Оценка сохраняется сразу, агент её увидит.')),
+      press('В корзину', () => away(it), { cls: 'is-low', icon: 'bin', disabled: Boolean(M.leaving), hint: 'Убрать эту попытку из проекта. Вернуть можно здесь или из корзины проекта' }));
   }
 
-  /** What the agent answered for this attempt: his words on the remarks to the earlier ones and what he left. */
-  const answerBox = it => (it.answers?.length ? el('details', { class: 'bn-box bn-answer', open: !M.quiet, on: { toggle: ev => { M.quiet = !ev.target.open; } } }, el('summary', {}, 'Ответ агента'),
-    it.answers.slice().reverse().map(a => el('div', {}, it.answers.length > 1 ? el('small', {}, `${a.agent}, ${day(a.at)}`) : null, el('p', {}, a.text),
-      a.left ? el('p', {}, el('small', {}, 'Что осталось'), a.left) : null))) : null);
+  /** The attempt goes to the bin of the project with its model: its recordings are shown on this screen alone, so the urn is here too. */
+  async function away(it) {
+    if (M.leaving) return;
+    let failed = '';
+    const { run, code, stage } = M, m = current(), files = [...new Set([it.key, it.video, it.model].filter(Boolean))].map(key => ({ key, modified: it.written }));
+    ctx.stop();
+    M.leaving = it.key; M.saving = 'Проверяю оценку и зависимости…';
+    ctx.show(m, stage, null);  // the player lets the file go first: Windows does not move one that is being read
+    try {
+      const { toBin } = await import('/static/kit/bin.mjs');
+      const done = await toBin((action, payload) => env.board(action, { project_id: env.pid(), ...payload }), files, rows => new Promise(resolve => {
+        let yes = false;
+        const win = openWindow(ctx, { title: 'Убрать попытку в корзину?', onClose: () => resolve(yes) });
+        win.draw(rows.map(row => el('p', {}, row.key)), el('div', { class: 'bn-acts' }, press('В корзину', () => { yes = true; win.close(); }, { cls: 'is-main', icon: 'bin' }), press('Отмена', () => win.close())));
+      }));
+      if (run !== M.run) return;
+      if (done) { M.binned = { code, stage, item: done.item, aside: M.aside }; M.aside = null; await load(true); }
+    } catch (e) { failed = `Не убралось: ${e.message}`; }
+    if (run !== M.run) return;
+    M.leaving = '';
+    if (M.code === code && M.stage === stage) { const shown = M.aside ? showAside(code, stage, M.aside) : open(code, stage, it.key); M.saving = failed; await shown; }  // gone to the bin — the newest of the others
+    ctx.repaint();
+  }
+
+  /** What went to the bin just now, with the way back. */
+  function binnedBox() {
+    const b = M.binned;
+    if (b?.code !== M.code) return null;
+    return el('p', { class: 'bn-box bn-muted bn-binned', role: 'status' }, `${b.item.title}: в корзине. `, press('Вернуть', async () => {
+      const { run } = M;
+      try {
+        await env.board('return_file', { project_id: env.pid(), id: b.item.id });
+        if (run !== M.run) return;
+        M.binned = null;
+        await load(true);
+        await (b.aside ? showAside(b.code, b.stage, b.aside) : open(b.code, b.stage, `${b.item.source}:${b.item.path}`));
+      } catch (e) { toast(`Не вернулось: ${e.message}`, 'bad'); }
+    }, { cls: 'is-low' }));
+  }
+
+  const answerBox = it => answersBox(ctx, it, { read: () => ctx.repaint(), open: !M.quiet, on: { toggle: ev => { M.quiet = !ev.target.open; } } });
 
   // ---- remarks about a frame or a stretch -----------------------------------------------------------------
   const frames = r => (r.at === null || r.at === undefined ? 'Весь клип' : r.until === null || r.until === undefined ? `Кадр ${Math.round(r.at * (r.fps || ctx.fps()))}` : `Кадры ${Math.round(r.at * (r.fps || ctx.fps()))}–${Math.round(r.until * (r.fps || ctx.fps()))}`);
@@ -427,7 +499,7 @@ export function mountMoves(ctx) {
   /** Remarks to the earlier attempts that this one answers for: those put right in it and those nobody has closed yet. */
   function earlier(it) {
     const m = current(), found = [];
-    if (it === M.loose) return found;
+    if (it === M.loose || it.aside) return found;
     m.steps.slice(0, M.stage + 1).forEach((s, stage) => (stage === M.stage ? s.slice(0, s.indexOf(it)) : s).forEach((of, n) => sorted(of).forEach(r => { if (!r.done || (r.fixed && isOf(it, r.fixed.item_key))) found.push({ r, of, stage, n }); })));
     return found;
   }
@@ -489,17 +561,18 @@ export function mountMoves(ctx) {
   /** The right panel of a review tab. */
   function panel() {
     const m = current();
-    if (!m) return [el('div', { class: 'bn-pad' }, el('p', { class: 'bn-muted' }, !M.data ? '' : moves().length ? 'Выберите движение слева: здесь будут оценка, замечания к кадрам и следующий шаг.' : 'Здесь будут оценка, замечания к кадрам и следующий шаг.'), count('review') ? press(`Показать первое из ждущих: ${count('review')}`, next, { cls: 'is-main' }) : null)];
+    if (!m) return [binnedBox(), el('div', { class: 'bn-pad' }, el('p', { class: 'bn-muted' }, !M.data ? '' : moves().length ? 'Выберите движение слева: здесь будут оценка, замечания к кадрам и следующий шаг.' : 'Здесь будут оценка, замечания к кадрам и следующий шаг.'), count('review') ? press(`Показать первое из ждущих: ${count('review')}`, next, { cls: 'is-main' }) : null)];
     const it = item();
     return [
       el('section', { class: 'bn-box bn-head-box' }, el('h3', {}, shortTitle(m)), el('p', { class: 'bn-muted' }, [m.group, m.code, M.data.stages[M.stage]].filter(Boolean).join(', ')),
         count('review') && !(m.now.need === 'review' && count('review') === 1) ? press(`Следующее из ждущих: ${count('review') - (m.now.need === 'review' ? 1 : 0)}`, next, { hint: 'Клавиша N' }) : null),
+      binnedBox(),
       it ? verdictBox(it) : null,
       it ? remarksBox(it) : null,
       it ? earlierBox(it) : null,
       it ? answerBox(it) : null,
       routeBox(m),
-      it || !chosen() ? ctx.nextStep(m, M.stage, it) : el('section', { class: 'bn-box' }, el('p', { class: 'bn-muted' }, 'Открываю…')),
+      it?.aside ? null : it || !chosen() ? ctx.nextStep(m, M.stage, it) : el('section', { class: 'bn-box' }, el('p', { class: 'bn-muted' }, 'Открываю…')),
       before(),
     ];
   }
@@ -514,7 +587,14 @@ export function mountMoves(ctx) {
         return { title: M.data.stages[i], own: M.data.own[i], state, now: i === M.stage, says: word, run: () => open(m.code, i) };
       }) : [];
     },
-    load, open, next, begin, list, invite, isEmpty, panel, rows, mark, wholeFrame, pointed, opened, take, tabOf: stageTab,
+    /** The movement one of whose files this is, opened at that very attempt; false when it is of none. */
+    openFile(key) {
+      for (const m of moves()) for (const [stage, s] of m.steps.entries()) { const it = s.find(x => isOf(x, key)); if (it) { open(m.code, stage, it.key); return true; } }
+      return false;
+    },
+    /** The model of an attempt did not open: the attempt is judged all the same. */
+    broken(it) { if (chosen()?.key === it.key) M.broken = it.key; },
+    load, open, openAside, next, begin, list, invite, isEmpty, panel, rows, mark, wholeFrame, pointed, opened, take, tabOf: stageTab,
     /** The marked places with their numbers, the open one among them. */
     spots() {
       const it = item(), list = sorted(it).map((r, i) => (M.draft?.id === r.id ? { ...M.draft, number: i + 1, open: true } : { ...r, number: i + 1 }));
@@ -528,6 +608,6 @@ export function mountMoves(ctx) {
     /** A tab was pressed: the same movement at the stage of this tab. */
     openTab(tab, m = current()) { if (!m) return false; const s = stageOf(tab, m.steps); if (s < 0) return false; open(m.code, s); return true; },
     dragged(done) { if (done && M.draft?.id) keepRemark(); },
-    forget() { M.run += 1; Object.assign(M, { loading: false, loose: null, begun: null, data: null, error: '', code: '', stage: 0, key: '', draft: null, show: '' }); M.typed.clear(); M.routeDraft.clear(); M.reconsider.clear(); },
+    forget() { M.run += 1; Object.assign(M, { loading: false, loose: null, begun: null, data: null, error: '', code: '', stage: 0, key: '', draft: null, show: '', binned: null, leaving: '', film: false, broken: '', aside: null, reading: null, again: null, saving: '' }); M.typed.clear(); M.routeDraft.clear(); M.reconsider.clear(); },
   };
 }

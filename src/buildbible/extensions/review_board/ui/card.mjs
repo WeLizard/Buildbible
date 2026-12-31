@@ -3,7 +3,8 @@
 // yet live in the card: the board does not let go of it until they are (``unsaved``, ``failed``).
 // What is made from the file (its frames, a sheet, a comparison) stands in the same card behind tabs: one work, one mark (V-174).
 // The card can take the whole screen (viewer.mjs); there he also says things of a moment, a stretch and a place (talk.mjs).
-import { button, el, icon, link, relabel, segmented, setChildren, stamp, when, windowOf } from '/static/kit/kit.mjs';
+import { button, el, icon, link, relabel, repaint, segmented, setChildren, stamp, when, windowOf } from '/static/kit/kit.mjs';
+import { toBin } from '/static/kit/bin.mjs';
 import { film } from '/static/kit/film.mjs';
 import { TONES, lighter, linesOf } from '/static/spots.js';
 import { pictures } from './pages.mjs';
@@ -26,7 +27,7 @@ export function cardOf(file, { board, kind, urlOf, act, marked, refused, taken, 
   let next = null;       // what waits for its turn to be sent
   let failed = '', wished = '';  // why the last one was not kept, and what mark it was
   let gone = false, going = false, dirty = false, timer = 0, turn = 0, line = Promise.resolve();
-  let large = false, talk = null, waiting = draft?.waiting || [];   // waiting: remarks on their way to the Studio, {remark, picture, error}
+  let large = false, talk = null, lit = [], waiting = draft?.waiting || [];   // waiting: remarks on their way to the Studio, {remark, picture, error}
   let snapshots = Promise.resolve();
   const dropping = new Set();
 
@@ -241,7 +242,7 @@ export function cardOf(file, { board, kind, urlOf, act, marked, refused, taken, 
     if (on && !talk) {
       talk = talkOf({ kind, node, words, view: () => view, form: formNow, file: () => file, urlOf, remarks: () => saidNow(true),
         saving: id => waiting.some(w => w.remark.id === id && !w.error), keep: keepRemark, drop: dropRemark, show,
-        lit: ids => { for (const li of remarks.querySelectorAll('[data-id]')) li.classList.toggle('is-lit', ids.includes(li.dataset.id)); } });
+        lit: ids => { lit = ids; for (const li of remarks.querySelectorAll('[data-id]')) li.classList.toggle('is-lit', ids.includes(li.dataset.id)); } });
       node.append(talk.layer, talk.hint); words.after(talk.bar, talk.row);
       if (draft?.remark || draft?.at) talk.take(draft.remark, Boolean(draft.at));
     }
@@ -267,22 +268,17 @@ export function cardOf(file, { board, kind, urlOf, act, marked, refused, taken, 
     for (const v of views.values()) v.node.drop?.();
     views.clear(); view = null; setChildren(media, el('div', { class: 'rb-going' }, icon('trash', 30)));
     try {
-      const selection = { keys: all.map(R.keyOf), before: new Date().toISOString(), verdict: 'all' };
-      const plan = await act('plan_bin', selection, { keepalive: false });
-      const stop = plan.rows.find(row => row.group === 'blocked');
-      if (stop) throw new Error([stop.key, ...plan.warnings, ...stop.blockers].join(' · '));
-      const seen = plan.rows.find(row => row.key === R.keyOf(first));
-      if (!seen || Math.abs(seen.modified_ns / 1e9 - first.modified) > .01) throw new Error('Файл изменился. Обновите доску.');
-      if (plan.totals.confirm.count && !await new Promise(resolve => {
+      const done = await toBin((action, payload) => act(action, payload, { keepalive: false }), all.map(f => ({ key: R.keyOf(f), modified: f.modified })), rows => new Promise(resolve => {
         let yes = false;
         const dialog = windowOf('Файлы проекта', [
           el('p', {}, 'Убрать эти файлы из проекта в корзину?'),
-          ...plan.rows.map(row => el('p', {}, row.key)),
+          ...rows.map(row => el('p', {}, row.key)),
           button('Отмена', { on: () => dialog.close() }),
           button('В корзину', { on: () => { yes = true; dialog.close(); } }, 'trash'),
         ], { shut: () => resolve(yes) });
-      })) throw new Error("Перенос отменён");
-      const { item, bin } = await act('bin_file', { ...selection, token: plan.token, confirm_external: true }, { keepalive: false });
+      }));
+      if (!done) throw new Error("Перенос отменён");
+      const { item, bin } = done;
       if (files) {
         const left = new Set(files.map(R.keyOf));
         file = { ...file, forms: file.forms.map(form => ({ ...form, files: form.files.filter(f => !left.has(R.keyOf(f))) })).filter(form => form.files.length) };
@@ -327,12 +323,13 @@ export function cardOf(file, { board, kind, urlOf, act, marked, refused, taken, 
   }
 
   const same = (host, what) => { const sign = JSON.stringify(what); if (host.dataset.sign === sign) return true; host.dataset.sign = sign; return false; };
-  /** ``n``: its number, the same as over the picture; none for a remark of an earlier version, which is only read. */
+  /** ``n``: its number, the same as over the picture; none for a remark of an earlier version, which is only read. The row stays while it
+   *  looks the same (``repaint``), so a press asks what the remark is by then. */
   function remarkRow(r, n = 0) {
-    const at = momentWords(r), edit = () => enlarge(own, { remark: r });
-    return el('li', { class: r.done ? 'is-done' : null, 'data-id': r.id },
+    const at = momentWords(r), newest = () => saidNow().find(x => x.id === r.id) || r, edit = () => enlarge(own, { remark: newest() });
+    return el('li', { class: [r.done && 'is-done', n && lit.includes(r.id) && 'is-lit'].filter(Boolean).join(' '), 'data-id': r.id },
       n ? el.action({ class: 'rb-pin', style: `background: ${TONES[r.what] || TONES.fix}`, 'aria-label': `Пометка ${n}`, on: edit }, n) : null,
-      !at ? null : n ? link(at, () => { show(r.spot?.file ? R.formOf(file, r.spot.file)?.title || '' : ''); view.go(r.at ?? r.spot.moment); }, { title: 'Показать этот момент' }) : el('span', { class: 'rb-at' }, at),
+      !at ? null : n ? link(at, () => { const { at: from, spot } = newest(); show(spot?.file ? R.formOf(file, spot.file)?.title || '' : ''); view.go(from ?? spot.moment); }, { title: 'Показать этот момент' }) : el('span', { class: 'rb-at' }, at),
       n ? link(R.remarkWords(r), edit, { class: 'rb-said', title: 'Открыть пометку' }) : el('span', {}, R.remarkWords(r)), R.remarkState(r) ? el('small', {}, R.remarkState(r)) : null, answerTo(r));
   }
   /** What the agent wrote on putting it right, and the file it is right in when that is another one. */
@@ -350,7 +347,11 @@ export function cardOf(file, { board, kind, urlOf, act, marked, refused, taken, 
     if (same(remarks, [said, large, waiting.map(w => [w.remark, w.error])])) return;
     const few = large ? all.length : 3, rows = all.map(({ r, n }) => remarkRow(r, n)), going = waiting.filter(w => w.error || !said.some(r => r.id === w.remark.id));
     remarks.hidden = !all.length && !going.length;
-    setChildren(remarks, going.map(waitingRow), rows.slice(0, few), rows.length > few ? el('li', { class: 'is-more' }, el('details', {}, el('summary', {}, `Ещё ${rows.length - few}`), el('ul', { class: 'rb-remarks' }, rows.slice(few)))) : null);
+    // The picture of a remark comes seconds after its words: the row he presses at that moment is not taken from under the hand.
+    rows.forEach((row, i) => { row.known = all[i].r.id; });
+    const more = rows.length > few ? el('li', { class: 'is-more' }, el('details', {}, el('summary', {}, `Ещё ${rows.length - few}`), el('ul', { class: 'rb-remarks' }, rows.slice(few)))) : null;
+    if (more) more.firstElementChild.open = Boolean(remarks.querySelector('.is-more > details')?.open);
+    repaint(remarks, [...going.map(waitingRow), ...rows.slice(0, few), more].filter(Boolean));
     if (large) talk.paint();
   }
 
@@ -418,12 +419,29 @@ export function cardOf(file, { board, kind, urlOf, act, marked, refused, taken, 
         dialog.close(); paint(); renamed(Boolean(from.value));
       } catch (e) { keep.disabled = false; said.className = 'k-bad'; said.textContent = e.message; }
     };
+    // Attempts with the same name that nobody has put together: one press makes them versions on one card.
+    const takes = el('p', { class: 'rb-takes', hidden: true });
+    if (!info.series && !file.earlierOf) act('list_takes', { item_key: key }).then(({ takes: beside }) => {
+      if (!beside.length) return;
+      const nameOf = k => k.slice(k.lastIndexOf('/') + 1).replace(/^[^:/]*:/, '');
+      const join = button('Собрать в одну карточку', { class: 'is-small', title: 'Новейшая будет сверху, прежние откроются по номеру версии. Оценки остаются у своих файлов', on: async () => {
+        join.disabled = true;
+        try {
+          const { entries } = await act('join_takes', { item_key: key });
+          for (const [k, entry] of Object.entries(entries)) board.info.set(k, entry);
+          dialog.close(); renamed(true);
+        } catch (e) { join.disabled = false; said.className = 'k-bad'; said.textContent = e.message; }
+      } });
+      takes.append(el('span', {}, `Рядом ${beside.length === 1 ? 'ещё одна попытка' : `другие попытки: ${beside.length}`} — ${beside.slice(0, 3).map(nameOf).join(', ')}${beside.length > 3 ? '…' : ''}`), join);
+      takes.hidden = false;
+    }, () => {});   // the rest of the window works without it
     const dialog = windowOf('О файле', [
       el('p', { class: 'rb-item-path' }, `${file.sourceName} / ${(view.page?.() || file).path}`),
       board.infoError ? el('p', { class: 'k-bad' }, board.infoError) : null,
       el('p', { class: 'rb-links' }, linksOf(view.page?.() || file),
         info.made_from === 'alone' && !spoken ? link('Вернуть в карточку исходного', () => { dialog.close(); moveTo(file, '').catch(e => tell(`Не сохранилось: ${e.message}`, 'is-bad')); }) : null,
         folder ? link('Не показывать эту папку', () => { dialog.close(); hide(folder); }, { title: `«${folder}». Вернуть её можно в «Что показывать»` }) : null),
+      takes,
       el('form', { class: 'rb-form', on: { submit: send } }, titleRow, el('div', { class: 'rb-pair' }, generatorRow, seriesRow), names.beside.length ? el.field('Сделано из', from) : null, list('rb-generators', names.generators), list('rb-series', names.series), el.actions(said, keep)),
     ]);
   }

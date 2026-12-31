@@ -464,6 +464,7 @@ export function mountBench(host, env) {
       const [root, path] = splitKey(item.model);
       const has = who && B.file?.key === `${who.root}:${who.path}`;
       if (!(await open({ root, path, preferClip: move.code, onto: !has ? '' : tab === 'capture' ? 'any' : 'same' }))) return;
+      if (openKey() !== item.model) { if (item.video) watch(item.video); moves.broken(item); paintAll(); return; }  // it did not open or does not fit him: that is just what he has to say of it
       if (B.sources.base && B.baseFile.key === item.model && source) { const [r, p] = splitKey(source.video); setVideo({ root: r, path: p, offset: B.videoStart || 0 }); B.video = tab === 'capture' ? 'side' : 'pip'; B.history.reset(B.doc); settle(); }
       if (B.ws === 'edit') bringDraft();  // «Правка» was pressed while the clip was being read
       paintAll();
@@ -2572,12 +2573,13 @@ export function mountBench(host, env) {
 
   // ---- the life of the bench ---------------------------------------------------------------------------------------
   const common = { host, env, el, setChildren, press, section, toast, bench: B, fps, duration, seek };
+  const openKey = () => (B.watch ? (B.watch.path ? `${B.watch.root}:${B.watch.path}` : '') : B.sources.base && B.baseFile ? B.baseFile.key : B.file?.key || '');
   const moves = mountMoves({ ...common, show, stop: () => play(false), time: () => snap(B.t), range: () => B.range,
     parts: () => (B.watch ? null : B.perf?.rig.parts.map(p => ({ id: p.id, title: p.title }))), part: () => (B.watch || B.sel < 0 ? null : { id: B.part, title: partTitle(B.part) }),
     goto: (t, until, part) => { B.range = until !== null && until !== undefined ? [t, until] : null; if (part && B.perf && !B.watch && B.perf.partBones[part]) B.part = part; seek(t); },
     side: id => { B.side[B.ws] = id; }, begin: () => start.open(), batch: () => [runs.batch(), relay.batch()],
     focus: key => { const n = [...spots.card.querySelectorAll('[data-focus]'), ...D.right.querySelectorAll('[data-focus]')].find(x => x.dataset.focus === key); if (!n) return; if (D.right.contains(n)) host.classList.add('show-right'); n.focus({ preventScroll: true }); },
-    openKey: () => (B.watch ? (B.watch.path ? `${B.watch.root}:${B.watch.path}` : '') : B.sources.base && B.baseFile ? B.baseFile.key : B.file?.key || ''),
+    openKey,
     point: () => spots.arm(), repaintMark: () => paintTransport(),
     /** The camera stands where it stood when the place was shown; the figure may have gone since, so after its step. */
     lookFrom: spot => requestAnimationFrame(() => requestAnimationFrame(() => { if (!B.main || B.watch) return; B.main.camera.position.fromArray(spot.eye); B.main.orbit.target.fromArray(spot.look); })),
@@ -2748,6 +2750,7 @@ export function mountBench(host, env) {
         return;
       }
     }
+    if (asked?.path && moves.openFile(`${asked.root}:${asked.path}`)) return;
     if (asked?.path) { setWorkspace('edit'); load(asked); return; }
     // The rig workspace has its own GLB picker. A late movement list must
     // not redirect an empty rig workspace to a clip awaiting review.

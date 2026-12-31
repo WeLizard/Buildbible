@@ -22,6 +22,8 @@
 
 .rb-trouble:empty { display: none; }
 .rb-trouble { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.rb-moved { margin: 0 0 14px; }
+.rb-moved[hidden] { display: none; }
 .rb-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 60px 20px; color: var(--graphite); text-align: center; }
 .rb-empty p { margin: 0; }
 .rb-grid { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr)); gap: 16px; }
@@ -254,6 +256,7 @@ html:has(.rb-card.is-full) { overflow: hidden; }
 /* windows */
 .rb-item-path { margin: 8px 0; color: var(--paper-dim); font-size: .92rem; overflow-wrap: anywhere; user-select: all; }
 .rb-links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 14px; }
+.rb-takes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; overflow-wrap: anywhere; } .rb-takes[hidden] { display: none; }
 .rb-form { display: flex; flex-direction: column; gap: 12px; }
 .rb-pair, .rb-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
 .rb-sources { gap: 16px 24px; margin-top: 10px; }

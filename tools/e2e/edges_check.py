@@ -6,20 +6,18 @@ wide and in a narrow window: the frame around the chosen button or field is whol
 The browser draws the frame outside of a control, and a box that scrolls cuts off what does not fit into it (31.12.2026: the
 left side of a chosen field of the report was missing; the same day two buttons with long names lay over the edge of their
 panel). The project here is nearly empty: what a tool shows with work in it is measured by the check of that tool, with the same
-``edge_flaws``.
+``edge_flaws``. The widths between a wide window and a phone are gone through by ``widths_check.py``.
 """
 from __future__ import annotations
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
-from studio_stand import edge_flaws, owner_page, running
+from studio_stand import edge_flaws, open_tool, owner_page, running, tools_of_the_menu
 
 FILES = {"README.md": b"# Try\n", "TASKS.md": "# Задачи\n\n- [ ] T-1 Первая\n".encode(), "a.srt": b"1\n00:00:01,000 --> 00:00:03,000\nHi\n"}
 WINDOWS = ("own-tools", "nav-report")
 WIDTHS = [(1440, 900), (400, 850)]
-SHOWN = """() => [...document.querySelectorAll('button, input, select, textarea, a[href], summary')].filter(n => n.checkVisibility()).length"""
-ROWS = "[...document.querySelectorAll('#nav-daily .nav-tool')]"
 
 pytestmark = pytest.mark.timeout(600)
 
@@ -34,19 +32,6 @@ def stand(request, tmp_path_factory):
             page.set_viewport_size(dict(zip(("width", "height"), request.param)))
             yield page, f"{studio[1]}/?project={project}&tab=tools"
         browser.close()
-
-
-def settle(page):
-    """Waits until nothing more appears on the page of the open tool (or on the Studio itself, for a tool without one)."""
-    before = -1
-    for _ in range(20):
-        frame = page.locator(".tv-shop-frame:visible")
-        place = (frame.first.element_handle().content_frame() if frame.count() else None) or page
-        now = place.evaluate(SHOWN) if place.evaluate("document.readyState") == "complete" else -1
-        if now > 0 and now == before:
-            break
-        before = now
-        page.wait_for_timeout(600)
 
 
 def test_the_screens_and_the_windows_of_the_studio(stand):
@@ -73,13 +58,8 @@ def test_the_screens_and_the_windows_of_the_studio(stand):
 def test_the_page_of_every_tool(stand):
     page, tools = stand
     page.goto(tools)
-    page.wait_for_function(f"() => {ROWS}.length > 8")   # the menu comes in parts
-    page.wait_for_load_state("networkidle")
-    names = page.evaluate(f"() => {ROWS}.map(n => n.textContent.trim())")
     cut = {}
-    for name in names:
-        page.evaluate(f"name => {ROWS}.find(n => n.textContent.trim() === name).click()", name)
-        page.wait_for_timeout(600)
-        settle(page)
+    for name in tools_of_the_menu(page):
+        open_tool(page, name)
         cut[name] = edge_flaws(page)
     assert not {place: found for place, found in cut.items() if found}

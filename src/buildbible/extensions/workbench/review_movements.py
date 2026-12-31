@@ -455,11 +455,39 @@ def _state_of(steps: List[List[Dict[str, Any]]], held: Dict[str, Dict[str, Any]]
 def _told_by_agents(state: Path, pid: str) -> Dict[str, List[Dict[str, str]]]:
     """What agents wrote of a file: the owner reads it beside the attempt it answers for. A broken store of these notes
     does not take the movements away from him; the board says of it itself."""
+    from .review_attention import read_ids
     try:
-        notes = board._load_agent_comments(state, pid)
+        notes, read = board._load_agent_comments(state, pid), set(read_ids(state, pid))
     except ValueError:
         return {}
-    return {key: [{"agent": n["agent"], "at": n["created_at"], "text": n["observation"], "left": n["issues"]} for n in rows] for key, rows in notes.items()}
+    return {key: [{"id": n["id"], "agent": n["agent"], "at": n["created_at"], "text": n["observation"], "left": n["issues"], "read": n["id"] in read} for n in rows]
+            for key, rows in notes.items()}
+
+
+def answers_to(record: Dict[str, Any], notes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """``unread``: said after his decision and not marked by him as read, the same ones the board counts (rules.mjs, markOf)."""
+    def later(note: Dict[str, Any]) -> bool:
+        try:
+            return datetime.fromisoformat(note["at"]) > datetime.fromisoformat(record["updated_at"])
+        except (KeyError, ValueError, TypeError):
+            return False
+    return [{**{k: v for k, v in n.items() if k != "read"}, **({"unread": True} if record.get("verdict") and not n["read"] and later(n) else {})} for n in notes]
+
+
+def _answered_beside(state: Path, pid: str) -> Dict[str, List[str]]:
+    """Code → views, materials and copies an agent has answered about and the owner has not read it. Which files these are was found
+    by the last walk of the folders (review_attention.inbox). An answer follows his decision, and the screens where he makes it
+    have walked them by then."""
+    from . import review_opening
+    known = review_opening.kept(state, pid, "movements")
+    beside = {key: at["code"] for key, at in known.items() if at.get("open")} if isinstance(known, dict) else {}
+    told = _told_by_agents(state, pid) if beside else {}
+    verdicts = board._load_verdicts(state, pid) if told else {}
+    out: Dict[str, List[str]] = {}
+    for key in beside.keys() & told.keys():
+        if any(n.get("unread") for n in answers_to(verdicts.get(key, {}), told[key])):
+            out.setdefault(beside[key], []).append(key)
+    return out
 
 
 def set_speed(state: Path, pid: str, params: SetSpeed) -> Dict[str, Any]:
@@ -608,7 +636,7 @@ def _movements(state: Optional[Path], pid: str, *, info=None, verdicts=None) -> 
                               **_speed_words(speeds, one.get("model", "")),
                               **({"integrity_error": True} if one.get("integrity_error") else {}),
                               **({"binding": one["binding"]} if one.get("binding") else {}),
-                              "answers": [x for k in dict.fromkeys((one.get("video"), one.get("model"))) for x in told.get(k, [])]})
+                              "answers": answers_to(record, [x for k in dict.fromkeys((one.get("video"), one.get("model"))) for x in told.get(k, [])])})
             shown.append(items)
         first = next((s[0]["key"] for s in shown if s), "")
         titles = [info[k["key"]]["title"] for s in shown for k in s if info.get(k["key"], {}).get("title")]
@@ -732,7 +760,10 @@ def run(action: str, payload: Dict[str, Any], state: Optional[Path]) -> Optional
         found, code = movements(state, payload.get("project_id")), payload.get("code")
         from .review_attention import snapshot
         attention = snapshot(state, found["project_id"], view=found)
+        beside = _answered_beside(state, found["project_id"]) if state else {}
         for row in found["movements"]:
+            if row["code"] in beside:
+                row["answered_beside"] = sorted(beside[row["code"]])
             for step in row["steps"]:
                 for item in step:
                     if item["key"] in attention:

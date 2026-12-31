@@ -107,7 +107,7 @@
     };
     place();
     narrow.addEventListener('change', place);
-    const watch = new ResizeObserver(fit);
+    const watch = new ResizeObserver(() => { fit(); seatPanel(); });
     watch.observe(header);
     watch.observe(bar);  // the buttons beside it come later and take some of its place
     document.fonts.addEventListener('loadingdone', fit);  // so do the letters of the Studio, and they are wider
@@ -271,7 +271,7 @@
   function fit() {
     if (!bar) return;
     bar.classList.remove(...STEPS);
-    if (!bar.closest('.studio-header') || !bar.clientWidth) return;  // inside the menu of a phone there is room for all
+    if (!bar.closest('.studio-header') || !bar.getClientRects().length) return;  // inside the menu of a phone there is room for all; a bar left with no width at all is still seen
     const gap = parseFloat(getComputedStyle(bar).columnGap) || 0, said = cells.status.value;
     const lacks = () => {
       const seen = [...bar.children].filter(c => c.offsetWidth && !c.classList.contains('mb-panel'));
@@ -691,6 +691,14 @@
         line('jobs', 'Задания', last.jobs.failed ? ' is-bad' : ''), line('agents', 'Агенты подключены'), line('services', 'Службы работают')));
   }
 
+  /** The panel stands under its cell, inside of the bar while it fits there and always inside of the window. */
+  function seatPanel() {
+    if (!panel) return;
+    const r = panelAnchor.getBoundingClientRect(), b = bar.getBoundingClientRect(), wide = panel.offsetWidth;
+    const inBar = Math.max(8, Math.min(r.left - b.left, b.width - wide - 8));
+    panel.style.left = Math.max(16 - b.left, Math.min(inBar, document.documentElement.clientWidth - 16 - wide - b.left)) + 'px';
+  }
+
   function togglePanel(name, anchor = null) {
     const same = panelOf === name;
     closePanel();
@@ -701,8 +709,7 @@
     panel = el('div', { class: 'mb-panel' + (name === 'agents' ? ' mb-panel-wide' : ''), role: 'dialog',
       'aria-label': title }, el('p', { class: 'mb-panel-note' }, 'Читаю…'));
     bar.appendChild(panel);
-    const r = panelAnchor.getBoundingClientRect(), b = bar.getBoundingClientRect();
-    panel.style.left = Math.max(8, Math.min(r.left - b.left, b.width - panel.offsetWidth - 8)) + 'px';
+    seatPanel();
     panelAnchor.setAttribute('aria-expanded', 'true');
     if (name === 'agents') { agentOpen = null; fillAgents(); }
     else if (name === 'services') fillPanel();

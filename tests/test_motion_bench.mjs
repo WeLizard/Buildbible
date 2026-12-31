@@ -1,6 +1,7 @@
 // The animation bench: parts of a skeleton, corrections, held feet, the outgoing clip.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as THREE from '../src/buildbible/web/vendor/three/three.module.js';
 import { describeRig } from '../src/buildbible/extensions/motion_studio/ui/bench/rig.mjs';
 import { History, correct, dropKeys, envelope, evalCurve, layerKeys, moveKeys, newDoc, putKey, touchedBones } from '../src/buildbible/extensions/motion_studio/ui/bench/doc.mjs';
@@ -19,9 +20,17 @@ import { GLTFLoader } from '../src/buildbible/web/vendor/three/loaders/GLTFLoade
 import { freeCode, mountRelay, rigEngineFor, titleFrom } from '../src/buildbible/extensions/motion_studio/ui/bench/relay.mjs';
 import { mountMoves, stateOf, stoppedAt, stageAllowed } from '../src/buildbible/extensions/motion_studio/ui/bench/moves.mjs';
 import { beside } from '../src/buildbible/extensions/motion_studio/ui/bench/calls.mjs';
+import { drawn } from '../src/buildbible/extensions/motion_studio/ui/bench/icons.mjs';
 
 const chain = (...names) => names.map((name, i) => ({ name, parent: i - 1 }));
 const near = (a, b, e = 1e-4) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
+
+test('every icon a button of the bench asks for is drawn: a missing one shows as three dots', () => {
+  const folder = new URL('../src/buildbible/extensions/motion_studio/ui/bench/', import.meta.url), lost = [];
+  for (const file of fs.readdirSync(folder).filter(name => name.endsWith('.mjs')))
+    for (const [, name] of fs.readFileSync(new URL(file, folder), 'utf8').matchAll(/(?:\bicon: |\bicon\()'([\w-]+)'/g)) if (!drawn(name)) lost.push(`${file}: ${name}`);
+  assert.deepEqual(lost, []);
+});
 
 test('a rejected stage holds the movement, whatever was made after it', () => {
   const steps = (...v) => v.map(verdict => (verdict === null ? [] : [{ verdict }]));
@@ -919,6 +928,133 @@ test('a list that comes after another project was opened is not taken for its ow
   waiting[1](); await second;
   waiting[0](); await first;
   assert.equal(moves.state.data.of, 'two');
+});
+
+test('a list asked for while another reading is on its way is read once more after it', async () => {
+  const waiting = [], { moves } = listOver(() => new Promise(done => { waiting.push(n => done({ stages: ['Видео'], movements: [], n })); }));
+  const first = moves.load(), second = moves.load(true), third = moves.load(true);
+  assert.equal(waiting.length, 1);
+  waiting[0](1); await first; await new Promise(r => { setTimeout(r); });
+  assert.equal(waiting.length, 2, 'that reading may have begun before the change: one more, for both who asked');
+  waiting[1](2); await Promise.all([second, third]);
+  assert.equal(moves.state.data.n, 2);
+  assert.equal(waiting.length, 2);
+});
+
+/** The panels as plain objects: what stands in them and what a press does; the field to search in and the icons are made by the page itself. */
+function plainPage() {
+  const made = () => ({ setAttribute() {}, append() {}, appendChild() {}, addEventListener() {}, classList: { add() {}, toggle() {} }, dataset: {}, style: {} });
+  globalThis.document = { ...globalThis.document, createElementNS: made, createElement: made };
+}
+const PLAIN = { el: (tag, props, ...kids) => ({ tag, props, kids }), press: (title, run, more) => ({ title, run, more }), section: (title, ...kids) => ({ title, kids }), nextStep: () => null, range: () => null, repaintRight: () => {}, batch: () => null };
+const nodesOf = node => (Array.isArray(node) ? node.flatMap(nodesOf) : node && typeof node === 'object' ? [node, ...(node.kids || []).flatMap(nodesOf)] : []);
+const oneMovement = (steps, more = {}) => ({ stages: steps.map((_, i) => `Этап ${i + 1}`), ways: {}, movements: [{ code: 'w01', title: 'Шаг', group: '', track: '', names: [], steps, now: { stage: 0, need: 'review' }, ...more }] });
+const attempt = (name, more = {}) => ({ key: `product:${name}`, video: `product:${name}`, model: '', modified: 5, written: 5, verdict: '', updated_at: '', remarks: [], answers: [], ...more });
+
+test('an attempt with a model and a video of it shows either: the board does not show its video any more', async () => {
+  plainPage();
+  const both = attempt('rig/w01.mp4', { model: 'product:rig/w01.glb' }), shown = [], page = { open: '' };
+  const { moves } = listOver(async () => oneMovement([[attempt('shots/w01.mp4')], [both]]), { ...PLAIN, openKey: () => page.open, show: (m, stage, it) => { shown.push([stage, it.model, it.video]); page.open = it.model || it.video; } });
+  await moves.load(); await moves.open('w01', 1);
+  const pick = title => nodesOf(moves.panel()).find(n => n.tag === 'button' && n.kids.includes(title));
+  assert.equal(pick('Модель').props['aria-pressed'], 'true');
+  await pick('Видео').props.on.click();
+  assert.deepEqual(shown.at(-1), [1, '', both.video]);
+  assert.equal(moves.item().key, both.key, 'the verdict and the remarks are of the same attempt');
+  assert.equal(pick('Видео').props['aria-pressed'], 'true');
+  await pick('Модель').props.on.click();
+  assert.deepEqual(shown.at(-1), [1, both.model, both.video]);
+  await moves.open('w01', 0);
+  assert.equal(pick('Видео'), undefined, 'a clip has nothing else to show');
+});
+
+test('an attempt whose model does not open is judged all the same', async () => {
+  plainPage();
+  const take = attempt('rig/w01.mp4', { model: 'product:rig/w01.glb' }), page = { open: '' }, sent = [];
+  const { moves } = listOver(async (action, payload) => { if (action === 'list_movements') return oneMovement([[attempt('shots/w01.mp4')], [take]]); sent.push([payload.item_key, payload.verdict]); return { entry: { verdict: payload.verdict, comment: '', updated_at: 'now' } }; },
+    { ...PLAIN, approved: () => {}, openKey: () => page.open, show: (m, stage, it) => { page.open = it.model ? 'product:hero.glb' : it.video; if (it.model) moves.broken(it); } });
+  await moves.load(); await moves.open('w01', 1);
+  assert.match(JSON.stringify(moves.panel()), /Модель этой попытки не открылась/);
+  await nodesOf(moves.panel()).find(n => /is-dislike/.test(n.props?.class || '')).props.on.click();
+  assert.deepEqual(sent, [[take.key, 'dislike']]);
+  page.open = 'product:other.glb';
+  moves.opened(page.open);
+  assert.equal(moves.item()?.key === take.key, false, 'another file opened by hand is not taken for the attempt');
+});
+
+test('a material of a movement is judged on the bench like an attempt and opens no stage', async () => {
+  plainPage();
+  const page = { open: '' }, sent = [], approved = [], side = { key: 'product:other/w01_side.mp4', code: 'w01', stage: 0, role: 'evidence', modified: 7, verdict: 'rework', comment: 'темно', updated_at: 'then', stale: false, remarks: [{ id: 'r', at: 1, until: null, what: 'fix', text: 'тень', done: false }], answers: [], attention: { protected: true, token: 't', reason: 'Оценка сохранена.' } };
+  const { moves } = listOver(async (action, payload) => { if (action === 'list_movements') return oneMovement([[attempt('shots/w01.mp4')]]); sent.push(payload); return { entry: { verdict: payload.verdict, comment: payload.comment, updated_at: 'now', remarks: side.remarks }, attention: null }; },
+    { ...PLAIN, approved: () => approved.push(1), openKey: () => page.open, show: (m, stage, it) => { page.open = it?.video; } });
+  await moves.load();
+  await moves.openAside('w01', side);
+  const said = () => JSON.stringify(moves.panel()), button = kind => nodesOf(moves.panel()).find(n => new RegExp(`is-${kind}`).test(n.props?.class || '') && n.tag === 'button');
+  assert.equal(moves.item().key, side.key);
+  assert.match(said(), /Проверочный материал: w01_side\.mp4/);
+  assert.match(said(), /Пометки: 1/, 'the remarks to its frames are here too');
+  assert.equal(button('rework').props.disabled, true);
+  for (const word of ['Пересмотреть', 'Подтвердить пересмотр']) nodesOf(moves.panel()).find(n => n.title === word).run();
+  await button('rework').props.on.click();
+  assert.deepEqual([sent[0].item_key, sent[0].verdict, sent[0].comment, sent[0].reconsider, sent[0].seen_modified], [side.key, 'rework', 'темно', true, 7], 'the same word again confirms it, it is not taken back');
+  assert.equal(button('rework').props.disabled, false, 'nothing guards it any more');
+  assert.deepEqual(approved, []);
+  assert.equal(moves.item().key, side.key, 'it stays before him');
+  await moves.open('w01');
+  assert.equal(moves.item().key, 'product:shots/w01.mp4');
+});
+
+test('words typed and a verdict pressed right after them are one answer', async () => {
+  plainPage();
+  const heard = {}, sent = [], kept = [globalThis.addEventListener, globalThis.removeEventListener];
+  globalThis.addEventListener = (name, run) => { heard[name] = run; }; globalThis.removeEventListener = name => { delete heard[name]; };
+  try {
+    const take = attempt('shots/w01.mp4'), { moves } = listOver(async (action, payload) => {
+      if (action === 'list_movements') return oneMovement([[take]]);
+      sent.push([payload.verdict, payload.comment]);
+      return { entry: { verdict: payload.verdict, comment: payload.comment, updated_at: String(sent.length) } };
+    }, { ...PLAIN, approved: () => {} });
+    await moves.load(); await moves.open('w01');
+    const find = test => nodesOf(moves.panel()).find(test), parts = () => { const all = nodesOf(moves.panel()); return { row: all.find(n => n.props?.class === 'bn-verdicts'), field: all.find(n => n.tag === 'textarea'), rework: all.find(n => /is-rework/.test(n.props?.class || '')) }; };
+    const onButton = { target: { closest: () => ({}) }, timeStamp: 7 };
+    let p = parts();
+    p.field.props.on.input({ target: { value: 'быстрее' } });
+    p.row.props.on.pointerdown(onButton);
+    p.field.props.on.change();   // the field is left because the button is pressed
+    assert.deepEqual(sent, [], 'the panel is not drawn anew under his finger');
+    heard.pointerup();
+    await p.rework.props.on.click();
+    await new Promise(r => { setTimeout(r, 450); });
+    assert.deepEqual(sent, [['rework', 'быстрее']], 'one answer, with the words');
+
+    p = parts();
+    p.field.props.on.input({ target: { value: 'ещё быстрее' } });
+    p.row.props.on.pointerdown(onButton);
+    p.field.props.on.change();
+    heard.pointerup();           // let go beside the button: there is no click
+    await new Promise(r => { setTimeout(r, 450); });
+    assert.deepEqual(sent.at(-1), ['rework', 'ещё быстрее'], 'the words are kept all the same');
+    assert.equal(sent.length, 2);
+    assert.ok(find(n => n.tag === 'textarea'));
+  } finally { [globalThis.addEventListener, globalThis.removeEventListener] = kept; }
+});
+
+test('an answer of an agent he has not read is seen in the list and is read by his word', async () => {
+  plainPage();
+  const said = { id: 'n1', agent: 'a', at: '2026-12-25T10:00:00', text: 'переснято', left: '', unread: true };
+  const old = attempt('shots/w01_v1.mp4', { verdict: 'rework', updated_at: '2026-12-24T10:00:00', answers: [said] }), sent = [];
+  const { moves } = listOver(async (action, payload) => { if (action === 'list_movements') return oneMovement([[old, attempt('shots/w01_v2.mp4')]]); sent.push([action, payload.ids]); return { ok: true }; }, PLAIN);
+  await moves.load();
+  const words = () => JSON.stringify(moves.list()), chip = () => nodesOf(moves.list()).find(n => n.props?.class === 'bn-chip' && n.kids.includes('Ответы'));
+  assert.match(words(), /агент ответил/);
+  chip().props.on.click();
+  nodesOf(moves.list()).find(n => n.props?.class === 'bn-move-name').props.on.click();
+  assert.equal(moves.item().key, old.key, 'the attempt he was answered about, not the newest one');
+  await nodesOf(moves.panel()).find(n => n.title === 'Прочитано').run();
+  assert.deepEqual(sent, [['read_replies', ['n1']]]);
+  assert.doesNotMatch(words(), /агент ответил/);
+  assert.equal(nodesOf(moves.panel()).find(n => n.title === 'Прочитано'), undefined);
+  assert.match(JSON.stringify(moves.panel()), /переснято/, 'the words themselves stay');
 });
 
 test('«исправлено» on a remark of an earlier file does not make the new one seen', async () => {

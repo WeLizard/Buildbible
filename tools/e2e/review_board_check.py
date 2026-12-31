@@ -101,6 +101,9 @@ class Studio:
                 "project_id": payload["project_id"], "name": "Fixture project" if mine else "Other project", "marks": marks,
                 "sources": [{"id": "product", "name": "Product", "available": True, "temp": False}], "files": self.known if mine else {}})
             return
+        if action == "list_takes":
+            route.fulfill(json={"takes": []})
+            return
         self.writes.append(body)
         if action == "set_board_settings":
             self.roots = payload["roots"]

@@ -55,7 +55,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from . import heavy, programs
@@ -695,13 +695,21 @@ def _record_key(spec: Dict[str, Any], project: Optional[str]) -> Optional[str]:
     return project if project and uses_product(spec) else None
 
 
+def _named_in(path: Path) -> Tuple[int, bool]:
+    """The pid in a record, and whether it is still the process the record is about. After a restart of the computer Windows gives
+    the number to any program: what began later than the record was written is not ours, and is never stopped as ours."""
+    record = json.loads(path.read_text(encoding="utf-8"))
+    pid, at = int(record["pid"]), record.get("started_at")
+    return pid, pid_alive(pid, started_by=at + 1 if isinstance(at, (int, float)) else None)
+
+
 def _pid_in(path: Path) -> Optional[int]:
     """The pid in a record while its process lives, else None (a record of a gone process is dropped)."""
     try:
-        pid = int(json.loads(path.read_text(encoding="utf-8"))["pid"])
+        pid, lives = _named_in(path)
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    if pid_alive(pid):
+    if lives:
         return pid
     try:  # the process ended by itself: remember it, so the owner is told instead of seeing a silent "stopped"
         record = json.loads(path.read_text(encoding="utf-8"))
@@ -776,10 +784,10 @@ def started_pids(state_dir: Path) -> List[int]:
     alive = []
     for path in sorted((Path(state_dir) / "workbench" / "services").glob("*.json")):
         try:
-            pid = int(json.loads(path.read_text(encoding="utf-8"))["pid"])
+            pid, lives = _named_in(path)
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        if pid_alive(pid):
+        if lives:
             alive.append(pid)
     return alive
 

@@ -68,7 +68,7 @@ export function timelinePanel(app) {
     line.addEventListener('pointerdown', ev => { if (ev.target === line) { app.seek(secondAt(ev)); hold(line, ev, at => app.seek(at)); } });
     return { id: l.id, node: el('div', { class: 'ef-row', 'data-layer': l.id }, name, line), set(one, duration) {
       const part = v => `${v / duration * 100}%`, at = R.marksOf(one), words = R.nameOf(one);
-      if (name.textContent !== words) name.textContent = words;
+      if (name.textContent !== words) name.textContent = name.title = words;
       name.setAttribute('aria-pressed', String(app.chosen === one.id)); this.node.classList.toggle('is-off', !one.visible);
       bar.style.left = part(one.start); bar.style.width = part(one.end - one.start);
       bar.setAttribute('aria-label', `${words}: весь слой`); bar.setAttribute('aria-valuemax', round(duration - one.end + one.start)); bar.setAttribute('aria-valuenow', round(one.start)); bar.setAttribute('aria-valuetext', `с ${R.seconds(one.start)} по ${R.seconds(one.end)} с`);

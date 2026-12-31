@@ -38,7 +38,10 @@ nav.studio-nav .nav-report { width: 100%; background: none; text-align: left; wh
   font-family: var(--font-ui); font-weight: 600; text-decoration: none; }
 .tp-go[aria-disabled="true"] { opacity: .5; cursor: default; }
 @media (max-width: 900px) { .tp-sides { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) { .tp-kinds { align-self: stretch; } .tp-kinds button { flex: 1 1 auto; padding-inline: 8px; } .tg-dialog .mb-dlg-actions .tp-go { flex: 1 1 100%; justify-content: center; } }
+@media (max-width: 600px) { .tp-kinds { align-self: stretch; flex-wrap: wrap; } .tp-kinds button { flex: 1 1 auto; padding-inline: 8px; } .tg-dialog .mb-dlg-actions .tp-go { flex: 1 1 100%; justify-content: center; }
+  /* a phone: four kinds go into two rows rather than past the edge (360 px), and the text that will leave is read in the window's own scroll */
+  .tp-text, .tp-key ~ .tp-text { max-height: none; }
+  .tp-dialog .tg-body a { padding-block: 6px; } /* a link of the window is aimed at with a finger */ }
 /* The version at the foot of the menu and the window of the update (update.js) */
 /* a long menu scrolls: the news stays at its lower edge */
 nav.studio-nav .nav-update.is-new { position: sticky; bottom: 0; z-index: 2; color: var(--signal); background: var(--sheet); border: 1px solid var(--line-strong);
@@ -50,7 +53,7 @@ nav.studio-nav .nav-update.is-new:hover { background: var(--sheet-up); color: va
 .up-news :is(h2, h3, h4) { font-size: 1.05rem; margin: 12px 0 4px; }
 .up-bar { width: min(420px, 100%); height: 8px; accent-color: var(--link); }
 .up-auto { display: flex; align-items: flex-start; gap: 10px; color: var(--paper-dim); }
-.up-auto input { flex: 0 0 auto; margin-top: 4px; }
+.up-auto input { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--link); } /* the size of the other ticks of the Studio */
 .up-waits { margin: 0; padding-left: 20px; }
 .tp-update h3:focus { outline: none; } /* the window begins to be read from its title */
 @media (max-width: 600px) { .up-news { max-height: none; } }

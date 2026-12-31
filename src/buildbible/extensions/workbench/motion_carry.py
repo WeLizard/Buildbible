@@ -66,7 +66,7 @@ class CarryParams(BaseModel):
     target_ahead_cm: Optional[float] = Field(default=None, ge=-5000.0, le=5000.0, title="Цель впереди персонажа, см", description="от места, где персонаж стоит вначале. Пусто — цель встаёт туда, куда приходит удар")
     target_aside_cm: Optional[float] = Field(default=None, ge=-5000.0, le=5000.0, title="Цель левее персонажа, см", description="меньше нуля — правее")
     target_turn_deg: float = Field(default=180.0, ge=-360.0, le=360.0, title="Куда смотрит цель, °", description="180 — на персонажа, 0 — туда же, куда он")
-    film: bool = Field(default=True, title="Снять видео", description="персонаж спереди и сбоку рядом с роликом, весь клип; на доске «Просмотр и оценка» его видно без открытия движения")
+    film: bool = Field(default=True, title="Снять видео", description="персонаж спереди и сбоку рядом с роликом, весь клип")
     edits: Optional[Dict[str, Any]] = Field(default=None, title="Правки поверх движения", description="то же, что файл сборки: layers, range, "
                                             "tempo, seam, autos, speed (скорость шага, м/с), hands (кисть: как другая, держит хват, прижата к телу); вместе со входом assembly слои добавляются к её слоям, остальное заменяет её")
 

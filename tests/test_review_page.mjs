@@ -252,3 +252,22 @@ test('a later file in a series cannot hide a real gate and a covered mark still 
   assert.equal(R.markOf(files[1], b).protected, true);
   assert.equal(R.markOf({ ...files[0], modified: 105 }, b).waits, false);
 });
+
+test('a recording of a movement is not on the board: it is judged in «Анимация персонажа», and so is its copy', () => {
+  const walk = file('shots/a01_walk_v02.mp4', { modified: 20 }), old = file('shots/a01_walk_v01.mp4', { modified: 10 }), lamp = file('props/lamp.mp4'), side = file('shots/a01_side.mp4', { modified: 40 });
+  const copy = { ...file('assets/x/revs/1/walk.mp4', { modified: 30 }), root: 'companion', copyOf: R.keyOf(walk) };
+  const here = { ...board(), movements: new Map([[R.keyOf(walk), { code: 'a01' }], [R.keyOf(old), { code: 'a01' }], [R.keyOf(side), { code: 'a01', open: R.keyOf(walk) }], [R.keyOf(copy), { code: 'a01', open: R.keyOf(walk) }]]) }, all = [walk, old, lamp, copy];
+  assert.deepEqual(R.ofBoard(all, here).map(f => f.path), ['props/lamp.mp4']);
+  assert.equal(R.ofBoard(all, here), R.ofBoard(all, here), 'the same list is not sifted anew at every painting');
+  assert.deepEqual(R.movedAway(all, here), [{ code: 'a01', key: R.keyOf(walk) }], 'the copy leads to what it was made from');
+  assert.deepEqual(R.movedAway([...all, side], here), [{ code: 'a01', key: R.keyOf(walk) }], 'a view that is no attempt leads to the attempt it belongs to');
+  assert.deepEqual(R.movedAway(all, here, 'a01').map(m => m.code), ['a01']);
+  assert.deepEqual(R.movedAway(all, here, 'walk').map(m => m.code), ['a01'], 'by the name of its file too');
+  assert.deepEqual(R.movedAway(all, here, 'lamp'), []);
+  const older = { ...file('assets/y/revs/1/walk.mp4', { modified: 5 }), root: 'companion', copyOf: R.keyOf(walk) }, own = board({ verdicts: { [R.keyOf(older)]: { verdict: 'rework', updated_at: '2026-01-01T00:00:00Z' } } });
+  assert.deepEqual(R.withoutCopies(R.ofBoard([older, lamp], here), here).map(f => f.path), ['props/lamp.mp4'], 'a copy of a file written over since says nothing by itself');
+  assert.deepEqual(R.withoutCopies(R.ofBoard([older, lamp], { ...own, movements: here.movements }), { ...own, movements: here.movements }).map(f => f.path), [older.path, 'props/lamp.mp4'], 'with his mark on it it stays before him: no other screen shows it');
+  const free = { ...here, movements: new Map() };
+  assert.equal(R.ofBoard(all, free), all, 'a project without movements keeps everything here');
+  assert.equal(R.ofBoard(undefined, here), undefined, 'what has not been read yet stays unread');
+});

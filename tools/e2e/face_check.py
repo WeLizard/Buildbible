@@ -318,7 +318,8 @@ def test_the_video_the_head_and_the_line_go_together(stand, take):
     _until(lambda: stand.seconds() > at + .02, "an arrow goes one frame on")
     assert stand.seconds() < at + .06, "one frame, not a second"
     stand.page.keyboard.press("Space")
-    _until(lambda: stand.seconds() > at + .5, "the space bar plays")
+    # played until the picture has gone on: a busy machine shows one frame while the clock runs half a second ahead
+    _until(lambda: stand.seconds() > at + .5 and (stand.pictured() or 0) > at + .3, "the space bar plays, and the picture goes on")
     stand.page.keyboard.press("Space")
     x = lambda: float(stand.line.locator(".fv-playhead").evaluate("n => n.style.getPropertyValue('--x')"))  # noqa: E731
     expect(stand.video).to_have_js_property("paused", True)

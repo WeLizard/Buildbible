@@ -196,6 +196,10 @@ def indexed_videos(state, pid, view, roots):
         elif ref and ref["role"] != "attempt":
             v.update({k: ref[k] for k in ("code", "stage", "role", "note", "job") if k in ref},
                      reason="Материал привязан к этой версии")
+    known = {v["key"]: v for v in found["videos"] if v.get("code") and v["role"] != "unassigned"}
+    for v in found["videos"]:  # a copy of a view or of a material belongs where its original does
+        if v["role"] == "alias" and not v.get("code") and (original := known.get(v.get("canonical"))):
+            v.update(code=original["code"], stage=original["stage"])
     return found
 
 
@@ -215,6 +219,12 @@ def video_action(state, payload, *, attach=False):
     offset, limit = int(payload.get("offset", 0)), int(payload.get("limit", 100))
     if offset < 0 or not 1 <= limit <= 500:
         raise ValueError("Укажите начало списка и от 1 до 500 записей")
-    return {**found, "videos": rows[offset:offset+limit], "total": len(rows), "stages": view["stages"],
+    from . import review_opening
+    from .review_attention import _of_movements, snapshot
+    review_opening.keep(state, pid, "movements", _of_movements(view, found["videos"]))  # the board and the list of movements know it too
+    told, status = movements._told_by_agents(state, pid), snapshot(state, pid, view=view, videos=found["videos"])
+    page = [{**v, **({"answers": movements.answers_to(v, told[v["key"]])} if v["key"] in told else {}), **({"attention": status[v["key"]]} if v["key"] in status else {})}
+            for v in rows[offset:offset+limit]]
+    return {**found, "videos": page, "total": len(rows), "stages": view["stages"],
             "counts": {**found["counts"], **{r: sum(v["role"] == r for v in found["videos"])
                        for r in ("unassigned", "view", "alias", "evidence")}}}

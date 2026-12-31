@@ -43,9 +43,10 @@
 
   list.addEventListener('toggle', ev => {
     button.setAttribute('aria-expanded', String(ev.newState === 'open'));
-    if (ev.newState === 'open') { show(); list.querySelector('.nav-project.active')?.scrollIntoView({ block: 'nearest' }); return; }
-    if (search.value) { search.value = ''; search.dispatchEvent(new Event('input')); }
+    if (ev.newState === 'open') { show(); list.querySelector('.nav-project.active')?.scrollIntoView({ block: 'nearest' }); }
   });
+  // What was looked for goes with the list at once: were it opened again before ``toggle`` comes, the old word would hide the projects.
+  list.addEventListener('beforetoggle', ev => { if (ev.newState === 'closed' && search.value) { search.value = ''; search.dispatchEvent(new Event('input')); } });
   // Any choice of his closes the list; a group only folds. The Studio itself presses these lines too, when a page opens by itself.
   list.addEventListener('click', ev => { if (ev.isTrusted && ev.target.closest('.nav-project, .nav-item, .ps-home')) list.hidePopover(); });
   home.addEventListener('click', () => window.BBConnected.home());
@@ -66,7 +67,8 @@
   document.addEventListener('keydown', ev => {
     if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector('dialog:modal')) return;
     const at = document.activeElement;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) || at.isContentEditable) return;
+    // the search of a list that has just closed keeps the keyboard for a moment more: he does not write there any longer
+    if ((/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) || at.isContentEditable) && at.checkVisibility()) return;
     ev.preventDefault();
     show();
   });

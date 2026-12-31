@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from buildbible import cli
 from buildbible.onboarding import services
 from buildbible.onboarding.adopt import adopt_project
+from buildbible.onboarding import proctree
 from buildbible.onboarding.proctree import pid_alive
 from buildbible.server.app import create_app
 from conftest import owner_client
@@ -170,6 +171,27 @@ def test_entries_are_shown_for_their_projects_and_started_for_the_project_asked(
         "the machine-wide stop ends every process of the entry"
     with pytest.raises(ValueError, match="Bad project id"):
         services.list_services(state, "../x")
+
+
+def test_a_number_given_to_another_program_is_not_stopped_as_ours(tmp_path, state):
+    """After a restart of the computer Windows gives the number of a program of ours to any other one: «Остановить» would end it."""
+    marker = tmp_path / "marker.txt"
+    services.add(state, "editor", _program(marker))
+    services.start(state, "editor")
+    _wait(marker.exists, what="the program wrote its marker")
+    pid, record = _pid(state, "editor"), services._record_file(state, "editor")
+    written = record.read_text(encoding="utf-8")
+    try:
+        if proctree.WINDOWS:
+            record.write_text(json.dumps({**json.loads(written), "started_at": time.time() - 3600}), encoding="utf-8")
+            assert services.started_pids(state) == []
+            with pytest.raises(ValueError, match="was not started by BuildBible"):
+                services.stop(state, "editor")
+            assert pid_alive(pid), "a program that began after the record was written is somebody else's"
+    finally:
+        record.write_text(written, encoding="utf-8")
+        assert services.started_pids(state) == [pid]
+        assert services.stop(state, "editor")["result"] == "stopped" and not pid_alive(pid)
 
 
 def test_the_project_page_lists_starts_and_stops_through_owner_routes(tmp_path, state, two_projects):

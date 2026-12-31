@@ -1,6 +1,10 @@
 /* «Снимок»: the window of screenshot.js. The picture has the room, the words and the way to the project stand beside it. */
 .snip-note { font-size: .8rem; color: var(--graphite); }
 .snip-note:empty { display: none; }
+@media (min-width: 601px) and (max-width: 1200px) {  /* no place for the words in the line of the header: they stand under it */
+  .studio-header { position: relative; }
+  .studio-header .snip-note { position: absolute; top: calc(100% + 6px); right: 10px; z-index: 900; padding: 8px 12px; background: var(--sheet); border: 1px solid var(--line-strong); border-radius: var(--round); }
+}
 #header-controls > .tb-more-wrap { margin-left: -5px; }
 button.snip-more { min-width: 0; padding: 5px 8px; color: var(--paper-dim); }
 
@@ -19,6 +23,7 @@ dialog.shot::backdrop { background: rgba(4, 10, 16, .74); }
 .shot-seg > button + button { border-left: 1px solid var(--line-strong); }
 .shot-seg > button:hover { color: var(--paper); background: var(--sheet-up); }
 .shot-seg > button[aria-pressed="true"] { color: var(--paper); background: var(--chosen); }
+.shot-seg > button:focus-visible { outline-offset: -2px; } /* inside: the frame of the switch would cut it off */
 .shot-file { display: none; }
 .shot-x { margin-left: auto; min-width: 40px; padding: 0 10px 2px; font-size: 1.5rem; line-height: 1.3; font-weight: 400; color: var(--graphite); background: transparent; }
 .shot-x:hover { color: var(--paper); border-color: var(--line-strong); }
@@ -61,18 +66,26 @@ dialog.shot::backdrop { background: rgba(4, 10, 16, .74); }
   .shot-form { gap: 10px; }
   .shot-form textarea { height: 62px; min-height: 62px; }
 }
-@media (max-width: 600px) {
+@media (max-width: 700px) {  /* the ways to take a picture stand in a line of their own */
   .shot-head { flex-wrap: wrap; }
   .shot-head h2 { flex: 1 1 auto; }
   .shot-head > .small { order: 0; }
   .shot-x { margin: 0; }
   .shot-seg { order: 1; flex: 1 0 100%; }
   .shot-seg > button { flex: 1 1 auto; min-height: 44px; padding: 6px 8px; }
+}
+@media (max-width: 600px) {
   .shot-head > .small { min-height: 44px; }
-  .shot-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 8px; }
-  .shot-tools > button { min-height: 40px; padding: 4px 2px; }
+  .shot-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); padding: 6px 8px; }
+  .shot-tools > button { min-height: 40px; padding: 4px 2px; font-size: .88rem; }
   .shot-size { display: none; }
   .shot-ends > button { flex: 1 1 auto; min-height: 44px; }
+  .shot label.k-check { min-height: 40px; } /* a tick is aimed at with its words */
+  /* A phone stands upright: the picture gets almost the whole screen to be marked with a finger (it was some 90 px wide), the words
+     and the buttons follow it in one scroll. A finger on the picture draws, it does not scroll (touch-action of the canvas). */
+  .shot-body { overflow-y: auto; }
+  .shot-main { flex: none; height: 78dvh; min-height: 320px; }
+  .shot-side { max-height: none; overflow: visible; }
   button.snip-more { min-width: 44px; }
 }
 .shot .k-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

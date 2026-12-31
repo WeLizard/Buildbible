@@ -100,7 +100,7 @@ def _answered(record, notes):
         return False
 
 
-def snapshot(state, pid, *, view=None, verdicts=None, comments=None, info=None, asking=None, only=None):
+def snapshot(state, pid, *, view=None, verdicts=None, comments=None, info=None, asking=None, only=None, videos=None):
     if state is None:
         return {}
     roots = guide.roots(state, pid)
@@ -140,9 +140,10 @@ def snapshot(state, pid, *, view=None, verdicts=None, comments=None, info=None, 
     # Only a deliberate request can promote an unbound item. Check supplemental roles
     # using the same index as the movement tool, never a basename or a date cutoff.
     if asking or (requests and (only is None or only in requests)):
-        from .movement_binding import indexed_videos
-        found = indexed_videos(state, pid, view, roots)
-        for v in found["videos"]:
+        if videos is None:
+            from .movement_binding import indexed_videos
+            videos = indexed_videos(state, pid, view, roots)["videos"]
+        for v in videos:
             key = v["key"]
             if (key == asking or key in requests) and key not in out and (v["role"] != "unassigned" or v["conflict"]):
                 out[key] = _status(key, "history", v["reason"], [v["modified"], v.get("canonical"), verdicts.get(key)])
@@ -160,6 +161,46 @@ def snapshot(state, pid, *, view=None, verdicts=None, comments=None, info=None, 
             if request["sha"] == _sha(path) and request["modified"] == modified:
                 out[key] = _status(key, "waits", "Эта версия передана на оценку.", [request, record if record.get("verdict") else None],
                                    modified=modified, sha=request["sha"])
+    return out
+
+
+def _of_movements(view, videos):
+    """The files that are judged on the screen of movements: key → {code of the movement, open: the attempt to show for a file that
+    is none itself}. The owner (25.12.2026): «каждая запись живёт на одном экране». Every attempt, its copies, other views and
+    materials. A movement nobody has made an attempt of has nothing to open there, and a project without a map gives its movements
+    no codes: such files stay on the board."""
+    if not view["mapped"]:
+        return {}
+    out, last = {}, {}
+    for row in view["movements"]:
+        for a in (a for step in row["steps"] for a in step):
+            last[row["code"].casefold()] = (row["code"], a["key"])
+            out.update({key: {"code": row["code"]} for key in (a["key"], a["video"]) if key})
+    for v in videos:
+        code, key = last.get(str(v.get("code") or "").casefold(), ("", ""))
+        if code and v["role"] != "unassigned" and v["key"] not in out:
+            original = out.get(v.get("canonical"))
+            out[v["key"]] = {"code": code, "open": v["canonical"] if original and "open" not in original else key}
+    return out
+
+
+def inbox(state, pid, asked, *, verdicts, comments, info):
+    """``asked``: «attention» — what waits for his word, «movements» — which files belong to the screen of movements. The second
+    walks the folders and compares copies, so the page asks for it together with the lists of files, not at every look."""
+    roots = guide.roots(state, pid) if state else {}
+    if not roots:
+        return {what: {} for what in asked}
+    view, videos, out = movements._movements(state, pid, info=info, verdicts=verdicts), None, {}
+    if "movements" in asked and view["mapped"]:
+        from .movement_binding import indexed_videos
+        try:
+            videos = indexed_videos(state, pid, view, roots)["videos"]
+        except (OSError, ValueError):
+            videos = None  # a damaged list of names or settings: the board says so itself, and the attempts are known without it
+    if "attention" in asked:
+        out["attention"] = snapshot(state, pid, view=view, verdicts=verdicts, comments=comments, info=info, videos=videos)
+    if "movements" in asked:
+        out["movements"] = _of_movements(view, videos or [])
     return out
 
 
@@ -194,6 +235,42 @@ def request_review(state, payload):
             data[key] = {"sha": sha, "modified": modified}
         board.update_json_file(_requests(state, pid), board._verdicts_of, add)
     return {"ok": True, "item_key": key, "sha256": sha, **_apart(state, pid, root, rel, listing)}
+
+
+def takes(state, payload):
+    """The attempts of one work that lie beside a file: for the owner, who may put them on one card (``join_takes``)."""
+    pid = board._validate_project_id(payload.get("project_id"))
+    key = board._validate_item_key(payload.get("item_key"))
+    root, _, rel = key.partition(":")
+    folder, _, name = rel.rpartition("/")
+    files = board._run_action("list_files", {"project_id": pid, "roots": [root]}, state)["roots"][root].get("files", {})
+    for kind, cells in files.items():
+        if any(f["name"] == name for f in cells.get(folder, ())):
+            return {"project_id": pid, "item_key": key, "takes": [f"{root}:{p}" for p in board.review_files.takes_beside(rel, kind, cells)]}
+    return {"project_id": pid, "item_key": key, "takes": []}
+
+
+def join_takes(state, payload):
+    """The file and the attempts beside it become versions of one result. A series one of them has is kept, two of them are not merged."""
+    found = takes(state, payload)
+    pid, key = found["project_id"], found["item_key"]
+    if state is None:
+        raise ValueError("Не задана папка состояния Студии для сохранения названий медиа")
+    if not found["takes"]:
+        raise ValueError("Рядом нет других попыток с тем же именем")
+    joined = {}
+
+    def put(info):
+        keys = [key, *found["takes"]]
+        named = {info[k]["series"] for k in keys if (info.get(k) or {}).get("series")}
+        if len(named) > 1:
+            raise ValueError("Эти файлы уже стоят в разных сериях: " + ", ".join(f"«{n}»" for n in sorted(named)) + ". Общую серию впишите в поле «Серия»")
+        first = min((k.partition(":")[2] for k in keys), key=len)   # «v/walk» of walk.mp4, walk_v2.mp4: with the folder, the same name may be in another one
+        series = next(iter(named), "") or (first.rpartition(".")[0] or first)[-120:].strip()
+        for k in keys:
+            info[k] = joined[k] = {"title": k.rpartition("/")[2].rpartition(":")[2][:200], "generator": "", **(info.get(k) or {}), "series": series, "updated_at": board._now_iso()}
+    board.update_json_file(board._media_info_file(state, pid), board._media_info_of, put)
+    return {"ok": True, "project_id": pid, "entries": joined}
 
 
 def _apart(state, pid, root, rel, listing):

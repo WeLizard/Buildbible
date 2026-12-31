@@ -108,12 +108,34 @@ export function rootsAfter(roots, rows) {
   return out;
 }
 
+const withoutThem = new WeakMap();
+/** The files that are judged here. Those of a movement, and copies of them, live in «Анимация персонажа» and nowhere else. */
+export function ofBoard(files, board) {
+  const { movements } = board;
+  if (!files || !movements?.size) return files;
+  let had = withoutThem.get(files);
+  if (had?.movements !== movements) withoutThem.set(files, had = { movements, left: files.filter(f => !codeOf(f, board)) });
+  return had.left;
+}
+/** The code of the movement a file belongs to. */
+export const codeOf = (file, board) => placeOf(file, board)?.code || '';
+const placeOf = (file, board) => board.movements?.get(keyOf(file));
+/** The movements whose files are not shown among ``files``: [{code, key}], ``key`` of the newest one; by the words he looks for, when there are any. */
+export function movedAway(files, board, query = '') {
+  const out = new Map(), q = query.trim().toLowerCase();
+  for (const f of files) {
+    const code = codeOf(f, board), had = out.get(code);
+    if (code && (!had || f.modified > had.modified) && (!q || code.toLowerCase().includes(q) || fits(f, board, query))) out.set(code, f);
+  }
+  return [...out].map(([code, f]) => ({ code, key: placeOf(f, board).open || keyOf(f) })).sort((a, b) => natural(a.code, b.code));
+}
+
 /** A video taken into work is copied from the project. While the board shows the file itself, its copy asks for a mark that was
  *  given already: it is left out until someone writes on it. Nor does it come forward when he has just taken the file away. */
 export function withoutCopies(files, board) {
   const shown = new Set([...files, ...(board.gone?.values() || [])].flatMap(f => [keyOf(f), ...(f.forms || []).flatMap(form => form.files.map(keyOf))]));
   return files.filter(f => {
-    if (!f.copyOf || !shown.has(f.copyOf) || board.attention?.get(keyOf(f))?.bucket === 'waits') return true;
+    if (!f.copyOf || !(shown.has(f.copyOf) || board.movements?.has(f.copyOf)) || board.attention?.get(keyOf(f))?.bucket === 'waits') return true;
     const v = board.verdicts.get(keyOf(f)) || NOTHING, info = infoOf(f, board);
     return Boolean(v.verdict || v.comment || v.remarks?.length || info.title || info.series || notesOf(f, board).length);
   });
