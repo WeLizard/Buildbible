@@ -199,7 +199,10 @@ def test_a_file_that_has_not_come_is_said_aloud(page, lost):
     expect(page.locator(".st-card").first).to_be_visible()
 
 
-def test_nothing_is_cut_off_at_any_width(page):
+@pytest.mark.parametrize("font", ["", "Verdana, 'DejaVu Sans'"], ids=["own", "wide"])   # another system has wider letters
+def test_nothing_is_cut_off_at_any_width(page, font):
+    if font:
+        page.add_style_tag(content=f":root {{ --font-text: {font} !important; --font-ui: {font} !important; }} * {{ font-family: {font} !important; }}")
     for n in (0, 1, 5):
         page.locator(".st-pick").nth(n).click()
     found = {}
@@ -213,7 +216,7 @@ def test_nothing_is_cut_off_at_any_width(page):
             if flaws:
                 found[f"{where} {width}"] = flaws[:3]
             if width in (1600, 1000, 820, 580, 400):
-                shot(page, f"{where}-{width}")
+                shot(page, f"{'wide-' if font else ''}{where}-{width}")
         if where == "sheet":
             page.keyboard.press("Escape")
     assert not found, found
