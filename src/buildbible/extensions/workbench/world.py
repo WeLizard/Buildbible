@@ -3,7 +3,7 @@
 The maps of scenes and their edits are read and written by the Studio's own addresses (``server/world_routes.py`` over
 ``onboarding/world_map.py``), agents use the same through ``world_maps``, ``world_map``, ``world_edits`` and ``world_save_edits``.
 The plans of houses (``world_plan/plan.py``), the check of who gets where (``check.py``, ``outdoors.py``), the warehouse of things
-(``things.py``) and the filling of a room (``fill.py``) are the actions of this tool, for the page and for an agent alike.
+(``things.py``), the filling of a room (``fill.py``) and the places made by rules (``make/``) are the actions of this tool, for the page and for an agent alike.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ...onboarding import conveyor, jobs, world_map as wm
-from ..world_plan import check, fill, outdoors, plan, solid, things
+from ..world_plan import check, fill, make, outdoors, plan, solid, things
 from .folders import GUIDES, project_folders
 
 TOOL = "world"
@@ -53,10 +53,28 @@ def _action(name: str, payload: Dict[str, Any], state_dir: Optional[Path]) -> Di
         return {"house": house, **fill.furnish(now, edits, samples, things.stock(rules, samples.values(), now["catalog"]), rules, str(payload.get("room") or ""), seed)}
     if name == "request":
         return _request(companion, payload)
+    if name in _MAKING:
+        return _MAKING[name](companion, payload)
     if name == "solids":
         now, edits, samples = _asked(product, companion, map_id, house, payload)
         return {"house": house, "solids": solid.solids(now, edits, samples) if house else solid.outside(_district(product, companion, map_id, now, edits, samples)[0])}
     raise ValueError(f"Неизвестное действие: {name}")
+
+
+_MAKING = {
+    "make_kinds": lambda companion, p: make.kinds(companion),
+    "make": lambda companion, p: make.make(companion, p.get("kind"), p.get("rules"), p.get("layout"), p.get("seed", 1), p.get("plan"), p.get("hold")),
+    "make_words": lambda companion, p: make.words(companion, p.get("kind"), p.get("text")),
+    "make_kept": lambda companion, p: make.kept(companion),
+    "make_keep": lambda companion, p: make.keep(companion, p.get("cards"), p.get("base")),
+    "make_apply": lambda companion, p: make.apply(companion, p.get("variant") or _again(companion, p), p.get("title"), f"agent:{p['author']}" if p.get("author") else "owner"),
+    "make_drop": lambda companion, p: make.drop(companion, p.get("map")),
+}
+
+
+def _again(companion: Path, p: Dict[str, Any]) -> Dict[str, Any]:
+    """An agent names a variant by its rules and number: the same ones give the same place."""
+    return make.make(companion, p.get("kind"), p.get("rules"), p.get("layout"), p.get("seed", 1))
 
 
 def _asked(product: Optional[Path], companion: Path, map_id: str, house: Optional[str], payload: Dict[str, Any]):
@@ -169,6 +187,12 @@ def _stock_view(answer: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, An
     return {"found": len(rows), "things": [{k: r[k] for k in ("id", "name", "title", "kind", "size", "in_scene") if r.get(k)} for r in rows[:80]], "kinds": {k: v["title"] for k, v in answer["kinds"].items()}, "rooms": answer["rooms"]}
 
 
+def _made_view(answer: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any]:
+    """A variant for an agent: what came out, without the points of its drawing."""
+    return {**{k: v for k, v in answer.items() if k != "plan"}, "next": "make_apply с теми же kind, layout, seed и rules делает из него новую карту"}
+
+
+_RULES = {"kind": "вид места из make_kinds", "layout": "планировка из make_kinds", "seed": "целое число: другое число — другое место", "rules": "{size, density, …, needs: [], setting} — что есть у вида, говорит make_kinds"}
 AGENT_ACTIONS = {
     "houses": jobs.AgentAction("Дома карты, у которых есть план внутри: снятый проектом или нарисованный здесь.", {"map": "имя карты из world_maps"}),
     "house": jobs.AgentAction("План одного дома: этажи; с level — комнаты, двери, окна, лестницы, пути, зоны и вещи этого этажа с координатами в метрах сцены.",
@@ -183,6 +207,9 @@ AGENT_ACTIONS = {
     "fill": jobs.AgentAction("Наполнить комнату: чего ей не хватает по её виду, и где это встанет, никому не загородив дорогу. Чего нет на складе, стоит заглушкой (stub). Ничего не сохраняет: "
                              "edits из ответа добавь к прежним и сохрани через world_save_edits. Тот же seed даёт ту же расстановку.",
                              {"map": "имя карты", "house": "дом", "room": "id комнаты", "seed": "целое число: другое число — другая расстановка"}),
+    "make_kinds": jobs.AgentAction("Генератор карт: какие места он делает, их планировки, правила и обстановки.", {}),
+    "make": jobs.AgentAction("Сделать вариант места по правилам и посмотреть, что вышло: сколько домов и улиц, до всех ли можно дойти (lost — до кого нельзя). Ничего не сохраняет.", _RULES, view=_made_view),
+    "make_apply": jobs.AgentAction("Сделать из варианта новую карту проекта. Прежние карты не трогает.", {**_RULES, "title": "имя карты"}, author="author"),
 }
 
 

@@ -96,6 +96,19 @@
       ]
     },
     {
+      "id": "sand",
+      "title": "Песок",
+      "color": "#e6d5a0",
+      "screen": "#c2ab72",
+      "shape": "area",
+      "words": [
+        "sand",
+        "beach",
+        "песок",
+        "пляж*"
+      ]
+    },
+    {
       "id": "green",
       "title": "Зелёные зоны",
       "color": "#bfe3a0",
@@ -258,6 +271,7 @@
   ],
   "draw_order": [
     "lot",
+    "sand",
     "green",
     "water",
     "sidewalk",

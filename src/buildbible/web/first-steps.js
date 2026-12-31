@@ -229,8 +229,9 @@
   /** A new Studio with no projects opens here; one whose owner has closed the steps opens on the page that adds projects. */
   async function begin() {
     let show = false;
+    const here = document.querySelector('.view-section.active');
     try { show = !remote() && (await page().api('/api/start/wanted')).show; } catch { /* seen from a phone or a site: not for them */ }
-    go(show ? 'start' : 'connected');
+    if (document.querySelector('.view-section.active') === here) go(show ? 'start' : 'connected');  // else he has opened something himself meanwhile
   }
 
   document.addEventListener('DOMContentLoaded', async () => {

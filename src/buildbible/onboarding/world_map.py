@@ -484,39 +484,48 @@ class Grid:
     def rects(self, piece: set, min_area: float, limit: int = 16) -> List[List[float]]:
         """Largest axis-aligned rectangles that cover the piece, biggest first."""
         cs, w = self.cell, self.w
-        left = set(piece)
-        out = []
-        total = len(piece)
+        out: List[List[float]] = []
+        total = left = len(piece)
+        if not left:
+            return out
+        i_s, j_s = [c % w for c in piece], [c // w for c in piece]
+        i0, j0 = min(i_s), min(j_s)
+        width, height = max(i_s) - i0 + 1, max(j_s) - j0 + 1
+        rows = [bytearray(width) for _ in range(height)]
+        for i, j in zip(i_s, j_s):
+            rows[j - j0][i - i0] = 1
         while left and len(out) < limit:
-            i_s = [c % w for c in left]
-            j_s = [c // w for c in left]
-            i0, j0 = min(i_s), min(j_s)
-            width, height = max(i_s) - i0 + 1, max(j_s) - j0 + 1
             heights = [0] * width
-            best = (0, 0, 0, 0, 0)  # area, i_left, j_top, width, height
-            for j in range(j0, j0 + height):
-                for k in range(width):
-                    heights[k] = heights[k] + 1 if (j * w + i0 + k) in left else 0
-                stack: List[int] = []
-                for k in range(width + 1):
-                    hk = heights[k] if k < width else 0
-                    while stack and heights[stack[-1]] >= hk:
-                        top = stack.pop()
-                        hh = heights[top]
-                        start = stack[-1] + 1 if stack else 0
-                        area = hh * (k - start)
-                        if area > best[0]:
-                            best = (area, i0 + start, j - hh + 1, k - start, hh)
-                    stack.append(k)
+            best = (0, 0, 0, 0, 0)  # area, left, top, width, height
+            bits = [int.from_bytes(row, "little") for row in rows] + [0]
+            for j, row in enumerate(rows):
+                heights = [h + 1 if v else 0 for h, v in zip(heights, row)]
+                if not bits[j] & ~bits[j + 1]:   # every rectangle that ends here goes on in the next row
+                    continue
+                stack: List[Tuple[int, int]] = []   # where a rectangle of this height begins; columns of one height are one step
+                was = -1
+                for k, hk in enumerate(heights):
+                    if hk == was:
+                        continue
+                    was, start = hk, k
+                    while stack and stack[-1][1] >= hk:
+                        start, hh = stack.pop()
+                        if hh * (k - start) > best[0]:
+                            best = (hh * (k - start), start, j - hh + 1, k - start, hh)
+                    stack.append((start, hk))
+                while stack:
+                    start, hh = stack.pop()
+                    if hh * (width - start) > best[0]:
+                        best = (hh * (width - start), start, j - hh + 1, width - start, hh)
             area, bi, bj, bw, bh = best
-            if area * cs * cs < min_area:
+            if not area or area * cs * cs < min_area:
                 break
-            for jj in range(bj, bj + bh):
-                for ii in range(bi, bi + bw):
-                    left.discard(jj * w + ii)
-            out.append([round(self.x0 + bi * cs, 2), round(self.z0 + bj * cs, 2),
-                        round(self.x0 + (bi + bw) * cs, 2), round(self.z0 + (bj + bh) * cs, 2)])
-            if len(left) <= total * 0.03:
+            for row in rows[bj:bj + bh]:
+                row[bi:bi + bw] = bytes(bw)
+            left -= area
+            out.append([round(self.x0 + (i0 + bi) * cs, 2), round(self.z0 + (j0 + bj) * cs, 2),
+                        round(self.x0 + (i0 + bi + bw) * cs, 2), round(self.z0 + (j0 + bj + bh) * cs, 2)])
+            if left <= total * 0.03:
                 break
         return out
 

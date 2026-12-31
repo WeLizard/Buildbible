@@ -324,6 +324,7 @@
 
   async function init() {
     setupNav();  // before the first wait: the main page is opened at once (connected.js)
+    const shown = () => document.querySelector('.view-section.active'), first = shown();
     try {
       const sess = await api('/api/session');
       if (!sess || (!sess.is_owner && !sess.mobile)) {
@@ -357,11 +358,11 @@
       ? document.querySelector(`.nav-item[data-view="${CSS.escape(saved.view)}"]`) : null;
     const reopen = () => window.BBPlace.withRestore(() => item.click());
     const legacy = item && item.closest('.nav-legacy');  // an old screen needs the old list of projects, any other does not wait for it
-    if (item && !legacy) reopen();
+    if (item && !legacy && shown() === first) reopen();  // what he has opened himself meanwhile stays
     await loadProjects();
     await loadKits();
     await loadInstalledTools();
-    if (legacy) reopen();
+    if (legacy && shown() === first) reopen();
   }
 
   // ---------------------------------------------------------------------------

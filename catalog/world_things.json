@@ -15,6 +15,7 @@
   },
   "things": {
     "ceiling": { "title": "Потолочная вещь", "family": "light", "words": ["ceiling", "chandelier", "люстр*", "потолочн*"] },
+    "street_lamp": { "title": "Уличный фонарь", "family": "light", "words": ["streetlight*", "streetlamp*", "street light*", "street lamp*", "lamp post*", "lamppost*", "уличн* фонар*"], "at": "free", "gap": 0.5, "size": [0.4, 4.5, 0.4] },
     "lamp": { "title": "Лампа", "family": "light", "words": ["lamp*", "light", "lights", "lantern*", "торшер*", "ламп*", "фонар*"], "at": "corner", "size": [0.4, 1.6, 0.4] },
     "soft": { "title": "Текстиль", "family": "decor", "words": ["pillow*", "rug", "rugs", "carpet*", "plaid*", "towel*", "shirt*", "подушк*", "ковер", "ковёр", "коврик*"] },
     "part": { "title": "Часть постройки", "family": "build", "words": ["wall", "door", "window", "stairs", "railing", "separator", "ground", "floor", "roof", "column", "стен*", "двер*", "окно", "перил*", "лестниц*", "пол"], "not": ["fan*", "globe*", "sconce*", "cabinet*", "lamp*", "mat", "rug", "horse", "ковер", "ковёр", "коврик*", "hanger*"] },
@@ -55,6 +56,7 @@
     "shelf": { "title": "Стеллаж", "family": "furniture", "words": ["shelf*", "shelves*", "bookcase*", "bookshelf*", "стеллаж*", "полки", "полка"], "at": "wall", "front": 0.6, "size": [1.2, 1.9, 0.4] },
     "bench": { "title": "Скамья", "family": "outdoor", "words": ["bench*", "скамь*", "скамей*", "банкетк*"], "at": "wall", "front": 0.6, "size": [1.5, 0.8, 0.5] },
     "grill": { "title": "Гриль", "family": "outdoor", "words": ["grill*", "bbq", "barbecue*", "гриль*", "мангал*"], "at": "corner", "front": 0.8, "size": [0.9, 1.1, 0.6] },
+    "fountain": { "title": "Фонтан", "family": "outdoor", "words": ["fountain*", "well", "wells", "фонтан*", "колодец"], "at": "middle", "size": [2.6, 1.5, 2.6] },
     "tree": { "title": "Дерево", "family": "plant", "words": ["tree*", "дерев*"], "at": "free", "gap": 1.2, "size": [2.4, 4.5, 2.4] },
     "bush": { "title": "Куст", "family": "plant", "words": ["bush*", "куст*"], "at": "border", "gap": 0.2, "size": [1.0, 0.9, 1.0] },
     "grass": { "title": "Трава", "family": "plant", "words": ["grass*", "liana*", "трав*", "газон"] },

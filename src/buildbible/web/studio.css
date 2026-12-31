@@ -2157,6 +2157,7 @@ nav.studio-nav .nav-item.active, .nav-project.active { background: var(--chosen)
 .nav-projects { display: flex; flex-direction: column; gap: 2px; }
 .nav-project { display: flex; align-items: center; gap: 11px; width: 100%; background: none; text-align: left; cursor: pointer; }
 .nav-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.nav-tool > .nav-project-name { white-space: normal; line-height: 1.2; }  /* a tool is called by its whole name in a narrow menu too */
 .nav-group { margin-top: 6px; }
 .nav-group > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer;
   font-family: var(--font-ui); color: var(--graphite); font-size: 0.9rem; border-radius: var(--round); }
@@ -4245,7 +4246,8 @@ button.mb-danger { border-color: var(--stop); color: #ffd9d1; }
 .mb.is-6 .mb-cell:has(.mb-meter):not(:has([data-level="warm"], [data-level="high"])) { display: none; }
 .mb.is-7 .mb-cell:not(.mb-status, .mb-jobs) { display: none; }
 .mb-brief, .mb.is-8 .mb-full { display: none; } .mb.is-8 .mb-brief { display: inline; }
-.mb.is-9 .mb-say { display: none; }
+.mb.is-9 .mb-say { display: none; } .mb.is-9 .mb-status b::before { margin-right: 0; }
+.mb.is-10 .mb-cell:not(.mb-status) { display: none; }
 @media (max-width: 1000px) {
   .studio-header button.mb-cell { padding: 0 8px; }
   .dy-sw-state { display: none; }

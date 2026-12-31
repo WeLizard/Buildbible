@@ -6,6 +6,7 @@ import { check } from './check.mjs';
 import { district } from './district.mjs';
 import { Work } from './edits.mjs';
 import { fill } from './fill.mjs';
+import { gen } from './gen.mjs';
 import { boxOf, groundOf, n1, n2, snapped } from './geometry.mjs';
 import { house } from './house.mjs';
 import { choice, give } from './parts.mjs';
@@ -33,6 +34,8 @@ const app = {
   redo() { if (app.work.redo()) app.changed(); },
   tool(id) { app.mode.tool = id; app.mode.begin?.(id); app.show(); app.draw(); },
   snap: v => snapped(v, app.mode.step),
+  /** A map from the engine goes by the name of its scene, one made here by the name the person gave it. */
+  mapName: m => (m.source?.kind === 'made' && m.source.name) || m.map,
   /** The report of the engine about an edit. */
   told: id => (app.data?.report?.results || []).find(r => r.id === id) || null,
 };
@@ -133,6 +136,12 @@ async function again() {
   await loadMaps();
 }
 
+async function drop() {
+  const map = app.map, name = app.mapName(app.maps.find(m => m.map === map) || { map });
+  if (!await question(`Убрать карту «${name}»?`, 'Она уйдёт из списка вместе со своими правками. Папка карты останется в проекте-спутнике, в world/_removed.', [['drop', 'Убрать', 'is-stop', 'trash']])) return;
+  try { await app.act('make_drop', { map }); app.work.revert(); app.map = ''; await loadMaps(); } catch (e) { toast(e.message, true); }
+}
+
 async function bring(file) {
   if (!/\.(glb|gltf|json)$/i.test(file.name)) { toast('Карта делается из модели .glb или .gltf либо из выгрузки сцены .json', true); return; }
   if (!await mayLeave()) return;
@@ -190,15 +199,16 @@ function railButton([id, words, sign, hint]) {
 }
 
 function paintTop() {
-  const src = app.data?.analysis.source || {}, engine = { unity: 'Unity', gltf: 'Модель', plan: 'План' }[src.kind] || src.kind || '', files = !app.data || !app.mode?.quiet;
+  const src = app.data?.analysis.source || {}, engine = { unity: 'Unity', gltf: 'Модель', plan: 'План', made: 'Генератор' }[src.kind] || src.kind || '', files = !app.data || !app.mode?.quiet;
   setChildren(top,
-    app.mode?.head ? app.mode.head() : app.maps.length ? el('label', { class: 'wp-map' }, el('span', {}, 'Карта'), choice('Карта', app.maps.map(m => [m.map, `${m.map}${m.edits ? ` · правок ${said(m.edits, 0)}` : ''}`]), app.map, async id => {
+    app.mode?.head ? app.mode.head() : app.maps.length ? el('label', { class: 'wp-map' }, el('span', {}, 'Карта'), choice('Карта', app.maps.map(m => [m.map, `${app.mapName(m)}${m.edits ? ` · правок ${said(m.edits, 0)}` : ''}`]), app.map, async id => {
       if (await mayLeave()) { app.map = id; app.sel = null; loadMap(); } else app.show();
     })) : null,
     files ? button('Загрузить', { title: 'Карта из модели .glb, .gltf или из выгрузки сцены .json', on: () => file.click() }, 'bring') : null,
     files && app.data ? button('Экспорт', { title: 'Картинка плана и правки файлом', on: out }, 'fetch') : null,
     files && app.map ? button('Перечитать', { title: 'Прочитать выгрузку сцены заново', on: again }, 'refresh') : null,
-    el('span', { class: 'wp-source', role: 'status' }, app.busy || [engine, src.exported_at ? when(src.exported_at) : '', src.dirty ? 'сцена была не сохранена' : ''].filter(Boolean).join(' · ')),
+    files && src.kind === 'made' ? button('Убрать карту', { title: 'Эта карта сделана генератором', on: drop }, 'trash') : null,
+    app.mode?.alone ? null : el('span', { class: 'wp-source', role: 'status' }, app.busy || [engine, src.exported_at ? when(src.exported_at) : '', src.dirty ? 'сцена была не сохранена' : ''].filter(Boolean).join(' · ')),
     app.mode?.top?.() || null);
 }
 
@@ -244,13 +254,13 @@ function noMap() {
   if (app.failed) return [el('h2', {}, 'Карта не открылась'), el('p', { class: 'k-bad' }, app.failed), app.map ? button('Перечитать', { on: again }, 'refresh') : button('Прочитать ещё раз', { on: () => loadMaps() }, 'refresh')];
   return [icon('map', 44), el('h2', {}, 'Карты у этого проекта пока нет'),
     el('p', {}, 'План рисуется по сцене игры: дороги, дома и предметы видны сверху, их можно двигать, а правки уходят обратно в движок. В Unity откройте сцену и выберите BuildBible → Мир → Выгрузить сцену. Карта появится здесь сама. Подойдёт и модель места в .glb.'),
-    button('Загрузить файл', { class: 'is-go', on: () => file.click() }, 'bring')];
+    el('div', { class: 'wp-does' }, button('Загрузить файл', { class: 'is-go', on: () => file.click() }, 'bring'), button('Сделать генератором', { on: () => app.go('gen') }, 'spark'))];
 }
 
 // ---- the start ---------------------------------------------------------------------------------------------
 
 app.store = store(app);
-for (const make of [district, house, fill, check]) { const mode = make(app); app.modes.set(mode.id, mode); }
+for (const make of [district, house, gen, fill, check]) { const mode = make(app); app.modes.set(mode.id, mode); }
 const first = [asked.get('mode'), app.kept.mode].find(id => app.modes.has(id)) || 'district';
 
 function go(id) {

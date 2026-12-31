@@ -29,6 +29,38 @@ def bits(row: int) -> int:
     return bin(row).count("1")
 
 
+def flood(free: List[int], seeds: List[int]) -> List[int]:
+    """All squares joined to the seeds: along a row by doubling steps, from row to row until nothing is added."""
+    seen, wide = [s & f for s, f in zip(seeds, free)], max((f.bit_length() for f in free), default=0)
+
+    def along(j: int) -> None:
+        up = down = seen[j]
+        p = q = free[j]
+        step = 1
+        while step < wide:
+            up |= p & (up << step)
+            down |= q & (down >> step)
+            p &= p << step
+            q &= q >> step
+            step *= 2
+        seen[j] = up | down
+
+    for j in range(len(seen)):
+        if seen[j]:
+            along(j)
+    while True:
+        more = False
+        for order, back in ((range(1, len(seen)), -1), (range(len(seen) - 2, -1, -1), 1)):
+            for j in order:
+                new = seen[j + back] & free[j] & ~seen[j]
+                if new:
+                    seen[j] |= new
+                    along(j)
+                    more = True
+        if not more:
+            return seen
+
+
 class Sheet:
     """The squares of one box of the plan. Rows go north, bits go east."""
 

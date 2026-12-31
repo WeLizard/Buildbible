@@ -14,7 +14,7 @@ from collections import Counter
 from typing import Any, Dict, Iterable, Iterator, List, NamedTuple, Optional, Sequence, Tuple
 
 from . import check, things as kinds
-from .passage import CELL, Sheet, bits
+from .passage import CELL, Sheet, bits, flood
 from .plan import box_of, contains, turned
 
 OFF = 0.02           # a thing by the wall does not touch it
@@ -53,38 +53,6 @@ def _before(t: Thing, deep: float) -> List[List[float]]:
     """The ground before a thing."""
     dx, dz = _way(t.yaw)
     return _rect(t.x + dx * (t.d + deep) / 2, t.z + dz * (t.d + deep) / 2, t.yaw, t.w, deep)
-
-
-def _flood(free: Rows, seeds: Rows) -> Rows:
-    """All squares joined to the seeds: along a row by doubling steps, from row to row until nothing is added."""
-    seen, wide = [s & f for s, f in zip(seeds, free)], max((f.bit_length() for f in free), default=0)
-
-    def along(j: int) -> None:
-        up = down = seen[j]
-        p = q = free[j]
-        step = 1
-        while step < wide:
-            up |= p & (up << step)
-            down |= q & (down >> step)
-            p &= p << step
-            q &= q >> step
-            step *= 2
-        seen[j] = up | down
-
-    for j in range(len(seen)):
-        if seen[j]:
-            along(j)
-    while True:
-        more = False
-        for order, back in ((range(1, len(seen)), -1), (range(len(seen) - 2, -1, -1), 1)):
-            for j in order:
-                new = seen[j + back] & free[j] & ~seen[j]
-                if new:
-                    seen[j] |= new
-                    along(j)
-                    more = True
-        if not more:
-            return seen
 
 
 class Room:
@@ -132,7 +100,7 @@ class Room:
             if body.get("height") and body.get("width"):
                 walk = check.Walk(self.house, body)
                 free, seeds = walk.free[self.level], self._seeds(walk)
-                seen = _flood(free, seeds)
+                seen = flood(free, seeds)
                 if any(seen):
                     self.walkers.append({"r": walk.r, "tall": walk.tall, "free": free, "seeds": seeds, "seen": seen})
 
@@ -214,7 +182,7 @@ class Room:
         for who in self.walkers:
             off = self.sheet.grown(own, who["r"])
             free = [f & ~o for f, o in zip(who["free"], off)]
-            seen = _flood(free, who["seeds"])
+            seen = flood(free, who["seeds"])
             if any(a and not b for a, b in zip((any(s & ~o for s, o in zip(who["seen"], off)),), (any(seen),))):
                 return False
             if sum(bits(s & ~o & ~n) for s, o, n in zip(who["seen"], off, seen)) * CELL ** 2 > check.POCKET / 2:
@@ -234,7 +202,7 @@ class Room:
         for who in self.walkers:
             off = self.sheet.grown(own, who["r"])
             who["free"] = [f & ~o for f, o in zip(who["free"], off)]
-            who["seen"] = _flood(who["free"], who["seeds"])
+            who["seen"] = flood(who["free"], who["seeds"])
 
     # ---- where a thing likes to stand ----
     def edges(self) -> Iterator[Tuple[Tuple[float, float], Tuple[float, float], float, Tuple[float, float]]]:

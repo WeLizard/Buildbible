@@ -29,7 +29,7 @@ class Stand:
     def open(self):
         self.page.wait_for_function("() => window.BBTools?.shops?.().some(t => t.id === 'world')")
         self.page.evaluate("p => window.BBTools.openShop(window.BBTools.shops().find(t => t.id === 'world'), { project: p })", self.project)
-        expect(self.frame.locator(".wp-layers li").first).to_be_visible()
+        expect(self.frame.locator(".wp-layers li, .wp-card").first).to_be_visible()   # the page comes back in the mode it was left in
         self.inner = next(f for f in self.page.frames if "/workbench/ui/world/" in f.url)
         self.inner.wait_for_function("() => window.BBWorld?.housesAsked && !window.BBWorld.busy")
 
@@ -82,6 +82,26 @@ class Stand:
 
     def put(self):
         return [e for e in self.inner.evaluate("() => window.BBWorld.work.edits") if e["op"] == "place"]
+
+    def generator(self, **rules):
+        """The nine plans of small places: they are made in a moment."""
+        self.mode("Генератор карт")
+        self.inner.wait_for_function("() => window.BBWorld.mode.id === 'gen' && window.BBWorld.mode.rules")
+        self.inner.evaluate("r => { Object.assign(window.BBWorld.mode.rules, r); window.BBWorld.show(); }", {"size": 90, "houses": 3, **rules})
+        self.settled()
+        self.button("Предложить варианты").click()
+        return self.made()
+
+    def made(self):
+        self.settled()
+        self.inner.wait_for_function("() => !window.BBWorld.mode.making && window.BBWorld.mode.cards.length === 9", timeout=60000)
+        return self.plans()
+
+    def plans(self):
+        return self.inner.evaluate("() => window.BBWorld.mode.cards.map(c => c.plan)")
+
+    def card(self, words):
+        return self.frame.locator(".wp-card").filter(has=self.frame.get_by_role("heading", name=words))
 
     def settled(self):
         """What was asked to be drawn is drawn, and what was changing its size smoothly has come to it."""
@@ -432,7 +452,61 @@ def test_the_district_is_walked_from_the_street_to_the_house(stand):
     expect(stand.frame.get_by_role("combobox", name="Этаж")).to_be_visible()
 
 
-@pytest.mark.parametrize("mode", ["", "Редактор дома", "Проверка карты", "Наполнение"])
+def test_nine_plans_what_is_liked_is_locked_and_the_chosen_one_becomes_a_map(stand):
+    first = stand.generator()
+    expect(stand.frame.locator(".wp-card canvas")).to_have_count(9)
+    expect(stand.button("Применить выбранный в проект")).to_be_disabled()
+    stand.card("Квартальный").get_by_role("button", name="Закрепить", exact=True).click()
+    square = stand.card("Центральная площадь")
+    square.get_by_role("button", name="Закрепить", exact=True).click()
+    square.get_by_role("button", name="Дома", exact=True).click()
+    square.get_by_role("button", name="Выбрать для проекта").click()
+    expect(stand.frame.locator(".wp-pinned")).to_contain_text("2 варианта закреплено: 2, 3")
+    stand.button("Перегенерировать остальные 8").click()
+    second = stand.made()
+    assert second[1] == first[1], "the locked plan has not moved"
+    assert [k for k in ("plaza", "roads", "water", "houses") if second[2][k] != first[2][k]] == ["houses"], "of the plan locked in parts only the open part is new"
+    assert all(a != b for n, (a, b) in enumerate(zip(first, second)) if n not in (1,))
+    stand.button("Вернуть прежние").click()
+    stand.settled()
+    assert stand.plans() == first
+    stand.page.wait_for_timeout(900)      # the cards go to the project half a second after the last change
+    stand.reload()
+    stand.mode("Генератор карт")
+    expect(stand.frame.locator(".wp-card.is-pinned")).to_have_count(2)
+    assert stand.plans() == first, "the next day the plans are where they were left"
+    stand.card("Центральная площадь").get_by_role("button", name="Крупно").click()
+    expect(stand.frame.locator(".wp-big")).to_contain_text("Дойти можно до всего")
+    stand.page.keyboard.press("Escape")
+    stand.button("Применить выбранный в проект").click()
+    stand.frame.get_by_label("Имя карты").fill("Слобода")
+    stand.button("Создать карту").click()
+    stand.inner.wait_for_function("() => window.BBWorld.mode.id === 'district' && !window.BBWorld.busy && window.BBWorld.data?.analysis.source.kind === 'made'", timeout=60000)
+    folder = stand.companion / "world" / "Sloboda"
+    assert len(json.loads((folder / "made.json").read_text(encoding="utf-8"))["variant"]["plan"]["houses"]) == len(first[2]["houses"])
+    assert stand.inner.evaluate("() => window.BBWorld.data.analysis.houses.length") == len(first[2]["houses"])
+    stand.button("Убрать карту").click()
+    stand.button("Убрать").click()
+    stand.inner.wait_for_function("() => !window.BBWorld.busy && window.BBWorld.map === 'Town'")
+    assert not folder.exists() and list((stand.companion / "world" / "_removed").iterdir())
+
+
+def test_a_description_sets_the_rules_and_a_long_making_can_be_stopped(stand):
+    stand.mode("Генератор карт")
+    words = stand.frame.get_by_label("Описание")
+    words.fill("хутор: 5 домов у пруда, дворы за забором")
+    words.blur()
+    expect(stand.frame.locator(".wp-gen-left [role=status]")).to_contain_text("дворы за забором")
+    assert stand.inner.evaluate("() => { const { houses, needs } = window.BBWorld.mode.rules; return [houses, ...needs]; }") == [5, "water", "fence"]
+    expect(stand.frame.get_by_label("Дворы за забором")).to_be_checked()
+    stand.page.route("**/actions/make*", lambda route: (stand.page.wait_for_timeout(300), route.continue_()))
+    stand.button("Предложить варианты").click()
+    stand.button("Остановить").click()
+    expect(stand.button("Предложить варианты")).to_be_enabled()
+    assert len(stand.plans()) < 9
+
+
+@pytest.mark.parametrize("mode", ["", "Редактор дома", "Генератор карт", "Проверка карты", "Наполнение"])
 def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
     if mode == "Редактор дома":
         stand.inside()
@@ -440,6 +514,9 @@ def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
         stand.filling("G2")
         stand.button("Наполнить: Кухня").click()
         expect(stand.frame.locator(".wp-told")).to_be_visible()
+    elif mode == "Генератор карт":
+        stand.generator()
+        stand.card("Центральная площадь").get_by_role("button", name="Закрепить", exact=True).click()
     elif mode:
         stand.inside()
         stand.checked()
@@ -448,8 +525,12 @@ def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
         stand.settled()
         wide = stand.inner.evaluate("() => [document.documentElement.scrollWidth, innerWidth]")
         assert wide[0] <= wide[1], f"{width}: {wide}"
-        cut = stand.inner.evaluate("""() => [...document.querySelectorAll('.wp-tool > span, .wp-keep button, .wp-strip button, .wp-top button, .wp-does button, .wp-sum, .wp-body, .wp-problem h3')].filter(n => n.offsetParent && n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)""")
+        cut = stand.inner.evaluate("""() => [...document.querySelectorAll('.wp-tool > span, .wp-keep button, .wp-strip button, .wp-top button, .wp-does button, .wp-sum, .wp-body, .wp-problem h3, .wp-gen button, .wp-card h3')].filter(n => n.offsetParent && n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)""")
         assert not cut, f"{width}: words are cut: {cut}"
+        if mode == "Генератор карт":
+            shown = stand.frame.locator(".wp-card canvas").first.bounding_box()
+            assert shown["width"] > 150 and shown["height"] > 150, f"{width}: the plans are too small to see"
+            continue
         strip = stand.frame.locator(".wp-strip").bounding_box()
         stage = stand.frame.locator(".wp-stage").bounding_box()
         if mode == "Наполнение":

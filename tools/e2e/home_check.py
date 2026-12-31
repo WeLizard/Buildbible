@@ -141,7 +141,7 @@ def test_the_first_seconds_are_not_an_empty_screen(stand):
     opening = page.get_by_text("Открываю…", exact=True)
     expect(opening).to_be_visible()
     held[0].continue_()
-    expect(page.get_by_role("heading", name="Добавить проекты")).to_be_visible()  # where this page was before
+    expect(page.get_by_role("heading", name="Первые шаги")).to_be_visible()  # where this page was before
     expect(opening).to_be_hidden()
     page.unroute("**/api/session*")
 
@@ -466,6 +466,22 @@ def test_a_notification_opens_the_thing_it_was_about(stand):
     page.goto(f"{stand.base}/?view=attention&wait={stand.forest[0]}%7Cacceptance%7CT9")
     expect(stand.home).to_be_visible()
     expect(stand.home.locator(".hm-said")).to_contain_text("Это уже решено")
+
+
+def test_what_he_opens_while_the_page_loads_stays(stand):
+    """The screen of the last time comes back only when he has not gone to another one meanwhile."""
+    page, held = stand.page, []
+    stand.open()  # the last place is now the main page
+    page.locator(".nav-item[data-view=\"feedback\"]").first.dispatch_event("click")
+    expect(page.locator("#view-feedback")).to_have_class(re.compile(r"\bactive\b"))
+    page.route("**/api/session*", lambda route: held.append(route))
+    page.reload()
+    page.locator('.nav-item[data-view="attention"]').click()
+    expect(stand.home).to_be_visible()
+    held[0].continue_()
+    page.unroute("**/api/session*")
+    page.wait_for_timeout(1500)
+    expect(stand.home).to_be_visible()
 
 
 def test_nothing_sticks_out_at_any_size(stand):

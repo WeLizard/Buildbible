@@ -108,6 +108,7 @@
     place();
     narrow.addEventListener('change', place);
     new ResizeObserver(fit).observe(header);
+    document.fonts.ready.then(fit);  // the letters of the Studio come after the first measuring and are wider
     return true;
   }
 
@@ -123,21 +124,23 @@
 
   function renderStatus(s) {
     const c = cells.status, lock = s.gpu_lock, j = s.jobs, runs = s.runs.running;
+    // The word gives way last, the coloured dot stays: the name of the button still says it.
+    const state = word => { c.node.setAttribute('aria-label', `Компьютер ${word}`); return el('b', {}, el('span', { class: 'mb-say' }, word)); };
     c.value.replaceChildren();
     c.node.classList.toggle('busy', !!s.busy);
     if (lock) {
       const what = [lock.operation || 'задание', lock.project].filter(Boolean).join(', ');
-      c.value.append(el('b', {}, 'занят'), ' ', el('span', { class: 'mb-what' }, what));
+      c.value.append(state('занят'), ' ', el('span', { class: 'mb-what' }, what));
       c.node.title = `Блокировку GPU BuildBible держит задание ${lock.job}` + (lock.who ? ` (${lock.who})` : '') +
         (lock.since ? `, с ${clock(lock.since)}` : '') + (lock.this_studio ? '' : `. Процесс ${lock.pid} — не эта Студия (например, агент)`);
     } else if (s.busy) {
       const parts = [];
       if (j.running) parts.push(`${j.running} ${plural(j.running, 'задание', 'задания', 'заданий')}`);
       if (runs) parts.push(runs === 1 ? 'агент работает' : `${runs} агента работают`);
-      c.value.append(el('b', {}, 'занят'), ' ', el('span', { class: 'mb-what' }, parts.join(', ')));
+      c.value.append(state('занят'), ' ', el('span', { class: 'mb-what' }, parts.join(', ')));
       c.node.title = 'Работают задания или агенты BuildBible. Загрузка видеокарты — в ячейке «Видеокарта»; загрузка процессора не измеряется.';
     } else {
-      c.value.append(el('b', {}, 'свободен'));
+      c.value.append(state('свободен'));
       c.node.title = 'Нет активных заданий и запусков агентов BuildBible. Загрузка видеокарты — в ячейке «Видеокарта»; загрузка процессора не измеряется.';
     }
   }
@@ -262,7 +265,7 @@
   const renderFindings = s => navBadge(((s.checks && s.checks.count) || 0) + s.jobs.failed);
 
   /** How much the cells of the bar say: from everything (none of the steps) down to what still stands on one line. */
-  const STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `is-${n}`);
+  const STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `is-${n}`);
   function fit() {
     if (!bar) return;
     bar.classList.remove(...STEPS);
