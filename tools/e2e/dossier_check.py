@@ -1398,6 +1398,24 @@ def test_a_dressed_look_is_photographed_and_the_words_go_under_a_narrow_picture(
     assert stand.run(SIDEWAYS) <= 0
 
 
+MODEL_BUTTONS = ".ds-scene .k-model-tools:not([hidden])"
+# Buttons over a model that are above or below the window of the model, which cuts them off.
+OUT_OF_SCENE = """scene => { const whole = scene.getBoundingClientRect(); return [...scene.querySelectorAll('.k-model-tools :is(button, select)')].filter(n => n.checkVisibility())
+  .filter(n => { const at = n.getBoundingClientRect(); return at.top < whole.top || at.bottom > whole.bottom; }).map(n => n.getAttribute('aria-label') || n.textContent.trim()); }"""
+
+
+def test_every_button_over_a_model_is_seen(stand):
+    """A narrow or a low window lays the buttons in several rows: the window of the model grows, no row goes out of it."""
+    for width, height in [*SIZES, (1000, 700), (400, 640)]:
+        stand.page.set_viewport_size({"width": width, "height": height})
+        stand.dossier("Кот")
+        expect(stand.frame.locator(MODEL_BUTTONS)).to_be_visible(timeout=30000)
+        assert not edge_flaws(stand.page), f"at {width}x{height}"
+        assert not stand.frame.locator(".ds-scene").first.evaluate(OUT_OF_SCENE), f"at {width}x{height}"
+        assert stand.frame.locator(".ds-scene .k-model-stage").first.bounding_box()["height"] >= 219, f"the model at {width}x{height}"
+        stand.frame.locator(".ds-back").click()
+
+
 def test_it_fits_every_window(stand):
     cards.set_field(stand.companion, "owner", "hero:cat", "status", "rework", note="Глаза темнее, хвост короче на треть")
     for width, height in SIZES:
@@ -1406,7 +1424,7 @@ def test_it_fits_every_window(stand):
         assert stand.run(SIDEWAYS) <= 0, f"the shelf at {width}"
         assert not edge_flaws(stand.page), f"the shelf at {width}"
         stand.dossier("Кот")
-        expect(stand.frame.locator(".ds-scene canvas")).to_be_visible(timeout=30000)
+        expect(stand.frame.locator(MODEL_BUTTONS)).to_be_visible(timeout=30000)   # they come together with the model
         assert stand.run(SIDEWAYS) <= 0, f"the dossier at {width}"
         assert not edge_flaws(stand.page), f"the dossier at {width}"
         _shot(stand.page, f"dossier_size_{width}")

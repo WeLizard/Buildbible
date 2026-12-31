@@ -15,3 +15,9 @@ def test_every_browser_check_belongs_to_one_of_the_parts():
     assert {named[0] for named in checks.values()} == set(parts), "a part without a check is a machine that does nothing"
     late = [check for step in steps if "tools/e2e/" in step for check in [re.search(r"tools/e2e/\w+\.py", step)[0]] if "!cancelled() && steps.install.outcome == 'success'" not in step]
     assert late == [], "it runs even when a check before it failed"
+
+
+def test_a_tag_makes_only_a_draft_of_a_release():
+    """The installer is ready before the long checks are: a release opened by a machine would be offered to everybody unchecked."""
+    made = [line for line in (CI.parent / "installer.yml").read_text(encoding="utf-8").splitlines() if "gh release create" in line]
+    assert made and all("--draft" in line for line in made), made

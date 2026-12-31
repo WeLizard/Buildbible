@@ -3,6 +3,8 @@ by its own way of waiting, and after every step the scene is told in facts and l
 
     python tools/e2e/world_unity_check.py --unity "C:/Program Files/Unity/Hub/Editor/6000.1.4f1/Editor/Unity.exe" --out world-unity-result
 
+``--compile`` only puts the adapter together with the editor's own compiler, which takes seconds and no queue; the whole check begins with it too.
+
 It is heavy (a project is made and read by the engine), so it is not among the tests of every day: run it when the adapter
 (``extensions/world_unity/BuildBibleWorld.cs``) or ``world_plan/send.py`` has changed. The project is deleted at the end, the pictures stay in ``--out``.
 """
@@ -23,6 +25,7 @@ sys.path.insert(0, str(REPO / "src"))
 from buildbible.extensions.world_plan import make, send  # noqa: E402
 from buildbible.onboarding import world_map as wm  # noqa: E402
 
+ADAPTER = REPO / "src/buildbible/extensions/world_unity/BuildBibleWorld.cs"
 TOWN, WHO = "Town", "owner"
 CRATE = "Assets/Props/Crate.prefab"
 MADE = {"Village": ("settlement", {"size": 100, "density": 50, "houses": 4, "needs": ["plaza", "water"], "setting": "suburb"}, "square"), "Valley": ("terrain", None, "valley"),
@@ -226,18 +229,38 @@ def judge(root: Path) -> None:
     assert len(moved) == 1 and at(two[moved[0]], 0, 0)
 
 
+def compiled(unity: str, source: Path = ADAPTER) -> None:
+    """A slip of the pen in the adapter is told before the engine makes a project for it."""
+    data = Path(unity).parent / "Data"
+    csc, dotnet = data / "DotNetSdkRoslyn/csc.dll", next(iter(data.glob("NetCoreRuntime/dotnet*")), None) or shutil.which("dotnet")
+    if not csc.is_file() or not dotnet:
+        return print("the editor's compiler is not where it usually is: the engine itself will tell of mistakes")
+    libraries = [p for mask in ("NetStandard/ref/2.1.0/netstandard.dll", "NetStandard/compat/2.1.0/shims/netfx/*.dll", "Managed/UnityEngine/*.dll") for p in data.glob(mask)]
+    with tempfile.TemporaryDirectory(prefix="world-unity-", ignore_cleanup_errors=True) as folder:
+        asked = Path(folder) / "asked.rsp"
+        asked.write_text("\n".join(["-target:library", "-nologo", "-nostdlib+", "-langversion:9.0", "-warn:0", "-define:UNITY_EDITOR", "-utf8output", "-preferreduilang:en-US",
+                                    f'"-out:{Path(folder) / "adapter.dll"}"', *(f'"-r:{p}"' for p in libraries), f'"{source}"']), encoding="utf-8")
+        run = subprocess.run([str(dotnet), str(csc), "-noconfig", f"@{asked}"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if run.returncode:
+        raise SystemExit(run.stdout.decode("utf-8", "replace"))
+
+
 def main() -> None:
     ask = argparse.ArgumentParser()
+    ask.add_argument("--compile", action="store_true", help="only see whether the adapter can be put together")
     ask.add_argument("--unity"), ask.add_argument("--out", default=""), ask.add_argument("--stage", default=""), ask.add_argument("root", nargs="?")
     ask.add_argument("--urp", default="17.1.0", help="the version of the render pipeline that comes with this editor")
     got = ask.parse_args()
     if got.stage:
         return stage(got.stage, Path(got.root))
+    compiled(got.unity)
+    if got.compile:
+        return print("world_unity_check: the adapter is put together")
     with tempfile.TemporaryDirectory(prefix="world-unity-", ignore_cleanup_errors=True) as folder:
         root = Path(folder)
         game, editor = root / "game", root / "game" / "Assets" / "Editor"
         editor.mkdir(parents=True), (game / "Packages").mkdir(), (root / "comp" / "world").mkdir(parents=True)
-        shutil.copy(REPO / "src/buildbible/extensions/world_unity/BuildBibleWorld.cs", editor)
+        shutil.copy(ADAPTER, editor)
         shutil.copy(REPO / "tools/e2e/world_unity_check.cs", editor / "WorldUnityCheck.cs")
         modules = ("physics", "imageconversion", "jsonserialize", "ui", "terrain", "animation")
         (game / "Packages" / "manifest.json").write_text(json.dumps({"dependencies": {"com.unity.render-pipelines.universal": got.urp, **{f"com.unity.modules.{m}": "1.0.0" for m in modules}}}), encoding="utf-8")

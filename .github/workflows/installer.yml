@@ -83,10 +83,10 @@ jobs:
         with:
           name: installer
           path: installer
-      - name: Publish the checked file
+      - name: Put the file into a draft (a person opens it when every check is green)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "BuildBible ${TAG#v}" --generate-notes
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" || gh release create "$TAG" --draft --repo "$GITHUB_REPOSITORY" --title "BuildBible ${TAG#v}" --generate-notes
           gh release upload "$TAG" installer/BuildBible-Setup-*.exe installer/BuildBible-Setup-*.exe.sha256 --clobber --repo "$GITHUB_REPOSITORY"

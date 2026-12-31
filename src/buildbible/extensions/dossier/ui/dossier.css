@@ -105,7 +105,8 @@
 .ds-both.is-alone { grid-template-columns: minmax(0, 1fr); }
 .ds-both.is-alone .ds-text { max-width: 92ch; }
 .ds-look { overflow: hidden; }
-.ds-scene { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: clamp(270px, 46vh, 520px); }
+.ds-scene { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); --tall: clamp(270px, 46vh, 520px); height: var(--tall); }
+.ds-scene:has(> .k-model) { height: auto; min-height: var(--tall); }   /* the buttons over a model take as many rows as they need: a window of one height would push the first of them out of sight */
 .ds-scene .k-model { flex-direction: column-reverse; }
 .ds-scene .k-model-tools { position: relative; z-index: 1; gap: 7px; padding: 9px 12px; border-bottom: 1px solid var(--line-soft); }
 .ds-scene .k-model-light { font-size: 0; gap: 0; }
@@ -164,7 +165,7 @@ button.ds-picture { position: relative; width: 100%; height: 100%; padding: 0; b
 .ds-drop > span { flex: 1 1 260px; } .ds-drop > .bb-icon { flex: none; color: var(--link); }
 .ds-page.is-over .ds-drop { border-style: solid; border-color: var(--link); background: var(--chosen); }
 .ds-mats .ds-both { margin-top: 0; }
-.ds-mats .ds-scene { height: clamp(300px, 52vh, 600px); } .ds-mats .k-model-tools > .k-seg { display: none; }
+.ds-mats .ds-scene { --tall: clamp(300px, 52vh, 600px); } .ds-mats .k-model-tools > .k-seg { display: none; }
 .ds-source > .k-seg > button { min-height: 26px; padding: 2px 10px; font-size: .86rem; }
 .ds-channels { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); }
 .ds-channels > .k-seg > button { min-height: 28px; padding: 2px 10px; font-size: .88rem; }
@@ -213,7 +214,7 @@ button.ds-picture { position: relative; width: 100%; height: 100%; padding: 0; b
 .ds-look-words b { flex: 1 0 100%; font-family: var(--font-ui); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .ds-look-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px 14px; }
 .ds-fitting { overflow: hidden; }
-.ds-fitting .ds-scene { height: clamp(340px, 66vh, 760px); }
+.ds-fitting .ds-scene { --tall: clamp(340px, 66vh, 760px); }
 .ds-wears { padding: 12px 16px 0; }
 .ds-wears h3, .ds-sheet-part h3 { margin: 0 0 8px; font-family: var(--font-ui); font-size: .95rem; font-weight: 600; }
 .ds-wears p { margin: 0; }
@@ -271,7 +272,7 @@ button.ds-picture { position: relative; width: 100%; height: 100%; padding: 0; b
 .ds-why { min-height: 0; padding: 5px 8px; font-size: .88rem; line-height: 1.35; resize: vertical; }
 .ds-duel .k-panel-head { flex-wrap: wrap; } .ds-duel .k-panel-head > .k-seg { flex: 0 1 auto; } .k-page .ds-duel-end { margin-left: auto; }
 .ds-duel-names, .ds-duel-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px 14px; }
-.ds-duel .ds-scene { height: clamp(320px, 58vh, 680px); }
+.ds-duel .ds-scene { --tall: clamp(320px, 58vh, 680px); }
 .ds-duel-pics { padding-top: 0; }
 .ds-duel-pic { position: relative; display: grid; place-items: center; height: clamp(300px, 56vh, 660px); border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg); overflow: hidden; }
 .ds-duel-told { padding: 12px 16px 16px; }
