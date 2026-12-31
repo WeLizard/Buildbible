@@ -39,3 +39,18 @@ nav.studio-nav .nav-report { width: 100%; background: none; text-align: left; wh
 .tp-go[aria-disabled="true"] { opacity: .5; cursor: default; }
 @media (max-width: 900px) { .tp-sides { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .tp-kinds { align-self: stretch; } .tp-kinds button { flex: 1 1 auto; padding-inline: 8px; } .tg-dialog .mb-dlg-actions .tp-go { flex: 1 1 100%; justify-content: center; } }
+/* The version at the foot of the menu and the window of the update (update.js) */
+/* a long menu scrolls: the news stays at its lower edge */
+nav.studio-nav .nav-update.is-new { position: sticky; bottom: 0; z-index: 2; color: var(--signal); background: var(--sheet); border: 1px solid var(--line-strong);
+  box-shadow: 0 24px 0 var(--sheet), 0 -8px 8px var(--sheet); } /* what scrolls under it is not seen around it */
+nav.studio-nav .nav-update.is-new:hover { background: var(--sheet-up); color: var(--signal); }
+.nav-update.is-new::before { content: ''; flex: 0 0 auto; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+.tp-update { width: min(680px, 94vw); }
+.up-news { max-height: 42vh; overflow: auto; padding: 4px 16px; border: 1px solid var(--line-soft); border-radius: var(--round); }
+.up-news :is(h2, h3, h4) { font-size: 1.05rem; margin: 12px 0 4px; }
+.up-bar { width: min(420px, 100%); height: 8px; accent-color: var(--link); }
+.up-auto { display: flex; align-items: flex-start; gap: 10px; color: var(--paper-dim); }
+.up-auto input { flex: 0 0 auto; margin-top: 4px; }
+.up-waits { margin: 0; padding-left: 20px; }
+.tp-update h3:focus { outline: none; } /* the window begins to be read from its title */
+@media (max-width: 600px) { .up-news { max-height: none; } }

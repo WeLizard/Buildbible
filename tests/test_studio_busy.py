@@ -43,7 +43,7 @@ def test_only_jobs_with_a_live_worker_hold_the_studio(tmp_path, monkeypatch):
     monkeypatch.setattr(machine_tools, "connected_projects", lambda db: projects)
     monkeypatch.setattr(jobs, "open_jobs", lambda companion: {"j-1": "running"})
     monkeypatch.setattr(jobs, "worker_alive", lambda companion, job: Path(companion) == live)
-    assert machine_tools.running_jobs(tmp_path / "x.db") == ["Живой: задание j-1 (running)"]
+    assert machine_tools.running_jobs(tmp_path / "x.db") == ["Живой: задание j-1 (идёт)"]
 
     monkeypatch.setattr(jobs, "worker_alive", lambda companion, job: False)
     assert machine_tools.running_jobs(tmp_path / "x.db") == []

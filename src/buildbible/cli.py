@@ -455,6 +455,8 @@ def main(argv=None) -> int:
     rep.add_argument("--companion-file", action="append", default=[], help="Result file relative to the companion")
     rep.add_argument("--cwd")
     rep.add_argument("--stage", help="Stage ID of the current route for this task")
+    sub.add_parser("call", add_help=False, help="Agent: every action of the MCP server from the command line, with the same rights; "
+                                                "without an action — the list (agent_call.py)")
     mcp = sub.add_parser("mcp", help="Serve this project to one agent over MCP (stdio): brief, changes, task flow")
     mcp.add_argument("companion")
     mcp.add_argument("--agent", required=True)
@@ -471,6 +473,9 @@ def main(argv=None) -> int:
     connect.add_argument("--remove", action="store_true", help="Take the project's MCP server back out (MCP-only programs)")
     connect.add_argument("--apply", action="store_true", help="Make the changes (default: only show them)")
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["call"]:  # it reads its own words: name=value in any order with the options
+        from .onboarding.agent_call import main as call
+        return call(argv[1:])
     command_after_dashes: list = []
     if (argv[:1] in (["check"], ["checks"]) or argv[:2] in (["service", "add"], ["action", "add"])) and "--" in argv:  # the checked command keeps its own flags
         split = argv.index("--")

@@ -150,6 +150,7 @@ var
   PhonePage: TInputOptionWizardPage;
   Look: TOutputMsgMemoWizardPage;
   Ground: String;
+  Home: String;  { the folder of the program, known once the installation begins }
 
 { The same order as buildbible/storage/db.py: the named folder, the folder moved by its owner, the folder of the user. }
 function UsualData: String;
@@ -190,6 +191,14 @@ begin
     end;
 end;
 
+{ BuildBible updates itself (onboarding/updates.py): the port on which its Studio works and is to open again, or an empty text. }
+function OpenPort: String;
+begin
+  Result := '';
+  if StrToIntDef(ExpandConstant('{param:OPEN|0}'), 0) > 0 then
+    Result := ' --port ' + IntToStr(StrToIntDef(ExpandConstant('{param:OPEN|0}'), 0));
+end;
+
 { Closes the Studio and what agents started from this folder; True when nothing of it runs any more. }
 function StopStudio: Boolean;
 var
@@ -197,7 +206,7 @@ var
 begin
   Result := True;
   if FileExists(ExpandConstant('{#Pythonw}')) and FileExists(ExpandConstant('{app}\app\src\buildbible\desktop.py')) then
-    Result := Exec(ExpandConstant('{#Pythonw}'), '{#Desktop} --stop --all', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+    Result := Exec(ExpandConstant('{#Pythonw}'), '{#Desktop} --stop --all' + OpenPort, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
 end;
 
 function InitializeSetup: Boolean;
@@ -328,8 +337,18 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  Home := ExpandConstant('{app}');
   if not StopStudio then
     Result := CustomMessage('StillRuns');
+end;
+
+{ An update ends with an open Studio whatever happened: the new one, or the old one that tells what went wrong. }
+procedure DeinitializeSetup;
+var
+  Code: Integer;
+begin
+  if (Home <> '') and (OpenPort <> '') and FileExists(Home + '\python\pythonw.exe') then
+    Exec(Home + '\python\pythonw.exe', '{#Desktop} --no-browser' + OpenPort, Home, SW_HIDE, ewNoWait, Code);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

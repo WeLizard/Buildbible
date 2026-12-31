@@ -81,8 +81,11 @@ def _server_class():
 def _tool_error():
     try:  # mcp >= 2
         from mcp.server.mcpserver.exceptions import ToolError
-    except ImportError:  # mcp 1.x
-        from mcp.server.fastmcp.exceptions import ToolError
+    except ImportError:
+        try:  # mcp 1.x
+            from mcp.server.fastmcp.exceptions import ToolError
+        except ImportError:  # the command line works without the MCP SDK
+            return ValueError
     return ToolError
 
 
@@ -98,26 +101,39 @@ def _explained(fn):
     return wrapper
 
 
-def build_server(companion: Path, agent: str, *, discovery_only: bool = False):
+def opened(companion: Path, agent: str) -> Path:
+    """The companion as a full path, once it is one and the agent's name is a name."""
     companion = Path(companion).resolve()
     ch._check_name("agent", agent)
     if not (companion / ".buildbible" / "project.json").is_file():
         raise ValueError(f"{companion} is not a BuildBible companion (run adopt first)")
-    selective = discovery_only or os.environ.get("BUILDBIBLE_MCP_PROFILE") == "discovery"
+    return companion
+
+
+def scope(companion: Path, agent: str, discovery_only: bool = False) -> str:
+    """How much this agent may do here: "all", "discovery" or "wake" (only the delivery it was woken for)."""
+    from . import window_wake
+    if window_wake.restricted(companion, agent):
+        return "wake"
+    return "discovery" if discovery_only or os.environ.get("BUILDBIBLE_MCP_PROFILE") == "discovery" else "all"
+
+
+def offer(server, companion: Path, agent: str, may: str) -> None:
+    """Hand the actions of this scope to whatever serves them: the MCP server or the command line (agent_call)."""
+    tools = {"wake": _WakeTools, "discovery": _DiscoveryTools}[may](server) if may != "all" else ObservedTools(server, agent, root=companion)
+    _register_tools(tools, companion, agent, may == "discovery")
+
+
+def build_server(companion: Path, agent: str, *, discovery_only: bool = False):
+    companion = opened(companion, agent)
+    may = scope(companion, agent, discovery_only)
     instructions = ("Start with agent_entry to learn the scope and available workflow. "
                     "Search by intent, describe one matching capability, then import the named assets "
                     "and call start_job with the described version. For an instruction-only skill use its guide. "
                     "Ask for clarification when intent is ambiguous.")
-    from . import window_wake
-    if window_wake.restricted(companion, agent):
-        server = _server_class()(name="buildbible", instructions=(
-            "Read-only duty. Use duty_take and duty_finish only with the wake_id from this delivery."))
-        _register_tools(_WakeTools(server), companion, agent, False)
-        return server
-    server = _server_class()(name="buildbible", instructions=instructions if selective else INSTRUCTIONS)
-
-    tools = _DiscoveryTools(server) if selective else ObservedTools(server, agent, root=companion)
-    _register_tools(tools, companion, agent, selective)
+    words = {"wake": "Read-only duty. Use duty_take and duty_finish only with the wake_id from this delivery.", "discovery": instructions}
+    server = _server_class()(name="buildbible", instructions=words.get(may, INSTRUCTIONS))
+    offer(server, companion, agent, may)
     return server
 
 

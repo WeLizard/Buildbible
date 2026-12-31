@@ -1890,6 +1890,8 @@ def create_app(
     if not mobile_only:
         from .first_steps_routes import register_first_steps_routes
         register_first_steps_routes(app, proj_service, Path(db_mgr.db_path))
+        from .update_routes import register_update_routes
+        register_update_routes(app, Path(db_mgr.db_path))
     if db_path is None:          # the owner's own Studio, not one made for a test
         from ..onboarding.proctree import stay_responsive
         from .lag_watch import LagWatch

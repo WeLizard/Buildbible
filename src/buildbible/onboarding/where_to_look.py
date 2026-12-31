@@ -162,7 +162,8 @@ def _said(option: Dict[str, Any], mark: Dict[str, str]) -> str:
     """Одна строка про программу или модель: что с ней на этой машине и под какой она лицензией."""
     about = [mark.get(option["state"]), option.get("why"),
              "сколько видеопамяти, автор не назвал" if option.get("vram_unknown") else "", option.get("license")]
-    return f"{option['title']} ({', '.join(x for x in about if x)})"
+    told_about = ", ".join(x for x in about if x)
+    return f"{option['title']} ({told_about})" if told_about else option["title"]
 
 
 def told(state_dir: Path, topic: str = "", words: str = "") -> str:

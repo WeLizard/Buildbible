@@ -1,4 +1,4 @@
-"""The built installer on a real Windows: install, run, update over a running program, remove.
+"""The built installer on a real Windows: install, run, update over a running program and by the program itself, remove.
 
     python tools/e2e/setup_check.py --setup artifacts/installer/BuildBible-Setup-0.2.0.exe --dir D:\\check --out artifacts/installer/proof
 
@@ -9,8 +9,10 @@ the data. The program itself is examined by ``installed_check.py`` (a browser, a
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -105,6 +107,46 @@ def moves_its_data(command: list, person: Path, url: str, env: dict) -> dict:
     return checks
 
 
+def updates_itself(setup: Path, program: Path, data: Path, url: str, desktop) -> dict:
+    """The owner presses «Обновить»: the program checks the installer, is replaced by it and opens again. The installed one is made older for that,
+    and the installer already lies where a download would put it: the check needs no release and no network."""
+    def ask(body: dict | None = None) -> dict:
+        request = urllib.request.Request(url + "/api/updates", data=None if body is None else json.dumps(body).encode(),
+                                         headers={"X-BuildBible-Owner-Token": owner_token.read(data) or "", "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            return json.load(answer)
+
+    def became(version: str) -> bool:
+        try:
+            now = ask()
+        except (OSError, ValueError):
+            return False  # it is being replaced
+        return now["version"] == version and not now["work"]["step"]
+
+    checks, module = {}, program / "app/src/buildbible/__init__.py"
+    desktop("--stop")
+    whole = module.read_text(encoding="utf-8")
+    version = re.search(r'__version__ = "([^"]+)"', whole)[1]
+    module.write_text(whole.replace(f'"{version}"', '"0.0.1"'), encoding="utf-8")
+    (data / "updates").mkdir(exist_ok=True)
+    shutil.copy2(setup, data / "updates" / setup.name)
+    repository = json.loads((program / "app/catalog/community.json").read_text(encoding="utf-8"))["repository"]
+    (data / "updates.json").write_text(json.dumps({"auto": False, "latest": {"version": version, "page": f"{repository}/releases/tag/v{version}", "news": "### News", "setup": {
+        "name": setup.name, "url": f"{repository}/releases/download/v{version}/{setup.name}", "size": setup.stat().st_size,
+        "sha256": hashlib.sha256(setup.read_bytes()).hexdigest(), "sums": ""}}}), encoding="utf-8")
+    try:
+        checks["the_old_one_sees_the_new"] = desktop("--no-browser") == 0 and ask()["can"] and ask()["version"] == "0.0.1"
+        checks["agrees"] = ask({"action": "install"})["work"]["step"] != ""
+        checks["opens_again_as_the_new_one"] = wait_for(lambda: became(version), 300)
+        now = ask()
+        checks["says_what_it_was"] = (now["updated"] or {}).get("from") == "0.0.1" and not now["failed"] and not now["newer"]
+        checks["the_installer_is_cleared_away"] = wait_for(lambda: bool(ask()) and not list((data / "updates").iterdir()), 30)
+    except (OSError, ValueError, KeyError) as exc:
+        checks["ended_without_an_error"] = False
+        print(f"updating itself: {exc!r}")
+    return checks
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--setup", type=Path, required=True)
@@ -162,6 +204,13 @@ def main() -> int:
         checks["nothing_of_the_old_version_is_left"] = not stray.exists() and pythonw.is_file()
         checks["data_survives_the_update"] = len(marks) == 2 and all(p.is_file() for p in marks) and (data / "owner.token").read_bytes() == marks[data / "owner.token"]
         checks["starts_after_the_update"] = desktop("--no-browser") == 0
+        started = time.monotonic()
+        for name, passed in updates_itself(args.setup.resolve(), program, data, url, desktop).items():
+            checks[f"updates itself: {name}"] = passed
+        times["update by itself"] = round(time.monotonic() - started, 1)
+        log = data / "logs/update.log"
+        if log.is_file():
+            shutil.copy2(log, out / "update_by_itself.log")
         # the removal, also while it runs
         remover = program / "unins000.exe"
         started = time.monotonic()

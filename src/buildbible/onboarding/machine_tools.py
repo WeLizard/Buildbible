@@ -175,6 +175,9 @@ def connected_projects(db_path: Path) -> List[Dict[str, Any]]:
             if getattr(p, "metadata", {}).get("layout") == "companion"]
 
 
+JOB_WORDS = {"running": "идёт", "queued": "ждёт очереди"}
+
+
 def running_jobs(db_path: Path) -> List[str]:
     """What the Studio is doing now, a line for each job whose worker is alive: stopping it would stop them."""
     from . import jobs
@@ -187,7 +190,7 @@ def running_jobs(db_path: Path) -> List[str]:
             open_jobs = jobs.open_jobs(companion)
         except (OSError, ValueError):
             continue
-        found += [f"{project['name']}: задание {job} ({status})" for job, status in open_jobs.items() if jobs.worker_alive(companion, job)]
+        found += [f"{project['name']}: задание {job} ({JOB_WORDS.get(status, status)})" for job, status in open_jobs.items() if jobs.worker_alive(companion, job)]
     return found
 
 

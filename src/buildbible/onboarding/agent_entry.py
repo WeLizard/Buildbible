@@ -36,16 +36,16 @@ PROFILE = ["list_projects", "search_tools", "machine_tools", "search_operations"
 WORKFLOW = [
     ("orient", "project_brief", "brief", "Read the current rules and the canonical queue."),
     ("reconcile", "pending_changes", "changes", "Read changes before work; acknowledge them after accounting for them."),
-    ("owner_stage_verification", "said_stages_to_verify", None, "When the owner requests verification of stages passed by their word, inspect the files read-only, then report_said_stage. This is separate from task claims, automated checks and owner acceptance. Do not interrupt an active assignment."),
+    ("owner_stage_verification", "said_stages_to_verify", "call <companion> said_stages_to_verify", "When the owner requests verification of stages passed by their word, inspect the files read-only, then report_said_stage. This is separate from task claims, automated checks and owner acceptance. Do not interrupt an active assignment."),
     ("inspect", "task_status", "task-status", "Inspect ownership, evidence and the latest result before selecting work."),
-    ("placement", "place_tasks", None, "Optional route placement, separate from claiming. Owner positions prevail; a take retry never creates a new placement."),
+    ("placement", "place_tasks", "call <companion> place_tasks", "Optional route placement, separate from claiming. Owner positions prevail; a take retry never creates a new placement."),
     ("claim", "take_task", "take", "Take only the authorized task, when it is free or explicitly handed off."),
     ("checkpoint", "task_checkpoint", "checkpoint", "Save next step and revision under your active claim."),
     ("release", "release_task", "release-task", "Release only your own saved checkpoint. Only the owner may hand off."),
     ("discover", "tool_help", "tool-help", "Read the guide or search_capabilities / describe_capability."),
-    ("thing", "find_cards", None, "When work involves a thing, search existing cards before creating it; read thing_card. Fill only authorized fields; owner-edited fields prevail."),
-    ("job_wait", "job_status", None, "For a registered background job, keep its ID; queued for memory or a turn starts automatically. Do not duplicate or force it."),
-    ("verify", "list_checks", None, "Use owner-approved checks with your claim_id; run_check binds evidence to the code state and claim only if the state is known and unchanged; process exit alone is not proof."),
+    ("thing", "find_cards", "call <companion> find_cards", "When work involves a thing, search existing cards before creating it; read thing_card. Fill only authorized fields; owner-edited fields prevail."),
+    ("job_wait", "job_status", "call <companion> job_status", "For a registered background job, keep its ID; queued for memory or a turn starts automatically. Do not duplicate or force it."),
+    ("verify", "list_checks", "call <companion> list_checks", "Use owner-approved checks with your claim_id; run_check binds evidence to the code state and claim only if the state is known and unchanged; process exit alone is not proof."),
     ("submit", "report_result", "report", "Answer the owner with claim_id: «было → стало» in shows, what changed, what was checked, what is left. He accepts it or sends it back; owner acceptance is separate."),
     ("feedback", "feedback_report", "feedback add", "Optional: record a concrete obstacle or suggestion in the scoped inbox, continue current work. Never change task order or assignment from feedback. It stays on this computer. To tell the authors of BuildBible or send them a change, use the skill buildbible-contribute: nothing is published without the person's yes to the exact text."),
 ]
@@ -75,12 +75,14 @@ def _tool_guide(scope: str) -> dict[str, Any]:
     cli = ["buildbible guide", "buildbible guide <tool-id>"]
     if not profile:
         cli.append("buildbible tool-help <authorized-companion> <tool-id> [--operation <operation-id>]")
+        cli.append("buildbible call <authorized-companion> [<any tool named here>] [name=value …] --agent <name>")
     return {"mcp": steps, "cli": cli,
             "how": "Use the catalog or search by intent. Read the tool memo and owner notes first. "
                    "Check operation inputs, cost and availability before any authorized work. "
                    "Actions use use_tool. Operations use start_job then job_status. "
                    "For movement evidence, pass a binding object to import_asset, start_job, keep_output or pipeline start; pipeline bindings name a step, and multi-output jobs name an output. "
-                   "Offline guides describe built-ins only. A guide grants no access."}
+                   "Offline guides describe built-ins only. A guide grants no access. "
+                   "Without MCP every tool here is «buildbible call»: the same list, rights and answers; --how tells what one takes."}
 
 
 def _base(scope: str, agent: str) -> dict[str, Any]:
