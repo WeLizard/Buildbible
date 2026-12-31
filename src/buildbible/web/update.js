@@ -52,7 +52,7 @@
   }
 
   function open() {
-    if (!data || document.querySelector('dialog.tp-dialog')) return;
+    if (!data || document.querySelector('dialog.tp-dialog[open]')) return;
     const body = el('div', { class: 'tg-body' }), foot = el('div', { class: 'mb-dlg-actions' });
     const dialog = el('dialog', { class: 'mb-dialog tg-dialog tp-dialog tp-update', 'aria-labelledby': 'tp-update-title' }, el('h3', { id: 'tp-update-title', tabindex: '-1' }, 'Обновление BuildBible'), body, foot);
     const act = async action => {
@@ -61,7 +61,7 @@
       draw(true);
       try { const got = await ask(action); says = ''; show(got); if (got.work.step) follow(); } catch (e) { says = e.message; draw(); }
     };
-    draw = waiting => {
+    const mine = draw = waiting => {
       const step = data.work.step;
       setChildren(body, ...(step ? going() : about()),
         step ? null : el('label', { class: 'up-auto' }, el('input', { type: 'checkbox', checked: data.auto, on: { change: ev => act(ev.target.checked ? 'auto_on' : 'auto_off') } }),
@@ -71,7 +71,7 @@
         !step ? el.action({ class: 'secondary', disabled: waiting, on: { click: () => act('ask') } }, 'Проверить сейчас') : null,
         el.action({ class: 'secondary', on: { click: () => dialog.close() } }, 'Закрыть'));
     };
-    dialog.addEventListener('close', () => { dialog.remove(); draw = () => {}; says = ''; });
+    dialog.addEventListener('close', () => { dialog.remove(); if (draw === mine) { draw = () => {}; says = ''; } });
     document.body.append(dialog);
     draw();
     dialog.showModal();

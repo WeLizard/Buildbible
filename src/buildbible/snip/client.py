@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import itertools
 import json
 import os
 import urllib.error
@@ -17,6 +18,7 @@ from ..core.helper_token import token_path
 DEFAULT_URL = "http://127.0.0.1:8790"
 CONFIG = "snip.json"
 OUTBOX = "snip_outbox"
+_turn = itertools.count()   # two snapshots within one tick of the clock (15 ms on Windows) still go out in the order they were made
 HELPER_HEADER = "X-BuildBible-Helper-Token"
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
@@ -126,7 +128,7 @@ def save_outbox(state_dir: Path, project_id: str, payload: Dict[str, Any]) -> Pa
     """The Studio is not running: keep the snapshot on disk and send it at the next start."""
     folder = Path(state_dir) / OUTBOX
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}-{uuid.uuid4().hex[:6]}.json"
+    path = folder / f"{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}-{next(_turn):05d}-{uuid.uuid4().hex[:6]}.json"
     path.write_text(json.dumps({"project": project_id, "payload": payload}, ensure_ascii=False), encoding="utf-8")
     return path
 

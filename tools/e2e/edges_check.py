@@ -11,7 +11,7 @@ panel). The project here is nearly empty: what a tool shows with work in it is m
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from studio_stand import edge_flaws, owner_page, running
 
@@ -62,7 +62,7 @@ def test_the_screens_and_the_windows_of_the_studio(stand):
     page.locator('[data-act="own-tools"]').wait_for(state="attached")
     for window in WINDOWS:
         page.locator(f'[data-act="{window}"], #{window}').first.evaluate("n => n.click()")
-        page.locator("dialog[open]").wait_for()
+        expect(page.locator("dialog[open]"), window).to_be_visible(timeout=15_000)
         page.wait_for_timeout(500)
         cut[window] = edge_flaws(page)
         page.keyboard.press("Escape")

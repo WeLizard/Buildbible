@@ -2,6 +2,7 @@
 import { el } from '/static/kit/kit.mjs';
 import { areaOf, boxOf, inPolygon, n1 } from './geometry.mjs';
 import { stepsOf } from './plan.mjs';
+import { levelLines, shadeOf, stepOf } from './relief.mjs';
 import { across } from './rooms.mjs';
 
 const C = { grass: '#6f9a58', lawn: '#84b268', yard: '#7fa763', water: '#4f9fbd', deep: '#3f88a6', sand: '#d9c48f', walk: '#b9a98a', plaza: '#c9b893', path: '#cdb58b', road: '#59636c', edge: '#8d7f63', fence: '#5b4a38', roof: ['#a8443f', '#8f3d3a', '#4b545c', '#b0563f'], ink: '#2b2f33', tree: '#3f7040', crown: '#2e5530', bush: '#558a4b', lamp: '#f3b73a', bench: '#5a3b22' };
@@ -105,7 +106,71 @@ function house(canvas, plan, px) {
   });
 }
 
-const DRAW = { settlement, house };
+const UNDER = { mouth: '#9fd3a4', treasury: '#eec65a', great: '#dfa27c', secret: '#c3a3dc', camp: '#a3dbe0', way: '#e0d8c6', maze: '#d3c9b3', guard: '#c9d2e6', crypt: '#cdc8dd', cell: '#c8cfd4', shrine: '#d9cbe4', store: '#d6cab6', cave: '#d2c9ba' };
+const DEEP = { rock: '#4b4a52', edge: '#26262b', door: '#8f4c26', shut: '#d23b33', gate: '#2c8a4b', stone: '#6d6a70', key: '#d99a12', way: ['#2f74c0', '#c8452f'] };
+
+/** Halls and ways cut in the rock: what is locked is red, the way to the key and with it - in two colours. */
+function dungeon(canvas, plan, px) {
+  const p = pen(canvas, plan.size, plan.size, px), { g } = p, half = plan.size / 2, big = px > 500, own = new Map(plan.rooms.map(r => [r.id, r.box])), shut = new Set(plan.order.lock);
+  p.to(half, half); p.area(rect(0, 0, plan.size, plan.size), DEEP.rock);
+  for (const a of plan.areas) p.area(a.polygon, UNDER[a.role] || INK.paper, DEEP.edge, .3);
+  for (const o of plan.links) {
+    const slot = (thick, fill) => p.area([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => across(o.axis, o.at + s * thick, o.along + t * o.width / 2)), fill), lock = shut.has(o.id);
+    slot(.35, UNDER.way); if (lock || o.kind !== 'arch' && o.kind !== 'open_zone') slot(lock ? .5 : .28, lock ? DEEP.shut : o.kind === 'double' ? DEEP.gate : DEEP.door);
+  }
+  for (const o of plan.goods) if (o.name === 'Колонна') p.dot(o.x, o.z, .55, DEEP.stone);
+  if (big) plan.paths.forEach((w, i) => { g.setLineDash([.9 * p.k, .7 * p.k]); g.globalAlpha = .85; p.way(w.points, .28, DEEP.way[i]); g.setLineDash([]); g.globalAlpha = 1; });
+  const face = getComputedStyle(document.body).fontFamily; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const o of plan.goods) if (o.name !== 'Колонна') p.dot(o.x, o.z, Math.max(.7, 3 * p.ratio / p.k), o.id === 'key' ? DEEP.key : UNDER.treasury, DEEP.edge);
+  g.font = `${11 * p.ratio}px ${face}`;
+  for (const a of plan.areas) {
+    const b = own.get(a.id); if (!b || a.role === 'way') continue;
+    const lines = a.role === 'maze' ? [] : a.name.split(' ').length > 1 && !/\d$/.test(a.name) ? a.name.split(' ') : [a.name], [x, y] = p.at([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]), busy = plan.goods.some(o => o.name !== 'Колонна' && o.x > b[0] && o.x < b[2] && o.z > b[1] && o.z < b[3]);
+    if (!lines.length || Math.max(...lines.map(l => g.measureText(l).width)) > (b[2] - b[0]) * p.k * .92 || (lines.length + (busy ? 2.4 : .6)) * 13 * p.ratio > (b[3] - b[1]) * p.k) continue;
+    g.fillStyle = INK.words; lines.forEach((l, n) => g.fillText(l, x, y + (n - (lines.length - 1) / 2) * 13 * p.ratio + (busy ? (lines.length / 2 + 1) * 13 * p.ratio : 0)));
+  }
+}
+
+const LAND = { low: [126, 168, 96], mid: [158, 174, 108], high: [203, 189, 148], rock: [150, 138, 124], sand: [217, 196, 143], shoal: [116, 182, 204], deep: [47, 112, 146], stone: '#7d7a76', trail: '#8a5a2b', name: 'rgba(250, 248, 240, .86)' };
+const MARK = { start: '#3f9b55', exit: '#b8443c', camp: '#e08a2c', lookout: '#3b74c4', ruins: '#6d6a70', cave: '#2b2f33' };
+
+/** Open country: the ground by its height and light, water by its depth, lines of equal height on the large picture. */
+function terrain(canvas, plan, px) {
+  const p = pen(canvas, plan.size, plan.size, px), { g } = p, { heights: rows, level } = plan, n = rows.length - 1, cell = plan.size / n, big = px > 500, wide = Math.min(canvas.width, n * (big ? 7 : 4));
+  let low = Infinity, high = -Infinity;
+  for (const row of rows) for (const v of row) { low = Math.min(low, v); high = Math.max(high, v); }
+  const image = el('canvas', { width: wide, height: wide }), pic = image.getContext('2d'), img = pic.createImageData(wide, wide), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.min(1, Math.max(0, t))), dry = level === null ? low / 100 : Math.max(level, low / 100), span = Math.max(4, high / 100 - dry);
+  const up = (i, j, x, z) => { const a = Math.max(0, i - x), b = Math.min(n, i + x), c = Math.max(0, j - z), d = Math.min(n, j + z); return (rows[d][b] - rows[c][a]) / 100 / ((b - a + d - c) * cell); }, lean = [[1, 0], [0, 1]].map(([x, z]) => rows.map((row, j) => row.map((_, i) => up(i, j, x, z))));      // the slope at every corner: between them it changes smoothly
+  for (let y = 0; y < wide; y++) for (let x = 0; x < wide; x++) {
+    const u = (x + .5) / wide * n, v = (wide - y - .5) / wide * n, i = Math.min(n - 1, Math.floor(u)), j = Math.min(n - 1, Math.floor(v)), s = u - i, t = v - j, between = r => (r[j][i] * (1 - s) + r[j][i + 1] * s) * (1 - t) + (r[j + 1][i] * (1 - s) + r[j + 1][i + 1] * s) * t;
+    const h = between(rows) / 100, dx = between(lean[0]), dz = between(lean[1]);
+    let ink;
+    if (level !== null && h < level) ink = mix(LAND.shoal, LAND.deep, (level - h) / 1.5);
+    else {
+      const high = (h - dry) / span, light = shadeOf(dx, dz);
+      ink = mix(high < .5 ? mix(LAND.low, LAND.mid, high * 2) : mix(LAND.mid, LAND.high, high * 2 - 1), LAND.rock, (Math.hypot(dx, dz) - .5) / .25);
+      if (level !== null) ink = mix(LAND.sand, ink, (h - level) / .5);
+      ink = light < 0 ? mix(ink, [28, 34, 40], -light * .75) : mix(ink, [255, 250, 226], light * .6);
+    }
+    img.data.set([...ink, 255], (y * wide + x) * 4);
+  }
+  pic.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(image, 0, 0, canvas.width, canvas.height);
+  p.to(plan.size / 2, plan.size / 2);
+  if (big) for (const [k, lines] of levelLines(n, n, 0, 0, cell, (i, j) => (level !== null && rows[j][i] / 100 < level ? null : rows[j][i] / 100), stepOf(span))) { g.strokeStyle = `rgba(74, 58, 36, ${k % 5 ? .22 : .42})`; g.lineWidth = p.ratio; g.beginPath(); for (const [ax, az, bx, bz] of lines) { g.moveTo(...p.at([ax, az])); g.lineTo(...p.at([bx, bz])); } g.stroke(); }
+  for (const t of plan.trails) { g.setLineDash(big ? [2.2 * p.k, 1.1 * p.k] : []); p.way(t.points, Math.max(t.width, 1.6 * p.ratio / p.k), LAND.trail); g.setLineDash([]); }
+  for (const [x, z, r] of plan.rocks) p.dot(x, z, r * .6, LAND.stone);
+  for (const [x, z, r] of plan.bushes) p.dot(x, z, r, C.bush);
+  for (const [x, z, r] of plan.trees) p.dot(x, z, r * 1.15, C.tree, C.crown);
+  const mark = Math.max(2.4, 4.5 * p.ratio / p.k); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${12 * p.ratio}px ${getComputedStyle(document.body).fontFamily}`;
+  for (const q of plan.places) {
+    if (q.kind === 'hut') p.area(rect(q.x - Math.max(3.5, mark), q.z - Math.max(3, mark * .8), q.x + Math.max(3.5, mark), q.z + Math.max(3, mark * .8)), C.roof[0], INK.paper, .3); else p.dot(q.x, q.z, mark, MARK[q.kind], INK.paper);
+    if (!big) continue;
+    const [x, y] = p.at([q.x, q.z]), half = g.measureText(q.name).width / 2 + 6 * p.ratio, at = Math.min(canvas.width - half - 4, Math.max(half + 4, x)), down = y > 40 * p.ratio ? y - mark * p.k - 13 * p.ratio : y + mark * p.k + 13 * p.ratio;
+    g.fillStyle = LAND.name; g.beginPath(); g.roundRect(at - half, down - 9 * p.ratio, half * 2, 18 * p.ratio, 5 * p.ratio); g.fill(); g.fillStyle = INK.words; g.fillText(q.name, at, down);
+  }
+}
+
+const DRAW = { settlement, house, dungeon, terrain };
 /** The picture of a variant, its longer side of so many points of the screen. */
 export function pictureOf(card, px, attrs = {}) {
   const canvas = el('canvas', { class: 'wp-plan-pic', role: 'img', 'aria-label': `План: ${card.title}`, ...attrs });

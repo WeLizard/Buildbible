@@ -4,6 +4,7 @@ import { button, count, el, icon, segmented, toast } from '/static/kit/kit.mjs';
 import { boxOfEdit, outlineAt, pointsOf, poseOf, sizeOf, titleOf } from './edits.mjs';
 import { areaOf, boxOf, boxText, flatBox, footprint, fromLine, inPolygon, lengthOf, n1, n2, pairs, round, whole } from './geometry.mjs';
 import { away, choice, facts, list, number, numbers, part, row, tick } from './parts.mjs';
+import { reliefOf } from './relief.mjs';
 import { drawHandle, handleAt, INK } from './sheet.mjs';
 
 const ORDER = ['lot', 'water', 'sidewalk', 'road', 'marking', 'building', 'fence', 'prop', 'vehicle', 'pole', 'tree', 'light'];
@@ -18,7 +19,7 @@ const HINTS = { place: 'Выбери вещь справа и щёлкни по 
 export function district(app) {
   const look = { road: 'road', width: WIDTHS.road, rise: .5, ramp: 3, prefab: '', list: 'lots', ...app.kept.look };
   const hidden = new Set(app.kept.hidden || ['prop']);
-  let paths = {}, layerOf = new Map(), held = null, draft = [], cursor = null, lately = null;
+  let paths = {}, land = null, layerOf = new Map(), held = null, draft = [], cursor = null, lately = null;
   const { sheet } = app;
   const remember = () => { app.keep('look', { ...look }); app.keep('hidden', [...hidden]); };
   const layer = id => app.data.analysis.layers.find(l => l.id === id);
@@ -127,10 +128,11 @@ export function district(app) {
   /** Names of houses, the bigger first: one that would lie over another goes under it or waits for a nearer look. */
   function names(g, houses) {
     const taken = [];
+    for (const p of app.data.points || []) { const [px, py] = sheet.toScreen(p.at[0], p.at[2]); g.beginPath(); g.arc(px, py, 5, 0, 7); g.fillStyle = INK.choice; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK.board; g.stroke(); }
     g.font = `11.5px ${getComputedStyle(document.body).fontFamily}`;
     for (const h of houses) {
-      const words = houseName(h), half = g.measureText(words).width / 2 + 8, [px, y] = sheet.toScreen((h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2);
-      for (const py of [y, y + 21, y - 21]) {
+      const words = h.at ? h.name : houseName(h), half = g.measureText(words).width / 2 + 8, [mid, y] = sheet.toScreen((h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2), px = h.at && mid > 0 && mid < sheet.w ? Math.min(sheet.w - half - 4, Math.max(half + 46, mid)) : mid;
+      for (const py of h.at ? [y - 18, y + 18] : [y, y + 21, y - 21]) {
         const at = [px - half, py - 11, px + half, py + 11];
         if (taken.some(b => at[0] < b[2] && b[0] < at[2] && at[1] < b[3] && b[1] < at[3])) continue;
         taken.push(at); sheet.tag(g, px, py, words, { size: 11.5 }); break;
@@ -155,6 +157,7 @@ export function district(app) {
     g.save(); g.translate(ox, oy); g.scale(s, s);
     for (const id of ['under', ...order, ...Object.keys(paths).filter(k => k !== 'under' && !order.includes(k))]) {   // the sea first: the land stands in it
       const of = id === 'under' ? 'water' : id, p = paths[id], l = layer(of);
+      if (id === 'building' && land && !hidden.has('relief')) land.draw(g, s);
       if (!p || !l || hidden.has(of)) continue;
       g.fillStyle = g.strokeStyle = color(l); g.lineWidth = 1.3 / s;
       g.fill(p.fill); g.stroke(p.line);
@@ -162,7 +165,7 @@ export function district(app) {
     g.restore();
     sheet.lines(g);
     points(g);
-    if (s > 1.5 && !hidden.has('building')) names(g, [...analysis.houses || []].sort((a, b) => b.area - a.area));
+    if (s > 1.5 && !hidden.has('building')) names(g, [...(app.data.points || []).map(p => ({ ...p, box: [p.at[0], p.at[2], p.at[0], p.at[2]] })), ...[...analysis.houses || []].sort((a, b) => b.area - a.area)]);
     app.overlay?.(g);
     edits(g);
     const at = choicePoints();
@@ -268,7 +271,7 @@ export function district(app) {
   // ---- the panels ----
   const houseName = h => app.houseName?.(h) || h.group;
   function left() {
-    const layers = app.data ? app.data.analysis.layers.filter(l => l.count) : [];
+    const layers = app.data ? [...app.data.analysis.layers.filter(l => l.count), ...land ? [{ id: 'relief', title: 'Рельеф', color: '#c9b893', count: `${n1(land.span)} м` }] : []] : [];
     return [el('div', { class: 'wp-head' }, el('h2', {}, 'Слои')),
       el('ul', { class: 'wp-layers' }, layers.map(l => el('li', {}, el.toggle({ class: 'wp-layer' }, el.check({ checked: !hidden.has(l.id), 'aria-label': l.title, on: { change: ev => { if (ev.target.checked) hidden.delete(l.id); else hidden.add(l.id); remember(); app.draw(); } } }),
         el('i', { style: `background:${color(l)}` }), el('span', {}, l.title), el('small', {}, String(l.count))))))];
@@ -336,7 +339,7 @@ export function district(app) {
     const open = kinds.find(k => k[0] === look.list) || kinds[0], show = (sel, box) => { app.choose(sel); sheet.show(box, { most: 24 }); };
     const rows = open[2].map(it => (open[0] === 'lots' ? row(houseName(it), `дом ${boxText(it.house)}`, () => show({ kind: 'lot', id: it.group }, it.box), { chosen: app.chosen('lot', it.group) })
       : open[0] === 'houses' ? row(houseName(it), boxText(it.box), () => show({ kind: 'house', id: it.id }, it.box), { chosen: app.chosen('house', it.id) })
-        : row(it.id, `${boxText(it.box)}, ${n1(it.area)} м²`, () => show(null, it.box))));
+        : row(it.id.replace(/^(\w+)-/, (_, k) => `${{ road: 'Дорога', sidewalk: 'Тротуар', path: 'Дорожка' }[k] || k} `), `${boxText(it.box)}, ${n1(it.area)} м²`, () => show(null, it.box))));
     return part('Что на карте', null, [segmented('Что на карте', kinds.map(k => [k[0], k[1], '', `${k[2].length}`]), open[0], id => { look.list = id; remember(); app.show(); }, { class: 'wp-lists' }), list(rows)], { name: 'places' });
   }
 
@@ -362,7 +365,7 @@ export function district(app) {
       things.clear(); layerOf = new Map();
       for (const s of app.data.shapes) { things.set(s.id, s); layerOf.set(s.id, s.layer); if (s.inst && !layerOf.has(s.inst)) layerOf.set(s.inst, s.layer); }
       for (const i of app.data.instances) things.set(i.id, i);
-      paths = shapePaths(); draft = [];
+      paths = shapePaths(); land = app.data ? reliefOf(app.data.analysis.bounds, app.ground) : null; draft = [];
     },
   };
   return mode;

@@ -8,6 +8,13 @@ export function number(label, value, set, { step = .1, min = -1e4, max = 1e4, di
     on: { change: () => { const v = parseFloat(input.value); if (Number.isFinite(v)) set(clamp(v, min, max)); else input.value = round(value, digits); } } });
   return el('label', { class: 'wp-num' }, el('span', {}, label), input, unit ? el('small', {}, unit) : null);
 }
+/** A house in a list of places: one that has only a number or a mark for its name is told to be a house. */
+export const homeOf = h => (/^[а-яё]{3}/i.test(h.title) ? h.title : `Дом ${h.title}`);
+/** What stands in a room, in few words: the same things are told once. */
+export function alike(names, most = 4) {
+  const by = new Map(); for (const n of names) by.set(n, (by.get(n) || 0) + 1);
+  return [...by].slice(0, most).map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(', ') + (by.size > most ? '…' : '');
+}
 export const numbers = (...fields) => el('div', { class: 'wp-nums' }, fields);
 
 const folded = new Map();

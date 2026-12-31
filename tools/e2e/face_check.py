@@ -151,6 +151,14 @@ class Stand:
     def seconds(self):
         return self.video.evaluate("v => v.currentTime")
 
+    def watch(self):
+        """From now on the second of the picture on the screen is known: the clock of a video goes ahead of it, on a slow machine by several frames."""
+        self.video.evaluate("""v => { const next = (now, { mediaTime }) => { v.pictured = mediaTime; v.requestVideoFrameCallback(next); };
+            v.requestVideoFrameCallback(next); }""")
+
+    def pictured(self):
+        return self.video.evaluate("v => v.pictured")
+
     def track(self, name):
         return json.loads((self.companion / jobs.asset_state(self.companion, name)["file"]).read_text(encoding="utf-8"))
 
@@ -304,6 +312,7 @@ def test_the_video_the_head_and_the_line_go_together(stand, take):
     expect(points).to_be_hidden()
     expect(stand.button("Точки")).to_have_attribute("aria-pressed", "false")
     at = stand.seconds()
+    stand.watch()
     stand.source.locator("h2").click()
     stand.page.keyboard.press("ArrowRight")
     _until(lambda: stand.seconds() > at + .02, "an arrow goes one frame on")
@@ -312,7 +321,9 @@ def test_the_video_the_head_and_the_line_go_together(stand, take):
     _until(lambda: stand.seconds() > at + .5, "the space bar plays")
     stand.page.keyboard.press("Space")
     x = lambda: float(stand.line.locator(".fv-playhead").evaluate("n => n.style.getPropertyValue('--x')"))  # noqa: E731
-    _until(lambda: abs(x() * SECONDS - stand.seconds()) < .08, "the mark on the line stands where the video does")
+    expect(stand.video).to_have_js_property("paused", True)
+    _until(lambda: abs(x() * SECONDS - stand.pictured()) < .02, "the mark on the line stands at the picture that is shown")
+    assert stand.pictured() > at + .3, "the picture has gone on"
 
 
 def _slide(place, name, value):

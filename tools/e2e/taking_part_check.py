@@ -188,3 +188,53 @@ def test_a_report_loses_what_is_personal_and_waits_for_the_person(stand):
     window.get_by_role("button", name="Закрыть").click()
     outside = [url for url in asked if not url.startswith(("http://127.0.0.1", "data:", "blob:"))]
     assert not outside, outside
+
+
+NEXT_PRESS = """project => {
+  const tool = document.querySelector('.tv-shop-frame'), lost = [];
+  const ways = {
+    'own tools': () => window.BBOwnTools.open(),
+    'a report': () => document.getElementById('nav-report').click(),
+    'the memo': () => window.BBToolGuide.open({ title: 'Инструмент', project, projectName: 'film', tool: 'review-board' }),
+    'an errand': () => window.dispatchEvent(new MessageEvent('message', { origin: location.origin, source: tool.contentWindow,
+      data: { type: 'bb-ask-agent', note: 'Сделай ещё раз', project } })),
+    'files into a card': () => { window.BBPackages.save({ projectId: project }); },
+  };
+  for (const [name, open] of Object.entries(ways)) {
+    open();
+    const first = document.querySelector('dialog[open]');
+    if (!first) { lost.push(`${name}: nothing opened`); continue; }
+    first.close();
+    open();
+    open();   // a double press still opens one
+    const now = document.querySelectorAll('dialog[open]');
+    if (now.length !== 1) lost.push(`${name}: ${now.length} windows after the next press`);
+    document.querySelectorAll('dialog').forEach(n => n.remove());
+  }
+  return lost;
+}"""
+
+
+def test_a_window_closed_a_moment_ago_does_not_swallow_the_next_press(stand):
+    """The browser says that a window is closed only with its next picture, and a busy machine draws that one late: until then the
+    closed window is still in the page, and the next press did nothing (31.12.2026, on the machine of GitHub)."""
+    page, tools, _given, _here = stand
+    page.goto(tools)
+    page.locator('[data-act="own-tools"]').wait_for(state="attached")
+    page.evaluate("() => window.BBTools.openShop(window.BBTools.shops().find(t => t.ui_url))")
+    page.locator(".tv-shop-frame").wait_for()
+    assert not page.evaluate(NEXT_PRESS, parse_qs(urlsplit(tools).query)["project"][0])
+    # «Остановить всё»: the late word about the first window does not take the second one away.
+    stop = page.locator('dialog[aria-labelledby="mb-dlg-title"]')
+    page.locator(".mb-stop").wait_for(state="attached")
+    page.evaluate("() => { window.addEventListener('close', ev => ev.stopImmediatePropagation(), { capture: true, once: true }); document.querySelector('.mb-stop').click(); }")
+    stop.wait_for()
+    page.evaluate("() => { window.wasStop = document.querySelector('dialog[open]'); window.wasStop.close(); }")
+    stop.wait_for(state="hidden")
+    page.wait_for_timeout(300)   # its word came and was held back
+    page.evaluate("() => document.querySelector('.mb-stop').click()")
+    stop.wait_for()
+    page.evaluate("() => window.wasStop.dispatchEvent(new Event('close'))")
+    expect(stop).to_be_visible()
+    stop.get_by_role("button", name="Отмена").click()
+    expect(stop).to_have_count(0)

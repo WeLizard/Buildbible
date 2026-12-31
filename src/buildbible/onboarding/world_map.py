@@ -578,12 +578,15 @@ def analyse(dump: Dict[str, Any], rules: Dict[str, Any], cell: float = 0.25) -> 
     if not xs:
         raise WorldError("В выгрузке нет объектов с размерами")
     x0, z0, x1, z1 = min(xs), min(zs), max(xs), max(zs)
+    street_like = {g for g, ls in by_group.items() if "road" in ls}
+    houses = _houses(objects, [v for v in view if v["group"] not in street_like])
+    asked = {h["group"] for h in houses}      # the squares of open country are asked for by nobody, and there are many of them
     grid = Grid(x0, z0, x1, z1, cell)
     cells: Dict[Tuple[str, str], set] = {}
     heights: Dict[Tuple[str, str], List[float]] = {}
     for v in view:
         obj = objects[v["i"]]
-        if shape.get(v["layer"]) != "area" or not obj.get("tris"):
+        if shape.get(v["layer"]) != "area" or not obj.get("tris") or v["layer"] not in AREA_LAYERS_FOR_LISTS and v["group"] not in asked:
             continue
         key = (v["layer"], v["group"])
         bucket = cells.setdefault(key, set())
@@ -592,8 +595,6 @@ def analyse(dump: Dict[str, Any], rules: Dict[str, Any], cell: float = 0.25) -> 
             grid.fill_tri(bucket, a, b, c)
             hs.append(y)
 
-    street_like = {g for g, ls in by_group.items() if "road" in ls}
-    houses = _houses(objects, [v for v in view if v["group"] not in street_like])
 
     def paved(g: str) -> float:
         return sum(len(cells.get((layer, g), ())) for layer in ("sidewalk", "path", "lot", "green")) * grid.cell ** 2
@@ -827,7 +828,7 @@ def _view_of_dump(dump: Dict[str, Any], analysis: Dict[str, Any]) -> Dict[str, A
             row["hull"] = obj.get("hull")
         shapes.append(row)
     return {"analysis": {k: v for k, v in analysis.items() if k != "objects"}, "shapes": shapes,
-            "instances": dump.get("instances") or [], "lights": dump.get("lights") or [], "catalog": dump.get("catalog") or []}
+            "points": dump.get("points") or [], "instances": dump.get("instances") or [], "lights": dump.get("lights") or [], "catalog": dump.get("catalog") or []}
 
 
 # ---- edits: the way back --------------------------------------------------------------------------------

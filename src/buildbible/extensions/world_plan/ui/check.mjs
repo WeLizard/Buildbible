@@ -1,7 +1,7 @@
 // «Проверка карты»: everyone who lives in the place walks it. Where they get, how long it takes, what stops them — on the plan, in plain words and by their own eyes.
 import { button, chips, el, icon, segmented, slider, slides } from '/static/kit/kit.mjs';
 import { inPolygon, n1, n2 } from './geometry.mjs';
-import { choice, facts } from './parts.mjs';
+import { choice, facts, homeOf } from './parts.mjs';
 import { freeAhead, maskOf, nearest, wayOf } from './passing.mjs';
 import { floorAt, levelOf, outlineOf, roomAt } from './plan.mjs';
 import { INK } from './sheet.mjs';
@@ -26,12 +26,12 @@ export function check(app) {
   const plan = () => (place ? inner().plan : null), level = () => (place ? inner().level : ''), body = () => answer?.bodies.find(b => b.id === who) || answer?.bodies[0] || null;
   const tone = id => TONES[Math.max(0, answer.bodies.findIndex(b => b.id === id)) % TONES.length];
   const key = () => JSON.stringify([app.map, place, from, to, app.work.edits, place ? app.work.changes : 0]), stale = () => Boolean(answer) && asked !== key();
-  const ground = (x, z) => app.ground(x, z) ?? 0;
+  const ground = (x, z) => app.ground(x, z) ?? 0, marks = () => app.data?.points || [];
 
   // ---- the check itself ----
   async function run() {
     if (!app.data || place === null) return;
-    const mine = count += 1, now = key(), keep = { house: place, edits: app.work.edits, ...(place ? { changes: app.work.changes } : {}) };
+    const mine = count += 1, now = key(), first = !answer, keep = { house: place, edits: app.work.edits, ...(place ? { changes: app.work.changes } : {}) };
     busy = 'Прохожу план…'; wrong = ''; app.show();
     try {
       const got = await app.act('check', { ...keep, route: from || to ? { from, to } : undefined });
@@ -48,6 +48,7 @@ export function check(app) {
       eyes.marks(red());
     } catch (e) { if (mine !== count) return; wrong = e.message; answer = null; }
     busy = ''; app.show(); app.draw();
+    if (first && answer && sheet.view.s === sheet.view.whole) mode.fit();      // the bar over the plan has grown by the ways of those who walked
   }
 
   /** The one who walks: the floors under them, their way, and their first place. */
@@ -121,7 +122,7 @@ export function check(app) {
   // ---- what is said ----
   const listed = () => (answer?.problems || []).filter(q => only === 'all' || q.sign === 'bad');
   const names = q => (q.bodies || []).map(id => answer.bodies.find(b => b.id === id)?.name).filter(Boolean);
-  const chosenRef = ref => (!ref ? null : ref.list === 'things' ? app.work.find(ref.id) ? { kind: 'edit', id: ref.id } : { kind: 'thing', id: ref.id } : ref.list === 'edits' ? { kind: 'edit', id: ref.id }
+  const chosenRef = ref => (!ref ? null : ref.list === 'things' ? app.work.find(ref.id) ? { kind: 'edit', id: ref.id } : { kind: 'thing', id: ref.id } : ref.list === 'edits' ? { kind: 'edit', id: ref.id } : ref.list === 'points' ? null
     : ref.list === 'houses' ? { kind: 'house', id: app.data.analysis.houses.find(h => h.group === ref.id)?.id } : { kind: ref.list, id: ref.id });
 
   function show(q) {
@@ -143,7 +144,7 @@ export function check(app) {
         : rows.length ? el('ul', { class: 'wp-problems' }, rows.map(q => el('li', { class: `wp-problem ${q.sign === 'bad' ? 'is-bad' : ''} ${q.id === at ? 'is-on' : ''}`, 'data-kind': q.kind, 'data-ref': q.ref?.id },
           el('h3', {}, icon(q.sign === 'bad' ? 'warn' : 'info', 16), q.title), el('p', {}, q.text), q.bodies && answer.bodies.length > 1 ? el('p', { class: 'wp-who' }, q.bodies.length === answer.bodies.length ? 'Касается всех' : `Касается: ${names(q).join(', ')}`) : null,
           el('div', { class: 'wp-does' }, button('Показать', { class: 'is-small', on: () => show(q) }, 'eye'), button('Исправить', { class: 'is-small', title: 'Открыть это место в редакторе', on: () => mend(q) }, 'pencil')))))
-          : el('div', { class: 'wp-chosen' }, el('p', { class: 'wp-ok' }, answer.count ? 'Критичных проблем нет.' : place ? 'Все проходят везде, где им положено.' : 'К каждому дому можно подойти.'), answer.bodies.some(b => b.beyond.length) ? el.note({}, answer.bodies.filter(b => b.beyond.length).map(b => `${b.name} не заходит: ${b.beyond.map(id => plan()?.areas.find(a => a.id === id)?.name || id).join(', ')} — туда ведёт только лаз.`).join(' ')) : null)];
+          : el('div', { class: 'wp-chosen' }, el('p', { class: 'wp-ok' }, answer.count ? 'Критичных проблем нет.' : place ? 'Все проходят везде, где им положено.' : marks().length ? 'Дойти можно до каждого места.' : 'К каждому дому можно подойти.'), answer.bodies.some(b => b.beyond.length) ? el.note({}, answer.bodies.filter(b => b.beyond.length).map(b => `${b.name} не заходит: ${b.beyond.map(id => plan()?.areas.find(a => a.id === id)?.name || id).join(', ')} — туда ведёт только лаз.`).join(' ')) : null)];
   }
 
   /** What stands before the one who walks. */
@@ -184,11 +185,11 @@ export function check(app) {
   /** The row over the plan: who has walked and how long, from where to where, and the sum. */
   function floors() {
     if (!answer) return null;
-    const p = plan(), ends = place ? (p?.areas || []).filter(a => p.levels.some(l => l.id === a.level)).map(a => [a.id, `${a.name}`]) : app.data.analysis.houses.map(h => [h.group, app.houseName(h) || h.group]);
+    const p = plan(), ends = place ? (p?.areas || []).filter(a => p.levels.some(l => l.id === a.level)).map(a => [a.id, `${a.name}`]) : [...marks().map(p => [p.id, p.name]), ...app.data.analysis.houses.map(h => [h.group, app.houseName(h) || h.group])];
     const sign = (id, look, words, glyph) => el('span', { class: `wp-sum ${look}`, 'data-sum': id }, icon(glyph, 15), words);
     return el('div', { class: 'k-panel wp-checked' },
       slides(el('div', { class: 'wp-tiles', role: 'group', 'aria-label': 'Кто проходит' }, answer.bodies.map(b => el.action({ class: 'wp-body', 'data-body': b.id, 'aria-pressed': String(b.id === who), title: `Показать, куда попадает: ${b.name}`, on: () => pickBody(b.id) }, el('i', { style: `background:${tone(b.id)}` }), `${b.name} (${n2(b.height)} м)`, el('small', {}, b.route ? time(b.route.seconds) : 'пути нет')))), 'Кто проходит'),
-      el('div', { class: 'wp-ends' }, el('span', {}, 'Маршрут'), choice('Откуда', [['', place ? 'от входа' : 'от улицы'], ...ends], from, v => { from = v; run(); }), choice('Куда', [['', place ? 'до самой дальней комнаты' : 'до самого дальнего дома'], ...ends], to, v => { to = v; run(); })),
+      el('div', { class: 'wp-ends' }, el('span', {}, 'Маршрут'), choice('Откуда', [['', place ? 'от входа' : marks().length ? 'от начала пути' : 'от улицы'], ...ends], from, v => { from = v; run(); }), choice('Куда', [['', place ? 'до самой дальней комнаты' : marks().length ? 'до самого дальнего места' : 'до самого дальнего дома'], ...ends], to, v => { to = v; run(); })),
       el('div', { class: 'wp-sums' }, sign('count', answer.bad ? 'is-bad' : answer.count ? 'is-warn' : 'is-good', `Проблем: ${answer.count}`, answer.count ? 'warn' : 'done'), sign('ends', answer.dead_ends ? 'is-warn' : '', `Тупиков: ${answer.dead_ends}`, 'info'), sign('narrow', answer.narrow ? 'is-warn' : '', `Узких дверей: ${answer.narrow}`, 'door'),
         sign('percent', body().percent === 100 ? 'is-good' : 'is-warn', `Проходимость: ${body().percent} %`, 'trail')));
   }
@@ -210,7 +211,7 @@ export function check(app) {
   const mode = {
     id: 'check', title: 'Проверка карты', clear: true, quiet: true, rail: [], tool: '', step: .05, paint, floors, strip, left: problems, right: walk, run,
     get answer() { return answer; }, get stale() { return stale(); }, get place() { return place; }, get eyes() { return eyes; }, get spots() { return spots; }, show, mend, go,
-    top: () => (app.data ? el('div', { class: 'wp-what' }, el('label', {}, 'Проверить', choice('Что проверить', [['', 'Район целиком'], ...app.houses.filter(h => !h.error).map(h => [h.house, `Дом ${h.title}`])], place || '', id => go(id))), button(busy ? 'Проверяю' : 'Проверить снова', { class: stale() || !answer ? 'is-go' : '', disabled: Boolean(busy), on: run }, 'refresh')) : null),
+    top: () => (app.data ? el('div', { class: 'wp-what' }, el('label', {}, 'Проверить', choice('Что проверить', [['', 'Район целиком'], ...app.houses.filter(h => !h.error).map(h => [h.house, homeOf(h)])], place || '', id => go(id))), button(busy ? 'Проверяю' : 'Проверить снова', { class: stale() || !answer ? 'is-go' : '', disabled: Boolean(busy), on: run }, 'refresh')) : null),
     hint: () => busy,
     down(p) {
       const near = spots.find(([x, y, r]) => Math.hypot(x - p.px, y - p.py) < r), q = near && answer.problems.find(v => v.id === near[3]);
@@ -226,9 +227,10 @@ export function check(app) {
     fit() { if (place) inner().fit(); else outer().fit(); },
     in() {
       app.marks = app.overlay = under;
-      const from = { house: inner().house, district: '' }[app.came];   // one who comes from the editor of a house checks this house
+      const below = app.data && !app.data.analysis.houses.length && !marks().length && app.houses.find(h => !h.error)?.house;      // a dungeon has nothing on the ground to come up to
+      const from = { house: inner().house, district: below || '' }[app.came];   // one who comes from the editor of a house checks this house
       if (app.data && app.housesAsked === app.map && from !== undefined && from !== null && place !== null && from !== place) { go(from); return; }
-      const want = place ?? from ?? (app.houses.some(h => h.house === app.kept.checked) ? app.kept.checked : '');
+      const want = place ?? from ?? ((app.houses.some(h => h.house === app.kept.checked) ? app.kept.checked : '') || below || '');
       if (place === null || !answer) { if (app.data && app.housesAsked === app.map) go(want); } else { if (place && inner().house !== place) go(place); else if (stale()) run(); else eyes.draw(); }
     },
     out() { eyes.stop(); app.marks = app.overlay = null; },

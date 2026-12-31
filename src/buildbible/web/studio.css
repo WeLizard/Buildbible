@@ -2005,8 +2005,8 @@ body {
   border: 1px solid var(--line); border-radius: var(--round); font: inherit; font-size: 1rem; }
 #view-catalog input.cat-search:focus, #view-catalog select:focus, #view-catalog textarea:focus { outline: none;
   border-color: var(--paper-dim); box-shadow: 0 0 0 3px var(--focus-glow); }
-.cat-group-label { display: inline-flex; align-items: center; gap: 10px; }
-#view-catalog select.cat-group-select { max-width: 340px; padding: 8px 10px; background: var(--ink-bg); color: var(--paper);
+.cat-group-label { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+#view-catalog select.cat-group-select { flex: 0 1 auto; min-width: 0; max-width: 340px; padding: 8px 10px; background: var(--ink-bg); color: var(--paper);
   border: 1px solid var(--line); border-radius: var(--round); font: inherit; font-size: .95rem; }
 #view-catalog select.cat-group-select.is-on { border-color: var(--paper); box-shadow: inset 3px 0 0 var(--paper); }
 .cat-spacer { flex: 1 1 0; }
@@ -2044,7 +2044,7 @@ button.cat-toggle { border-radius: var(--round); }
 
 /* Cards: equal height in a row (grid stretch), sensible width (auto-fill keeps empty tracks, so a few
    found cards never stretch across the screen). */
-.cat-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr));
+.cat-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px; }
 .cat-card { display: flex; flex-direction: column; min-width: 0; background: var(--sheet); border: 1px solid var(--line);
   border-radius: var(--round); transition: border-color .15s, background .15s; }
@@ -2056,13 +2056,13 @@ button.cat-card-open { flex: 1 1 auto; display: flex; flex-direction: column; al
   padding: 16px 18px 12px; background: none; border: 0; border-radius: 4px 4px 0 0; color: inherit; text-align: left;
   font-family: var(--font-text); font-weight: 400; }
 button.cat-card-open:focus-visible { outline: 2px solid var(--paper-dim); outline-offset: -2px; }
-.cat-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.cat-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-width: 0; }
 .cat-kind { flex: none; padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 2px; font-family: var(--font-draft);
   font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--paper-dim); }
 .cat-kind.kind-mcp { border-color: rgba(159, 183, 240, .55); color: #b9cbf5; }
 .cat-kind.kind-skills { border-color: rgba(111, 211, 220, .55); color: var(--link); }
 .cat-kind.kind-model { border-color: rgba(240, 178, 74, .45); color: #f3c27a; }
-.cat-ready { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui); font-size: .84rem;
+.cat-ready { flex: none; white-space: nowrap; font-family: var(--font-ui); font-size: .84rem;
   color: var(--graphite); }
 .cat-ready::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%;
   background: var(--ok); vertical-align: 1px; }
@@ -2089,10 +2089,11 @@ button.cat-card-open:focus-visible { outline: 2px solid var(--paper-dim); outlin
 .lic-none { --lic: var(--stop); }
 .cat-chip.is-lic::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 1px; background: var(--lic); }
 
-.cat-card-acts { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 12px 18px 16px; border-top: 1px solid var(--line-soft); }
-.cat-card-acts button { padding: 7px 14px; font-size: .92rem; white-space: nowrap; }
+.cat-card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; padding: 12px 18px 16px; border-top: 1px solid var(--line-soft); }
+.cat-card-acts button { flex: 1 1 auto; padding: 7px 14px; font-size: .92rem; white-space: nowrap; }
 .cat-card-acts .cat-chip { flex: none; }
-.cat-card-acts.is-decided button { margin-left: auto; padding: 5px 12px; font-size: .88rem; }
+.cat-card-acts.is-decided { flex-wrap: nowrap; }
+.cat-card-acts.is-decided button { flex: none; margin-left: auto; padding: 5px 12px; font-size: .88rem; }
 .cat-card-reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; color: var(--graphite); }
 
 /* Details: the same block in the side pane and under a row. */

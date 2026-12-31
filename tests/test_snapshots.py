@@ -367,6 +367,20 @@ def test_outbox_keeps_snapshots_while_the_studio_is_away(tmp_path):
     assert list((tmp_path / "snip_outbox").glob("*.rejected")), "a refused item is set aside, not retried forever"
 
 
+def test_snapshots_made_within_one_tick_of_the_clock_keep_their_order(tmp_path, monkeypatch):
+    class Still(snip_client.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 31, 12, tzinfo=tz)
+
+    monkeypatch.setattr(snip_client, "datetime", Still)
+    for n in range(12):
+        snip_client.save_outbox(tmp_path, "app", {"note": n})
+    sent = []
+    snip_client.flush_outbox(tmp_path, lambda p, d: sent.append(d["note"]))
+    assert sent == list(range(12))
+
+
 def test_helper_end_to_end_against_a_live_studio(tmp_path):
     """The helper's own HTTP client against a real server on loopback (no display needed)."""
     import threading

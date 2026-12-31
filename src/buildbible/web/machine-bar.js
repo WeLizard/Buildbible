@@ -754,7 +754,8 @@
       el('h3', { id: 'mb-dlg-title' }, 'Остановить всё, что запустила BuildBible?'), body,
       el('div', { class: 'mb-dlg-actions' }, go, cancel));
     cancel.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => { dialog.remove(); dialog = null; });
+    const mine = dialog; // the word about a closed window may come when the next one is open already
+    mine.addEventListener('close', () => { mine.remove(); if (dialog === mine) dialog = null; });
     go.addEventListener('click', async () => {
       go.disabled = true; cancel.disabled = true;
       go.textContent = 'Останавливаю…';

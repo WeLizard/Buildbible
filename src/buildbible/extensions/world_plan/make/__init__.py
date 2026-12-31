@@ -18,7 +18,7 @@ from ....onboarding import world_map as wm
 from ....storage.safe_io import atomic_write_file_cas
 from .. import plan as pl
 from .. import things
-from . import homes, scene, settle
+from . import depths, homes, scene, settle, wilds
 from . import land as ld
 
 OWN, VARIANTS, MADE, REMOVED = "settings.json", "variants.json", "made.json", "_removed"
@@ -29,7 +29,7 @@ MOST_CARDS = 60
 _LATIN = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя", ["a", "b", "v", "g", "d", "e", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "h", "c", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya"]))
 
 # a maker: TITLE, SIGN, EXAMPLE, NUMBERS, LAYOUTS, PARTS, NEEDS, USUAL, OF_WORDS, WITH (what a held part does not live without), INSIDE (what is asked before a map is made), OPENS (the mode that shows it), make(), held(), frame(), lost(), facts(), size(), build() -> the plans inside its houses
-KINDS: Dict[str, Any] = {"settlement": settle, "house": homes}
+KINDS: Dict[str, Any] = {"settlement": settle, "house": homes, "dungeon": depths, "terrain": wilds}
 
 
 def settings(companion: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
@@ -236,6 +236,8 @@ def apply(companion: Path, variant: Any, title: Any, who: str, inside: Any = Tru
     atomic_write_file_cas(folder / wm.DUMP, json.dumps(dump, ensure_ascii=False, separators=(",", ":")))
     for house, one in plans.items():
         pl.save(None, companion, name, house, one["changes"], "", who, one["title"])
+    if place.edits:
+        wm.save_edits(companion, name, {"edits": place.edits}, "", who)
     return {"map": name, "title": title, "objects": len(dump["objects"]), "plans": len(plans)}
 
 

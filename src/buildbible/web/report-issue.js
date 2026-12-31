@@ -15,7 +15,7 @@
   }
 
   async function open() {
-    if (document.querySelector('dialog.tp-dialog')) return;
+    if (document.querySelector('dialog.tp-dialog[open]')) return; // a closed one stays in the page until the next picture
     const body = el('div', { class: 'tg-body' }, el('p', { class: 'cx-muted' }, 'Читаю…'));
     const heading = el('h3', { id: 'tp-report-title' }, 'Сообщить об ошибке BuildBible');
     const says = el('span', { class: 'tg-says', role: 'status' });

@@ -525,6 +525,48 @@ def test_nine_houses_the_liked_floor_is_locked_and_the_chosen_one_opens_with_its
     expect(stand.frame.locator("[data-sum=count]")).to_contain_text("Проблем: 0")
 
 
+def test_a_land_keeps_its_relief_and_is_walked_from_place_to_place(stand):
+    first = stand.generator("Местность", size=140, relief=25, woods=30)
+    card = stand.card("Каньон")
+    card.get_by_role("button", name="Закрепить", exact=True).click()
+    card.get_by_role("button", name="Лес и камни", exact=True).click()      # the wood is set free, the relief and the trails stay
+    stand.button("Перегенерировать остальные 9").click()
+    second = stand.made()
+    was, now = (next(p for p in all_ if p["layout"] == "canyon") for all_ in (first, second))
+    assert now["heights"] == was["heights"] and now["trails"] == was["trails"] and now["trees"] != was["trees"]
+    card.get_by_role("button", name="Выбрать для проекта").click()
+    stand.button("Применить выбранный в проект").click()
+    stand.frame.get_by_label("Имя карты").fill("Каньон")
+    stand.button("Создать карту").click()
+    stand.inner.wait_for_function("() => window.BBWorld.mode.id === 'district' && !window.BBWorld.busy && window.BBWorld.map === 'Kanon'", timeout=60000)
+    expect(stand.frame.locator(".wp-layers").get_by_text("Рельеф")).to_be_visible()
+    heights = stand.inner.evaluate("() => window.BBWorld.data.points.map(p => [window.BBWorld.ground(p.at[0], p.at[2]), p.at[1]])")
+    assert len(heights) == 4 and all(abs(a - b) < 0.2 for a, b in heights), "the plan knows how high its places are"
+    stand.mode("Проверка карты")
+    stand.answered()
+    expect(stand.frame.locator(".wp-ok")).to_have_text("Дойти можно до каждого места.")
+    stand.frame.get_by_label("Куда", exact=True).select_option(label="Стоянка")
+    stand.answered()
+    assert stand.inner.evaluate("() => window.BBWorld.mode.answer.bodies[0].route.to") == "camp"
+
+
+def test_a_dungeon_opens_as_a_plan_and_its_key_is_before_its_door(stand):
+    first = stand.generator("Подземелье", size=60, rooms=7)
+    stand.card("Кольцо").get_by_role("button", name="Выбрать для проекта").click()
+    stand.button("Применить выбранный в проект").click()
+    stand.frame.get_by_label("Имя карты").fill("Склеп")
+    stand.button("Создать карту").click()
+    stand.inner.wait_for_function("() => window.BBWorld.mode.id === 'house' && !window.BBWorld.busy && window.BBWorld.mode.plan?.areas.length && window.BBWorld.map === 'Sklep'", timeout=60000)
+    ring = next(p for p in first if p["layout"] == "ring")
+    assert [a["name"] for a in stand.inner.evaluate("() => window.BBWorld.mode.plan.areas")] == [a["name"] for a in ring["areas"]]
+    expect(stand.frame.get_by_text("Ключ на подставке")).to_be_visible()
+    stand.mode("Редактор района")
+    stand.mode("Проверка карты")
+    stand.answered()
+    assert stand.inner.evaluate("() => window.BBWorld.mode.place") == "Dungeon_01", "there is nothing to walk to on the ground over it"
+    expect(stand.frame.locator("[data-sum=count]")).to_contain_text("Проблем: 0")
+
+
 def test_a_description_sets_the_rules_and_a_long_making_can_be_stopped(stand):
     stand.mode("Генератор карт")
     words = stand.frame.get_by_label("Описание")

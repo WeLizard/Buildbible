@@ -188,6 +188,40 @@ def test_one_mesh_of_the_whole_district_is_no_wall():
     assert street(more=[made.box("Streets_foundation", -40, -0.1, -10, 40, 0.5, 40)])["problems"] == []
 
 
+def test_a_grey_box_stands_in_the_way_as_a_thing_does():
+    stub = {"id": "s1", "op": "place", "name": "Сарай", "stub": [30, 2, 1], "x": -15, "z": -3, "yaw": 0, "ground": True}
+    assert [p["ref"]["id"] for p in street([stub], fence()[:3])["problems"] if p["kind"] == "house-noway"] == ["N01"]
+
+
+def flat(name, x0, z0, x1, z1, y0, y1=None):
+    """A surface that goes from ``y0`` at its west side to ``y1`` at its east side."""
+    y1 = y0 if y1 is None else y1
+    return {"id": name, "name": name, "path": f"District/Land/{name}", "material": [], "pos": [x0, y0, z0], "yaw": 0, "bounds": [x0, min(y0, y1), z0, x1, max(y0, y1), z1], "hull": [[x0, z0], [x1, z0], [x1, z1], [x0, z1]],
+            "tris": [x0, y0, z0, x0, y0, z1, x1, y1, z1, x0, y0, z0, x1, y1, z1, x1, y1, z0]}
+
+
+def land(*pieces, edits=()):
+    """Two places with something between them: the start in the west, the camp in the east."""
+    dump = {"format": wm.FORMAT, "version": wm.VERSION, "objects": [flat("Path_1", 0, 9, 8, 11, 0.02), *pieces], "instances": [], "catalog": [],
+            "points": [{"id": "start", "name": "Начало", "at": [2, 0, 10]}, {"id": "camp", "name": "Стоянка", "at": [38, 0, 10]}]}
+    analysis = wm.analyse(dump, wm.load_rules())
+    return outdoors.check_district(outdoors.District(dump, analysis, edits), [MAN, CAT], analysis["bounds"])
+
+
+def test_a_steep_slope_and_deep_water_stop_everyone_and_a_ford_does_not():
+    west, east = flat("Terrain_W", 0, 0, 18, 20, 0), flat("Terrain_E", 22, 0, 40, 20, 0)
+    said = lambda *pieces, **more: [(p["kind"], p["ref"], p["title"]) for p in land(west, east, *pieces, **more)["problems"]]
+    shut = [("house-noway", {"list": "points", "id": "camp"}, "Сюда не дойти: Стоянка")]
+    assert said(flat("Terrain_M", 18, 0, 22, 20, 0)) == []
+    assert said(flat("Terrain_M", 18, 0, 20, 20, 0, 1), flat("Terrain_N", 20, 0, 22, 20, 1, 0)) == [], "one goes over a low hill"
+    assert said(flat("Terrain_M", 18, 0, 20, 20, 0, 4), flat("Terrain_N", 20, 0, 22, 20, 4, 0)) == shut
+    assert said(flat("Terrain_M", 18, 0, 22, 20, -2), flat("Water_1", 18, 0, 22, 20, -0.1)) == shut
+    assert said(flat("Terrain_M", 18, 0, 22, 20, -0.3), flat("Water_1", 18, 0, 22, 20, -0.1)) == [], "a ford"
+    assert said(flat("Terrain_M", 18, 0, 22, 20, 0), flat("Water_1", 18, 0, 22, 20, 0.02)) == shut, "water drawn on the ground is water"
+    bridge = {"id": "r1", "op": "road", "kind": "path", "width": 2, "points": [16, 5, 24, 5]}
+    assert said(flat("Terrain_M", 18, 0, 22, 20, -2), flat("Water_1", 18, 0, 22, 20, -0.1), edits=[bridge]) == [], "a road over water"
+
+
 def test_what_the_edits_have_put_wrong_outside():
     road = lambda *points: {"id": "r1", "op": "road", "kind": "road", "width": 4, "points": list(points)}
     kinds = lambda *edits: [(p["kind"], p["ref"]["id"]) for p in street(edits)["problems"]]

@@ -800,7 +800,7 @@
 
   function askAgent(msg) {
     const note = typeof msg.note === 'string' ? msg.note.trim().slice(0, 8000) : '', projectId = typeof msg.project === 'string' ? msg.project : '';
-    if (!note || !projectId || !window.BBRuns || document.querySelector('dialog.tv-errand')) return;  // a double click asks twice
+    if (!note || !projectId || !window.BBRuns || document.querySelector('dialog.tv-errand[open]')) return;  // a double click asks twice
     const dialog = el('dialog', { class: 'mb-dialog tv-errand', 'aria-label': 'Поручить агенту' });
     dialog.addEventListener('close', () => dialog.remove());
     document.body.appendChild(dialog);

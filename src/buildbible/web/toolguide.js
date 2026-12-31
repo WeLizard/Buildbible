@@ -59,7 +59,7 @@
   }
 
   async function open(memo) {
-    if (document.querySelector('dialog.tg-dialog')) return;
+    if (document.querySelector('dialog.tg-dialog[open]')) return;
     const body = el('div', { class: 'tg-body' }, el('p', { class: 'cx-muted' }, 'Читаю…'));
     const says = el('span', { class: 'tg-says', role: 'status' });
     const save = el.action({ class: 'primary', disabled: true, hidden: readOnly(), on: { click: store } }, 'Сохранить');

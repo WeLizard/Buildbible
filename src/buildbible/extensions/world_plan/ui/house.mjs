@@ -5,7 +5,7 @@ import { question } from '/static/kit/work.mjs';
 import { sizeOf } from './edits.mjs';
 import { areaOf, boxOf, footprint, fromLine, inPolygon, lengthOf, n1, n2, pairs, round, whole } from './geometry.mjs';
 import { drawGuards, drawNames, drawOpenings, drawPaths, drawPoints, drawRooms, drawStairs, drawThing, drawZones, layNames, slotOf, TONE } from './house-draw.mjs';
-import { away, choice, facts, list, number, numbers, part, row, tick } from './parts.mjs';
+import { alike, away, choice, facts, list, number, numbers, part, row, tick } from './parts.mjs';
 import { along, between, carried, floorAt, freshId, levelAt, levelOf, LINKS, merged, outlineOf, patched, PATHS, roomAt, roomsOf, topOf, ZONES } from './plan.mjs';
 import { across, crosses, fitted, inWall, joined, movedWall, room4, seat, split, straight, wallAt, wallOf } from './rooms.mjs';
 import { drawHandle, handleAt, INK } from './sheet.mjs';
@@ -446,7 +446,7 @@ export function house(app) {
       const q = search.trim().toLowerCase();
       if (!at && !q && rooms().length > 1) {   // the whole floor: by rooms, a room opens its own things
         const by = rooms().map(r => [r, on.filter(s => inPolygon(s.pose.x, s.pose.z, r.polygon))]).filter(([, held_]) => held_.length), out = on.filter(s => !rooms().some(r => inPolygon(s.pose.x, s.pose.z, r.polygon)));
-        box.replaceChildren(list([...by.map(([r, held_]) => row(`${r.id} ${r.name}`, `${count(held_.length, 'вещь', 'вещи', 'вещей')} · ${held_.slice(0, 4).map(s => s.t.name).join(', ')}${held_.length > 4 ? '…' : ''}`, () => pickRoom(r.id), { id: r.id })), ...out.map(one)], 'На этом этаже вещей нет.'));
+        box.replaceChildren(list([...by.map(([r, held_]) => row(`${r.id} ${r.name}`, `${count(held_.length, 'вещь', 'вещи', 'вещей')} · ${alike(held_.map(s => s.t.name))}`, () => pickRoom(r.id), { id: r.id })), ...out.map(one)], 'На этом этаже вещей нет.'));
         return;
       }
       box.replaceChildren(list(all.filter(s => !q || s.t.name.toLowerCase().includes(q)).map(one), at ? 'В этой комнате вещей нет.' : q ? 'Такой вещи на этаже нет.' : 'На этом этаже вещей нет.'));

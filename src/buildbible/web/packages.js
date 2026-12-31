@@ -108,7 +108,7 @@
    * ``card``: ``{name, title, kind}`` — a card nobody has taken into work: it is taken when the files are saved. ``have``: roles the thing has
    * files for besides its package. Gives ``{version, thing, name, step}`` when saved, null when closed. */
   function save({ projectId, sources = [], thing = null, step = null, text = '', files = [], card = null, have = [] }) {
-    if (!projectId || document.querySelector('dialog.pk-dialog')) return Promise.resolve(null);
+    if (!projectId || document.querySelector('dialog.pk-dialog[open]')) return Promise.resolve(null);
     return new Promise(done => new SaveWindow({ projectId, sources, thing, step, text, files, card, have }, done));
   }
 

@@ -4,7 +4,7 @@ import { button, count, el, icon, openThing, openTool, segmented, slider, slides
 import { question } from '/static/kit/work.mjs';
 import { sizeOf } from './edits.mjs';
 import { boxOf, footprint, fromLine, inPolygon, n1, n2, round, turned, whole } from './geometry.mjs';
-import { away, choice, list, number, numbers, part, row, tick } from './parts.mjs';
+import { away, choice, homeOf, list, number, numbers, part, row, tick } from './parts.mjs';
 import { floorAt, levelOf, outlineOf, roomAt } from './plan.mjs';
 import { INK } from './sheet.mjs';
 import { facing, rowOf, seated, spanOf, strew, toWall } from './strew.mjs';
@@ -228,7 +228,7 @@ export function fill(app) {
   const mode = {
     id: 'fill', title: 'Наполнение', clear: true, rail: [], tool: 'select', step: app.kept.fillStep ?? .1, paint, down, drag, up, key, floors, strip, left, right, go, furnish,
     get place() { return place; }, get told() { return room() && done.get(room().id)?.told; },
-    top: () => (app.data ? el('div', { class: 'wp-what' }, el('label', {}, 'Где', choice('Где ставить', [['', 'Район'], ...app.houses.filter(h => !h.error).map(h => [h.house, `Дом ${h.title}`])], place || '', id => go(id))), place ? goButton(room()) : null) : null),
+    top: () => (app.data ? el('div', { class: 'wp-what' }, el('label', {}, 'Где', choice('Где ставить', [['', 'Район'], ...app.houses.filter(h => !h.error).map(h => [h.house, homeOf(h)])], place || '', id => go(id))), place ? goButton(room()) : null) : null),
     hint: () => busy || (place && !plan() ? 'Открываю план дома…' : ''),
     begin(id) { held = null; if (id === 'brush' && !set.size && chosen && chosen !== STUB) set.add(chosen); if (id !== 'select') app.sel = null; },
     hover(p, ev) { cursor = [p.x, p.z]; if (mode.tool === 'select') { under().hover?.(p, ev); return; } sheet.canvas.style.cursor = 'crosshair'; app.draw(); },

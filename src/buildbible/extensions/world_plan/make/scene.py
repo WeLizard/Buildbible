@@ -23,6 +23,8 @@ class Scene:
     def __init__(self, catalog: Iterable[Dict[str, Any]] = (), rules: Optional[kinds.Rules] = None, seed: int = 1):
         self.objects: List[Dict[str, Any]] = []
         self.instances: List[Dict[str, Any]] = []
+        self.points: List[Dict[str, Any]] = []      # the places people go to: the check of the map looks whether one gets there
+        self.edits: List[Dict[str, Any]] = []       # what stands inside: the same edits a person makes
         self.catalog = [dict(c) for c in catalog]
         self.rules = rules or kinds.load()
         self.stock = kinds.stock(self.rules, self.catalog)
@@ -38,16 +40,20 @@ class Scene:
 
     def flat(self, ident: str, group: str, name: str, triangles: Iterable[Tuple[Sequence[float], Sequence[float], Sequence[float]]], y: float, colour: str = "") -> None:
         """A surface of flat triangles; each is turned face up."""
+        self.surface(ident, group, name, (tuple((p[0], y, p[1]) for p in t) for t in triangles), colour)
+
+    def surface(self, ident: str, group: str, name: str, triangles: Iterable[Sequence[Sequence[float]]], colour: str = "") -> None:
+        """The same with a height of its own at every corner."""
         tris: List[float] = []
         for a, b, c in triangles:
-            if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0:
+            if (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) > 0:
                 b, c = c, b
             for p in (a, b, c):
-                tris += [ld.r2(p[0]), y, ld.r2(p[1])]
+                tris += [ld.r2(p[0]), round(p[1], 3), ld.r2(p[2])]
         if not tris:
             return
-        xs, zs = tris[::3], tris[2::3]
-        self._add(ident, group, name, [min(xs), y - 0.05, min(zs), max(xs), y, max(zs)], wm.hull(zip(xs, zs)), {"kind": "flat"}, colour, tris=tris)
+        xs, ys, zs = tris[::3], tris[1::3], tris[2::3]
+        self._add(ident, group, name, [min(xs), min(ys) - 0.05, min(zs), max(xs), max(ys), max(zs)], wm.hull(zip(xs, zs)), {"kind": "flat"}, colour, tris=tris)
 
     def polygon(self, ident: str, group: str, name: str, points: Sequence[Sequence[float]], y: float, colour: str = "") -> None:
         self.flat(ident, group, name, [(points[i], points[j], points[k]) for i, j, k in ld.ears(points)], y, colour)
@@ -87,16 +93,24 @@ class Scene:
                   {"kind": "thing", "what": kind, "size": [round(v, 3) for v in (w, h, d)], "yaw": yaw, **({"prefab": model["id"]} if model else {})}, instance=full)
         self.instances.append({"id": full, "name": f"{group}__{name}", "path": f"{ROOT}/{group}/{group}__{name}", "prefab": model["id"] if model else "", "pos": [round(x, 3), y, round(z, 3)], "yaw": yaw, "bounds": self.objects[-1]["bounds"]})
 
+    def put(self, ident: str, name: str, kind: str, x: float, z: float, yaw: float, size: Sequence[float]) -> None:
+        """A thing inside of a place, as an edit: it is moved and taken away as any other. A model of the warehouse where there is one, else its stand-in."""
+        rows = [r for r in self.stock if kind and r["kind"] == kind and min(r["size"]) > 0.02]
+        self.edits.append({"id": ident, "op": "place", "name": name, "x": x, "z": z, "yaw": yaw, "ground": True, **({"prefab": self.dice.choice(rows)["id"]} if rows else {"stub": [round(v, 3) for v in size]})})
+
+    def point(self, ident: str, kind: str, name: str, x: float, y: float, z: float) -> None:
+        self.points.append({"id": ident, "kind": kind, "name": name, "at": [ld.r2(x), ld.r2(y), ld.r2(z)]})
+
     def dump(self, title: str, made: Dict[str, Any]) -> Dict[str, Any]:
         for c in self.catalog:
             c["in_scene"] = sum(i["prefab"] == c.get("id") for i in self.instances)
         return {"format": wm.FORMAT, "version": wm.VERSION, "source": {"kind": "made", "name": title, "exported_at": wm.now(), "axes": "X восток, Z север, Y вверх", "what": made["kind"], "seed": made.get("seed", 0)},
-                "units": "m", "up": "y", "objects": self.objects, "instances": self.instances, "lights": [], "catalog": self.catalog}
+                "units": "m", "up": "y", "objects": self.objects, "instances": self.instances, "points": self.points, "lights": [], "catalog": self.catalog}
 
 
-def shell(scene: Scene, group: str, ident: str, name: str, b: Sequence[float], high: float, floors: int, roof: str, front: int) -> None:
+def shell(scene: Scene, group: str, ident: str, name: str, b: Sequence[float], high: float, floors: int, roof: str, front: int, low: float = 0) -> None:
     """A house from outside: its walls and the roof over them."""
-    scene.box(ident, group, name, b, 0, high, "wall", floors=floors, front=front)
+    scene.box(ident, group, name, b, low, high, "wall", floors=floors, front=front)
     top = name.replace("Building", "Roof")
     if roof == "gable":
         scene.box(f"{ident}-roof", group, top, [b[0] - 0.4, b[1] - 0.4, b[2] + 0.4, b[3] + 0.4], high, high + round(0.32 * min(b[2] - b[0], b[3] - b[1]), 2), "roof", kind="roof", ridge="x" if b[2] - b[0] >= b[3] - b[1] else "z")

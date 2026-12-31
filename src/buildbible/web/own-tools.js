@@ -14,7 +14,7 @@
 
   /** ``changed``: called after the list of tools has changed, so that the page behind shows them. */
   function open(changed = () => {}) {
-    if (document.querySelector('dialog.tp-dialog')) return;
+    if (document.querySelector('dialog.tp-dialog[open]')) return; // a closed one stays in the page until the next picture
     const list = el('div', { class: 'tp-folders' }, el('p', { class: 'cx-muted' }, 'Читаю…'));
     const says = el('span', { class: 'tg-says', role: 'status' });
     const add = el.action({ class: 'primary', 'data-act': 'add-folder', on: { click: choose } }, 'Добавить папку');

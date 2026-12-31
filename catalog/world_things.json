@@ -64,7 +64,9 @@
     "plant": { "title": "Растение", "family": "plant", "words": ["plant*", "flower*", "растен*", "цвет*"], "at": "corner", "size": [0.45, 0.9, 0.45] },
     "rock": { "title": "Камень", "family": "outdoor", "words": ["rock", "rocks", "stone*", "камен*", "камн*"] },
     "vehicle": { "title": "Машина", "family": "outdoor", "words": ["car", "truck*", "bicycle*", "bike*", "автомобил*", "машина", "велосипед*"], "not": ["hand", "toy*", "стиральн*", "посудомоечн*"] },
-    "box": { "title": "Коробка", "family": "small", "words": ["box", "boxes", "crate*", "chest", "chests", "короб*", "ящик*", "сундук*"], "at": "wall", "gap": 0.05, "size": [0.6, 0.4, 0.45] },
+    "chest": { "title": "Сундук", "family": "furniture", "words": ["chest", "chests", "сундук*"], "not": ["drawers"], "at": "wall", "size": [1.0, 0.7, 0.6] },
+    "barrel": { "title": "Бочка", "family": "furniture", "words": ["barrel*", "keg", "бочк*", "бочон*"], "at": "corner", "size": [0.6, 0.9, 0.6] },
+    "box": { "title": "Коробка", "family": "small", "words": ["box", "boxes", "crate*", "короб*", "ящик*"], "at": "wall", "gap": 0.05, "size": [0.6, 0.4, 0.45] },
     "picture": { "title": "Картина", "family": "decor", "words": ["painting*", "picture*", "poster*", "mirror*", "картин*", "зеркал*", "vase*", "candle*", "globe*", "ваз*", "свеч*"] },
     "small": { "title": "Мелочь", "family": "small", "words": ["book*", "pen", "toy*", "ball*", "trash*", "bucket*", "broom*", "screwdriver*", "binoculars*", "книг*", "мяч*", "ведро", "игрушк*", "document holder", "basket*", "magazine*", "newspaper*", "bag", "bags", "teddy*", "umbrella*", "hanger*", "slipper*", "suitcase*", "чемодан*", "корзин*", "hammer*", "wrench*", "mallet*", "flashlight*", "rake*", "canister*", "барабан*", "gloves", "dustpan", "plunger", "pen holder"] }
   },
@@ -84,6 +86,18 @@
     "store": { "title": "Кладовая", "size": [4.5, 2, 1.2], "floor": "low", "words": ["кладов*", "склад*", "сарай*", "чердак*", "чердачн*", "storage*", "pantry*", "shed*", "attic*"], "needs": [["shelf", 2], ["box", 3]] },
     "terrace": { "title": "Терраса", "size": [12, 6, 2.2], "floor": "low", "words": ["террас*", "балкон*", "веранд*", "terrace*", "balcon*", "patio*"], "outdoor": true, "like": ["garden*", "outdoor*", "садов*"], "needs": [["garden_table", 1, 8], ["chair", 4, 8], ["plant", 2], ["grill", 1, 14]] },
     "yard": { "title": "Двор и сад", "words": ["двор*", "сад", "сада", "yard*", "garden*"], "outdoor": true, "like": ["garden*", "outdoor*", "садов*"], "needs": [["tree", 3, 60], ["bush", 5], ["flowerbed", 2], ["bench", 1], ["garden_table", 1, 80], ["chair", 4, 80]] },
-    "hall": { "title": "Холл", "words": ["холл*", "коридор*", "hall*", "corridor*", "lobby*"], "needs": [["plant", 1], ["drawer", 1, 8], ["lamp", 1]] }
+    "hall": { "title": "Холл", "words": ["холл*", "коридор*", "hall*", "corridor*", "lobby*"], "needs": [["plant", 1], ["drawer", 1, 8], ["lamp", 1]] },
+    "mouth": { "title": "Вход", "words": ["вход"], "needs": [["lamp", 1], ["box", 2]] },
+    "treasury": { "title": "Сокровищница", "words": ["сокровищ*", "treasur*", "vault*"], "needs": [["chest", 3], ["lamp", 2]] },
+    "great": { "title": "Большой зал", "words": ["больш* зал*", "тронн*", "throne*"], "needs": [["lamp", 4], ["bench", 2]] },
+    "camp": { "title": "Место отдыха", "words": ["отдых*", "привал*", "camp*"], "needs": [["bench", 2], ["box", 2], ["lamp", 1]] },
+    "secret": { "title": "Тайник", "words": ["тайник*", "secret*"], "needs": [["chest", 1]] },
+    "guard": { "title": "Караульня", "words": ["караул*", "страж*", "охран*", "guard*"], "needs": [["table", 1], ["chair", 3], ["rack", 1], ["box", 1]] },
+    "crypt": { "title": "Склеп", "words": ["склеп*", "гробниц*", "crypt*", "tomb*"], "needs": [["chest", 1], ["lamp", 2]] },
+    "cell": { "title": "Темница", "words": ["темниц*", "камера", "prison*", "jail*"], "needs": [["bed", 1], ["bench", 1]] },
+    "shrine": { "title": "Святилище", "words": ["святилищ*", "алтар*", "shrine*", "altar*"], "needs": [["lamp", 4], ["bench", 2]] },
+    "cave": { "title": "Грот", "words": ["грот*", "пещер*", "cave*", "grotto*"], "needs": [["barrel", 1], ["box", 1]] },
+    "maze": { "title": "Лабиринт", "words": ["лабиринт*", "maze*"] },
+    "way": { "title": "Ход", "words": ["ход", "тоннел*", "tunnel*"], "needs": [["lamp", 1]] }
   }
 }

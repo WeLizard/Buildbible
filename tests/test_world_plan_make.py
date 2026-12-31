@@ -10,7 +10,7 @@ import pytest
 
 from buildbible.extensions.workbench import world as tool
 from buildbible.extensions.world_plan import check, make, plan as wp, things
-from buildbible.extensions.world_plan.make import homes, land as ld, settle
+from buildbible.extensions.world_plan.make import depths, homes, land as ld, settle, wilds
 from buildbible.onboarding import jobs, world_map as wm
 
 RULES = {"size": 110, "density": 60, "houses": 6, "needs": ["plaza", "water"], "setting": "suburb"}
@@ -197,6 +197,95 @@ def test_a_house_that_stands_gets_rooms_inside_its_walls(size, floors, rooms):
 
 # ---- words and refusals ----
 
+# ---- a dungeon ----
+
+DEEP = {"size": 70, "rooms": 9, "loops": 30, "needs": ["lock", "treasure", "great", "columns"], "setting": "old"}
+
+
+def reached(plan, shut=()):
+    """Where one gets from the street by the doors themselves."""
+    seen, more = {"street"}, True
+    while more:
+        more = False
+        for q in plan["links"]:
+            if q["id"] not in shut and len(seen & set(q["between"])) == 1:
+                seen |= set(q["between"])
+                more = True
+    return seen
+
+
+@pytest.mark.parametrize("layout", depths.LAYOUTS)
+@pytest.mark.parametrize("rules", [{}, {"size": 50, "rooms": 5, "loops": 0, "needs": ["lock", "camp"]}, {"size": 130, "rooms": 20, "loops": 80, "needs": [*depths.NEEDS]}])
+def test_every_layout_is_a_dungeon_whose_key_lies_before_its_lock(layout, rules):
+    v = made(layout, 4, {**DEEP, **rules}, kind="dungeon")
+    p, half = v["plan"], v["plan"]["size"]
+    assert v["lost"] == [] and overlaps(p) == [] and all(0 <= x <= half and 0 <= z <= half for a in p["areas"] for x, z in a["polygon"])
+    ids, key, goal = {a["id"] for a in p["areas"]}, p["order"]["key"], p["order"]["goal"]
+    assert reached(p) == {"street", *ids}, "nobody is shut in"
+    if key:
+        before = reached(p, p["order"]["lock"])
+        assert key in before and goal not in before, "the key is taken before the door it opens, and there is no way round that door"
+        assert any(g["id"] == "key" for g in p["goods"])
+    else:
+        assert any("люч" in s for s in v["said"]), "what is left out is told"
+
+
+def test_a_dungeon_is_the_same_for_its_number_and_keeps_what_is_liked():
+    first = made("tree", 6, DEEP, kind="dungeon")
+    assert first == made("tree", 6, DEEP, kind="dungeon") and first["plan"] != made("tree", 7, DEEP, kind="dungeon")["plan"]
+    p, others = first["plan"], []
+    for seed in (21, 22, 23):
+        q = made("tree", seed, {**DEEP, "size": 120, "rooms": 20}, p, ["rooms"], "dungeon")
+        assert q["plan"]["rooms"] == p["rooms"] and q["plan"]["size"] == p["size"] and q["lost"] == []
+        others.append(q["plan"]["ways"])
+        q = made("tree", seed, DEEP, p, ["ways"], "dungeon")["plan"]
+        assert q["rooms"] == p["rooms"] and q["ways"] == p["ways"], "the ways do not stay without their halls"
+    assert any(w != p["ways"] for w in others)
+    got = make.words(None, "dungeon", "запутанное подземелье, 12 залов, ключ и сокровищница")["rules"]
+    assert (got["rooms"], got["loops"], got["needs"]) == (12, 80, ["lock", "treasure"])
+
+
+# ---- open country ----
+
+WILD = {"size": 160, "relief": 25, "woods": 40, "needs": ["water", "hut", "camp", "lookout"], "setting": "village"}
+
+
+@pytest.mark.parametrize("layout", wilds.LAYOUTS)
+@pytest.mark.parametrize("rules", [{}, {"size": 100, "relief": 70, "woods": 100}, {"size": 300, "relief": 40, "woods": 0, "needs": [*wilds.NEEDS]}])
+def test_every_layout_is_a_land_with_a_trail_to_every_place(layout, rules):
+    v = made(layout, 4, {**WILD, **rules}, kind="terrain")
+    p, land = v["plan"], wilds.Land(v["plan"]["size"], v["plan"]["heights"], v["plan"]["level"])
+    assert v["lost"] == [] and {"start", "exit", "hut", "camp"} <= {q["kind"] for q in p["places"]} and p["level"] is not None
+    for t in p["trails"]:
+        for a, b in zip(t["points"], t["points"][1:]):
+            run = math.dist(a, b)
+            assert run < land.cell or abs(land.at(*a) - land.at(*b)) / run < math.tan(math.radians(35)), "a trail does not climb a wall"
+            assert p["level"] - land.at(*b) < 0.35, "and goes through a river only by a ford"
+    assert all(land.at(x, z) >= p["level"] - 0.05 for x, z, *_ in p["trees"]) and bool(p["trees"]) == bool({**WILD, **rules}["woods"])
+    line = [(a, b) for t in p["trails"] for a, b in zip(t["points"], t["points"][1:])]
+    assert all(min(math.dist((x, z), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) for a, b in line) > 0.7 for x, z, _ in p["trees"]), "no tree stands on a trail"
+
+
+def test_a_land_is_the_same_for_its_number_and_keeps_what_is_liked():
+    first = made("valley", 6, WILD, kind="terrain")
+    assert first == made("valley", 6, WILD, kind="terrain") and first["plan"] != made("valley", 7, WILD, kind="terrain")["plan"]
+    p, seen = first["plan"], []
+    for seed in (31, 32, 33):
+        q = made("valley", seed, {**WILD, "size": 300}, p, ["land"], "terrain")
+        assert q["plan"]["heights"] == p["heights"] and q["plan"]["size"] == p["size"] and q["lost"] == []
+        seen.append(q["plan"]["trails"])
+        q = made("valley", seed, WILD, p, ["woods"], "terrain")["plan"]
+        assert q["trees"] == p["trees"] and q["heights"] == p["heights"], "a wood does not hang in the air: the land stays with it"
+    assert any(t != p["trails"] for t in seen)
+    got = make.words(None, "terrain", "горы, 300 м, озеро, пещера и густой лес")["rules"]
+    assert {k: got[k] for k in ("size", "relief", "woods")} == {"size": 300, "relief": 60, "woods": 80} and got["needs"] == ["water", "cave"]
+
+
+def test_what_a_land_has_no_place_for_is_told():
+    v = made("river", 3, {**WILD, "relief": 5, "needs": ["cave"]}, kind="terrain")
+    assert not [q for q in v["plan"]["places"] if q["kind"] == "cave"] and any("пещер" in s for s in v["said"])
+
+
 def test_a_description_becomes_rules():
     got = make.words(None, "settlement", "Уютная деревушка, 12 домов с двориками, мощёная площадь")
     assert got["rules"] == {"setting": "village", "needs": ["plaza", "fence"], "houses": 12} and "деревня" in got["told"]
@@ -291,6 +380,34 @@ def test_a_made_house_opens_in_the_editor_and_is_changed_there(act):
     plan = wp.full(None, act.companion, got["map"], one["house"])
     assert [a["name"] for a in plan["areas"]] == [a["name"] for a in v["plan"]["areas"]] and one["title"]
     assert act("check", map=got["map"], house=one["house"], masks=False)["problems"] == [] == act("check", map=got["map"], masks=False)["problems"]
+
+
+def test_a_made_dungeon_opens_as_a_plan_with_its_things(act):
+    v = act("make", kind="dungeon", layout="grid", seed=5, rules=DEEP)
+    got = act("make_apply", variant=v, title="Старые катакомбы")
+    (one,) = act("houses", map=got["map"])["houses"]
+    plan = wp.full(None, act.companion, got["map"], one["house"])
+    assert [a["name"] for a in plan["areas"]] == [a["name"] for a in v["plan"]["areas"]] and len(plan["paths"]) == 2
+    edits, _ = wm.read_edits(act.companion, got["map"])
+    assert len(edits["edits"]) == len(v["plan"]["goods"]) and {e["op"] for e in edits["edits"]} == {"place"}, "a chest is moved as any other thing"
+    walked = act("check", map=got["map"], house=one["house"], masks=False)
+    assert walked["problems"] == [] and walked["bodies"][0]["percent"] == 100
+
+
+def test_a_made_land_is_walked_by_its_heights(act):
+    v = act("make", kind="terrain", layout="canyon", seed=5, rules={**WILD, "relief": 40})
+    got = act("make_apply", variant=v, title="Каньон у брода")
+    data = wm.view_data(act.companion, got["map"])
+    ground = next(s for s in data["shapes"] if s["id"] == "made:ground")
+    assert max(ground["ty"]) - min(ground["ty"]) > 20 and {p["id"] for p in data["points"]} == {q["id"] for q in v["plan"]["places"]} - {"hut"}
+    walked = act("check", map=got["map"], masks=False)
+    assert walked["problems"] == [] and walked["bodies"][0]["route"]["length"] > 50
+    (hut,) = act("houses", map=got["map"])["houses"]
+    plan = wp.full(None, act.companion, got["map"], hut["house"])
+    floor, (x, z) = min(v_["y"] for v_ in plan["levels"]), check.front_door(plan)
+    around = wm.GroundIndex(wm.read_dump(act.companion / "world" / got["map"] / wm.DUMP), wm.build(act.companion, got["map"])).at(x, z)
+    assert -0.05 <= floor - around < 1.5, "the hut stands on its slope"
+    assert act("check", map=got["map"], house=hut["house"], masks=False)["problems"] == []
 
 
 def test_only_a_made_map_goes_away_and_it_can_be_found(act):

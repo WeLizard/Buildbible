@@ -2,7 +2,8 @@
 
 The ground is walked as one sheet. What stands on it at the height of the body is in the way: walls, fences, bushes, cars,
 the things placed by the edits of the map; a gate opens, a tall tree is walked under. A house is reached when the body can
-come up to it. Inside a house the walk goes on by its own plan (``check.py``).
+come up to it. Inside a house the walk goes on by its own plan (``check.py``). The marked places of a map (a camp, a lookout)
+are looked for as the houses are. A slope too steep to stand on and deep water are in the way too; a ford and a road over water are not.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import math
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from ...onboarding import world_map as wm
-from .check import CROWN, STEP, _apart, _far, metres, pace, rect_of, summary
+from .check import CROWN, STEEP, STEP, _apart, _far, metres, pace, rect_of, summary
 from .passage import Sheet, Wave, length
 from .plan import box_of, turned
 
@@ -20,6 +21,8 @@ SURFACES = ("road", "sidewalk", "path", "green", "sand", "lot", "marking")
 WORDS = {"platform": "площадка", "fence": "забор", "building": "стена", "tree": "кусты", "vehicle": "машина", "water": "вода", "pole": "столб", "light": "фонарь", "prop": "вещь"}
 NEAR = 1.2          # so near to its walls a house is reached
 SLOPE = 0.27        # steeper is no ramp
+FORD = 0.35          # so deep one wades
+MOST = 1600          # squares along a side: a big map is walked by bigger ones
 Outline = List[List[float]]
 
 
@@ -38,6 +41,28 @@ def strip(points: Sequence[float], width: float) -> List[Outline]:
     return out
 
 
+def _shut(tris: Sequence[float], bed: Optional[wm.GroundIndex] = None) -> List[Outline]:
+    """The triangles nobody walks over: too steep ones, and with ``bed`` those over deep water."""
+    rows = [tris[k:k + 9] for k in range(0, len(tris) - 8, 9)]
+    if bed:
+        lows = [bed.at((t[0] + t[3] + t[6]) / 3, (t[2] + t[5] + t[8]) / 3) for t in rows]
+        deep = [99.0 if low is None else (t[1] + t[4] + t[7]) / 3 - low for t, low in zip(rows, lows)]
+        if max(deep, default=0) < 0.06:       # drawn right on the ground, it says nothing of its depth
+            deep = [99.0] * len(rows)
+        rows = [t for t, d in zip(rows, deep) if d > FORD]
+    else:
+        most = math.tan(math.radians(STEEP))
+        rows = [t for t in rows if max(t[1::3]) - min(t[1::3]) > STEP and _steep(t) > most]
+    return [[[t[0], t[2]], [t[3], t[5]], [t[6], t[8]]] for t in rows]
+
+
+def _steep(t: Sequence[float]) -> float:
+    """The rise of a triangle over its run."""
+    ux, uy, uz, vx, vy, vz = t[3] - t[0], t[4] - t[1], t[5] - t[2], t[6] - t[0], t[7] - t[1], t[8] - t[2]
+    up = abs(uz * vx - ux * vz)
+    return math.hypot(uy * vz - uz * vy, ux * vy - uy * vx) / up if up > 1e-9 else math.inf
+
+
 class District:
     """What stands on the ground and what lies on it, with the edits over the scene."""
 
@@ -48,14 +73,20 @@ class District:
         moves = {e["target"]: e for e in self.edits if e["op"] == "move"}
         gone = {e["target"] for e in self.edits if e["op"] == "remove"}
         poses = {str(i.get("id")): i for i in dump.get("instances") or []}
+        self.marks = [{"id": str(p["id"]), "name": str(p.get("name") or p["id"]), "at": p["at"]} for p in dump.get("points") or []]
+        self.shut: List[Outline] = []       # steep ground and deep water
         self.solid: List[Dict[str, Any]] = []
         self.stairs: Set[str] = set()      # platforms one can go up to
         self.roads: List[Outline] = []
         self.walks: List[Outline] = []
-        for v in analysis.get("objects") or []:
+        rows = analysis.get("objects") or []
+        bed = wm.GroundIndex(dump, {**analysis, "objects": [v for v in rows if v["layer"] != "water"]}) if any(v["layer"] == "water" for v in rows) else self.ground
+        for v in rows:
             obj = dump["objects"][v["i"]]
             ident = next((str(k) for k in (obj.get("id"), obj.get("instance")) if k and (str(k) in moves or str(k) in gone)), None)
-            if ident in gone or v["layer"] in SURFACES:
+            if v["layer"] in (*SURFACES, "water") and ident not in gone and obj.get("tris"):
+                self.shut += _shut(obj["tris"], bed if v["layer"] == "water" and ident not in moves else None)
+            if ident in gone or v["layer"] in SURFACES or v["layer"] == "water" and obj.get("tris") and ident not in moves:
                 if v["layer"] in ("road", "sidewalk", "path") and ident not in gone and obj.get("tris"):
                     t = obj["tris"]
                     (self.roads if v["layer"] == "road" else self.walks).extend([[t[k], t[k + 2]], [t[k + 3], t[k + 5]], [t[k + 6], t[k + 8]]] for k in range(0, len(t) - 8, 9))
@@ -73,7 +104,7 @@ class District:
             self._add("prop", t["name"], rect_of(t["x"], t["z"], t["yaw"], t["size"], t.get("middle") or (0, 0, 0)), t["y"], t["y"] + t["size"][1], "", t["id"], "moved")
         for e in self.edits:
             if e["op"] == "place":
-                sample = samples.get(e["prefab"]) or {}
+                sample = samples.get(e.get("prefab") or "") or {}
                 w, h, d = [v * e.get("scale", 1) for v in e.get("stub") or sample.get("size") or [1, 1, 1]]
                 y = self.at(e["x"], e["z"]) if e.get("ground", True) else e.get("y", 0)
                 self._add("prop", e.get("name") or sample.get("name") or "Вещь", rect_of(e["x"], e["z"], e.get("yaw", 0), [w, h, d]), y, y + h, "", e["id"], "new")
@@ -110,29 +141,38 @@ class District:
 
 
 def check_district(district: District, bodies: Sequence[Dict[str, Any]], bounds: Sequence[float], titles: Optional[Dict[str, str]] = None, route: Optional[Dict[str, str]] = None, masks: bool = True, doors: Optional[Dict[str, List[float]]] = None) -> Dict[str, Any]:
-    """``route`` - {from, to}: groups of houses; without them - from the street to the farthest house. ``doors`` - where one enters a house: the way leads there and not to its nearest wall."""
+    """``route`` - {from, to}: groups of houses and marked places; without them - from the street (from the first mark, where there are marks) to the farthest. ``doors`` - where one enters a house: the way leads there and not to its nearest wall."""
     titles, route = titles or {}, route or {}
-    ahead = {h["group"]: (doors or {}).get(h["group"]) or [(h["box"][0] + h["box"][2]) / 2, (h["box"][1] + h["box"][3]) / 2] for h in district.houses}
+    marks = {m["id"]: {"group": m["id"], "box": [m["at"][0], m["at"][2], m["at"][0], m["at"][2]], "mark": True} for m in district.marks}
+    titles = {**titles, **{m["id"]: m["name"] for m in district.marks}}
+    ahead = {h["group"]: (doors or {}).get(h["group"]) or [(h["box"][0] + h["box"][2]) / 2, (h["box"][1] + h["box"][3]) / 2] for h in (*district.houses, *marks.values())}
     name = lambda h: titles.get(h["group"]) or h["group"]
-    sheet = Sheet(bounds, CELL)
+    sheet = Sheet(bounds, max(CELL, max(bounds[2] - bounds[0], bounds[3] - bounds[1]) / MOST))
     ground = sheet.polygon(_box(bounds))
     streets = sheet.empty()
     for q in district.roads or district.walks:
         sheet.polygon(q, streets)
-    houses = {h["group"]: h for h in district.houses if h.get("base", 0) - district.at((h["box"][0] + h["box"][2]) / 2, (h["box"][1] + h["box"][3]) / 2) < 1.0}
+    over, shut = sheet.empty(), sheet.empty()
+    for q in (*district.roads, *district.walks):
+        sheet.polygon(q, over)
+    for q in district.shut:
+        sheet.polygon(q, shut)
+    shut = [s & ~o for s, o in zip(shut, over)]
+    houses = {h["group"]: h for h in district.houses if h.get("base", 0) - district.at((h["box"][0] + h["box"][2]) / 2, (h["box"][1] + h["box"][3]) / 2) < 1.0} | marks
+    begin = route.get("from") or next(iter(marks), "")
     around = {g: [n & ~i for n, i in zip(sheet.polygon(_box([h["box"][0] - NEAR, h["box"][1] - NEAR, h["box"][2] + NEAR, h["box"][3] + NEAR])), sheet.polygon(_box(h["box"])))] for g, h in houses.items()}
     for end in ("from", "to"):
         if route.get(end) and route[end] not in houses:
-            raise ValueError(f"Дома «{route[end]}» на карте нет")
+            raise ValueError(f"Места «{route[end]}» на карте нет")
     answer, found = [], {}
     for body in bodies:
-        solid, radius = sheet.empty(), body["width"] / 2
+        solid, radius = list(shut), body["width"] / 2
         for s in district.solid:
             if s["high"] > STEP and s["low"] < body["height"] and s["id"] not in district.stairs:
                 sheet.polygon(s["outline"], solid)
                 sheet.line([*s["outline"], s["outline"][0]], solid)
         free = [g & ~o for g, o in zip(sheet.inner(ground, radius), sheet.grown(solid, radius))]
-        starts = _starts(sheet, free, streets, around.get(route.get("from") or ""))
+        starts = _starts(sheet, free, streets, around.get(begin))
         wave = Wave({"": (sheet, free)})
         wave.run([("", i, j) for i, j in starts], [])
         lost = [g for g in houses if not any(a & s for a, s in zip(around[g], wave.seen[""]))]
@@ -145,10 +185,11 @@ def check_district(district: District, bodies: Sequence[Dict[str, Any]], bounds:
             x, z = (h["box"][0] + h["box"][2]) / 2, (h["box"][1] + h["box"][3]) / 2
             at = sheet.near(wave.seen[""], x, z, 200)
             guilty = _between(district, body, sheet.point(*at), (x, z), h["box"]) if at else []
-            found[key] = {"kind": "house-noway", "sign": "bad", "level": "", "at": [round(x, 2), round(z, 2)], "ref": {"list": "houses", "id": g}, "title": f"К дому не подойти: {name(h)}", "bodies": [body["id"]],
-                          "text": "Улицы рядом нет: идти не от чего." if not starts else f"От улицы дорогу закрывает {', '.join(guilty)}." if guilty else "От улицы сюда нет прохода."}
+            origin = "От начала пути" if marks else "От улицы"
+            found[key] = {"kind": "house-noway", "sign": "bad", "level": "", "at": [round(x, 2), round(z, 2)], "ref": {"list": "points" if h.get("mark") else "houses", "id": g}, "title": f"{'Сюда не дойти' if h.get('mark') else 'К дому не подойти'}: {name(h)}", "bodies": [body["id"]],
+                          "text": "Идти не от чего: начало пути закрыто." if not starts and marks else "Улицы рядом нет: идти не от чего." if not starts else f"{origin} дорогу закрывает {', '.join(guilty)}." if guilty else f"{origin} сюда нет прохода."}
         reach = {g: at for g, h in houses.items() if (at := sheet.near([a & s for a, s in zip(around[g], wave.seen[""])], *ahead[g], 200))}
-        goal = route.get("to") or max(reach, key=lambda g: wave.step_of("", *reach[g]) or 0, default=None)
+        goal = route.get("to") or max((g for g in reach if g != begin), key=lambda g: wave.step_of("", *reach[g]) or 0, default=None)
         way = wave.way("", *reach[goal]) if goal in reach else []
         total = sum(length(p["points"]) for p in way)
         answer.append({"id": body["id"], "name": body["name"], "height": body["height"], "width": body["width"], "speed": pace(body), "percent": int(100 * (len(houses) - len(lost)) / len(houses)) if houses else 100,

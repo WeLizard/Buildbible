@@ -834,8 +834,8 @@ def size(plan: Dict[str, Any]) -> str:
 
 # ---- a house where it stands ---------------------------------------------------------------------------------------------
 
-def placed(plan: Dict[str, Any], x: float, z: float, yaw: int) -> Tuple[Dict[str, Dict[str, Any]], List[float]]:
-    """The records of a plan in the metres of a map, and the point before its front door. The middle of the main block comes to the point, the front looks where ``yaw`` says."""
+def placed(plan: Dict[str, Any], x: float, z: float, yaw: int, y: float = 0) -> Tuple[Dict[str, Dict[str, Any]], List[float]]:
+    """The records of a plan in the metres of a map, and the point before its front door. The middle of the main block comes to the point, the front looks where ``yaw`` says, the lowest floor lies at ``y``."""
     b = plan["frame"]["blocks"][0][0]
     cx, cz = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
     c, s = {0: (-1, 0), 90: (0, -1), 180: (1, 0), 270: (0, 1)}[yaw % 360]
@@ -864,7 +864,9 @@ def placed(plan: Dict[str, Any], x: float, z: float, yaw: int) -> Tuple[Dict[str
                 if key in r:
                     r[key] = [at(*p) for p in r[key]]
             if "path" in r:
-                r["path"] = [[(q := at(p[0], p[2]))[0], p[1], q[1]] for p in r["path"]]
+                r["path"] = [[(q := at(p[0], p[2]))[0], r2(p[1] + y), q[1]] for p in r["path"]]
+            if y and "y" in r:
+                r["y"] = r2(r["y"] + y)
             out.setdefault(name, {})[r.pop("id")] = r
     return out, at(plan["frame"]["door"], -0.9)
 
