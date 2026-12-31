@@ -721,7 +721,7 @@ def _problem(operation: Operation, fresh: bool = False) -> Optional[str]:
         return None
     with _SLOW_GUARD:
         kept = None if fresh else _SLOW.get(operation.id)
-        if kept and (not _same_check(kept[0], operation.problem) or time.monotonic() - kept[1] > KEEP_SLOW):
+        if kept and (not _same_check(kept[0], operation.problem) or time.monotonic() - kept[1] >= KEEP_SLOW):
             kept = None
         renew = kept is not None and operation.id not in _ASKING
         if renew:

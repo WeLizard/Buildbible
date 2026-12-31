@@ -262,7 +262,13 @@ def test_a_server_is_asked_first_then_given_to_both_agents_and_taken_back(world)
     assert json.loads((world.home / ".claude.json").read_text(encoding="utf-8")) == state
 
 
-@pytest.mark.parametrize("script, words", [("import sys; sys.exit('нет ключа доступа')", "не ответил: нет ключа доступа"),
+def _dies_saying(words):
+    """A server that writes its complaint in UTF-8 and ends: the code page of a system may lack these letters."""
+    return f"import sys; sys.stderr.buffer.write({words!r}.encode()); sys.exit(1)"
+
+
+@pytest.mark.parametrize("script, words", [(_dies_saying("нет ключа доступа"), "не ответил: нет ключа доступа"),
+                                            (_dies_saying(ascii("нет ключа")[1:-1]), "не ответил: нет ключа"),
                                             ("import time; time.sleep(60)", "не ответил за 3 с")])
 def test_a_silent_server_changes_no_settings(world, monkeypatch, script, words):
     companion = world.project("app")
@@ -323,7 +329,7 @@ def test_what_was_taken_out_by_hand_is_put_back_and_the_rest_is_remembered(world
 
     # the server does not answer this time: what still works stays
     good = world.candidates["plug"]["install"]["mcp"]["args"]
-    world.candidates["plug"]["install"]["mcp"]["args"] = ["-c", "import sys; sys.exit('сломан')"]
+    world.candidates["plug"]["install"]["mcp"]["args"] = ["-c", _dies_saying("сломан")]
     with pytest.raises(ValueError, match="сломан"):
         world.connect(companion, "candidate:plug")
     assert len(servers_of(world)) == 1

@@ -13,7 +13,7 @@ from buildbible import desktop
 from buildbible.server.reach import studio_is_running
 
 ROOT = Path(__file__).resolve().parents[1]
-windows = pytest.mark.skipif(os.name != "nt", reason="[needs: windows] the installed program is for Windows")
+windows = pytest.mark.requires_windows
 
 
 @pytest.fixture

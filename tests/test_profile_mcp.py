@@ -13,6 +13,7 @@ from buildbible.onboarding.adopt import adopt_project
 from test_capability_library import installed_text_stats_provider
 
 SRC = Path(__file__).resolve().parents[1] / "src"
+EDITOR = "C:/Tools/custom.exe" if os.name == "nt" else "/opt/tools/custom"
 
 
 def _text(result):
@@ -97,7 +98,7 @@ def test_profile_mcp_lists_scoped_tools_imports_assets_and_reads_job_json(tmp_pa
 
         catalog = json.loads(_text(await session.call_tool("search_tools", {"query": "custom editor"})))
         custom = next(row for row in catalog["registered_services"] if row["id"] == "custom-editor")
-        assert custom["executable"] == "C:/Tools/custom.exe" and custom["registered"]
+        assert custom["executable"] == EDITOR and custom["registered"]
         host_tools = json.loads(_text(await session.call_tool("search_tools", {"query": "graphify"})))
         runtime = next(row for row in host_tools["runtimes"] if row["id"] == "graphify")
         assert runtime["paths"]["executable"] == "C:/Graphify/graphify.exe"
@@ -150,7 +151,7 @@ def test_profile_mcp_lists_scoped_tools_imports_assets_and_reads_job_json(tmp_pa
     from buildbible.onboarding import services
     services.add(state_dir, "custom-editor", {
         "kind": "program", "title": "Custom editor",
-        "start": {"argv": ["C:/Tools/custom.exe"]},
+        "start": {"argv": [EDITOR]},
     })
     services.set_runtime(state_dir, "graphify", {
         "executable": "C:/Graphify/graphify.exe", "config_path": "https://user:secret@example.invalid/key",

@@ -412,6 +412,8 @@ def _start_and_ask(server: Dict[str, Any], timeout: float, *, words: bool) -> Ch
         except UnicodeDecodeError:  # a program of this system may print in the system's own code page
             # asked of the system itself: Python in its UTF-8 mode names UTF-8 whatever the system has
             text = raw.decode("mbcs" if os.name == "nt" else locale.getpreferredencoding(False), "replace")
+        # Python writes the letters its code page does not have as \\u0434: they are given back as letters
+        text = re.sub(r"\\u([0-9a-f]{4})", lambda m: chr(int(m[1], 16)) if chr(int(m[1], 16)).isalpha() else m[0], text)
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         return False, why + (f": {lines[-1][:200]}" if lines else "")
 

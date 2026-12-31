@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import mimetypes
 import re
 import subprocess
 import sys
@@ -179,6 +180,10 @@ def test_a_broken_file_is_refused_whole(tmp_path):
 
 def test_the_studio_gives_the_list_to_the_owner_only(tmp_path, monkeypatch):
     monkeypatch.setenv("BUILDBIBLE_STATE_DIR", str(tmp_path / "state"))
+    mimetypes.init()
+    monkeypatch.setattr(mimetypes, "_db", mimetypes.MimeTypes())  # a clean Windows knows no .webp, and some program calls .js plain text
+    mimetypes._db.types_map[True].pop(".webp", None)
+    mimetypes.add_type("text/plain", ".js")
     app = create_app(tmp_path / "state" / "buildbible.db")
     assert TestClient(app).get("/api/stubs").status_code == 401
     owner = owner_client(app)
@@ -187,7 +192,7 @@ def test_the_studio_gives_the_list_to_the_owner_only(tmp_path, monkeypatch):
     tabs = owner.get("/api/stubs", params={"place": "project-tab"}).json()["stubs"]
     assert tabs and all("project-tab" in s["places"] and s["tab"] for s in tabs)
     assert owner.get("/api/stubs", params={"place": "nowhere"}).status_code == 422
-    assert owner.get("/static/stubs.js").status_code == 200
+    assert owner.get("/static/stubs.js").headers["content-type"].startswith("text/javascript")
     shown = next(p["file"] for s in every["stubs"] for p in s.get("pictures", []))
     for place in ("", "small/"):
         answer = owner.get(f"/static/stubs/{place}{shown}")

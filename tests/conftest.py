@@ -27,6 +27,11 @@ REAL_CLAUDE_JSON = Path(os.path.expanduser("~")) / ".claude.json"
 
 OWNER_HEADER = "X-BuildBible-Owner-Token"
 
+# After a commit git may tidy the repository in the background; its lock file would come and go in the snapshots the tests compare.
+for _name, _value in (("maintenance.auto", "false"), ("gc.auto", "0")):
+    _slot = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+    os.environ.update({f"GIT_CONFIG_KEY_{_slot}": _name, f"GIT_CONFIG_VALUE_{_slot}": _value, "GIT_CONFIG_COUNT": str(_slot + 1)})
+
 
 def pytest_configure(config):
     config.addinivalue_line(

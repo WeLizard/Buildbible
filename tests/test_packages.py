@@ -236,7 +236,8 @@ def _tile_of_a_stranger(companion):
     """A material whose tile was cut from a stranger's picture."""
     tid = _thing(companion, "material", "Доски")
     image = jobs.import_asset(companion, "owner", "photo", "product", "art/photo.png")
-    _save(companion, tid, "tile", f"job:{_job(companion, 't-tile', {'image': f'photo@{image['sha']}'})}/tile", origin="outside",
+    made = _job(companion, "t-tile", {"image": f"photo@{image['sha']}"})
+    _save(companion, tid, "tile", f"job:{made}/tile", origin="outside",
           license="CC BY 4.0", source="https://example.org/oak", accept=True)
     return tid, image
 

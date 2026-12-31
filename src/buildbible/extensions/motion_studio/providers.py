@@ -70,33 +70,28 @@ def _cfg_str(
     return None
 
 
+def _python(state_dir: Optional[Path]) -> Tuple[List[str], str]:
+    """The Python that executes ``worker.py`` and where it comes from: the one named by the person, else the system's when it can do
+    the work, else the Studio's own. A system Python without the libraries used to be taken before the Studio's, which has them."""
+    named = _cfg_str(runtimes_of(state_dir), "motion-python", "python", "BB_MOTION_PYTHON")
+    if named:
+        return [named], "env:BB_MOTION_PYTHON" if os.environ.get("BB_MOTION_PYTHON", "").strip() else "runtime:motion-python"
+    launcher = shutil.which("py")
+    if launcher:
+        found = _probe([launcher, "-3"])
+        if found["numpy"] and found["PIL"]:
+            return [launcher, "-3"], "system:py-3"
+    return [sys.executable], "studio:sys.executable"
+
+
 def python_cmd(state_dir: Optional[Path] = None) -> List[str]:
     """Select the Python command used to execute ``worker.py``."""
-    rts = runtimes_of(state_dir)
-    explicit = _cfg_str(rts, "motion-python", "python", "BB_MOTION_PYTHON")
-    if explicit:
-        return [explicit]
-    py_launcher = shutil.which("py")
-    if py_launcher:
-        return [py_launcher, "-3"]
-    return [sys.executable]
-
-
-def _python_source(state_dir: Optional[Path]) -> str:
-    rts = runtimes_of(state_dir)
-    if os.environ.get("BB_MOTION_PYTHON", "").strip():
-        return "env:BB_MOTION_PYTHON"
-    if (rts.get("motion-python") or {}).get("python"):
-        return "runtime:motion-python"
-    if shutil.which("py"):
-        return "system:py-3"
-    return "studio:sys.executable"
+    return _python(state_dir)[0]
 
 
 def probe_python(state_dir: Optional[Path] = None, *, force: bool = False) -> Dict[str, Any]:
     """Probe the configured worker Python for ``numpy``, ``scipy`` and ``PIL`` (cached)."""
-    cmd = python_cmd(state_dir)
-    source = _python_source(state_dir)
+    cmd, source = _python(state_dir)
     exe_cand = Path(cmd[0])
     if source in ("env:BB_MOTION_PYTHON", "runtime:motion-python"):
         if not exe_cand.is_file():
@@ -110,11 +105,16 @@ def probe_python(state_dir: Optional[Path] = None, *, force: bool = False) -> Di
                 "detail": f"Указанный Python не найден: {exe_cand}",
             }
 
+    return dict(_probe(cmd, force=force), source=source)
+
+
+def _probe(cmd: List[str], *, force: bool = False) -> Dict[str, Any]:
+    """What this Python has (cached)."""
     cache_key = tuple(cmd)
     now = time.monotonic()
     cached = _PROBE_CACHE.get(cache_key)
     if not force and cached and (now - cached[0]) < _PROBE_TTL_S:
-        return dict(cached[1], source=source)
+        return dict(cached[1])
 
     script = (
         "import importlib.util as u, json; "
@@ -138,7 +138,6 @@ def probe_python(state_dir: Optional[Path] = None, *, force: bool = False) -> Di
         caps = json.loads(proc.stdout.strip().splitlines()[-1])
         info = {
             "command": cmd,
-            "source": source,
             "ok": True,
             "numpy": bool(caps.get("numpy")),
             "scipy": bool(caps.get("scipy")),
@@ -148,7 +147,6 @@ def probe_python(state_dir: Optional[Path] = None, *, force: bool = False) -> Di
     except Exception as exc:
         info = {
             "command": cmd,
-            "source": source,
             "ok": False,
             "numpy": False,
             "scipy": False,

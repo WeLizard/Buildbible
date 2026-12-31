@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -187,7 +188,8 @@ def test_legacy_git_requires_a_proven_original_root(tmp_path, world, old_exists)
     if old_exists:
         assert "общий коммит" in relink("original", new, db_path=db)["verified"]
     else:
-        shutil.rmtree(old, onexc=lambda fn, path, _e: (os.chmod(path, 0o700), fn(path)))  # read-only git objects on Windows
+        said = "onexc" if sys.version_info >= (3, 12) else "onerror"
+        shutil.rmtree(old, **{said: lambda fn, path, _e: (os.chmod(path, 0o700), fn(path))})  # read-only git objects on Windows
         before = hashes(companion)
         with pytest.raises(ValueError, match="[Сс]тар|[Кк]орн"):
             relink("original", new, confirm_no_git=True, db_path=db)

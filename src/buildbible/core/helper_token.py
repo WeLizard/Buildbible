@@ -37,8 +37,13 @@ def load_or_create(state_dir: Path) -> str:
     return token
 
 
+# Everyone, signed in, Users, SYSTEM, Administrators, "owner rights": a folder made with a list of its own hands these to a new
+# file as the file's own entries, so dropping what is inherited leaves them.
+_GROUPS = ("*S-1-1-0", "*S-1-5-11", "*S-1-5-32-545", "*S-1-5-18", "*S-1-5-32-544", "*S-1-3-4")
+
+
 def restrict_to_current_user(path: Path) -> bool:
-    """Windows: drop inherited permissions so only the current user can read the file. Best effort. Deleting is granted by name
+    """Windows: drop the permissions of others so only the current user can read the file. Best effort. Deleting is granted by name
     (``D``): without it the user could not remove his own state folder, and every throwaway Studio left one behind."""
     if sys.platform != "win32":
         return True
@@ -46,7 +51,7 @@ def restrict_to_current_user(path: Path) -> bool:
     if not user:
         return False
     try:
-        done = subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:(R,W,D)"],
+        done = subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:(R,W,D)", "/remove", *_GROUPS],
                               capture_output=True, timeout=10)
         return done.returncode == 0
     except (OSError, subprocess.SubprocessError):

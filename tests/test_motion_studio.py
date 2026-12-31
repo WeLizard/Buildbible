@@ -9,6 +9,7 @@ import os
 import shutil
 import struct
 import subprocess
+import sys
 import time
 import zipfile
 from pathlib import Path
@@ -344,6 +345,16 @@ def motion_studio_env(tmp_path, monkeypatch):
 
     yield state, app, owner, projects
     _cleanup_motion_ops()
+
+
+@pytest.mark.parametrize("libraries, source", [(True, "system:py-3"), (False, "studio:sys.executable")])
+def test_a_system_python_without_the_libraries_does_not_stand_before_the_studios_own(monkeypatch, tmp_path, libraries, source):
+    from buildbible.extensions.motion_studio import providers
+    monkeypatch.delenv("BB_MOTION_PYTHON", raising=False)
+    monkeypatch.setattr(providers.shutil, "which", lambda name: "py.exe")
+    monkeypatch.setattr(providers, "_probe", lambda cmd, force=False: {"command": cmd, "ok": True, "numpy": libraries, "scipy": False, "PIL": libraries})
+    found = providers.probe_python(tmp_path)
+    assert found["source"] == source and found["command"] == providers.python_cmd(tmp_path) == (["py.exe", "-3"] if libraries else [sys.executable])
 
 
 def test_motion_studio_global_registration_and_status(motion_studio_env):
@@ -1149,7 +1160,7 @@ assert child_ident_err < 1e-6, f"rigid parent+child delta error {child_ident_err
 print("GEMX_MATH_OK")
 """
     proc = subprocess.run(
-        ["py", "-3", "-c", script],
+        [sys.executable, "-c", script],
         cwd=str(REPO_ROOT),
         env=dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src")),
         capture_output=True,
@@ -1157,7 +1168,7 @@ print("GEMX_MATH_OK")
         check=False,
     )
     if proc.returncode != 0:
-        raise AssertionError(f"py -3 GEM-X math unit test failed:\n{proc.stdout}\n{proc.stderr}")
+        raise AssertionError(f"GEM-X math unit test failed:\n{proc.stdout}\n{proc.stderr}")
     assert "GEMX_MATH_OK" in proc.stdout
 
 
@@ -1248,7 +1259,7 @@ assert float(r_vals[-1, 2]) > 0.5, f"expected forward loop displacement preserve
 print("RECENTER_OK")
 """.format(tmp_dir=str(tmp_path).replace("\\", "\\\\"))
     proc = subprocess.run(
-        ["py", "-3", "-c", script],
+        [sys.executable, "-c", script],
         cwd=str(REPO_ROOT),
         env=dict(os.environ, PYTHONPATH=str(REPO_ROOT / "src")),
         capture_output=True,

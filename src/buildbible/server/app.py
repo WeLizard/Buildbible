@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import mimetypes
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException, Query, Body, Header, Request, status
@@ -52,6 +53,9 @@ from ..onboarding import owner_words
 from .security import (SecurityGateMiddleware, OWNER_COOKIE, OWNER_HEADER, LOOPBACK_CLIENTS, SIGN_IN_HINT,
                        owner_cookie, set_owner_cookies)
 
+FILE_KINDS = {".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json",
+              ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".webp": "image/webp", ".jpg": "image/jpeg",
+              ".png": "image/png", ".ico": "image/x-icon", ".mp4": "video/mp4", ".mp3": "audio/mpeg"}
 OWNER_COOKIE_MAX_AGE = 30 * 24 * 3600  # sign in once per browser, stay signed in for 30 days
 from ..tracks.api import router as production_tracks_router
 from ..storage.safe_io import validate_safe_id, safe_resolve_path, is_inside, atomic_write_file_cas, calc_file_sha256
@@ -400,6 +404,10 @@ def create_app(
     ecc_ranker = ECCSkillRanker()
     ecc_synthesizer = ECCToolSynthesizer(db_mgr)
 
+    # Python takes the kinds of files from the registry of Windows: a clean one has no .webp, and some programs call .js plain
+    # text, which a browser then refuses to run. The kinds the Studio gives out are named here, the same on every computer.
+    for ending, kind in FILE_KINDS.items():
+        mimetypes.add_type(kind, ending)
     # Web UI path
     web_dir = Path(__file__).parent.parent / "web"
     if web_dir.exists():

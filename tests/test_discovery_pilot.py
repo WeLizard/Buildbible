@@ -134,7 +134,7 @@ def test_search_open_and_policy(world, monkeypatch):
     assert not calls and not jobs.list_jobs(companion)
 
 
-def test_child_lifecycle_and_failure(world, monkeypatch):
+def test_child_lifecycle_and_failure(world, monkeypatch, tmp_path):
     state, projects, _ = world
     product, companion = projects[0]
     trees = []
@@ -153,7 +153,10 @@ def test_child_lifecycle_and_failure(world, monkeypatch):
     assert job["status"] == "failed" and "flat JSON" in str(job)
     assert len(trees) == 1 and str(pilot.ADAPTER) in trees[0][1]
     assert not pid_alive(trees[0][0].pid)
-    monkeypatch.setattr(pilot, "ADAPTER_TIMEOUT", 0.01)
+    silent = tmp_path / "silent.py"  # never answers: a quick machine would finish the real one before any limit
+    silent.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
+    monkeypatch.setattr(pilot, "ADAPTER", silent)
+    monkeypatch.setattr(pilot, "ADAPTER_TIMEOUT", 0.3)
     job = jobs.start_job(companion, "owner", LOCALE, inputs, {}, state_dir=state)
     assert job["status"] == "failed" and "did not finish" in str(job)
     assert len(trees) == 2 and not pid_alive(trees[1][0].pid)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import time
 
 from buildbible.extensions.workbench import bin_stages as stages
 
@@ -192,6 +193,7 @@ def test_import_made_later_needs_unchanged_filesystem_identity_and_correct_sourc
     file = product / "case.mp4"
     file.write_bytes(b"first")
     os.utime(file, (1000, 1000))
+    time.sleep(0.05)  # the time of a file is finer than the clock of a program: a mark made at once may read as an earlier one
     now = datetime.now(timezone.utc)
     mark = {"root": "product", "path": file.name, "kind": "video", "updated_at": now.isoformat()}
     digest = bin_preflight.calc_file_sha256(file)

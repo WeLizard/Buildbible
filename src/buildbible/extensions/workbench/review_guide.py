@@ -188,14 +188,17 @@ def grouped_info(state, pid, info, settings=None):
     return result
 
 
+CLOCK_TICK = 0.02  # Windows moves the clock a program reads every 16 ms and gives a file its time more finely
+
+
 def outdated(record, modified):
     """The file was written after what the owner said of it: a verdict, a comment or remarks about its frames."""
     said = record.get("verdict") or str(record.get("comment") or "").strip() or record.get("remarks")
-    return bool(said) and _said_after(record, modified) is None
+    return bool(said) and _said_after(record, modified - CLOCK_TICK) is None
 
 
 def decision_time(record, modified):
-    return _said_after(record, modified) if record.get("verdict") in ("like", "rework", "dislike") else None
+    return _said_after(record, modified - CLOCK_TICK) if record.get("verdict") in ("like", "rework", "dislike") else None
 
 
 def _said_after(record, modified):

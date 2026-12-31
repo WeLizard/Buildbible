@@ -58,13 +58,14 @@ def test_every_dependency_is_pinned_with_its_hash(builder):
 def test_the_server_imports_only_what_the_package_asks_for():
     """A package that is here only thanks to the tests is missing in a clean installation."""
     declared = names(PROJECT["project"]["dependencies"]) | names(PROJECT["project"]["optional-dependencies"]["workbench"]) | TRANSITIVE
+    known = sys.stdlib_module_names | {"buildbible", "tomllib"}  # tomllib: under Python 3.10 the declared tomli stands for it
     strange = set()
     for part in ("server", "core", "storage", "services", "onboarding"):
         for file in (ROOT / "src/buildbible" / part).rglob("*.py"):
             for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
                 found = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and not node.level else []
                 for module in (name.split(".")[0] for name in found if name):
-                    if module not in sys.stdlib_module_names and module != "buildbible":
+                    if module not in known:
                         if MODULES.get(module.lower(), module.lower().replace("_", "-")) not in declared:
                             strange.add(f"{file.relative_to(ROOT).as_posix()}: {module}")
     assert not strange

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -783,7 +784,8 @@ def test_find_walks_only_chosen_folders_and_skips_left_out_ones(review_board_env
     assert paths(("under", "review"), ("skip", "review/a/raw")) == ["review/a/one.mp4"]
     assert paths(("under", "review/"), ("under", "missing"), ("under", "review/a")) == [
         "review/a/one.mp4", "review/a/raw/two.mp4"]
-    assert paths(("skip", "Assets"), ("skip", "REVIEW/a/raw")) == ["review/a/one.mp4", "videos/take_01.mp4"]
+    raw = "REVIEW/a/raw" if os.name == "nt" else "review/a/raw"  # the case of a name matters where the system says so
+    assert paths(("skip", "Assets"), ("skip", raw)) == ["review/a/one.mp4", "videos/take_01.mp4"]
     for bad in ("../outside", "C:/Windows", ".git"):
         res = owner.get(f"/api/connected/{pid}/find?kind=video&root=product&under={bad}")
         assert res.status_code == 404, bad

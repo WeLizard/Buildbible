@@ -7,8 +7,8 @@ import pytest
 from PIL import Image
 
 from buildbible.extensions.motion_studio import checks
-from buildbible.extensions.workbench import character_rules, folders, motion_animator, motion_carry, review_movements
-from buildbible.onboarding import jobs
+from buildbible.extensions.workbench import character_rules, folders, media, motion_animator, motion_carry, review_movements
+from buildbible.onboarding import jobs, programs
 from test_engine_graph import arrow, state
 from test_motion_carry import write_walk
 
@@ -99,8 +99,10 @@ def test_a_passage_that_breaks_comes_with_its_clip_its_picture_and_its_film(proj
     assert [a["name"] for a in told["animations"]] == [place["clip"]], "the clip of the place is found in the file by the name the report gives"
     first, last = place["in_film"]
     assert first == 0 and last > worst["to_frame"], "the film holds the whole place"
-    assert Image.open(made["sheet"]).size[0] > 300 and made["film"].stat().st_size > 1000
-    assert sorted(p.name for p in out.iterdir()) == ["clip.glb", "clip.mp4", "report.json", "sheet.png"]
+    assert Image.open(made["sheet"]).size[0] > 300
+    films = ["clip.mp4"] if programs.find(media.DECODER) else []  # a machine without the program that writes video gets the rest
+    assert [made[name].name for name in made if name == "film"] == films and all((out / name).stat().st_size > 1000 for name in films)
+    assert sorted(p.name for p in out.iterdir()) == sorted(["clip.glb", "report.json", "sheet.png", *films])
 
 
 def test_the_speeds_the_owner_set_by_eye_go_to_the_check_with_their_clips(project, tmp_path, monkeypatch):

@@ -1,6 +1,7 @@
 """The list of things kept in step with the project's files (V-114): nobody ticks things by hand."""
 import asyncio
 import json
+import os
 import shutil
 import time
 
@@ -437,10 +438,11 @@ def test_fences_skip_masks_and_double_keys(game):  # noqa: F811
     _write(product / "docs/a.md", "## Механики\n\n| № | Механика | Статус |\n|---|---|---|\n| Б1 | Один | в коде |\n"
                                   "| Б1 | Повтор | в коде |\n| Б2 | Два | в коде |\n\n````\n```\n| Б3 | В коде | — |\n````\n"
                                   "\n| № | Механика | Статус |\n|---|---|---|\n| Б4 | Четыре | в коде |\n")
+    files, row = ("Docs/A.md#Б*", "DOCS/a.md#Б1") if os.name == "nt" else ("docs/a.md#Б*", "docs/a.md#Б1")
     cs.save(companion, {"schema": cs.SCHEMA, "sources": [
-        {"id": "m", "kind": "mechanic", "files": "Docs/A.md#Б*", "skip": ["docs/a.md#Б[2]"],
+        {"id": "m", "kind": "mechanic", "files": files, "skip": ["docs/a.md#Б[2]"],
          "rows": {"under": "## Механики", "key": "№"}, "name": "{Механика}",
-         "groups": [{"name": "Первая", "rows": ["DOCS/a.md#Б1"]}]}]}, "claude")
+         "groups": [{"name": "Первая", "rows": [row]}]}]}, "claude")
     report = cs.sync(companion)
     assert set(_by_name(companion)) == {"Первая", "Четыре"}, report
     doubled = [p for p in report["problems"] if "номер Б1 уже занят строкой" in p]

@@ -110,7 +110,13 @@ def test_nothing_to_say_and_a_broken_recording_are_said_plainly(voice):
     assert failed["status"] == "failed" and "Губы по голосу не посчитаны" in failed["error"]
 
 
-def test_without_the_model_the_operation_tells_where_to_name_it(tmp_path):
+@pytest.fixture
+def decoder(monkeypatch):
+    """The program that reads sound is there: a machine without it is told of it first."""
+    monkeypatch.setattr(importlib.import_module("buildbible.extensions.workbench.media"), "_decoder", lambda: ["decoder-not-used"])
+
+
+def test_without_the_model_the_operation_tells_where_to_name_it(tmp_path, decoder):
     state = tmp_path / "state"
     (state / "workbench").mkdir(parents=True)
     jobs.load_operations(state)
@@ -120,7 +126,7 @@ def test_without_the_model_the_operation_tells_where_to_name_it(tmp_path):
     assert importlib.import_module("buildbible.extensions.workbench.voice")._problem()
 
 
-def test_the_screen_is_told_why_the_face_work_cannot_be_done(tmp_path):
+def test_the_screen_is_told_why_the_face_work_cannot_be_done(tmp_path, decoder):
     state = tmp_path / "state"
     (state / "workbench").mkdir(parents=True)
     jobs.load_operations(state)

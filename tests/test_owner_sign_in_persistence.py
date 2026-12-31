@@ -213,8 +213,10 @@ def test_only_the_user_reads_the_token_and_he_can_remove_it(tmp_path):
     if os.name != "nt":
         pytest.skip("access lists of Windows")
     import subprocess
-    owner_token.load_or_create(tmp_path)
     path = owner_token.token_path(tmp_path)
+    path.touch()  # entries of the file's own, not inherited from the folder: these used to stay
+    subprocess.run(["icacls", str(path), "/grant", "*S-1-1-0:(R)", "*S-1-5-32-544:(F)"], capture_output=True, timeout=10, check=True)
+    owner_token.load_or_create(tmp_path)
     said = subprocess.run(["icacls", str(path)], capture_output=True, timeout=10).stdout.decode("ascii", "replace")
     granted = [line for line in said.replace(str(path), "").splitlines() if ":(" in line]
     assert len(granted) == 1 and os.environ["USERNAME"].lower() in granted[0].lower() and "(R,W,D)" in granted[0]

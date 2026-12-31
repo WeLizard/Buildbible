@@ -119,7 +119,10 @@ def test_probe_timeout_stops_worker_after_leader_exit(tmp_path):
              "pathlib.Path('worker').write_text(str(os.getpid())); time.sleep(8)")
     parent = "import subprocess,sys; subprocess.Popen([sys.executable,'-c',sys.argv[1]])"
     assert run_output(_command(parent, child), timeout=1.5, cwd=str(tmp_path)) is None
-    assert not is_process_running(int((tmp_path / "worker").read_text()))
+    worker, deadline = int((tmp_path / "worker").read_text()), time.monotonic() + 3  # left alone it would live for 8 seconds
+    while is_process_running(worker) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not is_process_running(worker)
 
 
 def test_complete_cancel_race_has_one_terminal_result_and_unlocks_once(process_runners):

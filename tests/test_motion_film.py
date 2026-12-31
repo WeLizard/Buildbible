@@ -165,7 +165,7 @@ data = b"mp4"
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         status = owner.get(f"{project_url}/jobs/{job}").json()
-        if status["progress"]["fraction"] == .5 or status["finished"]:
+        if (status["progress"] or {}).get("fraction") == .5 or status["finished"]:
             break
         time.sleep(.05)
     assert status["progress"]["fraction"] == .5, status

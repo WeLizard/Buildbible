@@ -640,11 +640,12 @@ Path(get("--out")).write_text(json.dumps({"names": get("--names").split(","), "c
         module.WORKER = keep
 
 
-def test_without_the_runtime_the_operation_says_what_to_set(tmp_path):
+def test_without_the_runtime_the_operation_says_what_to_set(tmp_path, monkeypatch):
     state = tmp_path / "state"
     (state / "workbench").mkdir(parents=True)
     jobs.load_operations(state)
     module = importlib.import_module("buildbible.extensions.workbench.face")
+    monkeypatch.setattr(module.media, "_decoder", lambda: ["decoder-not-used"])  # a machine without it is told of it first
     module.configure(state)
     found = {o["id"]: o for o in jobs.describe_operations()}
     assert "buildbible runtime set face" in found["face-track"]["problem"]
