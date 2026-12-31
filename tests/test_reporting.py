@@ -155,8 +155,20 @@ def test_the_guides_exist_and_the_forms_lead_to_the_same_place():
         assert (ROOT / path).is_file(), path
     links = re.findall(r"https://github\.com/[^\s)\"]+", "".join(p.read_text(encoding="utf-8") for p in FORMS.glob("*.yml")))
     assert links and all(link.startswith(known["repository"] + "/") for link in links)
-    for link in links:
+    pages = {link for link in links if "/blob/HEAD/" not in link}
+    assert pages == {known["repository"] + "/discussions/categories/ideas"}, "the rest are documents, and each one exists"
+    for link in set(links) - pages:
         assert (ROOT / link.split("/blob/HEAD/")[1]).is_file(), link
+
+
+def test_a_find_is_studied_together_in_the_discussions():
+    known = reporting.community()["repository"]
+    form = (ROOT / ".github" / "DISCUSSION_TEMPLATE" / "ideas.yml").read_text(encoding="utf-8")  # the file is named after the category
+    assert re.findall(r"^    id: (\w+)$", form, re.M) == ["what", "where", "helps", "known", "ask", "clean"]
+    for link in re.findall(r"https://github\.com/[^\s)\"]+", form):
+        assert link.startswith(known + "/") and (ROOT / link.split("/blob/HEAD/")[1]).is_file(), link
+    for place in ("CONTRIBUTING.md", "README.md", ".github/ISSUE_TEMPLATE/config.yml"):
+        assert f"{known}/discussions/categories/ideas" in (ROOT / place).read_text(encoding="utf-8"), place
 
 
 def test_the_guides_and_the_skill_name_the_same_repository():

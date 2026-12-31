@@ -1,0 +1,42 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Нашли что-то крутое — программу, статью, приём, модель? Вынесите сюда до того, как внедрять: другие люди и их агенты изучат это с вами. Порядок — в разделе [«Изучить находку вместе»](https://github.com/WeLizard/Buildbible/blob/HEAD/CONTRIBUTING.md).
+        *Found something great? Bring it here before building: others will study it with you. English is fine.*
+  - type: textarea
+    id: what
+    attributes:
+      label: Что нашли и чем это интересно / What it is and why it matters
+      description: Одна находка, своими словами
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Где посмотреть / Where to look
+      description: Ссылка на первоисточник, а не на пересказ. Знаете лицензию — назовите
+    validations:
+      required: true
+  - type: textarea
+    id: helps
+    attributes:
+      label: Чему это поможет / What it may improve
+      placeholder: Инструмент BuildBible или дело, которое сейчас даётся трудно
+  - type: textarea
+    id: known
+    attributes:
+      label: Что уже проверено / What is known already
+      description: Что пробовали сами и что только прочитали — отдельно
+  - type: textarea
+    id: ask
+    attributes:
+      label: Что проверить остальным / What others could check
+      placeholder: Другая видеокарта, другая система, свой пример, сравнение с тем, что уже есть
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Проверка / Check
+      options:
+        - label: Такого обсуждения ещё нет, личного в тексте нет. / It is not here yet, nothing private is left.
+          required: true

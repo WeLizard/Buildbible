@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Изучить находку вместе / Study a find together
+    url: https://github.com/WeLizard/Buildbible/discussions/categories/ideas
+    about: Увидели что-то крутое, но ещё не решили, внедрять ли. Something great, not decided yet.
   - name: Как помочь BuildBible / How to take part
     url: https://github.com/WeLizard/Buildbible/blob/HEAD/CONTRIBUTING.md
     about: Правка, свой инструмент, перевод. Fixes, tools, translations.
