@@ -214,10 +214,12 @@ def test_a_head_is_moved_by_the_mouse_and_sits_just_there_when_it_is_made(stand)
 
 def _still(stand, dots):
     """Every one of these points is seen and has come to its place: the camera goes there in its own time, and longer on a busy machine."""
-    was = None
+    was, calm = None, 0
     for _ in range(300):
+        stand.frame.locator("html").evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")   # what has just been done is drawn: a slow machine draws a few pictures in a second
         now = [d.bounding_box() for d in dots]
-        if None not in now and now == was:
+        calm = calm + 1 if None not in now and now == was else 0
+        if calm == 3:
             return
         was = now
         stand.page.wait_for_timeout(100)
@@ -394,6 +396,7 @@ def test_the_points_of_a_face_are_put_right(stand):
     frame.locator(".bd-mark-part", has_text="Челюсть").click()
     stand.button("Точки").click()
     chin = frame.locator('.bd-dot-grip[data-id="chin"]')
+    frame.locator("canvas").first.evaluate("n => n.scrollIntoView({ block: 'center', behavior: 'instant' })")   # at the very end of the page the page itself would move: the words beside grow shorter
     _still(stand, [chin])
     centre = lambda n: [b[k] + b[w] / 2 for b in [n.bounding_box()] for k, w in (("x", "width"), ("y", "height"))]  # noqa: E731 (of one moment: the point grows small as it is let go)
     (x, y), size = centre(chin), chin.bounding_box()["width"]
@@ -404,6 +407,7 @@ def test_the_points_of_a_face_are_put_right(stand):
     expect(frame.locator(".bd-mark-tag")).to_have_text("Низ подбородка")
     stand.shot("face-points")
     stand.page.mouse.up()
+    _still(stand, [chin])   # it runs after the hand picture by picture
     now = centre(chin)
     assert abs(now[0] - x) < 2 and abs(now[1] - (y - 6)) < 2, (now, x, y)
     before = next(p["at"] for p in stand.takes("face")[-1]["report"]["points"] if p["id"] == "chin")
@@ -604,6 +608,10 @@ def test_a_character_drawn_from_every_side_begins_with_its_drawings(stand, monke
     stand.button("Собрать по готовым рисункам").click()
     expect(stand.button("Собрать до конца")).to_be_visible(timeout=LONG)
     assert {c: [t["status"] for t in stand.takes(c)] for c in ("body-front", "body-left", "body-right", "body-back")} == {"body-front": ["approved"], "body-left": [], "body-right": [], "body-back": ["approved"]}
+    for _ in range(100):   # the drawings are taken first, and only then the build is told to go
+        if begun:
+            break
+        stand.page.wait_for_timeout(100)
     assert begun == [("owner", True)]
 
     # a head apart is what a character is made of unless he says otherwise

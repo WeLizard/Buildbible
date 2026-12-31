@@ -105,7 +105,8 @@ export function slides(row, what = 'Показать') {
   node.reveal = part => {
     if (!part || held || !row.classList.contains('is-long')) return;
     const from = part.offsetLeft - 40, to = part.offsetLeft + part.offsetWidth + 40;
-    if (from < row.scrollLeft || to > row.scrollLeft + row.clientWidth) move((from + to - row.clientWidth) / 2);
+    if (to - from > row.clientWidth) move(from);   // longer than the place: its beginning is read
+    else if (from < row.scrollLeft || to > row.scrollLeft + row.clientWidth) move((from + to - row.clientWidth) / 2);
   };
   // One chosen by the keyboard is not left half under a triangle; a press by the mouse moves nothing.
   row.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) node.reveal([...row.children].find(part => part.contains(e.target))); });

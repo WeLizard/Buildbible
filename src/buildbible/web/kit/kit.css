@@ -199,7 +199,7 @@ a.k-btn { text-decoration: none; }
 .k-row-main > span, .k-row-main > small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k-row-main > small { color: var(--graphite); font-size: .82rem; }
 .k-dialog.is-ask { width: min(440px, calc(100vw - 32px)); padding: 18px 20px; }
-.k-whose { display: grid; gap: 14px; min-height: 0; overflow-y: auto; } .k-whose section { display: grid; justify-items: start; gap: 8px; min-width: 0; } .k-whose h3 { margin: 4px 0 0; overflow-wrap: anywhere; } .k-whose-more { display: grid; gap: 10px; width: 100%; } .k-whose-more[hidden] { display: none; }
+.k-whose { display: grid; gap: 14px; min-height: 0; margin: -5px; padding: 5px; overflow-y: auto; } .k-whose section { display: grid; justify-items: start; gap: 8px; min-width: 0; } .k-whose h3 { margin: 4px 0 0; overflow-wrap: anywhere; } .k-whose-more { display: grid; gap: 10px; width: 100%; } .k-whose-more[hidden] { display: none; }
 .k-dialog.is-ask h2 { margin: 0 0 8px; font-family: var(--font-ui); font-size: 1.1rem; font-weight: 600; }
 .k-ends { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 18px; }
 .k-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }

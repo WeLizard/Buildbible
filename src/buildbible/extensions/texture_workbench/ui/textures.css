@@ -131,7 +131,7 @@
 .tx-tile > .is-sharp { width: 100%; height: 100%; image-rendering: pixelated; }
 .tx-wall-box { position: relative; height: clamp(220px, 32vh, 420px); border-radius: var(--round); background: var(--ink-bg); overflow: hidden; }
 .tx-wall { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tx-run { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; }
+.tx-run { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; } .tx-run > .k-btn.is-go { max-width: 100%; line-height: 1.25; white-space: normal; }
 .tx-tools .tx-run .k-job { grid-template-columns: minmax(0, 1fr) auto; }
 .tx-tools .tx-run .k-job > .k-btn { grid-row: auto; }
 .tx-tools .tx-run .k-job-words { grid-column: 1 / -1; white-space: normal; } .tx-tools .tx-run .k-job-line { grid-column: 1 / -1; }

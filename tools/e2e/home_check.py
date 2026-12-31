@@ -141,7 +141,7 @@ def test_the_first_seconds_are_not_an_empty_screen(stand):
     opening = page.get_by_text("Открываю…", exact=True)
     expect(opening).to_be_visible()
     held[0].continue_()
-    expect(page.get_by_role("heading", name="Первые шаги")).to_be_visible()  # where this page was before
+    expect(page.get_by_role("heading", name=re.compile("^(Первые шаги|Добавить проекты)$"))).to_be_visible()  # where this page was before: which of the two depends on whether the projects were there when it was first opened
     expect(opening).to_be_hidden()
     page.unroute("**/api/session*")
 

@@ -114,7 +114,7 @@
 .ef-mark::before { content: ""; position: absolute; inset: 4px; background: var(--signal); transform: rotate(45deg); }
 .ef-mark:is(.is-in, .is-out)::before { inset: 5px; background: var(--ink-deep); box-shadow: 0 0 0 1.5px var(--signal); }
 .ef-mark:is(.is-start, .is-end) { z-index: 1; }
-:is(.ef-mark, .ef-bar):focus-visible { outline: 2px solid var(--link); border-radius: 4px; }
+:is(.ef-mark, .ef-bar):focus-visible { outline: 2px solid var(--link); border-radius: 4px; } .ef-mark:focus-visible { outline-offset: -2px; }  /* the last mark stands at the very edge */
 .ef-rows.is-locked { opacity: .5; } .ef-rows.is-locked :is(.ef-bar, .ef-mark) { pointer-events: none; }
 .ef-playhead { position: absolute; top: 20px; bottom: 6px; left: calc(12px + var(--names) + var(--edge) + (100% - 24px - var(--names) - 2 * var(--edge)) * var(--at, 0)); width: 1.5px; margin-left: -.75px; background: var(--paper); pointer-events: none; z-index: 2; }
 .ef-playhead::before { content: ""; position: absolute; top: -4px; left: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); }

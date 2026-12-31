@@ -2350,6 +2350,7 @@ button.look-pick:hover, button.look-pick:focus-visible { border-color: var(--lin
 .pj { container: pj / inline-size; }
 @container pj (max-width: 1040px) { button.tb-stage { display: none; } .tb-stage + .tb-acts { margin-left: auto; } }
 @container pj (max-width: 780px) { .tb-acts > button { display: none; } .tb-acts > button.tb-bin { display: inline-flex; align-items: center; } }
+@container pj (min-width: 641px) and (max-width: 780px) { .tb .pj-secs { column-gap: 16px; } }
 /* The new name is seen whole: the stage gives way to it, on a narrower page the sections go one line below. */
 @container pj (min-width: 641px) { .tb-id:has(.tb-rename) { flex: none; } }
 @container pj (min-width: 641px) and (max-width: 860px) { .tb-top:has(.tb-rename) { flex-wrap: wrap; } .tb-id:has(.tb-rename) { flex-basis: 100%; max-width: none; padding: 8px 0 4px; } .tb-rename-input { flex-grow: 0; } }
@@ -4248,6 +4249,7 @@ button.mb-danger { border-color: var(--stop); color: #ffd9d1; }
 .mb-brief, .mb.is-8 .mb-full { display: none; } .mb.is-8 .mb-brief { display: inline; }
 .mb.is-9 .mb-say { display: none; } .mb.is-9 .mb-status b::before { margin-right: 0; }
 .mb.is-10 .mb-cell:not(.mb-status) { display: none; }
+.studio-header:has(.mb.is-11) #btn-refresh { display: none; }
 @media (max-width: 1000px) {
   .studio-header button.mb-cell { padding: 0 8px; }
   .dy-sw-state { display: none; }

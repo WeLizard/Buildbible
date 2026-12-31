@@ -58,15 +58,31 @@ def cut_frames(place) -> list:
 # A control that is wider than the panel it lies in goes over the panel's own line.
 _STUCK_OUT = """() => {
   const out = [], seen = style => ['Left', 'Right', 'Top', 'Bottom'].some(s => parseFloat(style[`border${s}Width`]) > 0 && !/, 0\\)$|transparent/.test(style[`border${s}Color`])) || !/, 0\\)$|transparent/.test(style.backgroundColor);
+  // What is seen in a control, from its left to its right: the signs in it and its words, but not the part of a word that a box in it has cut off with «…».
+  const reach = n => {
+    const ends = [Infinity, -Infinity], line = document.createRange();
+    const add = (at, low, high) => { const left = Math.max(at.left, low), right = Math.min(at.right, high); if (right > left) { ends[0] = Math.min(ends[0], left); ends[1] = Math.max(ends[1], right); } };
+    const walk = (node, low, high) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) { line.selectNodeContents(child); for (const at of line.getClientRects()) add(at, low, high); continue; }
+        if (child.nodeType !== Node.ELEMENT_NODE) continue;
+        const at = child.getBoundingClientRect(), style = getComputedStyle(child);
+        if (node === n) add(at, low, high);
+        if (style.overflowX === 'visible' || style.display === 'inline') walk(child, low, high);
+        else walk(child, Math.max(low, at.left), Math.min(high, at.right));
+      }
+    };
+    walk(n, -Infinity, Infinity);
+    return ends;
+  };
   for (const n of document.querySelectorAll('button, input:not([type=hidden]), select, textarea, a[href], summary, img, video, canvas')) {
     if (!n.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
     const at = n.getBoundingClientRect();
     if (at.width < 2 || at.height < 2) continue;
     const own = getComputedStyle(n);
     if (n.matches('button, a, summary') && own.display !== 'inline' && own.overflowX === 'visible') {
-      const all = document.createRange(); all.selectNodeContents(n);   // what is seen in it: the room for a finger around a small sign is not
-      const has = all.getBoundingClientRect(), by = Math.max(at.left - has.left, has.right - at.right);
-      if (has.width && by > 1.5) out.push(`${n.tagName.toLowerCase()}.${n.className} «${n.textContent.trim().slice(0, 30)}»: what is in it goes out by ${by.toFixed(1)}`);
+      const [left, right] = reach(n), by = Math.max(at.left - left, right - at.right);   // the room for a finger around a small sign is not seen
+      if (by > 1.5) out.push(`${n.tagName.toLowerCase()}.${n.className} «${n.textContent.trim().slice(0, 30)}»: what is in it goes out by ${by.toFixed(1)}`);
     }
     for (let inner = n, box; (box = inner.parentElement) && box !== document.body && !['absolute', 'fixed'].includes(getComputedStyle(inner).position); inner = box) {
       const style = getComputedStyle(box), whole = box.getBoundingClientRect();
@@ -90,7 +106,11 @@ def edge_flaws(place) -> list:
     """What an edge spoils: a frame of the chosen control that is cut off, a button that lies over the line of its panel. A page is
     looked at with every page that is open inside of it."""
     places = [f for f in place.frames if f.parent_frame is None or f.frame_element().is_visible()] if isinstance(place, Page) else [place]
-    return [flaw for one in places for flaw in cut_frames(one) + stuck_out(one)]
+    held = [one.evaluate_handle("() => document.activeElement") for one in places]
+    flaws = [flaw for one in places for flaw in cut_frames(one) + stuck_out(one)]
+    for at in held:   # the measure goes through every control: an open menu inside of a frame is to have its focus back, or Esc does not reach it
+        at.evaluate("n => { if (n && n !== document.body && n.tagName !== 'IFRAME') n.focus({ preventScroll: true }); }")
+    return flaws
 
 
 @contextmanager

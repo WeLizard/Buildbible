@@ -44,7 +44,9 @@ export function pictureMaker(project, tool, rootOf) {
       await first;
       const calm = touched + QUIET - performance.now();
       if (calm > 0 || document.hidden) { await wait(Math.max(calm, 200)); continue; }   // a large file is read in one breath: not under his hand
-      const [key, { root, file, taken }] = line.entries().next().value;
+      const next = line.entries().next().value;
+      if (!next) continue;   // the shelf was read anew while this waited: nothing is asked for now
+      const [key, { root, file, taken }] = next;
       line.delete(now = key);
       try { await take(root, file); taken(key); } catch (e) { failed.add(key); }
       now = '';

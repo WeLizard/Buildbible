@@ -107,8 +107,10 @@
     };
     place();
     narrow.addEventListener('change', place);
-    new ResizeObserver(fit).observe(header);
-    document.fonts.ready.then(fit);  // the letters of the Studio come after the first measuring and are wider
+    const watch = new ResizeObserver(fit);
+    watch.observe(header);
+    watch.observe(bar);  // the buttons beside it come later and take some of its place
+    document.fonts.addEventListener('loadingdone', fit);  // so do the letters of the Studio, and they are wider
     return true;
   }
 
@@ -265,7 +267,7 @@
   const renderFindings = s => navBadge(((s.checks && s.checks.count) || 0) + s.jobs.failed);
 
   /** How much the cells of the bar say: from everything (none of the steps) down to what still stands on one line. */
-  const STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `is-${n}`);
+  const STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => `is-${n}`);
   function fit() {
     if (!bar) return;
     bar.classList.remove(...STEPS);

@@ -447,7 +447,10 @@ def test_a_seam_goes_from_press_to_press_and_a_seam_of_the_file_is_sewn_up(stand
     page.keyboard.press("Enter")
     _until(lambda: len(_seams(stand)["own"]) == 1, "the line was not taken")
     points = _seams(stand)["own"][0]["points"]
-    assert len(points) == 5 and len({p[1] for p in points}) == 4 and points[0][1] != points[-1][1], points
+    steps = [(a[1] != b[1], abs(math.degrees(math.atan2(a[0], a[2]) - math.atan2(b[0], b[2]))) > 1) for a, b in zip(points, points[1:])]
+    assert all(up != aside for up, aside in steps), f"every step goes along one edge: {points}"
+    assert [up for up, _aside in steps].count(True) == 3 and 1 <= [aside for _up, aside in steps].count(True) <= 2, points   # how many edges lie between two presses beside each other is told by the size of the window
+    assert points[0][1] != points[-1][1], points
     # the seam down the side of the barrel belongs to the file; seen from the front it is in the middle
     stand.frame.get_by_label("Камера").select_option("front")
     time.sleep(.8)

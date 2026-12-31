@@ -265,7 +265,8 @@ def test_the_text_is_read_by_its_headings_and_a_field_is_corrected(stand):
     stand.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     stand.page.mouse.wheel(0, 60)
     expect(stand.frame.locator(".vw-wheel-hint")).to_contain_text("Нажмите на модель")
-    assert stand.run("() => scrollY") > before
+    _until(stand, lambda: stand.run("() => scrollY") > before, "the page goes with the wheel")
+    stand.page.wait_for_timeout(300)   # it goes there smoothly
     # Once he has pressed on it the wheel is the model's, until the pointer leaves.
     stand.page.mouse.down()
     stand.page.mouse.up()
@@ -351,7 +352,8 @@ def test_a_long_row_of_headings_is_dragged_and_moved_on_by_its_triangles(stand):
         page.keyboard.press("Shift+Tab")
         _until(stand, lambda: names.nth(i).evaluate("""b => {
             const r = b.getBoundingClientRect(), end = way => b.closest('.k-slide').querySelector(`.k-slide-end.is-${way}:not([hidden])`)?.getBoundingClientRect();
-            return document.activeElement === b && (!end('left') || r.left >= end('left').right - 26) && (!end('right') || r.right <= end('right').left + 26); }"""), f"heading {i} is clear of the triangles")
+            const long = r.width + 80 > b.closest('.k-slide-row').clientWidth;   // in a wide font one heading may be longer than the whole row: its beginning is seen
+            return document.activeElement === b && (!end('left') || r.left >= end('left').right - 26) && (long || !end('right') || r.right <= end('right').left + 26); }"""), f"heading {i} is clear of the triangles")
     row.evaluate("row => { row.scrollLeft = row.scrollWidth; }")
     last = stand.frame.locator(".ds-section").last
     last.click()
@@ -756,6 +758,7 @@ def test_files_dropped_on_the_page_find_their_places_and_are_kept_in_the_card(st
     expect(stand.window.locator(".pk-fate")).to_have_text("такой же файл у вещи уже есть", timeout=20000)
     assert stand.rows()[0][1] == "Карта шероховатости"
     stand.window.get_by_role("button", name="Отмена").click()
+    expect(stand.window).to_have_count(0)
     stand.drop('.ds-tile[data-id="ao"]', ("girl_rough.png", _picture(9)))
     expect(stand.window.locator(".pk-file")).to_have_count(1, timeout=20000)
     assert stand.rows() == [["girl_rough.png", "Карта затенения", "новый", True]]
@@ -1401,6 +1404,7 @@ def test_it_fits_every_window(stand):
         expect(stand.frame.locator(".ds-scene canvas")).to_be_visible(timeout=30000)
         assert stand.run(SIDEWAYS) <= 0, f"the dossier at {width}"
         assert not edge_flaws(stand.page), f"the dossier at {width}"
+        _shot(stand.page, f"dossier_size_{width}")
         stand.frame.locator(".ds-stamp-press").click()
         menu = stand.frame.get_by_role("dialog", name="Сменить печать").bounding_box()
         frame = stand.page.locator(".tv-shop-frame").bounding_box()

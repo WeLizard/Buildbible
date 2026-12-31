@@ -194,4 +194,5 @@ button.bk-pencil:hover { border-color: var(--line-strong); color: var(--paper); 
   .bk-sheet { --side: 16px; padding-bottom: 28px; }
   .md h1 { font-size: 1.5rem; } .md h2 { font-size: 1.25rem; }
 }
-@container book (max-width: 350px) { .bk-bar { gap: 6px; } #view-connected .bk-bar > button, .bk-bar .bk-toc > summary { padding-inline: 10px; } .bk-bar .bk-back-t { display: none; } }
+@container book (max-width: 370px) { .bk-bar { gap: 6px; } #view-connected .bk-bar > button, .bk-bar .bk-toc > summary { padding-inline: 8px; } }   /* the font of another phone may be wider */
+@container book (max-width: 350px) { #view-connected .bk-bar > button, .bk-bar .bk-toc > summary { padding-inline: 6px; font-size: .9rem; } .bk-bar .bk-back-t { display: none; } }

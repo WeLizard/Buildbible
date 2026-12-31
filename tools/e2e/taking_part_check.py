@@ -153,7 +153,7 @@ def test_a_report_loses_what_is_personal_and_waits_for_the_person(stand):
     page.locator("#nav-report").click()
     window = page.locator("dialog.tp-dialog")
     go = window.locator(".tp-go")
-    expect(window.locator(".tp-kinds button")).to_have_count(3)
+    expect(window.locator(".tp-kinds button")).to_have_count(len(reporting.community()["kinds"]))
     expect(go).not_to_have_attribute("href", re.compile("."))   # nothing said yet: nothing to open
     window.locator('[data-field="what"]').fill("Кнопка осталась серой")
     expect(window.locator(".tp-text")).to_contain_text("Кнопка осталась серой")
@@ -175,7 +175,7 @@ def test_a_report_loses_what_is_personal_and_waits_for_the_person(stand):
     assert query["template"] == ["bug.yml"] and "серой" in query["what"][0] and "Войти" in query["steps"][0] and "BuildBible" in query["system"][0]
     walk_sizes(page, "report", window)
     kinds = window.locator(".tp-kinds button")
-    assert min(kinds.nth(i).bounding_box()["height"] for i in range(3)) >= 34   # a row of buttons once shrank to a line nobody could press
+    assert min(kinds.nth(i).bounding_box()["height"] for i in range(kinds.count())) >= 34   # a row of buttons once shrank to a line nobody could press
     # Another kind asks its own questions; a stray Esc loses nothing.
     window.locator('[data-kind="tool"]').click()
     expect(window.locator('[data-field="files"]')).to_be_visible()

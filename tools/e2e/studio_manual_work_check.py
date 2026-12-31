@@ -98,9 +98,7 @@ def check_capabilities(page, out):
     if not library.locator('input[type=file]').is_visible():
         library.locator(':scope > summary').click()
     expect(skill.get_by_role('button', name='Отозвать')).to_be_visible()
-    toggle = library.locator('[data-cap-toggle="all"]')
-    if toggle.is_visible():
-        toggle.click()
+    library.locator('[data-cap-toggle="all"]').click()  # one is not allowed, so it is offered; the page may be redrawn once more after it is read
     expect(card.get_by_role('button', name='Разрешить проекту')).to_be_visible()
 
 

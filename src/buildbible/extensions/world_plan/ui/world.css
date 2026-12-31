@@ -18,7 +18,7 @@
 .wp-warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--signal); font-size: .87rem; line-height: 1.4; } .wp-warn .bb-icon { flex: none; margin-top: 1px; }
 .wp-about { margin: 0; color: var(--paper-dim); font-size: .87rem; line-height: 1.45; }
 
-.wp-board { flex: 1 1 auto; min-height: 0; display: grid; grid-template: "rail left stage right" minmax(0, 1fr) / 94px 208px minmax(0, 1fr) clamp(270px, 23vw, 330px); gap: 10px; }
+.wp-board { flex: 1 1 auto; min-height: 0; display: grid; grid-template: "rail left stage right" minmax(0, 1fr) / minmax(94px, max-content) 208px minmax(0, 1fr) clamp(270px, 23vw, 330px); gap: 10px; }
 .wp-board.is-page { display: block; overflow-y: auto; }
 .wp-board > .wp-page { min-height: 100%; }
 
@@ -134,7 +134,7 @@
 
 /* the layers go over the chosen thing when three columns do not fit */
 @media (max-width: 1080px) {
-  .wp-board { grid-template: "rail stage left" auto "rail stage right" minmax(0, 1fr) / 94px minmax(0, 1fr) clamp(236px, 30vw, 300px); }
+  .wp-board { grid-template: "rail stage left" auto "rail stage right" minmax(0, 1fr) / minmax(94px, max-content) minmax(0, 1fr) clamp(236px, 30vw, 300px); }
   .wp-left { max-height: 236px; width: 100%; }
   .wp-now { display: none; }
   .wp-board[data-mode="check"] { grid-template: "stage right" minmax(0, 1.1fr) "stage left" minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 32vw, 320px); } .wp-board[data-mode="check"] > .wp-left { max-height: none; }
