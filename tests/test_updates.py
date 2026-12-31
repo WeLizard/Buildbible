@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -194,3 +195,18 @@ def test_only_the_owner_at_this_computer_has_it(tmp_path, web, itself):
     assert client.post("/api/updates", json={"action": "install"}).status_code == 200 and wait_for(lambda: itself)
     from buildbible.server.public_policy import owner_route, pc_owner_route
     assert not owner_route("POST", "/api/updates") and not pc_owner_route("POST", "/api/updates")
+
+
+def test_a_new_release_is_tried_from_the_one_before_it(monkeypatch):
+    """tools/e2e/release_update_check.py: a draft, a trial version and one without an installer are not releases an owner has."""
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "tools/e2e"))
+    from release_update_check import way
+
+    def one(tag, **changed):
+        return {"tag_name": tag, "draft": False, "prerelease": False, "assets": [{"name": f"BuildBible-Setup-{tag[1:]}.exe"}], **changed}
+
+    known = [one("v0.9.2"), one("v0.10.0"), one("v0.11.0", draft=True), one("v0.10.1", assets=[]), one("v0.9.10"), one("v0.10.2", prerelease=True)]
+    assert [r["tag_name"] for r in way(known)] == ["v0.9.10", "v0.10.0"]
+    assert [r["tag_name"] for r in way(known, "0.9.2")] == ["v0.9.2", "v0.10.0"]
+    with pytest.raises(SystemExit):
+        way(known, "0.8.0")

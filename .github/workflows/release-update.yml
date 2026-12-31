@@ -1,0 +1,46 @@
+# A release is open: the previous one is installed from GitHub, and it updates itself to the new one by its own button.
+name: Update from the previous release
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      start:
+        description: The version to update from (empty — the one before the newest)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Install the previous release, press the button, look at the new one
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}  # the check of today, also for a release whose tag is older
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test driver and a browser
+        shell: pwsh
+        run: |
+          python -m pip install -e ".[test]" playwright
+          python -m playwright install chromium
+      - name: The way of an owner
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: "1"
+          START: ${{ inputs.start }}
+        run: python tools/e2e/release_update_check.py --dir "$RUNNER_TEMP/bb-update" --out artifacts/release-update --start "$START"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-update
+          path: artifacts/release-update/
+          retention-days: 14
