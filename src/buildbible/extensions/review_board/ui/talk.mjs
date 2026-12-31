@@ -249,7 +249,7 @@ export function talkOf(host) {
   function disarm() {
     S.armed = S.repeat = S.kept = false; S.points = S.pointer = S.hit = null; S.pick = -1; hint.hidden = true;
     if (host.view()) host.view().anchor = null;
-    node.classList.remove('is-pointing', 'is-drawing');
+    node.classList.remove('is-pointing', 'is-drawing'); hold();
     place.setAttribute('aria-pressed', 'false');
     reach.hidden = true;
     draw();
@@ -259,15 +259,48 @@ export function talkOf(host) {
     else { disarm(); if (!S.d) go(); }
   }
   /** What he can do now, one step at a time. */
+  const cues = (number, when) => ({
+    picked: 'Обводка выбрана. Сотрите её кнопкой рядом или клавишей Delete.',
+    full: `В правке уже ${MAX_STROKES} штриха. Сохраните её и начните следующую.`,
+    open: `Открыта правка ${number}. Измените её или удалите урной над полосой.`,
+    lasts: `Правка действует ${when}. Нажмите «Сохранить».`,
+    stretch: 'Участок выбран. Обведите место на кадре.',
+    drawn: 'Дольше одного кадра? Потяните по полосе. Потом нажмите «Сохранить».',
+    kept: 'Сохранено. Найдите следующее место и обведите его.',
+    first: 'Обведите место на кадре или щёлкните по нему.',
+  });
   function guide() {
-    const { d } = S;
+    const { d } = S, say = cues(numberOf(d), d ? momentWords(d) : '');
     if (!S.repeat) return 'Щёлкните или обведите место на кадре';
-    if (S.pick >= 0) return 'Обводка выбрана. Сотрите её кнопкой рядом или клавишей Delete.';
-    if (count(d) >= MAX_STROKES) return `В правке уже ${MAX_STROKES} штриха. Сохраните её и начните следующую.`;
-    if (placed(d) && !d.auto && !d.changed) return `Открыта правка ${numberOf(d)}. Измените её или удалите урной над полосой.`;
-    if (d?.until != null) return placed(d) ? `Правка действует ${momentWords(d)}. Нажмите «Сохранить».` : 'Участок выбран. Обведите место на кадре.';
-    if (placed(d)) return 'Дольше одного кадра? Потяните по полосе. Потом нажмите «Сохранить».';
-    return S.kept ? 'Сохранено. Найдите следующее место и обведите его.' : 'Обведите место на кадре или щёлкните по нему.';
+    if (S.pick >= 0) return say.picked;
+    if (count(d) >= MAX_STROKES) return say.full;
+    if (placed(d) && !d.auto && !d.changed) return say.open;
+    if (d?.until != null) return placed(d) ? say.lasts : say.stretch;
+    if (placed(d)) return say.drawn;
+    return S.kept ? say.kept : say.first;
+  }
+  /** What he draws on and the line of the film with its marks must not move away from under his hand when the words or the buttons change.
+   *  How many rows they take is told by the font and by the window: their fullest look is tried on once, and its height is kept. */
+  let held = '';
+  function hold() {
+    const marked = S.repeat || (S.on && video() && host.remarks().length > 0), is = [node.clientWidth, node.clientHeight, S.repeat, marked].join();
+    if (is === held) return;
+    held = is;
+    hint.style.minHeight = bar.style.minHeight = '';
+    bar.classList.toggle('is-held', marked); bar.classList.remove('is-tight');
+    if (!marked) return;
+    const end = film()?.duration || 0, when = momentWords({ at: exact(end * .9), until: exact(end) }), sure = drop.lastElementChild, more = bar.lastElementChild;
+    const words = [cue, chip, sure].map(n => [n, n.textContent]), seen = [more, done, cancel, drop].map(n => [n, n.hidden]);
+    if (S.repeat) hint.style.minHeight = `${Math.max(...Object.values(cues(host.remarks().length + 1, when)).map(text => { cue.textContent = text; return hint.offsetHeight; }))}px`;
+    chip.textContent = when; sure.textContent = 'Точно удалить?';
+    for (const [n] of seen) n.hidden = false;
+    const full = bar.offsetHeight;
+    bar.classList.add('is-tight');   // in a low window those that have a twin over the line go when they would take a row of their own
+    if (bar.offsetHeight === full) bar.classList.remove('is-tight');
+    const height = bar.offsetHeight;
+    for (const [n, text] of words) n.textContent = text;
+    for (const [n, hidden] of seen) n.hidden = hidden;
+    bar.style.minHeight = `${height}px`;
   }
   function undoStroke() {
     const d = S.d, extra = d.spot.extra_lines;
@@ -420,10 +453,12 @@ export function talkOf(host) {
       tagDrop.classList.toggle('is-danger', S.sure); tagDrop.classList.toggle('is-sign', !S.sure); tagDrop.disabled = saving;
       view.tag?.(d?.id && d.at !== null ? { at: d.at, until: d.until, node: tag } : null);
     }
+    hold();
     draw();
   }
 
   new ResizeObserver(draw).observe(layer);
+  new ResizeObserver(hold).observe(node);
   return {
     bar, row, layer, hint, draw, paint, stretched, settle, open, point, erase, disarm: finish,
     get armed() { return S.armed; },

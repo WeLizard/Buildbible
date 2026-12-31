@@ -56,6 +56,7 @@
 .wp-corner, .wp-keep { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--round); background: rgba(20, 31, 39, .93); font-size: .82rem; }
 .wp-corner { display: grid; gap: 1px; color: var(--graphite); font-variant-numeric: tabular-nums; white-space: pre; }
 .wp-corner span:last-child { color: var(--paper-dim); } .wp-corner span:empty { display: none; }
+@media (hover: hover) { .wp-corner span:last-child:empty { display: block; } .wp-corner span:last-child:empty::before { content: ' '; } }   /* where the pointer is: the row is there before it comes, or «Сохранить» above jumps up right under the hand */
 /* a length in metres at the scale of the sheet */
 .wp-measure { position: relative; display: block; box-sizing: border-box; height: 20px; margin-bottom: 3px; border: solid var(--paper-dim); border-width: 0 1.5px 1.5px; max-width: 170px; }
 .wp-measure::after { content: attr(data-long); position: absolute; inset: 0 0 3px; display: grid; place-items: center; color: var(--paper-dim); font-style: normal; font-size: .76rem; }

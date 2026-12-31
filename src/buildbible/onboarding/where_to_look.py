@@ -158,6 +158,13 @@ def nearest(need: Dict[str, Any]) -> List[Dict[str, str]]:
             for p in topic["places"] if places[p].get("search")][:NEAREST]
 
 
+def _said(option: Dict[str, Any], mark: Dict[str, str]) -> str:
+    """Одна строка про программу или модель: что с ней на этой машине и под какой она лицензией."""
+    about = [mark.get(option["state"]), option.get("why"),
+             "сколько видеопамяти, автор не назвал" if option.get("vram_unknown") else "", option.get("license")]
+    return f"{option['title']} ({', '.join(x for x in about if x)})"
+
+
 def told(state_dir: Path, topic: str = "", words: str = "") -> str:
     """The same for an agent, short: the directions, or one of them with its tools and ready links."""
     data = load()
@@ -175,10 +182,7 @@ def told(state_dir: Path, topic: str = "", words: str = "") -> str:
     lines = [f"{one['title']}. Чем это делают, лучшее первым; остальные — замены:"]
     chosen = [n for n in full["needs"] if need and n["id"] == need["id"]] or full["needs"]
     for item in chosen:
-        lines.append(f"- {item['title']}: " + ("; ".join(
-            f"{o['title']} ({', '.join(x for x in (mark.get(o['state']), o.get('why'),
-                                               "сколько видеопамяти, автор не назвал" if o.get("vram_unknown") else "", o.get('license')) if x)})"
-            for o in item["options"]) or "готового не нашлось"))
+        lines.append(f"- {item['title']}: " + ("; ".join(_said(o, mark) for o in item["options"]) or "готового не нашлось"))
     query = words or (need or {}).get("words") or one["words"]
     lines.append(f"Где искать новое, слова «{query}»:")
     lines += [f"- {p['title']}: {address(p, query)} — {p['about']}" for p in (seen["places"][i] for i in one["places"])]

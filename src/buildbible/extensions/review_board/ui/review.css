@@ -204,7 +204,7 @@ html:has(.rb-card.is-full) { overflow: hidden; }
    hand; what to do next stands in the place of the name of the file */
 .is-full.is-drawing .k-film-box, .is-full.is-drawing > .rb-spots { grid-area: mid-start / 1 / ctrl-start / -1; }
 .is-full.is-drawing > .rb-card-head > :is(.rb-item-name, .rb-version, .rb-about) { visibility: hidden; }
-.is-full.is-drawing > .rb-hint:not([hidden]) { grid-area: head; place-self: center start; max-width: calc(100% - 350px); margin: 6px 0 6px var(--in); }
+.is-full.is-drawing > .rb-hint:not([hidden]) { grid-area: head; place-self: center start; max-width: calc(100% - 370px); margin: 6px 0 6px var(--in); }
 .is-full.is-drawing > .rb-hint > span { flex: 0 1 auto; }
 .rb-card.is-full.is-drawing::before { display: none; }
 .is-full.is-drawing .rb-say-more { display: contents; }   /* the buttons fill both rows: one more of them must not make a third and move the line */
@@ -213,6 +213,8 @@ html:has(.rb-card.is-full) { overflow: hidden; }
 .rb-card.is-full.is-drawing::after { margin-top: 0; }
 .is-full.is-pointing > .rb-tabs, .is-full.is-pointing :is(.k-film-controls, .rb-page-bar, .rb-acts, .rb-textarea, .rb-say, .rb-say-row, .rb-side, .rb-reason, .rb-seal), .rb-card.is-full.is-pointing::after { visibility: hidden; }
 .is-full.is-drawing .rb-side { display: none; }
+.rb-say.is-held { align-content: flex-start; }   /* its height is that of its fullest look (hold in talk.mjs) */
+.rb-say-text:placeholder-shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* a longer hint must not make the empty field higher */
 .is-full.is-drawing > :is(.rb-seal, .rb-tabs), .is-full:is(.is-pointing, .is-drawing):has(.rb-spots:active) > .rb-hint { visibility: hidden; }
 .is-full:is(.is-pointing, .is-drawing) > .rb-card-head { pointer-events: none; }
 .is-full:is(.is-pointing, .is-drawing) > .rb-card-head button { pointer-events: auto; }
@@ -236,12 +238,13 @@ html:has(.rb-card.is-full) { overflow: hidden; }
 /* a low window: the marks and the choice of the whole film wait until he has drawn, the picture gets their place */
 @media (max-height: 640px) {
   .is-full.is-drawing :is(.rb-acts, .rb-scope) { display: none; }
-  .is-full.is-drawing .rb-say { padding-block: 4px; }
+  .is-full.is-drawing .rb-say { padding-block: 4px; column-gap: 6px; }
+  .is-full.is-drawing .rb-say.is-tight :is(.rb-done, .rb-drop) { display: none; }   /* the bin stands over the line */
   .is-full.is-drawing :is(.rb-textarea, .rb-say-row) { margin-bottom: 8px; }
 }
 @media (max-height: 640px) and (min-width: 801px) {
   .is-full.is-drawing > .rb-card-head > :is(.rb-item-name, .rb-version, .rb-about) { visibility: hidden; }
-  .is-full.is-drawing > .rb-hint:not([hidden]) { grid-area: head; place-self: center start; max-width: calc(100% - 330px); margin: 4px 0 4px var(--in); padding-block: 4px; }
+  .is-full.is-drawing > .rb-hint:not([hidden]) { grid-area: head; place-self: center start; max-width: calc(100% - 350px); margin: 4px 0 4px var(--in); padding-block: 4px; }
   .is-full.is-drawing > .rb-hint > span { flex: 0 1 auto; }
   .is-full.is-drawing .k-film-controls { display: flex; align-items: flex-end; gap: 6px; }
   .is-full.is-drawing .k-film-bar { flex: 1 1 auto; }

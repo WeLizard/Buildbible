@@ -22,7 +22,7 @@
 /* the video and the head: with the line of time under them they fill the window, and they stay in sight while the line is scrolled */
 .fv-pair { position: sticky; z-index: 3; top: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; height: var(--fv-high); background: var(--ink-bg); }
 .fv-source, .fv-head { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
-.fv-source .k-film-bar { padding-bottom: 4px; }  /* the panel cuts off what sticks out: room for the frame of a chosen button */
+.fv-source :is(.k-film-bar, .k-film-line) { padding-bottom: 4px; }  /* the panel cuts off what sticks out: room for the frame of a chosen button */
 .fv-pair .k-panel-head { min-height: 46px; padding: 5px 14px; } .fv-line .k-panel-head { min-height: 46px; padding: 5px 14px; }
 .fv-pair .k-panel-head h2 { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .fv-chip { flex: none; padding: 2px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--ink-bg); color: var(--paper-dim); font-size: .84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -142,7 +142,7 @@
 @media (max-height: 700px) { .fv-pair { position: static; } .fv-editor { scroll-margin-top: 8px; } }
 @media (max-width: 560px) {
   #app { padding: 8px; }
-  .fv-line { --fv-name: 132px; }
+  .fv-line { --fv-name: max(132px, 14ch); }  /* a wide font needs more for the longest of the names */
   .fv-turn { width: 24px; } .fv-name { padding: 0 4px; } .fv-open { gap: 4px; padding: 0 2px; }
   .fv-tab { max-width: 100%; }
   .fv-film > .k-film { grid-template-columns: minmax(0, 1fr); } .fv-film .k-film-box { min-height: 230px; }

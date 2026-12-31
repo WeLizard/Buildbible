@@ -29,6 +29,7 @@ _CUT_FRAMES = """() => {
     const line = look.outlineStyle === 'none' ? 0 : Math.max(parseFloat(look.outlineWidth), look.outlineStyle === 'auto' ? 2 : 0) + parseFloat(look.outlineOffset);
     const ring = Math.max(line, glow && glow[1] < 20 && !look.boxShadow.includes('inset') ? parseFloat(glow[1]) : 0);   // a shadow of thousands is the dark around a cut-out
     if (ring <= 0) continue;
+    if (look.position === 'absolute' && n.style.transform.startsWith('translate') && getComputedStyle(n.parentElement).pointerEvents === 'none') continue;   // a point of what is in the picture: it stands where that is, and the edge of the picture may be right there
     const at = n.getBoundingClientRect();
     for (let box = n.parentElement; box && box !== document.body; box = box.parentElement) {
       const style = getComputedStyle(box), whole = box.getBoundingClientRect();

@@ -674,8 +674,8 @@ def test_the_page_at_every_size(stand, take, width, height):
         bottom = _row(stand, "head").bounding_box()
         assert bottom["y"] + bottom["height"] <= height, "the whole line of time is in sight without a scroll"
     stand.page.wait_for_timeout(300)
-    assert not edge_flaws(stand.page)
     stand.shoot(f"size-{width}")
+    assert not edge_flaws(stand.page)
     inner.evaluate("n => n.ownerDocument.scrollingElement.scrollTo(0, 1e5)")
     stand.page.wait_for_timeout(200)
     stand.shoot(f"size-{width}-low")

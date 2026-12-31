@@ -277,6 +277,10 @@ def inspect_environment(state_dir: Optional[Path] = None) -> Dict[str, Any]:
     return env
 
 
+def _gb(value: Any) -> str:
+    return str(value if value is not None else 0).replace(".", ",")
+
+
 def fits(requirements: Dict[str, Any], env: Dict[str, Any]) -> Tuple[bool, List[str]]:
     """Check a candidate's stated requirements against this machine.
 
@@ -288,11 +292,11 @@ def fits(requirements: Dict[str, Any], env: Dict[str, Any]) -> Tuple[bool, List[
     vram = max((g.get("vram_gb") or 0 for g in hw["gpus"]), default=0)
     # A card sold as 16 GB reports 15.9: the need is compared with the size on the box.
     if requirements.get("min_vram_gb") and vram + 0.5 < requirements["min_vram_gb"]:
-        reasons.append(f"нужно {requirements['min_vram_gb']} ГБ видеопамяти, есть {vram}")
+        reasons.append(f"нужно {_gb(requirements['min_vram_gb'])} ГБ видеопамяти, есть {_gb(vram)}")
     if requirements.get("min_ram_gb") and (hw.get("ram_gb") or 0) < requirements["min_ram_gb"]:
-        reasons.append(f"нужно {requirements['min_ram_gb']} ГБ ОЗУ, есть {hw.get('ram_gb')}")
+        reasons.append(f"нужно {_gb(requirements['min_ram_gb'])} ГБ ОЗУ, есть {_gb(hw.get('ram_gb'))}")
     if requirements.get("min_disk_gb") and hw["disk_free_gb"] < requirements["min_disk_gb"]:
-        reasons.append(f"нужно {requirements['min_disk_gb']} ГБ на диске, свободно {hw['disk_free_gb']}")
+        reasons.append(f"нужно {_gb(requirements['min_disk_gb'])} ГБ на диске, свободно {_gb(hw['disk_free_gb'])}")
     if requirements.get("os") and env["os"]["system"].lower() not in {o.lower() for o in requirements["os"]}:
         reasons.append(f"ОС {env['os']['system']} не из {requirements['os']}")
     vendors = {g["vendor"] for g in hw["gpus"]}

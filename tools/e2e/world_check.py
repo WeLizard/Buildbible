@@ -273,8 +273,10 @@ def test_a_window_a_stair_a_way_and_a_new_floor(stand):
     stand.tool("Окна")
     stand.click(-12.5, 5.1)
     stand.tool("Пути")
-    for at in ((-16, 6), (-16, 10)):
+    low = stand.frame.locator(".wp-keep").bounding_box()
+    for at in ((-16, 8), (-16, 10)):
         stand.click(*at)
+    assert stand.frame.locator(".wp-keep").bounding_box() == low, "«Сохранить» does not run under the hand that comes to the plan"
     stand.page.keyboard.press("Enter")
     stand.button("Добавить этаж").click()
     stand.button("Сверху").click()
@@ -286,7 +288,7 @@ def test_a_window_a_stair_a_way_and_a_new_floor(stand):
     expect(stand.head).to_have_text("Лестница на новый этаж")
     stand.save()
     got = stand.changes()
-    assert next(iter(got["windows"].values()))["area"] == "G2" and next(iter(got["paths"].values()))["points"] == [[-16, 6], [-16, 10]]
+    assert next(iter(got["windows"].values()))["area"] == "G2" and next(iter(got["paths"].values()))["points"] == [[-16, 8], [-16, 10]]
     stair = next(iter(got["stairs"].values()))
     assert stair["levels"] == ["U", "L1"] and stair["path"][0][1] == 3 and stair["path"][1][1] == got["levels"]["L1"]["y"] == 5.9
 

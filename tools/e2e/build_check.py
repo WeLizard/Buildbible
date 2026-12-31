@@ -403,6 +403,8 @@ def test_the_points_of_a_face_are_put_right(stand):
     stand.page.mouse.move(x + 9, y + 9)
     stand.page.mouse.down()
     stand.page.mouse.move(x + 9, y + 3, steps=3)
+    expect(chin).to_have_class(re.compile("is-held"))
+    expect(chin).to_have_css("width", "32px")   # a busy machine draws it large in its own time
     assert chin.bounding_box()["width"] > size * 1.4
     expect(frame.locator(".bd-mark-tag")).to_have_text("Низ подбородка")
     stand.shot("face-points")

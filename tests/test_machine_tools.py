@@ -131,7 +131,7 @@ def test_own_services_answer_or_not(state, tmp_path):
 def test_runtimes_candidates_stubs_and_skills(state, tmp_path):
     model = tmp_path / "model"
     model.mkdir()
-    services.set_runtime(state, "speech", {"model_dir": str(model), "api_key": "SECRET-VALUE"})
+    services.set_runtime(state, "speech", {"model_dir": str(model), "api_key": "SECRET-VALUE", "title": "Голос по тексту"})
     services.set_runtime(state, "gone", {"python": str(tmp_path / "nope" / "python.exe")})
     first = catalog.load_catalog()["candidates"][0]["id"]
     catalog.decide(state, first, "not_needed", "есть своё")
@@ -143,7 +143,8 @@ def test_runtimes_candidates_stubs_and_skills(state, tmp_path):
     rows = _rows(registry)
     assert rows["runtime:speech"]["status"] == "configured"
     assert "SECRET-VALUE" not in json.dumps(registry, ensure_ascii=False)
-    assert "api_key" not in rows["runtime:speech"]["detail"]
+    assert rows["runtime:speech"]["title"] == "Голос по тексту"
+    assert rows["runtime:speech"]["detail"] == "подключено к BuildBible, адрес записан"  # words, not the names of its settings
     assert rows["runtime:gone"]["status"] == "missing"
     cand = rows[f"candidate:{first}"]
     assert cand["status"] == "not_installed" and cand["decision"] == "not_needed" and cand["decision_reason"] == "есть своё"

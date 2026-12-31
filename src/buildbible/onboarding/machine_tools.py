@@ -279,9 +279,9 @@ def _runtimes(state_dir: Path) -> List[Dict[str, Any]]:
         absent = [k for k, v in paths.items() if not Path(v).exists()]
         status = "missing" if absent else "configured"
         first = next(iter(paths.values()), "")
-        detail = (f"нет на диске: {', '.join(absent)}" if absent
-                  else ", ".join(sorted(k for k in values if isinstance(k, str) and not _SECRET_FIELD.search(k))))
-        rows.append(_row(ident, ident, "runtime", status, where=first, detail=detail,
+        named = values.get("title")
+        rows.append(_row(ident, named if isinstance(named, str) and named.strip() else ident, "runtime", status, where=first,
+                         detail=f"нет на диске: {', '.join(absent)}" if absent else "подключено к BuildBible, адрес записан",
                          source="workbench/backends.json"))
     return rows
 
