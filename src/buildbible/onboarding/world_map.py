@@ -9,8 +9,9 @@ merged mesh). The result is a list with coordinates for agents and the data for 
 sees and edits in the Studio.
 
 Edits go the other way: ``world/<map>/edits.json`` holds the owner's or an agent's changes (place a
-prop, move or remove an object, draw a road, raise a platform or a ramp). The engine adapter applies
-them to its scene and writes ``apply_report.json`` next to them. Nothing here writes into the product.
+prop, move or remove an object, draw a road, raise a platform or a ramp). The Studio asks the engine
+adapter for them (``extensions/world_plan/send.py``); it does what was asked in its scene and writes
+``apply_report.json``. Nothing here writes into the product.
 
 Files of a map, all in the companion: ``world/<map>/scene.world.json`` (the dump), ``edits.json``,
 ``apply_report.json``, ``things.json`` (things of the scene the dump does not name one by one: the plan of a
@@ -1009,10 +1010,15 @@ def _samples(dump: Dict[str, Any], analysis: Dict[str, Any]) -> Dict[str, str]:
     return {k: v[1] for k, v in best.items()}
 
 
-def _ground_hints(clean: Dict[str, Any], ground: GroundIndex, samples: Optional[Dict[str, str]] = None) -> None:
-    """``ground_y`` of an edit: the map's ground under each of its points, for an engine without a collider there.
+def _ground_hints(clean: Dict[str, Any], ground: GroundIndex, samples: Optional[Dict[str, str]] = None, homes: Optional[Dict[str, Sequence[float]]] = None) -> None:
+    """``ground_y`` of an edit: the map's ground under each of its points, for an engine without a collider there;
+    ``over`` of a thing that is moved: how high over the ground it is where it stands now (``homes``), and will be.
     A surface without ``material_from`` gets the biggest surface of its layer as the sample."""
     for e in clean["edits"]:
+        home = (homes or {}).get(str(e.get("target"))) if e["op"] == "move" and e.get("ground") else None
+        under = ground.at(home[0], home[2]) if home else None
+        if under is not None:
+            e["over"] = round(home[1] - under, 3)
         if samples and e["op"] in ("road", "platform", "ramp") and not e.get("material_from"):
             layer = e.get("kind", "road") if e["op"] == "road" else "sidewalk"
             sample = samples.get(layer) or samples.get("sidewalk")
@@ -1055,7 +1061,7 @@ def save_edits(companion: Path, map_id: str, doc: Dict[str, Any], base_sha256: O
     clean = check_edits(doc, dump, [*targets, *(e["target"] for e in was if e.get("target"))], [*samples, *(e["prefab"] for e in was if e.get("prefab"))])
     if dump is not None:
         analysis = build(companion, map_id)
-        _ground_hints(clean, GroundIndex(dump, analysis), _samples(dump, analysis))
+        _ground_hints(clean, GroundIndex(dump, analysis), _samples(dump, analysis), {str(o.get("id")): o["pos"] for part in ("objects", "instances") for o in dump.get(part) or [] if o.get("pos")})
     _sizes(clean, dump, samples)
     clean["based_on"] = {"dump_sha256": sha256_file(dump_path) if dump else None,
                          "exported_at": ((dump or {}).get("source") or {}).get("exported_at")}

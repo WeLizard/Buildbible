@@ -7,6 +7,11 @@ export const LINKS = { door: 'Дверь', double: 'Двустворчатая �
 export const ZONES = { keepclear: 'Держать свободным', hide: 'Укрытие', home: 'Чей-то дом', void: 'Пола нет', solid: 'Сплошное', path: 'Дорожка', landing: 'Площадка', steps: 'Ступени', ramp: 'Пандус', landscape: 'Зелень', shaft: 'Шахта', overhead: 'Высокий потолок', pit: 'Приямок', roof_low: 'Низкая крыша', dormer: 'Надстройка', bridge: 'Мостик' };
 export const PATHS = { ordinary: 'Обычный путь', human: 'Путь человека', shaft: 'По шахте', climb: 'Лазание', roof: 'По крыше' };
 
+/** What a record cannot do without: the same as ``plan.NEEDS`` of the server. A change of what the project has measured away lacks these and waits in the file. */
+const NEEDS = { levels: ['name'], areas: ['level', 'polygon'], links: ['level', 'between', 'axis', 'at', 'along', 'width'], windows: ['level', 'axis', 'at', 'along', 'width'], stairs: ['levels', 'path'], guards: ['level', 'points'],
+  paths: ['level', 'points'], zones: ['level', 'polygon'], bodies: ['height', 'width'], points: ['level', 'at'], blocks: ['size'] };
+const CALLED = ['areas', 'bodies', 'points'];
+
 /** The same as ``plan.merged`` of the server. */
 export function merged(plan, changes) {
   const out = { ...plan };
@@ -15,7 +20,7 @@ export function merged(plan, changes) {
     if (!over) continue;
     const have = new Set((plan[name] || []).map(r => r.id));
     out[name] = (plan[name] || []).filter(r => !(r.id in over) || over[r.id]).map(r => (over[r.id] ? { ...r, ...over[r.id] } : r))
-      .concat(Object.entries(over).filter(([id, v]) => v && !have.has(id)).map(([id, v]) => ({ id, ...v })));
+      .concat(Object.entries(over).filter(([id, v]) => v && !have.has(id) && NEEDS[name].every(k => k in v)).map(([id, v]) => ({ id, ...(CALLED.includes(name) ? { name: id } : {}), ...v })));
   }
   if (changes.levels) out.levels.sort((a, b) => (a.y === undefined) - (b.y === undefined) || (a.y ?? 0) - (b.y ?? 0));
   return out;

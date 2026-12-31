@@ -119,10 +119,11 @@
               on: { click: () => finish(f.path) } }, 'Выбрать') : el('span', { class: 'fp-pick-slot', 'aria-hidden': 'true' }));
         });
         list.replaceChildren(...items);
-        if (!items.length) list.appendChild(el('p', { class: 'fp-empty' }, data.path ? 'Вложенных папок нет.' : 'Диски не найдены.'));
+        if (!items.length) list.appendChild(el('p', { class: 'fp-empty' }, !data.path ? 'Диски не найдены.'
+          : data.files ? `Других папок внутри нет, файлов здесь: ${data.files}.` : 'Папка пустая.'));
         note.textContent = data.truncated ? 'Показаны первые 1000 папок.' : '';
         note.classList.remove('bad', 'warn');
-        current.textContent = data.path || 'папка не выбрана — откройте диск';
+        current.replaceChildren(el('bdi', {}, data.path || 'папка не выбрана — откройте диск'));
         current.title = data.path || '';
         choose.disabled = !data.path;
         list.scrollTop = 0;

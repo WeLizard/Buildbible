@@ -68,7 +68,7 @@ export function district(app) {
   }
 
   // ---- the drawing ----
-  function points(g) {
+  function points(g, sheet) {
     for (const [kind, all] of Object.entries(app.data.analysis.points || {})) {
       if (hidden.has(kind)) continue;
       const c = color(layer(kind)), near = sheet.view.s > 8;
@@ -126,7 +126,7 @@ export function district(app) {
   }
 
   /** Names of houses, the bigger first: one that would lie over another goes under it or waits for a nearer look. */
-  function names(g, houses) {
+  function names(g, houses, sheet) {
     const taken = [];
     for (const p of app.data.points || []) { const [px, py] = sheet.toScreen(p.at[0], p.at[2]); g.beginPath(); g.arc(px, py, 5, 0, 7); g.fillStyle = INK.choice; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK.board; g.stroke(); }
     g.font = `11.5px ${getComputedStyle(document.body).fontFamily}`;
@@ -151,8 +151,8 @@ export function district(app) {
   const rect = ([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const area = sel => (sel.kind === 'house' ? app.data.analysis.houses : app.data.analysis.lots)?.find(h => (h.id || h.group) === sel.id) || null;
 
-  function paint(g) {
-    if (!app.data) return;
+  /** The place itself, on any sheet: without the edits and what is chosen. */
+  function base(g, sheet) {
     const { analysis } = app.data, { s, cx, cz } = sheet.view, order = analysis.draw_order || ORDER, [ox, oy] = sheet.toScreen(0, 0);
     g.save(); g.translate(ox, oy); g.scale(s, s);
     for (const id of ['under', ...order, ...Object.keys(paths).filter(k => k !== 'under' && !order.includes(k))]) {   // the sea first: the land stands in it
@@ -164,8 +164,12 @@ export function district(app) {
     }
     g.restore();
     sheet.lines(g);
-    points(g);
-    if (s > 1.5 && !hidden.has('building')) names(g, [...(app.data.points || []).map(p => ({ ...p, box: [p.at[0], p.at[2], p.at[0], p.at[2]] })), ...[...analysis.houses || []].sort((a, b) => b.area - a.area)]);
+    points(g, sheet);
+    if (s > 1.5 && !hidden.has('building')) names(g, [...(app.data.points || []).map(p => ({ ...p, box: [p.at[0], p.at[2], p.at[0], p.at[2]] })), ...[...analysis.houses || []].sort((a, b) => b.area - a.area)], sheet);
+  }
+  function paint(g) {
+    if (!app.data) return;
+    base(g, sheet);
     app.overlay?.(g);
     edits(g);
     const at = choicePoints();
@@ -353,7 +357,7 @@ export function district(app) {
 
   const mode = {
     id: 'district', title: 'Редактор района', rail: RAIL, tool: 'select', step: app.kept.step ?? .5,
-    paint, down, drag, up, key, left, right, strip, thing, sample, titleOf: title, nameOf, editPoints, takeAway, hidden, chosen,
+    paint, base, down, drag, up, key, left, right, strip, thing, sample, titleOf: title, nameOf, editPoints, takeAway, hidden, chosen,
     hint: () => HINTS[mode.tool] || (mode.tool === 'size' && app.sel && chosenEdit()?.op !== 'place' ? 'Размер меняется у вещей, поставленных здесь. У вещей сцены он остаётся, какой был' : ''),
     begin() { draft = []; cursor = null; },
     hover(p) { const at = [app.snap(p.x), app.snap(p.z)]; cursor = at; if (draft.length || mode.tool === 'place') app.draw(); sheet.canvas.style.cursor = ['place', 'road', 'platform', 'ramp'].includes(mode.tool) ? 'crosshair' : ''; },

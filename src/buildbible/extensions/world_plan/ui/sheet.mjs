@@ -13,7 +13,7 @@ export const INK = { board: '#0f1920', ruler: '#121f27', fine: 'rgba(120, 156, 1
 export function makeSheet({ label, paint, on, inset = () => [0, 0] }) {
   const canvas = el('canvas', { class: 'wp-canvas', tabindex: '0', 'aria-label': label });
   const view = { cx: 0, cz: 0, s: 8, whole: 8 }, fingers = new Map();
-  let asked = 0, pan = null, taken = false, want = null, pinch = null;
+  let asked = 0, pan = null, taken = false, want = null, pinch = null, full = null;   // full - how the plan was shown whole, until the person moves it
 
   const sheet = {
     canvas, view, grid: true,
@@ -23,11 +23,13 @@ export function makeSheet({ label, paint, on, inset = () => [0, 0] }) {
     /** The second press of a double click lands where the first did: it ends a line and is no point of it. */
     again: (points, p) => { const last = points.at(-1); if (!last) return false; const [px, py] = sheet.toScreen(...last), [qx, qy] = sheet.toScreen(...p); return Math.hypot(px - qx, py - qy) < 5; },
     draw() { if (!asked) asked = requestAnimationFrame(() => { asked = 0; render(); }); },
-    /** The box [x0, z0, x1, z1] is seen whole; ``whole`` — it is all there is: this is 100 %. */
-    show(box, { whole = false, most = 220, edge = 34 } = {}) {
-      want = { box, whole, most, edge };   // the panels over the sheet may be drawn in this very frame: the scale is found when they are there
+    /** The box [x0, z0, x1, z1] is seen whole; ``whole`` — it is all there is: this is 100 %; ``least`` — it is not shown smaller than that. */
+    show(box, { whole = false, most = 220, least = .2, edge = 34 } = {}) {
+      want = { box, whole, most, least, edge };   // the panels over the sheet may be drawn in this very frame: the scale is found when they are there
       sheet.draw();
     },
+    /** How far the person has gone from the plan shown whole, in metres. */
+    get shift() { return full ? Math.hypot(view.cx - full.cx, view.cz - full.cz) : 0; },
     zoom(times, px = (sheet.w + LEFT) / 2, py = (sheet.h + TOP) / 2) {
       const [x, z] = sheet.toWorld(px, py);
       view.s = clamp(view.s * times, view.whole / 4, 900);
@@ -56,16 +58,19 @@ export function makeSheet({ label, paint, on, inset = () => [0, 0] }) {
   const font = () => (face ||= getComputedStyle(document.body).fontFamily);
 
   function settle() {
-    const { box: [x0, z0, x1, z1], whole, most, edge } = want, part = inset(), tight = Math.max(1, (part[0] + part[1]) / Math.max(1, sheet.h * .55)), [over, under] = part.map(v => v / tight); want = null;   // the bars over the plan never leave it without room
+    const { box: [x0, z0, x1, z1], whole, most, least = .2, edge } = want, part = inset(), tight = Math.max(1, (part[0] + part[1]) / Math.max(1, sheet.h * .55)), [over, under] = part.map(v => v / tight); want = null;   // the bars over the plan never leave it without room
     const s = Math.min((sheet.w - LEFT - edge) / Math.max(.5, x1 - x0), (sheet.h - TOP - edge - over - under) / Math.max(.5, z1 - z0));
-    view.s = clamp(s, .2, most); view.cx = (x0 + x1) / 2; view.cz = (z0 + z1) / 2 + (over - under) / 2 / view.s;
-    if (whole) view.whole = view.s;
+    view.s = clamp(s, Math.min(least, most), most); view.cx = (x0 + x1) / 2; view.cz = (z0 + z1) / 2 + (over - under) / 2 / view.s;
+    if (whole) { view.whole = view.s; full = { box: [x0, z0, x1, z1], most, edge, w: sheet.w, h: sheet.h, s: view.s, cx: view.cx, cz: view.cz }; }
   }
+  /** A plan that is seen whole stays whole when the window becomes another. */
+  const refit = () => { if (!want && full && (full.w !== sheet.w || full.h !== sheet.h) && ['s', 'cx', 'cz'].every(k => full[k] === view[k])) want = { ...full, whole: true }; };
 
   function render() {
     const ratio = globalThis.devicePixelRatio || 1, { w, h } = sheet;
     if (!w || !h) return;
     on.before?.();
+    refit();
     if (want) settle();
     if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
     const g = canvas.getContext('2d');

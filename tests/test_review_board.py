@@ -560,6 +560,27 @@ def test_attempts_with_one_name_are_put_on_one_card_by_one_press(review_board_en
     assert not {"list_takes", "join_takes"} & set(review_board.AGENT_ACTIONS), "an agent says the series itself"
 
 
+def test_what_lies_beside_is_told_from_the_list_he_sees(review_board_env, tmp_path, monkeypatch):
+    """In a project of thousands of files a walk takes seconds: the words with the button came up in a window that was long open (31.12.2026)."""
+    state, owner, _phone, pid = review_board_env
+    folder = tmp_path / "prod/videos"
+    for name in ("walk.mp4", "walk_v2.mp4", "walk_v3.mp4"):
+        (folder / name).write_bytes(name.encode())
+    ask = lambda action, **more: owner.post("/api/workbench/tools/review-board/action", json={"action": action, "payload": {"project_id": pid, **more}})  # noqa: E731
+    walk, second, third, late = (f"product:videos/{name}.mp4" for name in ("walk", "walk_v2", "walk_v3", "walk_v4"))
+    assert ask("list_files", roots=["product"], seen={}).status_code == 200
+    walks, find = [], review_board.review_files.vf.find_files
+    monkeypatch.setattr(review_board.review_files.vf, "find_files", lambda *a, **k: walks.append(a) or find(*a, **k))
+    assert sorted(ask("list_takes", item_key=walk).json()["takes"]) == sorted([second, third])
+    assert not walks, "the board has just walked these folders"
+    # What came after the list was made is looked for in the folders, and what is written down holds only what is there now.
+    (folder / "walk_v4.mp4").write_bytes(b"four")
+    assert sorted(ask("list_takes", item_key=late).json()["takes"]) == sorted([walk, second, third])
+    assert walks
+    (folder / "walk_v2.mp4").unlink()
+    assert set(ask("join_takes", item_key=walk).json()["entries"]) == {walk, third, late}
+
+
 def test_media_info_keeps_what_the_file_is_made_from_until_it_is_said_anew(tmp_path):
     act = lambda **more: review_board._run_action("set_media_info", _media_payload(**more), tmp_path)["entry"]  # noqa: E731
     assert "made_from" not in act()

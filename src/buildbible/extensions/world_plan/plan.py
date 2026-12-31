@@ -34,6 +34,7 @@ PLANS, THINGS = "plans.json", "things.json"
 LISTS = ("levels", "areas", "links", "windows", "stairs", "guards", "paths", "zones", "points", "bodies", "blocks")
 RECORD_ID = re.compile(r"[A-Za-z0-9А-Яа-яЁё][\w.:-]{0,63}\Z")
 MOST = 4000             # changed records of one house
+OUTLINE = 4000          # points of one outline: a maze is one room with a thousand corners
 SEARCH_SECONDS = 20     # a project is looked through once and remembered
 AGAIN_AFTER = 24 * 3600
 SAME_PLACE, SAME_SIZE = 0.3, 0.35
@@ -344,6 +345,23 @@ def empty(title: str = "") -> Dict[str, Any]:
             **{name: [] for name in LISTS}, "bodies": [dict(b) for b in BODIES], "objects": [], "catalog": []}
 
 
+# What a record cannot do without. A change of a measured record names only what is changed, so a record that lacks these is a change
+# of something the project has measured away: it waits in the file and is not drawn.
+NEEDS = {"levels": ("name",), "areas": ("level", "polygon"), "links": ("level", "between", "axis", "at", "along", "width"), "windows": ("level", "axis", "at", "along", "width"), "stairs": ("levels", "path"),
+         "guards": ("level", "points"), "paths": ("level", "points"), "zones": ("level", "polygon"), "bodies": ("height", "width"), "points": ("level", "at"), "blocks": ("size",)}
+_CALLED = ("areas", "bodies", "points")      # these are always spoken of by name
+
+
+def _lacks(name: str, record: Dict[str, Any]) -> List[str]:
+    return [k for k in NEEDS[name] if k not in record]
+
+
+def aside(plan: Dict[str, Any], changes: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Changes of what is not in the measured plan any more."""
+    return [{"list": name, "id": k, "name": str((v or {}).get("name") or "")} for name in LISTS if changes.get(name)
+            for have in [{r["id"] for r in plan.get(name) or []}] for k, v in changes[name].items() if k not in have and (v is None or _lacks(name, v))]
+
+
 def merged(plan: Dict[str, Any], changes: Dict[str, Any]) -> Dict[str, Any]:
     """The plan with the changes over it: a changed field wins, ``null`` takes the record away, a new id adds one."""
     out = dict(plan)
@@ -353,7 +371,8 @@ def merged(plan: Dict[str, Any], changes: Dict[str, Any]) -> Dict[str, Any]:
             continue
         rows = [{**r, **over[r["id"]]} if over.get(r["id"]) else r for r in plan.get(name) or [] if not (r["id"] in over and over[r["id"]] is None)]
         have = {r["id"] for r in plan.get(name) or []}
-        out[name] = rows + [{"id": k, **v} for k, v in over.items() if k not in have and v]
+        called = lambda k: {"name": k} if name in _CALLED else {}
+        out[name] = rows + [{"id": k, **called(k), **v} for k, v in over.items() if k not in have and v and not _lacks(name, v)]
     if "levels" in changes:
         out["levels"].sort(key=lambda v: (v.get("y") is None, v.get("y") or 0))
     return out
@@ -386,7 +405,7 @@ def opened(product: Optional[Path], companion: Path, map_id: str, house: str) ->
     plan = _measured(product, companion, map_id, source) if source and product else empty()
     changes = (own or {}).get("changes") or {}
     return {"house": house, "title": (own or {}).get("title") or plan["title"] or house, "measured": source is not None, "plan": plan, "changes": changes,
-            "changes_sha256": sha_of(changes), "saved_at": (own or {}).get("saved_at"), "saved_by": (own or {}).get("saved_by")}
+            "aside": aside(plan, changes), "changes_sha256": sha_of(changes), "saved_at": (own or {}).get("saved_at"), "saved_by": (own or {}).get("saved_by")}
 
 
 def full(product: Optional[Path], companion: Path, map_id: str, house: str) -> Dict[str, Any]:
@@ -427,8 +446,8 @@ def _check_record(where: str, name: str, value: Any) -> Dict[str, Any]:
             out[key] = [str(e)[:64] for e in v] if isinstance(v, list) and len(v) == 2 else _refuse(said, "нужны два этажа")
         elif key in ("polygon", "points"):
             least = 3 if key == "polygon" else 2
-            if not isinstance(v, list) or not least <= len(v) <= wm.MAX_POINTS or any(not isinstance(p, list) or len(p) != 2 for p in v):
-                _refuse(said, f"нужен список точек [x, z], не меньше {least}")
+            if not isinstance(v, list) or not least <= len(v) <= OUTLINE or any(not isinstance(p, list) or len(p) != 2 for p in v):
+                _refuse(said, f"нужен список точек [x, z], от {least} до {OUTLINE}")
             out[key] = [[round(wm._num(p[0], said), 4), round(wm._num(p[1], said), 4)] for p in v]
         elif key == "path":
             if not isinstance(v, list) or not 2 <= len(v) <= wm.MAX_POINTS or any(not isinstance(p, list) or len(p) != 3 for p in v):
@@ -462,10 +481,6 @@ def check_changes(changes: Any) -> Dict[str, Any]:
     return out
 
 
-_NEEDS = {"areas": ("level", "polygon"), "links": ("level", "axis", "at", "along", "width"), "windows": ("level", "axis", "at", "along", "width"), "stairs": ("levels", "path"),
-          "guards": ("level", "points"), "paths": ("level", "points"), "zones": ("level", "polygon"), "bodies": ("height", "width"), "points": ("level", "at"), "blocks": ("size",)}
-
-
 def save(product: Optional[Path], companion: Path, map_id: str, house: str, changes: Any, base: Optional[str], who: str, title: str = "") -> Dict[str, Any]:
     """The changes of one house, whole. ``base`` - the hash they were read with; two houses do not get into each other's way."""
     folder = wm.map_dir(companion, map_id)
@@ -473,12 +488,12 @@ def save(product: Optional[Path], companion: Path, map_id: str, house: str, chan
         raise wm.WorldError("Не указан дом")
     clean = check_changes(changes)
     source = next((s for s in sources(product, companion, map_id) if s["house"] == house), None)
-    plan = merged(_measured(product, companion, map_id, source) if source and product else empty(), clean)
-    for name, needs in _NEEDS.items():
-        for r in plan[name]:
-            missing = [k for k in needs if k not in r]
-            if missing:
-                raise wm.WorldError(f"{name} {r['id']}: не хватает {', '.join(missing)}")
+    measured = _measured(product, companion, map_id, source) if source and product else empty()
+    plan, had = merged(measured, clean), (_doc(folder)[0]["houses"].get(house) or {}).get("changes") or {}
+    for lost in aside(measured, clean):
+        name, ident = lost["list"], lost["id"]
+        if clean[name][ident] is not None and ident not in (had.get(name) or {}):       # what has lain here since the measured plan had it stays
+            raise wm.WorldError(f"{name} {ident}: не хватает {', '.join(_lacks(name, clean[name][ident]))}")
     known = {v["id"] for v in plan["levels"]}
     for name in ("areas", "links", "windows", "guards", "paths", "zones"):
         lost = next((r for r in plan[name] if r["id"] in (clean.get(name) or {}) and r.get("level") not in known), None)
@@ -501,4 +516,4 @@ def drop(companion: Path, map_id: str, house: str) -> None:
     _update(wm.map_dir(companion, map_id), lambda doc: doc["houses"].pop(house, None))
 
 
-__all__ = ["BODIES", "FORMAT", "LISTS", "box_of", "check_changes", "contains", "drop", "empty", "full", "houses", "look_for", "merged", "opened", "read_measured", "save", "sources", "turned"]
+__all__ = ["BODIES", "FORMAT", "LISTS", "NEEDS", "aside", "box_of", "check_changes", "contains", "drop", "empty", "full", "houses", "look_for", "merged", "opened", "read_measured", "save", "sources", "turned"]

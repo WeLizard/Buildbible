@@ -123,7 +123,7 @@
         input: () => { s.words[q.id] = area.value; fit(); },
         keydown: ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); own.click(); } },
       } }) : null;
-    const own = button(q.options ? 'Ответить своими словами' : 'Ответить', () => { if (words()) decide({ how: 'answer' }); else area.focus(); }, q.options ? 'secondary' : 'primary');
+    const own = button(q.options ? 'Ответить своими словами' : 'Ответить', () => { if (words()) decide({ how: 'answer' }); else window.BBControls.askFor(area, 'Сначала напишите ответ'); }, q.options ? 'secondary' : 'primary');
     const box = el('div', { class: 'qs-choice' });
     const fit = () => {
       const has = !!words();

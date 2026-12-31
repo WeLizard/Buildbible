@@ -14,6 +14,11 @@ test('changes lie over the plan, a record is taken away and a new one is added',
   assert.equal(now.areas[1].name, 'Кухня'); assert.equal(plan.areas.length, 4);
 });
 
+test('a change of what the project has measured away waits and is not drawn', () => {
+  const now = merged(plan, { areas: { GONE: { name: 'Столовая' } }, links: { D7: { width: 1 }, D8: { level: 'G', between: ['A', 'B'], axis: 'x', at: 4.1, along: 2, width: 1 } }, bodies: { dog: { height: .6, width: .4 } } });
+  assert.deepEqual([now.areas.length, now.links.map(r => r.id), now.bodies[0].name], [4, ['D1', 'D8'], 'dog']);
+});
+
 test('what became as it was measured is no change', () => {
   assert.deepEqual(patched(plan, {}, 'links', 'D1', { width: 1.1 }), { width: 1.1 });
   assert.equal(patched(plan, { links: { D1: { width: 1.1 } } }, 'links', 'D1', { width: .9 }), undefined);

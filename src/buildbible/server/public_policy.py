@@ -28,6 +28,7 @@ _THING = r"t-[0-9a-f]{8}"
 _STEP = r"[a-z][a-z0-9_]{0,63}"
 _RUNTIME = r"[a-z0-9][a-z0-9._-]{0,63}"
 _TOOL_ID = r"[a-z0-9][a-z0-9_-]{0,63}"
+_MAP = r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}"
 _WRITE = {
     "POST": re.compile(
         rf"{CONNECTED}/(?:events|manual-work|registers/answer|questions/(?:decide|take-back)|route/place|agent-questions/{_QUESTION_ID}/answer)"
@@ -76,6 +77,7 @@ _PC_WRITE = {
         r"|/api/workbench/tools/[a-z0-9][a-z0-9_-]{0,63}/action"
         rf"|{CONNECTED}/conveyor/(?:packages/plan|things/{_THING}/packages)"  # copies files: only where they are
         rf"|{CONNECTED}/workspace/capture|/api/capabilities/import"
+        rf"|{CONNECTED}/world/{_MAP}/rebuild"  # a map is drawn anew from what lies in the companion
         rf"|{CONNECTED}/snapshots"  # a picture taken in the page (V-190); the helper of the PC stays on the PC
         rf"|{_SERVICE}/(?:start|stop)|/api/machine/tools/rebuild|/api/machine/(?:failures/(?:again|away)|agents/renew|translate)|/api/machine/skills/{_SKILL}/(?:main|unify|restore)|/api/push/devices(?:/d-[0-9a-f]{{12}}/test)?"
     ),
@@ -84,7 +86,7 @@ _PC_WRITE = {
         rf"|/api/duty|{CONNECTED}/duty/(?:settings|instructions)"
         rf"|{CONNECTED}/documents/(?:page|block)|{CONNECTED}/lists/records"
         rf"|{CONNECTED}/capabilities/{_CAPABILITY}|/api/workbench/runtimes/{_RUNTIME}"
-        rf"|{CONNECTED}/tools/{_TOOL_ID}/guide"
+        rf"|{CONNECTED}/tools/{_TOOL_ID}/guide|{CONNECTED}/world/{_MAP}/edits"
     ),
     "DELETE": re.compile(rf"{CONNECTED}/duty/(?:events|timers|notes)/{_ID}|/api/push/devices/d-[0-9a-f]{{12}}"),
 }

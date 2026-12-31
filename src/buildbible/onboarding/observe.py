@@ -810,9 +810,10 @@ def _catalog_digest() -> str:
 
 # ------------------------------------------------------------------ questions
 
-NESTED_ONLY_QUESTION = ("Своей очереди задач у проекта в файлах нет. Найдены только очереди вложенных проектов — "
-                        "копий других проектов внутри этого; они к нему не относятся. Где ведётся работа: "
-                        "GitHub Issues, внешний трекер или очередь нужно завести?")
+NO_QUEUE_QUESTION = ("Где вы ведёте список задач? В файлах проекта он не нашёлся. Если его ещё нет, заводить файл не нужно: "
+                     "задачи можно записывать прямо здесь, в Студии.")
+NESTED_ONLY_QUESTION = ("Где вы ведёте список задач? Своего у проекта в файлах нет: нашлись только списки вложенных проектов — "
+                        "копий других проектов внутри этого, они к нему не относятся.")
 
 
 def _owner_questions(report: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -824,7 +825,7 @@ def _owner_questions(report: Dict[str, Any]) -> List[Dict[str, Any]]:
         qs.append({"topic": "queue", "question": NESTED_ONLY_QUESTION,
                    "options": [f"{q['path']} ← вложенный проект {q['nested_in']}" for q in nested_queues[:10]]})
     elif not live_queues:
-        qs.append({"topic": "queue", "question": "Не найдена очередь задач в файлах. Где ведётся работа: GitHub Issues, внешний трекер или её нужно завести?", "options": []})
+        qs.append({"topic": "queue", "question": NO_QUEUE_QUESTION, "options": []})
     elif len(live_queues) > 1:
         hint = (f" Инструкции агентов ссылаются на: {', '.join(q['path'] for q in declared)}." if declared else "")
         qs.append({"topic": "queue", "question": "Найдено несколько живых очередей. Какая из них каноническая, а какие — планы, дорожные карты или история?" + hint,

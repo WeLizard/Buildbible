@@ -35,7 +35,9 @@ TAKES_PER_STEP = 40  # a runaway loop of retakes stops here; the owner sees why
 VERDICTS = ("approved", "rejected")
 LIVE = ("queued", "running")
 PIPELINES: Dict[str, Dict[str, Any]] = {}
-_LOCK = threading.RLock()  # threads of one process; the file lock below keeps the Studio and the CLI apart
+# Threads of one process; the file lock below keeps the Studio and the CLI apart. It is held while a take starts, which may load the
+# workshops (``jobs.ensure_loaded``): nothing a workshop does at its loading may take it.
+_LOCK = threading.RLock()
 _HELD = threading.local()
 
 
@@ -123,9 +125,8 @@ def register_pack(folder: Path) -> Dict[str, List[str]]:
     defs = []
     for path in sorted((folder / "pipelines").glob("*.json")):
         defs.append(parse(engines._read(path), path.name))
-    with _LOCK:
-        for d in defs:
-            PIPELINES[d["id"]] = d
+    # Without the lock of the runs: this is done while the workshops load, and whoever changes a run may be waiting for that.
+    PIPELINES.update({d["id"]: d for d in defs})
     return {**found, "pipelines": [d["id"] for d in defs]}
 
 

@@ -51,7 +51,7 @@ def kinds(companion: Optional[Path]) -> Dict[str, Any]:
 
 
 def _kind(name: Any) -> Any:
-    if name not in KINDS:
+    if not isinstance(name, str) or name not in KINDS:
         raise ValueError(f"Вида места «{name}» нет: есть {', '.join(KINDS)}")
     return KINDS[name]
 
@@ -67,7 +67,7 @@ def _rules(maker: Any, rules: Any, have: Dict[str, Dict[str, Any]]) -> Dict[str,
     if not isinstance(needs, list) or set(map(str, needs)) - set(maker.NEEDS):
         raise ValueError(f"needs — список из: {', '.join(maker.NEEDS)}")
     name = rules.get("setting") or next(iter(have))
-    if name not in have:
+    if not isinstance(name, str) or name not in have:
         raise ValueError(f"Обстановки «{name}» нет: есть {', '.join(have)}")
     return {**{n["id"]: ld.number(rules, n["id"], n["min"], n["max"], n["value"]) for n in maker.NUMBERS}, "needs": [k for k in maker.NEEDS if k in needs], "setting": name}
 
@@ -78,7 +78,7 @@ def make(companion: Optional[Path], kind: str, rules: Any, layout: str, seed: An
     rules = _rules(maker, rules or {}, have)
     if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed < 2 ** 53:
         raise ValueError("seed — целое число от нуля")
-    if layout not in maker.LAYOUTS:
+    if not isinstance(layout, str) or layout not in maker.LAYOUTS:
         raise ValueError(f"Планировки «{layout}» нет: есть {', '.join(maker.LAYOUTS)}")
     if not isinstance(hold, list) or set(map(str, hold)) - set(maker.PARTS) or hold and not isinstance(plan, dict):
         raise ValueError(f"Закрепить можно части готового плана: hold — список из {', '.join(maker.PARTS)}, plan — сам план")

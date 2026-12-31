@@ -4,10 +4,11 @@
 // only for https sources.
 (function () {
   'use strict';
-  const KIND = { skills: 'skills', mcp: 'MCP-сервер', program: 'программа', model: 'модель' };
-  const KIND_MANY = { skills: 'skills', mcp: 'MCP-серверы', program: 'программы', model: 'модели' };
+  const KIND = { skills: 'навыки', mcp: 'MCP-сервер', program: 'программа', model: 'модель' };
+  const KIND_MANY = { skills: 'навыки', mcp: 'MCP-серверы', program: 'программы', model: 'модели' };
   const REQUIRES = { tools: 'Программы на машине', min_vram_gb: 'Видеопамять, ГБ', min_ram_gb: 'Оперативная память, ГБ', min_disk_gb: 'Место на диске, ГБ',
     gpu_vendor: 'Видеокарта', os: 'Система' };
+  const TIER = { gpu_large: ['мощная', 'видеокарта'], gpu_medium: ['средняя', 'видеокарта'], gpu_small: ['слабая', 'видеокарта'], cpu_only: ['без', 'мощной видеокарты'] };
   const DECISION = { wanted: 'Нужно', not_needed: 'Не нужно' };
 
   // Licence class from the free-text licence, in one place. Every recognised licence is listed in the
@@ -166,7 +167,7 @@
     if (!install) return [el('p', { class: 'cx-muted' }, 'Данные подключения ещё не закреплены: подключать придётся вручную по источнику.')];
     const rows = [];
     if (install.skills) {
-      rows.push(el('p', { class: 'cat-dd-lead' }, `Папки skills (${install.skills.length}):`),
+      rows.push(el('p', { class: 'cat-dd-lead' }, `Папки навыков (${install.skills.length}):`),
         el('ul', { class: 'cat-paths' }, ...install.skills.map(p => el('li', {}, el('code', {}, p)))));
     }
     if (install.mcp) {
@@ -232,11 +233,11 @@
     const fact = (n, label, cls) => el('div', { class: `cx-fact ${cls || ''}` },
       el('span', { class: 'cx-fact-n' }, String(n)), el('span', { class: 'cx-fact-label' }, label));
     ui.summary.replaceChildren(
-      fact(all.length, 'кандидатов'),
+      fact(all.length, 'в каталоге'),
       fact(all.filter(c => c.fits).length, 'подходят этой машине'),
       fact(wanted, 'отмечены «нужно»', wanted ? 'attention' : ''),
       fact(open, 'ждут решения'),
-      fact(data.machine.tier, 'класс железа'));
+      TIER[data.machine.tier] ? fact(...TIER[data.machine.tier]) : '');
     ui.problems.replaceChildren(...(data.problems || []).map(p => el('div', { class: 'cx-warn' }, `Каталог: ${p}`)));
   }
 

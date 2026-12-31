@@ -6,7 +6,7 @@ import { sizeOf } from './edits.mjs';
 import { areaOf, boxOf, footprint, fromLine, inPolygon, lengthOf, n1, n2, pairs, round, whole } from './geometry.mjs';
 import { drawGuards, drawNames, drawOpenings, drawPaths, drawPoints, drawRooms, drawStairs, drawThing, drawZones, layNames, slotOf, TONE } from './house-draw.mjs';
 import { alike, away, choice, facts, list, number, numbers, part, row, tick } from './parts.mjs';
-import { along, between, carried, floorAt, freshId, levelAt, levelOf, LINKS, merged, outlineOf, patched, PATHS, roomAt, roomsOf, topOf, ZONES } from './plan.mjs';
+import { along, between, carried, floorAt, freshId, levelAt, levelOf, LINKS, LISTS, merged, outlineOf, patched, PATHS, roomAt, roomsOf, topOf, ZONES } from './plan.mjs';
 import { across, crosses, fitted, inWall, joined, movedWall, room4, seat, split, straight, wallAt, wallOf } from './rooms.mjs';
 import { drawHandle, handleAt, INK } from './sheet.mjs';
 
@@ -41,19 +41,34 @@ export function house(app) {
   /** A change of the plan by one step; doors and windows near it are told anew which rooms they join. */
   const change = how => app.change(() => { how(); now(); });
 
-  async function load(id) {
-    if (!id || opening === id) return;
-    if (base && base.house !== id && app.work.changesDirty && !await app.mayLeave()) return;
-    opening = id; busy = 'Открываю план дома…'; wrong = ''; app.show();
+  /** Opens the plan of a house. False: it is not open — the question about what is not saved was closed, it cannot be read, or another one is wanted by now. */
+  function load(id) {
+    if (!id) return Promise.resolve(false);
+    if (opening?.id !== id) { opening = { id }; opening.done = read(opening); }
+    return opening.done;
+  }
+  async function read(mine) {
+    const { id } = mine, mapNow = app.map;
+    await null;       // so that ``done`` is there before anything is asked
+    if (base && base.house !== id && app.work.changesDirty && !await app.mayLeave()) { if (opening === mine) opening = null; app.show(); return false; }
+    if (opening !== mine) return false;
+    busy = 'Открываю план дома…'; wrong = ''; app.show();
+    let done = false;
     try {
       const got = await app.act('house', { house: id });
-      if (opening !== id) return;
+      if (opening !== mine || app.map !== mapNow) return false;
       base = got; seen = ''; plan = null; level = app.kept.level?.[id] || ''; room = ''; app.sel = null;
       app.work.open(got.changes, got.changes_sha256); app.keep('house', id);
       now(); level = levelOf(plan, level) ? level : first();
       if (app.mode === mode) mode.fit();
-    } catch (e) { wrong = e.message; base = plan = null; }
+      done = true;
+    } catch (e) {
+      if (opening !== mine) return false;
+      wrong = e.message; base = plan = null;
+      if (app.mode !== mode) toast(`План дома не открылся: ${wrong}`, true);
+    }
     opening = null; busy = ''; app.show(); app.draw();
+    return done;
   }
 
   /** Where a thing stands: by the scene, or where an edit has put it. */
@@ -459,7 +474,7 @@ export function house(app) {
   const NAMES = { levels: 'Этаж', areas: 'Комната', links: 'Дверь', windows: 'Окно', stairs: 'Лестница', guards: 'Перила', paths: 'Путь', zones: 'Зона', points: 'Место', bodies: 'Тело', blocks: 'Блок' };
   function changesPart() {
     const rows = Object.entries(app.work.changes).flatMap(([name, all]) => Object.entries(all).map(([id, v]) => { const own = base.plan[name]?.find(r => r.id === id), r = find(name, id), what = `${NAMES[name]}: ${r?.name || own?.name || (r ? leads(r) || id : own ? leads(own) || id : id)}`;
-      return row(what, v === null ? 'убрано' : own ? 'изменено' : 'новое', () => { if (!r) return; if (r.level && r.level !== level) level = r.level; app.choose({ kind: name, id }); const p = r.polygon || r.points || (r.axis ? [across(r.axis, r.at, r.along)] : null); if (p) { const b = boxOf(p); sheet.show([b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1], { most: Math.max(60, sheet.view.s) }); } },
+      return row(what, v === null ? 'убрано' : own ? 'изменено' : r ? 'новое' : 'в плане проекта этого больше нет', () => { if (!r) return; if (r.level && r.level !== level) level = r.level; app.choose({ kind: name, id }); const p = r.polygon || r.points || (r.axis ? [across(r.axis, r.at, r.along)] : null); if (p) { const b = boxOf(p); sheet.show([b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1], { most: Math.max(60, sheet.view.s) }); } },
         { chosen: app.chosen(name, id), side: away(what, () => change(() => app.work.forget(name, id))) }); }));
     const things = app.work.edits.filter(e => plan.objects.some(o => o.id === e.target));
     return part('Изменения плана', rows.length, [list(rows, 'Стены, двери и комнаты стоят, как в проекте.'), things.length ? el.note({}, `Вещей сдвинуто или убрано: ${things.length}. Они уйдут в движок правками.`) : null], { name: 'house-changes', open: rows.length > 0 });
@@ -495,10 +510,12 @@ export function house(app) {
     changed() { now(); },
     fit() { const r = plan && rooms(); if (r?.length) sheet.show(boxOf(r.flatMap(q => q.polygon)), { whole: true, edge: 60 }); },
     in() { const want = app.wantHouse || base?.house || app.kept.house, has = id => app.houses?.some(h => h.house === id); app.wantHouse = ''; if (!base || want && want !== base.house) load(has(want) ? want : app.houses?.[0]?.house); else mode.fit(); },
-    loaded(other) { if (other || !base) { base = plan = null; seen = ''; } else { const id = base.house; base = null; if (app.mode === mode) load(id); } },
+    loaded(other) { opening = null; busy = ''; if (other || !base) { base = plan = null; seen = ''; } else { const id = base.house; base = null; if (app.mode === mode) load(id); } },
+    /** For the pages that show a house of their own choice: ``id`` when its plan is open now, else what they showed before, else the district. */
+    async bring(id, was) { return !id || base?.house === id || await load(id) ? id : was && base?.house === was ? was : ''; },
     async save() { if (!base || !app.work.changesDirty) return; const got = await app.act('house_save', { house: base.house, changes: app.work.changes, base: app.work.changesSha }); app.work.changesSha = got.changes_sha256; base.changes = JSON.parse(JSON.stringify(app.work.changes)); app.loadHouses?.(); },
     /** The changes as they lie in the file now. */
-    async newest() { if (!base) return null; const got = await app.act('house', { house: base.house }); return { changes: got.changes, changesSha: got.changes_sha256 }; },
+    async newest() { if (!base) return null; const got = await app.act('house', { house: base.house }); return { changes: got.changes, changesSha: got.changes_sha256, measured: Object.fromEntries(LISTS.map(name => [name, (got.plan[name] || []).map(r => r.id)])) }; },
     start,
     empty() {
       if (wrong) return [icon('warn', 40), el('h2', {}, 'План дома не открылся'), el('p', { class: 'k-bad' }, wrong), button('Прочитать ещё раз', { on: () => app.loadHouses(true) }, 'refresh')];

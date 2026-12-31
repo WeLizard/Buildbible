@@ -11,7 +11,7 @@
 
 /* buttons and switches */
 .k-page button { font-family: var(--font-ui); }
-.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 5px 13px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg); color: var(--paper); font-family: var(--font-ui); font-size: .92rem; font-weight: 400; white-space: nowrap; cursor: pointer; }
+.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 5px 13px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg); color: var(--paper); font-family: var(--font-ui); font-size: .92rem; font-weight: 400; line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .k-btn:hover:not(:disabled, [aria-disabled="true"]) { background: var(--sheet-up); border-color: var(--line-strong); }
 .k-btn:is(:disabled, [aria-disabled="true"]) { opacity: .5; cursor: default; }  /* aria-disabled: the button rests while its own work goes on and keeps the focus */
 .k-btn.is-small { min-height: 28px; padding: 3px 10px; font-size: .86rem; }
@@ -72,6 +72,7 @@ a.k-btn { text-decoration: none; }
 .k-input { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg); color: var(--paper); font: inherit; }
 .k-input::placeholder { color: var(--text-dim); }
 .k-input:focus { border-color: var(--chosen-edge); }
+.k-input[aria-invalid="true"] { border-color: var(--stop); }
 .k-inside { position: relative; }
 .k-tag { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); color: var(--graphite); font-family: var(--font-ui); font-size: .78rem; white-space: nowrap; }
 .k-inside > .k-tag { position: absolute; right: 9px; bottom: 9px; pointer-events: none; }

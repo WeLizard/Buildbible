@@ -73,6 +73,23 @@ test('outlines: a thing of the scene about its pivot, a placed one by its sample
   assert.equal(titleOf({ op: 'place', prefab: 'Assets/Tree.prefab', x: 1, z: -2 }), 'Поставить «Tree.prefab» в (1; −2)');
 });
 
+test('what both have made anew under one id are two things', () => {
+  const work = new Work({ edits: [{ id: 'move-1', op: 'move', target: 'a', x: 1 }], changes: { areas: { G6: { name: 'Чулан' } } } });
+  work.change(w => {
+    w.add({ op: 'place', prefab: 'лампа' });
+    w.put('levels', 'L2', { name: 'Мой этаж' }); w.put('areas', 'G7', { name: 'Моя', level: 'L2' }); w.put('links', 'D1', { level: 'L2', between: ['G7', 'G1'] }); w.put('windows', 'W1', { area: 'G7' }); w.put('stairs', 'ST1', { levels: ['G', 'L2'] });
+    w.put('links', 'D9', { width: 2 });
+  });
+  const theirs = { areas: { G6: { name: 'Чулан' }, G7: { name: 'Чужая' } }, levels: { L2: { name: 'Чужой этаж' } }, links: { D9: { width: 1 } } };
+  const now = work.rebase({ edits: [{ id: 'move-1', op: 'move', target: 'a', x: 1 }, { id: 'place-1', op: 'place', prefab: 'стул' }], changes: theirs, measured: { areas: ['G1', 'G8'], links: ['D9'] } });
+  assert.deepEqual(now, { edits: { 'place-1': 'place-2' }, levels: { L2: 'L1' }, areas: { G7: 'G2' } });
+  assert.deepEqual(work.edits.map(e => [e.id, e.prefab]), [['move-1', undefined], ['place-1', 'стул'], ['place-2', 'лампа']]);
+  assert.equal(work.changes.areas.G7.name, 'Чужая'); assert.deepEqual(work.changes.areas.G2, { name: 'Моя', level: 'L1' });
+  assert.deepEqual(work.changes.links.D1, { level: 'L1', between: ['G2', 'G1'] }); assert.equal(work.changes.windows.W1.area, 'G2'); assert.deepEqual(work.changes.stairs.ST1.levels, ['G', 'L1']);
+  assert.equal(work.changes.links.D9.width, 2, 'one door of the measured plan is one door: mine goes over it');
+  assert.equal(work.changes.levels.L2.name, 'Чужой этаж');
+});
+
 test('what another has saved stays, mine goes over it record by record', () => {
   const work = new Work({ edits: [{ id: 'a', x: 1 }, { id: 'b', x: 1 }], changes: { areas: { R1: { name: 'Зал' } } } });
   work.change(w => { w.find('a').x = 2; w.drop('b'); w.put('links', 'D1', { width: 1 }); });

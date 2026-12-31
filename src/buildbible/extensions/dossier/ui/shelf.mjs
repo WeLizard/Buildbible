@@ -117,7 +117,7 @@ export function shelfPage(app) {
     const go = button('Добавить', { class: 'is-go', type: 'submit' });
     const form = el('form', { on: { submit: async ev => {
       ev.preventDefault();
-      if (!name.value.trim()) { name.focus(); return; }
+      if (!name.value.trim()) { globalThis.BBControls.askFor(name, 'Сначала впишите имя'); return; }
       go.disabled = true; bad.hidden = true;
       try { const { thing } = await app.project.post('/conveyor/things', { kind, name: name.value.trim() }); dialog.close(); app.open(thing.id); }
       catch (e) { go.disabled = false; bad.hidden = false; bad.textContent = e.message; }

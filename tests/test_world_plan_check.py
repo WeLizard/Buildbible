@@ -184,6 +184,23 @@ def test_a_yard_behind_a_whole_fence():
     assert street(more=[*fence(gap=1.2), gate])["problems"] == [], "a gate opens"
 
 
+def test_a_way_from_another_place_does_not_hide_a_house_one_cannot_come_to():
+    west, east, far = flat("Terrain_W", 0, 0, 18, 20, 0), flat("Terrain_E", 22, 0, 40, 20, 0), flat("Terrain_M", 18, 0, 22, 20, -2)
+    lake = flat("Water_1", 18, 0, 22, 20, -0.1)
+    usual, asked = land(west, east, far, lake), land(west, east, far, lake, route={"from": "camp"})
+    assert usual["problems"] and [p["ref"] for p in asked["problems"]] == [p["ref"] for p in usual["problems"]] and asked["percent"] == usual["percent"]
+    dry = land(west, east, flat("Terrain_M", 18, 0, 22, 20, 0), route={"from": "camp"})
+    assert dry["bodies"][0]["route"]["to"] == "start" and dry["problems"] == []
+
+
+def test_a_plan_with_nothing_in_it_is_not_called_passable():
+    got = check.check_house(wp.empty("Сарай"))
+    assert [(p["kind"], p["sign"], p["at"]) for p in got["problems"]] == [("empty", "bad", None)] and got["bodies"], "there is somebody to walk and nowhere to"
+    dump = {"format": wm.FORMAT, "version": wm.VERSION, "objects": [flat("Path_1", 0, 9, 8, 11, 0.02)], "instances": [], "catalog": []}
+    analysis = wm.analyse(dump, wm.load_rules())
+    assert [p["kind"] for p in outdoors.check_district(outdoors.District(dump, analysis, []), [MAN], analysis["bounds"])["problems"]] == ["empty"]
+
+
 def test_one_mesh_of_the_whole_district_is_no_wall():
     assert street(more=[made.box("Streets_foundation", -40, -0.1, -10, 40, 0.5, 40)])["problems"] == []
 
@@ -200,12 +217,12 @@ def flat(name, x0, z0, x1, z1, y0, y1=None):
             "tris": [x0, y0, z0, x0, y0, z1, x1, y1, z1, x0, y0, z0, x1, y1, z1, x1, y1, z0]}
 
 
-def land(*pieces, edits=()):
+def land(*pieces, edits=(), route=None):
     """Two places with something between them: the start in the west, the camp in the east."""
     dump = {"format": wm.FORMAT, "version": wm.VERSION, "objects": [flat("Path_1", 0, 9, 8, 11, 0.02), *pieces], "instances": [], "catalog": [],
             "points": [{"id": "start", "name": "Начало", "at": [2, 0, 10]}, {"id": "camp", "name": "Стоянка", "at": [38, 0, 10]}]}
     analysis = wm.analyse(dump, wm.load_rules())
-    return outdoors.check_district(outdoors.District(dump, analysis, edits), [MAN, CAT], analysis["bounds"])
+    return outdoors.check_district(outdoors.District(dump, analysis, edits), [MAN, CAT], analysis["bounds"], route=route)
 
 
 def test_a_steep_slope_and_deep_water_stop_everyone_and_a_ford_does_not():

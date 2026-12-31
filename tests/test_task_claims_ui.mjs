@@ -5,8 +5,8 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../src/buildbible/web/task-claims.js', import.meta.url), 'utf8');
 
 function fake({remote = false} = {}) {
-  const calls = [], notices = [];
-  const window = {};
+  const calls = [], notices = [], asked = [];
+  const window = {BBControls: {askFor: field => {asked.push(field);}}};
   vm.runInNewContext(source, {window, document: {documentElement: {dataset: {publicGateway: String(remote)}}}});
   function el(tag, attrs, ...children) {
     return {tag, attrs, childNodes: children.flat(), listeners: {}, value: '', disabled: false,
@@ -25,7 +25,7 @@ function fake({remote = false} = {}) {
     for (const child of node.childNodes || []) yield* walk(child);
   };
   const button = (root, label) => [...walk(root)].find(n => n.tag === 'button' && n.childNodes.includes(label));
-  return {window, calls, notices, opts, button, walk};
+  return {window, calls, notices, asked, opts, button, walk};
 }
 const cp = {id:'cp2', text:'done', next_step:'next', revision:'abc'};
 const a = {status:'active', holder:'agent:alpha', claim_id:'claim2', checkpoint:cp};
@@ -44,6 +44,7 @@ test('handoff requires explicit click and submits the exact displayed claim and 
   const confirm = f.button(view, 'Передать');
   await confirm.listeners.click();
   assert.equal(f.calls.length, 0);
+  assert.deepEqual(f.asked, [name]); // the press is not silent: the empty field asks for itself
   name.value = 'beta'; reason.value = 'смена';
   await confirm.listeners.click();
   assert.deepEqual(f.calls, [{url:'/api/connected/p%2Fone/task-handoff',

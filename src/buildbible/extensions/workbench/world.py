@@ -4,6 +4,7 @@ The maps of scenes and their edits are read and written by the Studio's own addr
 ``onboarding/world_map.py``), agents use the same through ``world_maps``, ``world_map``, ``world_edits`` and ``world_save_edits``.
 The plans of houses (``world_plan/plan.py``), the check of who gets where (``check.py``, ``outdoors.py``), the warehouse of things
 (``things.py``), the filling of a room (``fill.py``) and the places made by rules (``make/``) are the actions of this tool, for the page and for an agent alike.
+What goes to the engine (``send.py``) an agent may only look at: the person sends.
 """
 from __future__ import annotations
 
@@ -11,11 +12,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ...onboarding import conveyor, jobs, world_map as wm
-from ..world_plan import check, fill, make, outdoors, plan, solid, things
+from ..world_plan import check, fill, make, outdoors, plan, send, solid, things
 from .folders import GUIDES, project_folders
 
 TOOL = "world"
 UI_DIR = Path(__file__).resolve().parents[1] / "world_plan" / "ui"
+ADAPTER = Path(__file__).resolve().parents[1] / "world_unity" / "BuildBibleWorld.cs"
 
 _STATE: Optional[Path] = None
 
@@ -57,8 +59,20 @@ def _action(name: str, payload: Dict[str, Any], state_dir: Optional[Path]) -> Di
         return _MAKING[name](companion, payload)
     if name == "solids":
         now, edits, samples = _asked(product, companion, map_id, house, payload)
-        return {"house": house, "solids": solid.solids(now, edits, samples) if house else solid.outside(_district(product, companion, map_id, now, edits, samples)[0])}
+        return {"house": house, "solids": solid.solids(now, edits, samples) if house else solid.outside(_district(product, companion, map_id, now, edits, samples, payload.get("drawn"))[0])}
+    if name in _SENDING:
+        return _SENDING[name](product, companion, map_id, payload)
     raise ValueError(f"Неизвестное действие: {name}")
+
+
+_SENDING = {
+    "send_state": lambda product, companion, m, p: send.state(product, companion, m, p.get("edits"), (str(p.get("house") or ""), p.get("changes"))),
+    "send_look": lambda product, companion, m, p: send.look(product, companion, m),
+    "send": lambda product, companion, m, p: send.send(product, companion, m, p.get("ids"), p.get("seen"), "owner", p.get("again") is True),
+    "send_back": lambda product, companion, m, p: send.back(product, companion, m, "owner"),
+    "send_cancel": lambda product, companion, m, p: send.cancel(companion, m),
+    "send_adapter": lambda product, companion, m, p: {"name": ADAPTER.name, "text": ADAPTER.read_text(encoding="utf-8")},
+}
 
 
 _MAKING = {
@@ -129,19 +143,24 @@ def _check(product: Optional[Path], companion: Path, map_id: str, house: Optiona
     got, edits, samples = _asked(product, companion, map_id, house, payload)
     if house:
         return {"house": house, "title": got["title"], **check.check_house(got, edits, samples, route, masks)}
-    district, bodies, titles, doors = _district(product, companion, map_id, got, edits, samples)
+    district, bodies, titles, doors = _district(product, companion, map_id, got, edits, samples, payload.get("drawn"))
     return {"house": "", "title": "Район", **outdoors.check_district(district, bodies, district.bounds, titles, route, masks, doors)}
 
 
-def _district(product: Optional[Path], companion: Path, map_id: str, dump: Dict[str, Any], edits: List[Dict[str, Any]], samples: Dict[str, Any]):
-    """The district with the edits done, those who walk it, the names of its houses and where their front doors are."""
+def _district(product: Optional[Path], companion: Path, map_id: str, dump: Dict[str, Any], edits: List[Dict[str, Any]], samples: Dict[str, Any], drawn: Any = None):
+    """The district with the edits done, those who walk it, the names of its houses and where their front doors are. ``drawn`` - {house, changes}: the house that is changed on the page and not saved yet."""
+    if drawn is not None and not (isinstance(drawn, dict) and isinstance(drawn.get("house"), str)):
+        raise ValueError("drawn — {house: дом, changes: его изменения}")
     if not dump:
         raise wm.WorldError("У карты нет выгрузки сцены: проверять район не по чему")
     bodies, inside, outside, titles, doors = [], set(), [], {}, {}
     for h in plan.houses(product, companion, map_id):
         if h.get("error"):
             continue
-        now = plan.full(product, companion, map_id, h["house"])
+        if drawn and h["house"] == drawn["house"]:
+            now = plan.merged(plan.opened(product, companion, map_id, h["house"])["plan"], plan.check_changes(drawn.get("changes") or {}))
+        else:
+            now = plan.full(product, companion, map_id, h["house"])
         titles[h["house"]] = h["title"]
         if at := check.front_door(now):
             doors[h["house"]] = at
@@ -194,6 +213,12 @@ def _made_view(answer: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any
     return {**{k: v for k, v in answer.items() if k != "plan"}, "next": "make_apply с теми же kind, layout, seed и rules делает из него новую карту"}
 
 
+def _send_view(answer: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any]:
+    """What differs from the engine, for an agent: in words, with the places."""
+    return {**{k: answer[k] for k in ("engine", "waiting", "standing", "report", "exported_at")}, "rows": [{k: r[k] for k in ("id", "group", "title", "note", "place", "house", "level") if r[k]} for r in answer["rows"]],
+            "next": "Отправляет владелец кнопкой «Отправить в игру»."}
+
+
 _RULES = {"kind": "вид места из make_kinds", "layout": "планировка из make_kinds", "seed": "целое число: другое число — другое место", "rules": "{size, density, …, needs: [], setting} — что есть у вида, говорит make_kinds"}
 AGENT_ACTIONS = {
     "houses": jobs.AgentAction("Дома карты, у которых есть план внутри: снятый проектом или нарисованный здесь.", {"map": "имя карты из world_maps"}),
@@ -212,6 +237,7 @@ AGENT_ACTIONS = {
     "make_kinds": jobs.AgentAction("Генератор карт: какие места он делает, их планировки, правила и обстановки.", {}),
     "make": jobs.AgentAction("Сделать вариант места или дома по правилам и посмотреть, что вышло: размеры, сколько домов или комнат, до всего ли можно дойти (lost — докуда нельзя). Ничего не сохраняет.", _RULES, view=_made_view),
     "make_apply": jobs.AgentAction("Сделать из варианта новую карту проекта; этажи и комнаты её домов открываются действием house. Прежние карты не трогает.", {**_RULES, "title": "имя карты", "inside": "false — дома посёлка без комнат внутри"}, author="author"),
+    "send_state": jobs.AgentAction("Что из плана ещё не в игре: чем сохранённые правки отличаются от сцены движка, открыт ли редактор и что он ответил на прошлую отправку. Ничего не отправляет.", {"map": "имя карты"}, view=_send_view),
 }
 
 

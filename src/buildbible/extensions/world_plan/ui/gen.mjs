@@ -28,14 +28,16 @@ export function gen(app) {
     } catch (e) { wrong = e.message; asked = null; }
     app.show();
   }
+  let writing = Promise.resolve();
   function store() {
     clearTimeout(saving);
-    saving = setTimeout(async () => {
-      try { sha = (await app.act('make_keep', { cards: cards.map(c => ({ ...c, chosen: chosen[c.kind] === c.id })), base: sha })).sha256; } catch (e) {
-        toast(e.status === 409 ? 'Варианты изменили в другом окне: показываю их.' : e.message, true);
-        if (e.status === 409) { pictures.clear(); await start(); }
-      }
-    }, KEEP_AFTER);
+    saving = setTimeout(() => { writing = writing.then(write); }, KEEP_AFTER);      // one after another: each names what the one before it has left
+  }
+  async function write() {
+    try { sha = (await app.act('make_keep', { cards: cards.map(c => ({ ...c, chosen: chosen[c.kind] === c.id })), base: sha })).sha256; } catch (e) {
+      toast(e.status === 409 ? 'Варианты изменили в другом окне: показываю их.' : e.message, true);
+      if (e.status === 409) { pictures.clear(); await start(); }
+    }
   }
 
   // ---- making ----

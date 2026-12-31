@@ -10,7 +10,7 @@ def test_every_browser_check_belongs_to_one_of_the_parts():
     parts = re.search(r"^ +part: \[(.+)\]$", job, re.M)[1].split(", ")
     steps = re.split(r"(?m)^      - ", job)[1:]
     checks = {re.search(r"tools/e2e/\w+\.py", step)[0]: re.findall(r"matrix\.part == '(\w+)'", step) for step in steps if "tools/e2e/" in step}
-    assert len(checks) >= 26
+    assert len(checks) >= 28
     assert {check: named for check, named in checks.items() if len(named) != 1 or named[0] not in parts} == {}
     assert {named[0] for named in checks.values()} == set(parts), "a part without a check is a machine that does nothing"
     late = [check for step in steps if "tools/e2e/" in step for check in [re.search(r"tools/e2e/\w+\.py", step)[0]] if "!cancelled() && steps.install.outcome == 'success'" not in step]

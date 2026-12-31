@@ -94,7 +94,7 @@ def test_work_living_in_a_private_docs_source(tmp_path):
     assert brief["instructions"][0]["private"] is True and brief["checks"]["ci"] == [".github/workflows/ci.yml"]
     text = render_brief(brief)
     assert "Приватные источники" in text and str(docs) in text
-    assert not any(q.startswith("Очередь задач не найдена") for q in brief["owner_questions"])
+    assert not any(q.startswith("Где вы ведёте список задач?") for q in brief["owner_questions"])
 
 
 def test_compact_brief_for_agents(tmp_path):

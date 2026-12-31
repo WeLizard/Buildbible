@@ -342,12 +342,14 @@ def test_the_look_over_reports_what_needs_the_owner_and_repairs_nothing(studio, 
     settings = home / ".claude" / "settings.json"
     settings.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": hook}]}]}}),
                         encoding="utf-8")
-    # a service BuildBible started ten minutes ago that does not answer
+    # a service BuildBible started that does not answer; nobody waits two minutes here. The record is of the time the process really
+    # began: a process younger than its record is another program that got the number (services._named_in)
+    monkeypatch.setattr(machine, "SILENT_SERVICE_AFTER", 0.0)
     sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     services.add(state, "silent", {"title": "Молчун", "health_url": "http://127.0.0.1:9/health"})
     record = state / "workbench" / "services" / "silent.json"
     record.parent.mkdir(parents=True, exist_ok=True)
-    record.write_text(json.dumps({"pid": sleeper.pid, "started_at": time.time() - 600, "argv": ["x"]}),
+    record.write_text(json.dumps({"pid": sleeper.pid, "started_at": time.time(), "argv": ["x"]}),
                       encoding="utf-8")
     # a program a tool needs that was moved away; one that is in its place is not named
     services.set_runtime(state, "moved", {"python": str(tmp_path / "gone" / "python.exe"), "title": "Модель звука"})

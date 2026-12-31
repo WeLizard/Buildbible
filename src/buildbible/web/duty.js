@@ -191,7 +191,7 @@
     const text = el('textarea', { rows: '3', maxlength: '8000', placeholder: 'Например: посмотри, почему упала сборка, и скажи, если нужно моё решение' });
     const send = el.action({ class: 'secondary' }, 'Отправить');
     send.addEventListener('click', async () => {
-      if (!text.value.trim()) return;
+      if (!text.value.trim()) { window.BBControls.askFor(text, 'Сначала напишите записку'); return; }
       send.disabled = true;
       try { await api(`${base(projectId)}/events`, { method: 'POST', body: JSON.stringify({ text: text.value }) }); text.value = ''; reload(); refreshSwitch(); }
       catch (e) { toast(e.message, true); }

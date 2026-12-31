@@ -298,7 +298,8 @@ def fits(requirements: Dict[str, Any], env: Dict[str, Any]) -> Tuple[bool, List[
     if requirements.get("min_disk_gb") and hw["disk_free_gb"] < requirements["min_disk_gb"]:
         reasons.append(f"нужно {_gb(requirements['min_disk_gb'])} ГБ на диске, свободно {_gb(hw['disk_free_gb'])}")
     if requirements.get("os") and env["os"]["system"].lower() not in {o.lower() for o in requirements["os"]}:
-        reasons.append(f"ОС {env['os']['system']} не из {requirements['os']}")
+        named = [{"darwin": "macOS"}.get(o.lower(), o) for o in (*requirements["os"], env["os"]["system"])]
+        reasons.append(f"работает на {' или '.join(named[:-1])}, а здесь {named[-1]}")
     vendors = {g["vendor"] for g in hw["gpus"]}
     if requirements.get("gpu_vendor") and not vendors & set(requirements["gpu_vendor"]):
         reasons.append(f"нужна видеокарта {'/'.join(requirements['gpu_vendor'])}")

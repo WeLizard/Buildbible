@@ -219,7 +219,12 @@
       data = await page().api('/api/start');
       open = undefined;
       draw();
-      if (!data.known) await send('/api/start', { action: 'open' }); // from now on the steps stay in the menu until he closes them
+      if (!data.known) { // from now on the steps stay in the menu until he closes them
+        // Nothing on the page changes by it, so it is not drawn again: he may already be typing his folder there.
+        const { known, show } = await page().api('/api/start', { method: 'POST', body: JSON.stringify({ action: 'open' }) });
+        Object.assign(data, { known, show });
+        menu().hidden = !show;
+      }
     } catch (e) {
       host.replaceChildren(el('p', { class: 'cx-warn' }, e.message),
         el('div', { class: 'fs-acts' }, el.action({ class: 'secondary', on: { click: render } }, 'Попробовать ещё раз')));

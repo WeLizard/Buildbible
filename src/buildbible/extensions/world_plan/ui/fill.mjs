@@ -19,7 +19,7 @@ export function fill(app) {
   const inner = () => app.modes.get('house'), outer = () => app.modes.get('district'), under = () => (place ? inner() : outer()), { sheet, store } = app;
   const remember = () => app.keep('strew', { ...look });
   let place = null, chosen = '', set = new Set(), yaw = 0, cursor = null, held = null, busy = '';
-  const done = new Map(), asked = new Map();   // rooms filled here; models asked for
+  const done = new Map(), asked = new Map(), roomKey = a => `${place}|${a.id}`;   // rooms filled here, by house and room: two houses may both have a G1; models asked for
 
   const plan = () => (place ? inner().plan : null), level = () => (place ? inner().level : ''), room = () => (place && plan()?.areas.find(a => a.id === inner().room)) || null;
   /** What is in the hand: a thing of the warehouse or a stand-in. */
@@ -120,7 +120,7 @@ export function fill(app) {
   /** What the room lacks is put into it. Again: what was put last time and not touched since goes away, and another arrangement comes. */
   async function furnish() {
     const a = room(); if (!a || busy) return;
-    const was = done.get(a.id), mine = was ? app.work.edits.filter(e => was.put.get(e.id) === JSON.stringify(e)).map(e => e.id) : [], shot = app.work.shot(), of = [app.map, place].join();
+    const was = done.get(roomKey(a)), mine = was ? app.work.edits.filter(e => was.put.get(e.id) === JSON.stringify(e)).map(e => e.id) : [], shot = app.work.shot(), of = [app.map, place].join();
     busy = 'Подбираю расстановку…'; app.show();
     try {
       const got = await app.act('fill', { house: place, room: a.id, seed: mine.length ? was.seed + 1 : 1, edits: app.work.edits.filter(e => !mine.includes(e.id)), changes: app.work.changes });
@@ -128,12 +128,12 @@ export function fill(app) {
       else {
         const put = new Map();
         app.change(work => { for (const id of mine) work.drop(id); for (const { id, ...e } of got.edits) { const made = work.add(e); put.set(made.id, JSON.stringify(made)); } });
-        done.set(a.id, { seed: got.seed, put, told: got }); app.sel = { kind: 'areas', id: a.id };
+        done.set(roomKey(a), { seed: got.seed, put, told: got }); app.sel = { kind: 'areas', id: a.id };
       }
     } catch (e) { toast(e.message, true); }
     busy = ''; app.show(); app.draw();
   }
-  const again = a => { const was = a && done.get(a.id); return Boolean(was) && app.work.edits.some(e => was.put.get(e.id) === JSON.stringify(e)); };
+  const again = a => { const was = a && done.get(roomKey(a)); return Boolean(was) && app.work.edits.some(e => was.put.get(e.id) === JSON.stringify(e)); };
   const goButton = a => button(busy ? 'Подбираю' : again(a) ? 'Другая расстановка' : a ? `Наполнить: ${a.name}` : 'Наполнить комнату', { class: 'wp-gold', disabled: !a || Boolean(busy) || !roleOf(a), title: !a ? 'Сначала выбери комнату на плане' : roleOf(a) ? 'Поставить то, чего этой комнате не хватает' : 'Сначала укажи справа, что это за комната', on: furnish }, again(a) ? 'refresh' : 'spark');
 
   // ---- models that are missing ----
@@ -172,7 +172,7 @@ export function fill(app) {
   function roomPart() {
     if (!place) return el('section', { class: 'wp-chosen' }, el('h2', {}, 'Район'), el.note({}, 'Здесь вещи ставятся на землю. Комнаты и двор наполняются сами в плане дома: выбери дом сверху.'));
     const a = room(); if (!a) return el('section', { class: 'wp-chosen' }, el('h2', {}, 'Комната не выбрана'), el.note({}, 'Щёлкни по комнате на плане или возьми её в ряду сверху: она наполнится по своему виду. Вещи можно ставить и по одной со склада.'));
-    const was = done.get(a.id)?.told, names = rows => rows.map(r => (r.count > 1 ? `${r.name} (${r.count})` : r.name)).join(', ');
+    const was = done.get(roomKey(a))?.told, names = rows => rows.map(r => (r.count > 1 ? `${r.name} (${r.count})` : r.name)).join(', ');
     return el('section', { class: 'wp-chosen' }, el('h2', {}, a.name), el('label', { class: 'wp-num' }, el('span', {}, 'Что за комната'), choice('Что за комната', [...(roleOf(a) ? [] : [['', 'Не указано']]), ...store.told.roles], roleOf(a), v => inner().tell('areas', a.id, { role: v }))),
       was ? el('div', { class: 'wp-told', role: 'status' }, el('p', { class: 'wp-ok' }, was.edits.length ? `Поставлено: ${count(was.edits.length, 'вещь', 'вещи', 'вещей')}.` : 'Здесь уже есть всё, что положено.'), was.missing.length ? el('p', {}, `Нет на складе, стоят заглушки: ${names(was.missing)}.`) : null, was.skipped.length ? el('p', {}, `Не нашлось места, чтобы не загородить проход: ${names(was.skipped)}.`) : null) : null,
       el.note({}, again(a) ? '«Другая расстановка» оставит на месте то, что передвинуто рукой, остальное встанет иначе.' : roleOf(a) ? '«Наполнить» поставит то, чего комнате этого вида не хватает, и никому не загородит дорогу.' : 'По названию вид комнаты не узнать: укажи его, и её можно будет наполнить.'));
@@ -219,15 +219,16 @@ export function fill(app) {
   function right() { if (place && !plan()) return null; const all = here(); return [toolPart(), chosenPart(), roomPart(), missingPart(all), herePart(all)].filter(Boolean); }
 
   async function go(id) {
-    place = id; app.sel = null; held = null; app.keep('filled', id); app.show();
-    if (id && inner().house !== id) await inner().load(id);
+    const was = place; place = id; app.sel = null; held = null; app.show();
+    const to = await inner().bring(id, was);
     if (app.mode !== mode || place !== id) return;
+    place = to; app.keep('filled', to);
     mode.fit(); app.show(); app.draw();
   }
 
   const mode = {
     id: 'fill', title: 'Наполнение', clear: true, rail: [], tool: 'select', step: app.kept.fillStep ?? .1, paint, down, drag, up, key, floors, strip, left, right, go, furnish,
-    get place() { return place; }, get told() { return room() && done.get(room().id)?.told; },
+    get place() { return place; }, get told() { return room() && done.get(roomKey(room()))?.told; },
     top: () => (app.data ? el('div', { class: 'wp-what' }, el('label', {}, 'Где', choice('Где ставить', [['', 'Район'], ...app.houses.filter(h => !h.error).map(h => [h.house, homeOf(h)])], place || '', id => go(id))), place ? goButton(room()) : null) : null),
     hint: () => busy || (place && !plan() ? 'Открываю план дома…' : ''),
     begin(id) { held = null; if (id === 'brush' && !set.size && chosen && chosen !== STUB) set.add(chosen); if (id !== 'select') app.sel = null; },

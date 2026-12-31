@@ -148,11 +148,14 @@
         also: el.action({ class: 'link', on: { click: ev => put(ev.currentTarget, () => api('/api/machine/failures/away', { jobs: [{ project: projectId, job: f.job }] })) } }, 'Убрать') });
     }
 
+    // How much waits for him: the mark on the tab and the number in the block are one number.
+    const waits = data => page.asks().reduce((n, a) => n + (a.n || 1), 0) + data.failed.length;
+
     function you(data) {
       const asks = page.asks().map(a => () => row({ title: a.title, note: a.note || askOf(a.kind).word, more: foreign(a.more) ? null : plain(a.more), cls: `is-ask${askOf(a.kind).bad ? ' is-bad' : ''}`,
         button: a.button || askOf(a.kind).button, run: a.run }));
       const rows = [...asks, ...data.failed.map(failedRow)];
-      return block('nw-you', 'Нужно от вас', rows.length,
+      return block('nw-you', 'Нужно от вас', waits(data),
         rows.length ? list(rows, 5, mine.open.you, n => `Показать ещё ${n}`)
           : el('p', { class: 'nw-calm' }, 'Ничего. Когда понадобится ваш ответ или приёмка, это появится здесь.'));
     }
@@ -219,7 +222,7 @@
       node.replaceChildren(el('div', { class: 'nw-left' }, you(data), next()), el('div', { class: 'nw-right' }, going(data), made(data)));
       const again = under && [...node.querySelectorAll('button')].find(b => named(b) === under);
       if (again) again.focus({ preventScroll: true });
-      if (page.count) page.count(page.asks().reduce((n, a) => n + (a.n || 1), 0) + data.failed.length, data.going.some(g => !g.queued));
+      if (page.count) page.count(waits(data), data.going.some(g => !g.queued));
     }
 
     let shape = '';

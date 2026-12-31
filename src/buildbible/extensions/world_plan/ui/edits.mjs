@@ -35,13 +35,35 @@ export class Work {
     this.changes = copy(changes); this.changesSha = sha; this.saved = with_(this.saved); this.back = one(this.back); this.forward = one(this.forward);
     if (this.back.at(-1) === this.shot()) this.back.pop();
   }
-  /** Somebody else has saved meanwhile: what is changed here goes over what lies in the files now, record by record. The steps back were of the old files. */
-  rebase({ edits = [], sha = '', changes = {}, changesSha = '' }) {
+  /** Somebody else has saved meanwhile: what is changed here goes over what lies in the files now, record by record. The steps back were of the old files.
+   *  What both have made anew under one id are two things: mine takes a free one. ``measured`` — the ids of the plan under the changes, by lists. Returns the ids mine have now. */
+  rebase({ edits = [], sha = '', changes = {}, changesSha = '', measured = {} }) {
+    const now = this.#apart(edits, changes, measured);
     const [wasEdits, wasChanges] = JSON.parse(this.saved), mine = this.changes, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ids = (...all) => new Set(all.flatMap(o => Object.keys(o || {})));
     const by = list => Object.fromEntries(list.map(e => [e.id, e])), over = (was, own, theirs) => { const out = { ...theirs }; for (const id of ids(was, own)) if (!same(was[id], own[id])) { if (own[id] === undefined) delete out[id]; else out[id] = own[id]; } return out; };
     this.saved = JSON.stringify([edits, changes]); this.sha = sha; this.changesSha = changesSha; this.back = []; this.forward = [];
     this.edits = copy(Object.values(over(by(wasEdits), by(this.edits), by(edits)))); this.changes = {};
     for (const kind of ids(wasChanges, mine, changes)) { const rows = over(wasChanges[kind] || {}, mine[kind] || {}, changes[kind] || {}); if (Object.keys(rows).length) this.changes[kind] = copy(rows); }
+    return now;
+  }
+  #apart(edits, changes, measured) {
+    const [wasEdits, wasChanges] = JSON.parse(this.saved), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), now = { edits: {} };
+    const free = (id, taken) => { const [, start] = /^(.*?)\d*$/.exec(id); let n = 1; while (taken.has(`${start}${n}`)) n++; taken.add(`${start}${n}`); return `${start}${n}`; };
+    const had = new Set(wasEdits.map(e => e.id)), theirs = new Map(edits.map(e => [e.id, e])), taken = new Set([...had, ...theirs.keys(), ...this.edits.map(e => e.id)]);
+    for (const e of this.edits) if (!had.has(e.id) && theirs.has(e.id) && !same(e, theirs.get(e.id))) { const id = free(e.id, taken); now.edits[e.id] = id; e.id = id; }
+    for (const [kind, rows] of Object.entries(this.changes)) {
+      const old = wasChanges[kind] || {}, other = changes[kind] || {}, used = new Set([...(measured[kind] || []), ...Object.keys(old), ...Object.keys(other), ...Object.keys(rows)]);
+      for (const id of Object.keys(rows)) if (rows[id] && !(id in old) && other[id] && !(measured[kind] || []).includes(id) && !same(rows[id], other[id])) { const to = free(id, used); (now[kind] ||= {})[id] = to; rows[to] = rows[id]; delete rows[id]; }
+    }
+    const { levels = {}, areas = {} } = now, over = (map, id) => map[id] || id;       // mine speak of each other by these
+    for (const [kind, rows] of Object.entries(this.changes)) for (const [id, r] of Object.entries(rows)) {
+      if (!r || same(r, wasChanges[kind]?.[id])) continue;
+      if (r.level) r.level = over(levels, r.level);
+      if (r.levels) r.levels = r.levels.map(v => over(levels, v));
+      if (r.area) r.area = over(areas, r.area);
+      if (r.between) r.between = r.between.map(v => over(areas, v));
+    }
+    return now;
   }
   get editsDirty() { return JSON.stringify(this.edits) !== JSON.stringify(JSON.parse(this.saved)[0]); }
   get changesDirty() { return JSON.stringify(this.changes) !== JSON.stringify(JSON.parse(this.saved)[1]); }

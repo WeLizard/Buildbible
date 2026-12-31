@@ -11,6 +11,7 @@ import { boxOf, groundOf, n1, n2, snapped } from './geometry.mjs';
 import { house } from './house.mjs';
 import { choice, give } from './parts.mjs';
 import { outlineOf, topOf } from './plan.mjs';
+import { send } from './send.mjs';
 import { makeSheet } from './sheet.mjs';
 import { store } from './store.mjs';
 
@@ -119,7 +120,8 @@ async function save() {
     try { await write(); } catch (e) {
       if (e.status !== 409) throw e;
       const now = await api(world(app.map)), inner = await app.modes.get('house').newest();   // an agent or another window has saved: both sets of changes stay
-      work.rebase({ edits: now.edits.edits || [], sha: now.edits_sha256 || '', ...(inner || { changes: work.changes, changesSha: work.changesSha }) });
+      const mine = work.rebase({ edits: now.edits.edits || [], sha: now.edits_sha256 || '', ...(inner || { changes: work.changes, changesSha: work.changesSha }) });
+      if (app.sel) { const id = mine[app.sel.kind === 'edit' ? 'edits' : app.sel.kind]?.[app.sel.id]; if (id) app.sel = { ...app.sel, id }; }
       await write(); app.changed();
       toast('Здесь успел сохранить кто-то ещё: его правки остались, твои добавлены к ним.');
     }
@@ -260,7 +262,7 @@ function noMap() {
 // ---- the start ---------------------------------------------------------------------------------------------
 
 app.store = store(app);
-for (const make of [district, house, gen, fill, check]) { const mode = make(app); app.modes.set(mode.id, mode); }
+for (const make of [district, house, gen, fill, check, send]) { const mode = make(app); app.modes.set(mode.id, mode); }
 const first = [asked.get('mode'), app.kept.mode].find(id => app.modes.has(id)) || 'district';
 
 function go(id) {

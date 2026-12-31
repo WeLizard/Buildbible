@@ -111,11 +111,11 @@
     return runnersCache;
   }
 
-  // The agent programs found on this computer (the machine bar's list).
+  // The agent programs found on this computer (the machine bar's list). ``unread``: the list has not come, so nothing is known.
   let foundCache = null;
   async function foundAgents() {
     if (foundCache) return foundCache;
-    try { foundCache = ((await api('/api/machine/status')).agents || []).filter(a => a.found); } catch (e) { return []; }
+    try { foundCache = ((await api('/api/machine/status')).agents || []).filter(a => a.found); } catch (e) { return Object.assign([], { unread: true }); }
     setTimeout(() => { foundCache = null; }, 30000);
     return foundCache;
   }
@@ -198,9 +198,11 @@
     const verifyWindow = spec.kind === 'verify' && Array.isArray(spec.stages) && spec.stages.length > 0;
     const withWindow = free || verifyWindow;
     if (!list.some(r => r.available) && !withWindow) {
-      box.replaceChildren(el('p', { class: 'cx-warn' }, 'На этом компьютере не найдено ни одного агента из каталога. '
-        + 'Работать можно и без агента — кнопками «Делаю сам».'),
-      el('div', { class: 'cx-row' }, el('button', { class: 'secondary', type: 'button', on: { click: () => box.remove() } }, 'Закрыть')));
+      const titles = [...new Set(list.map(r => r.title))];
+      box.replaceChildren(...[el('p', { class: 'ag-none' }, 'Поручить некому: программы ИИ-агента на этом компьютере нет. Работать можно и без неё.'
+        + (spec.kind === 'task' ? ' Беритесь за задачу кнопкой «Делаю сам».' : '')),
+      titles.length ? el('p', { class: 'cx-muted' }, `Отсюда запускаются: ${titles.join(', ')}. Установите одну из этих программ, и она появится здесь.`) : null,
+      el('div', { class: 'cx-row' }, el('button', { class: 'secondary', type: 'button', on: { click: () => box.remove() } }, 'Закрыть'))].filter(Boolean));
       return;
     }
     const found = await foundAgents();
@@ -225,7 +227,8 @@
       el('div', { class: 'ag-assign-set' }, list.length > 1 || withWindow ? el('label', { class: 'ag-who' }, 'Кто делает', pick) : null, edits.label), warn,
       el('div', { class: 'cx-row' }, go, spec.standing ? null : el('button', { class: 'secondary', type: 'button', on: { click: () => box.remove() } }, 'Отмена')),
       more].filter(Boolean));
-    const say = text => { warn.textContent = text; warn.hidden = !text; };
+    const say = (text, way) => { warn.replaceChildren(text, ...(way ? [' ', way] : [])); warn.hidden = !text; };
+    let readers = null; // who is connected to the project; null while it is not known
     const explain = async () => {
       const toWindow = pick.value === WINDOW;
       edits.label.hidden = toWindow; // what the agent may change is decided in its own window, by its own rules
@@ -244,10 +247,13 @@
         ? 'Ничего не запускается: этапы получат отметку «агент сверяет». Агент, подключённый к проекту, увидит просьбу в своём окне при следующем сообщении, сверит каждый этап с файлами и отчитается сюда же. Принимаете вы.'
         : 'Поручение станет задачей проекта. Агент увидит её в своём окне при следующем сообщении и отчитается сюда же. '
           + 'Если в проекте включено дежурство, задача разбудит и дежурного агента.';
-      const names = await connectedAgents(spec.projectId, found);
+      const names = readers = await connectedAgents(spec.projectId, found);
       if (pick.value !== WINDOW || !how.isConnected) return;
       if (names && names.length) how.textContent += ` К проекту подключены: ${names.join(', ')}.`;
-      else if (names) say('К этому проекту не подключён ни один агент, поэтому поручение он не увидит. Сначала нажмите «⋯» вверху страницы и «Подключить агента».');
+      else if (names && (found.length || found.unread)) {
+        say('К этому проекту не подключён ни один агент: прочитать поручение некому.', el.action({ class: 'link',
+          on: { click: () => document.dispatchEvent(new CustomEvent('bb:connect-agent', { detail: { id: spec.projectId } })) } }, 'Подключить агента'));
+      } else if (names) say('ИИ-агента на этом компьютере нет. Поручение запишется в задачи проекта, и агент прочитает его, когда вы его установите и подключите.');
     };
     pick.addEventListener('change', explain);
     explain();
@@ -255,7 +261,7 @@
     if (!spec.standing) area.focus();
     go.addEventListener('click', async () => {
       const note = area.value.trim();
-      if (free && !note) { area.focus(); return; }
+      if (free && !note) { window.BBControls.askFor(area, 'Сначала напишите, что сделать'); return; }
       go.disabled = true;
       if (pick.value === WINDOW && verifyWindow) { // the owner's request to check: the same record as «Попросить агента сверить»
         try {
@@ -273,8 +279,8 @@
           if (spec.standing) area.value = ''; else box.remove();
           go.disabled = false;
           toast(made.duty_event
-            ? `Поручение записано задачей ${made.target}. ${made.duty_note}`
-            : `Поручение записано задачей ${made.target}. Агент увидит его в своём окне; ход — на вкладке «Задачи».`);
+            ? `Поручение записано в задачи проекта. ${made.duty_note}`
+            : `Поручение записано в задачи проекта. ${readers && !readers.length ? 'Прочитать его пока некому: ни один агент к проекту не подключён.' : 'Агент увидит его в своём окне; ход — на вкладке «Задачи».'}`);
           if (!spec.stay) document.dispatchEvent(new CustomEvent('bb:open-project', { detail: spec.projectId }));
         } catch (e) { toast(e.message, true); go.disabled = false; }
         return;
@@ -638,7 +644,7 @@
       edits.box.checked = !!run.allow_edits;
       const send = el('button', { class: 'secondary', type: 'button', on: { click: async ev => {
         const text = area.value.trim();
-        if (!text) { area.focus(); return; }
+        if (!text) { window.BBControls.askFor(area, 'Сначала напишите, что сказать агенту'); return; }
         ev.currentTarget.disabled = true;
         try {
           const next = await api(`${base(projectId)}/runs/${encodeURIComponent(run.id)}/continue`, {
@@ -765,5 +771,5 @@
     return root;
   }
 
-  window.BBRuns = { prose, assign, assignButton, panel, select: (projectId, runId) => { st(projectId).sel = runId; } };
+  window.BBRuns = { prose, foundAgents, assign, assignButton, panel, select: (projectId, runId) => { st(projectId).sel = runId; } };
 })();

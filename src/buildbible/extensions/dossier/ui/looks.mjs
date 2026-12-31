@@ -96,7 +96,7 @@ export function looksView(app, view, { open, hand, seat, address, again, go }) {
     const name = el.textBox({ maxlength: 120, 'aria-label': 'Название облика', placeholder: person() ? 'Например: зимний, праздничный' : 'Например: старый, сломанный' }), bad = el('p', { class: 'k-bad', role: 'alert', hidden: true }), make = button('Создать', { class: 'is-go', type: 'submit' });
     const form = el('form', { on: { submit: async ev => {
       ev.preventDefault();
-      if (!name.value.trim()) { name.focus(); return; }
+      if (!name.value.trim()) { globalThis.BBControls.askFor(name, 'Сначала назовите облик'); return; }
       make.disabled = true; bad.hidden = true;
       try { const made = await app.project.post('/conveyor/card/look', { name: root.name, title: name.value.trim() }); dialog.close(); L.at = R.nameOf(made); L.pair = null; if (base?.name) go(R.nameOf(made)); else again(); }
       catch (e) { make.disabled = false; bad.hidden = false; bad.textContent = e.message; }

@@ -401,11 +401,12 @@ def laid_aside(paths: Iterable[str]) -> Dict[str, str]:
 
 
 def takes_beside(path: str, kind: str, cells: Mapping[str, List[Mapping[str, Any]]]) -> List[str]:
-    """Other files of the same folder that are takes of the same work by their names: «walk.mp4» and «walk_v2.mp4», «walk_new.mp4»."""
+    """Other files of the same folder that are takes of the same work by their names: «walk.mp4» and «walk_v2.mp4», «walk_new.mp4».
+    A bare number says nothing of the kind: «sticker_01», «sticker_02» are two stickers, and on one card the first would be hidden."""
     def work(name: str) -> str:
         stem = name.rpartition(".")[0].lower()
         words = [w for w in re.split(r"[\W_]+", _ATTEMPT.sub(" ", stem)) if w]
-        while len(words) > 1 and _VERSION.match(words[-1]):
+        while len(words) > 1 and words[-1] in ("new", "old", "final", "copy"):
             words.pop()
         return " ".join(words)
     folder, _, name = path.rpartition("/")

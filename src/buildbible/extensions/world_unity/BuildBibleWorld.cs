@@ -5,10 +5,15 @@
 //   «Папка обмена…»     — once per computer: the folder world/ of the project's BuildBible companion.
 //   «Выгрузить сцену»   — writes <folder>/<scene name>/scene.world.json: the geometry of the open scene
 //                          (format buildbible.world v1). The Studio and agents build the map from it.
-//   «Применить правки»  — reads <folder>/<scene name>/edits.json (made in the Studio or by an agent) and
-//                          changes the open scene: places prefabs, moves and removes objects, builds roads,
-//                          platforms and ramps. One Undo step; the scene is NOT saved — look, then save.
-//                          Writes apply_report.json and exports the scene again.
+//   «Применить правки»  — makes the open scene be what the Studio asks for: <folder>/<scene name>/send/request.json
+//                          («Отправить в игру»). Places prefabs, moves and removes objects, builds roads, platforms,
+//                          ramps and houses. One Undo step; the scene is NOT saved — look, then save. Writes
+//                          apply_report.json and exports the scene again.
+//   «Принимать из Студии» — a request for an open scene is taken by itself, a few seconds after it was sent.
+// The scene itself remembers what stands in it by the edits and where its own things stood before them. So only what
+// has changed is touched, what a person has moved by hand stays, every change can be taken back, and a removed object
+// is only switched off. The Studio is told what stands in send/standing.json, after an undo or a closed scene too.
+// A map made in BuildBible has no scene: it gets one of its own in Assets/BuildBible/Maps, saved.
 // Nothing here talks to the network or to BuildBible itself: the two sides only share the folder.
 #if UNITY_EDITOR
 using System;
@@ -29,11 +34,20 @@ namespace BuildBible.World
     {
         const string FolderKey = "BuildBible.World.Folder";
         const string CatalogKey = "BuildBible.World.CatalogFolders";
-        public const string RootName = "BuildBible World";
+        const string ListenKey = "BuildBible.World.Listen";
+        const string Mark = "BB ", MemoryName = "BuildBible: как было";
+        public const int Version = 2;
+        public const string RootName = "BuildBible World", MapsFolder = "Assets/BuildBible/Maps";
         public const float FlatMax = 0.6f;
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+        static Scene within;   // a map that is made stands on its own ground, not on that of a scene that is open beside it
 
-        public static string Folder { get => EditorPrefs.GetString(FolderKey, ""); set => EditorPrefs.SetString(FolderKey, value ?? ""); }
+        /// <summary>The folder of exchange of this project; one that was chosen before projects were told apart is taken where there is none.</summary>
+        public static string Folder { get => EditorPrefs.GetString(Mine(FolderKey), EditorPrefs.GetString(FolderKey, "")); set => EditorPrefs.SetString(Mine(FolderKey), value ?? ""); }
+        static string Mine(string key) => key + ":" + Application.dataPath;
+
+        /// <summary>Whether what the Studio sends is taken without a word.</summary>
+        public static bool Listens { get => EditorPrefs.GetBool(Mine(ListenKey), true); set => EditorPrefs.SetBool(Mine(ListenKey), value); }
 
         /// <summary>Folders of the project whose prefabs are offered to place on the map, ';' between them.</summary>
         public static string CatalogFolders { get => EditorPrefs.GetString(CatalogKey, ""); set => EditorPrefs.SetString(CatalogKey, value ?? ""); }
@@ -60,16 +74,29 @@ namespace BuildBible.World
         [MenuItem("BuildBible/Мир/Выгрузить сцену", false, 20)]
         public static void ExportMenu()
         {
-            var path = Export(SceneManager.GetActiveScene(), null);
+            var scene = SceneManager.GetActiveScene();
+            NotForeign();
+            var dir = MapFolder(scene, null);
+            var other = IsMade(dir) || Belongs(dir, scene) ? "" : SceneOf(dir);
+            if (other != "" && !EditorUtility.DisplayDialog("План мира", $"В папке обмена уже есть план другой сцены с тем же именем: {other}. Заменить его планом сцены {scene.path}?", "Заменить", "Отмена")) return;
+            var path = Export(scene, null);
+            stale = true;
             Debug.Log("[BuildBible] План мира выгружен: " + path);
         }
 
         [MenuItem("BuildBible/Мир/Применить правки", false, 21)]
         public static void ApplyMenu()
         {
+            NotForeign();
             var report = Apply(SceneManager.GetActiveScene(), null);
             Debug.Log("[BuildBible] " + report + " Сцена не сохранена: посмотрите и сохраните (Ctrl+Z — отменить всё).");
         }
+
+        [MenuItem("BuildBible/Мир/Принимать из Студии", false, 22)]
+        static void ListenMenu() => Listens = !Listens;
+
+        [MenuItem("BuildBible/Мир/Принимать из Студии", true)]
+        static bool ListenShown() { Menu.SetChecked("BuildBible/Мир/Принимать из Студии", Listens); return true; }
 
         public static string MapId(Scene scene)
         {
@@ -92,13 +119,14 @@ namespace BuildBible.World
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Выгрузка — только вне Play Mode.");
             var dir = MapFolder(scene, folder);
+            if (IsMade(dir)) throw new InvalidOperationException("Эта карта сделана в BuildBible: её план лежит там, выгрузка сцены стёрла бы его. Чтобы выгрузить сцену отдельной картой, сохраните её под другим именем.");
             Directory.CreateDirectory(dir);
             var w = new Json();
             w.Open('{').Key("format").Str("buildbible.world").Key("version").Num(1);
             w.Key("source").Open('{').Key("kind").Str("unity").Key("name").Str(scene.name).Key("scene").Str(scene.path)
                 .Key("exported_at").Str(DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv))
                 .Key("scene_sha256").Str(scene.isDirty || string.IsNullOrEmpty(scene.path) ? null : Sha(scene.path))
-                .Key("dirty").Bool(scene.isDirty).Key("unity").Str(Application.unityVersion).Close('}');
+                .Key("dirty").Bool(scene.isDirty).Key("unity").Str(Application.unityVersion).Key("project").Str(Project).Close('}');
             w.Key("units").Str("m").Key("up").Str("y");
 
             var filters = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MeshFilter>(false))
@@ -179,11 +207,28 @@ namespace BuildBible.World
             w.Close(']');
             w.Close('}');
             var file = Path.Combine(dir, "scene.world.json");
-            var tmp = file + ".tmp";
-            File.WriteAllText(tmp, w.ToString(), new UTF8Encoding(false));
-            if (File.Exists(file)) File.Delete(file);
-            File.Move(tmp, file);
+            Write(file, w.ToString());
             return file;
+        }
+
+        static void Write(string file, string text)
+        {
+            var tmp = file + ".tmp";
+            File.WriteAllText(tmp, text, new UTF8Encoding(false));
+            if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
+        }
+
+        /// <summary>A map that BuildBible has made by its rules says so at the very start of its file.</summary>
+        static bool IsMade(string dir)
+        {
+            var file = Path.Combine(dir, "scene.world.json");
+            if (!File.Exists(file)) return false;
+            using (var r = new StreamReader(file))
+            {
+                var head = new char[600];
+                var n = r.Read(head, 0, head.Length);
+                return System.Text.RegularExpressions.Regex.IsMatch(new string(head, 0, n), "\"kind\"\\s*:\\s*\"made\"");
+            }
         }
 
         static void WriteMesh(Json w, MeshFilter f, string id, string instance)
@@ -327,78 +372,428 @@ namespace BuildBible.World
 
         // ---- apply ----------------------------------------------------------------------------------------
 
-        [Serializable] class EditsDoc { public string format; public int version; public Edit[] edits; }
+        [Serializable] class EditsDoc { public string format, id, map, title, product; public int version; public long time; public bool made, done; public Edit[] edits; public string[] gone; }
         [Serializable]
         class Edit
         {
-            public string id, op, prefab, target, kind = "road", material_from, name, note;
-            public float x, y, z, yaw, scale = 1, width = 6, lift = 0.03f, top, y_from, y_to;
-            public bool ground = true, centre;
-            public float[] points, ground_y, size, stub;
+            public string id, op, sha, prefab, target, kind = "road", material_from, name, note, group, colour;
+            public float x, y, z, yaw, scale = 1, width = 6, lift = 0.03f, top, y_from, y_to, over = float.NaN;
+            public bool ground = true, centre, pass, again;
+            public float[] points, ground_y, size, stub, tris, boxes;
             public float Hint(int i) => ground_y != null && i < ground_y.Length ? ground_y[i] : float.NaN;
         }
+        [Serializable] class ReportDoc { public string request, project; }
+        [Serializable] class StudioDoc { public string format, product; }
+        [Serializable] class Row { public string id, sha; public bool hand; }
+        [Serializable] class StandingDoc { public string project, scene; public bool unsaved; public Row[] applied, saved; }
 
+        /// <summary>Not now: nothing has been touched yet, the request waits until it may be done.</summary>
+        class Later : InvalidOperationException { public Later(string message) : base(message) { } }
+
+        static string RequestFile(string dir) => Path.Combine(dir, "send", "request.json");
+        static string TakenFile(string dir, string id) => Path.Combine(dir, "send", id + ".taken");
+        static string StandingFile(string dir) => Path.Combine(dir, "send", "standing.json");
+        static string MadePath(string map) => $"{MapsFolder}/{map}.unity";
+        static string Project => Path.GetDirectoryName(Application.dataPath)?.Replace('\\', '/');
+
+        static EditsDoc Read(string file)
+        {
+            var doc = JsonUtility.FromJson<EditsDoc>(File.ReadAllText(file));
+            if (doc == null || doc.format != "buildbible.world-send" || doc.version != 1) throw new InvalidOperationException(Path.GetFileName(file) + " — не заявка плана мира версии 1");
+            return doc;
+        }
+
+        /// <summary>One request is taken once: by an editor, or by the Studio that has withdrawn it. Whoever makes the file first has it.</summary>
+        static bool Claim(string dir, string id)
+        {
+            try
+            {
+                using (var f = new FileStream(TakenFile(dir, id), FileMode.CreateNew, FileAccess.Write))
+                {
+                    var text = new UTF8Encoding(false).GetBytes($"{{\"by\":\"engine\",\"at\":{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}}}");
+                    f.Write(text, 0, text.Length);
+                }
+                return true;
+            }
+            catch (IOException) { return false; }
+        }
+
+        /// <summary>The open scene becomes what was sent for it, again if need be: the person has asked by hand.</summary>
         public static string Apply(Scene scene, string folder)
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Правки — только вне Play Mode.");
             var dir = MapFolder(scene, folder);
-            var file = Path.Combine(dir, "edits.json");
-            if (!File.Exists(file)) throw new FileNotFoundException("Нет правок: " + file);
-            var text = File.ReadAllText(file);
-            var doc = JsonUtility.FromJson<EditsDoc>(text);
-            if (doc == null || doc.format != "buildbible.world-edits" || doc.version != 1)
-                throw new InvalidOperationException("edits.json — не правки плана мира версии 1");
-            Physics.SyncTransforms();
+            var file = RequestFile(dir);
+            if (!File.Exists(file)) throw new FileNotFoundException("Для этой сцены из Студии ещё ничего не отправляли: «План мира» → «Отправка в игру».");
+            if (!Belongs(dir, scene)) throw new InvalidOperationException($"Заявка сделана для другой сцены с тем же именем: {SceneOf(dir)}.");
+            var doc = Read(file);
+            if (!doc.done) Claim(dir, doc.id);
+            return Apply(scene, folder, doc);
+        }
+
+        static string Apply(Scene scene, string folder, EditsDoc doc, bool save = false)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new Later("Правки — только вне Play Mode.");
+            var dir = MapFolder(scene, folder);
+            var dirty = scene.isDirty && !save;
+            var started = DateTime.UtcNow;      // the scene is read again after this moment: the Studio knows by it that the map shows what was done
             Undo.IncrementCurrentGroup();
             Undo.SetCurrentGroupName("BuildBible: правки плана мира");
             var group = Undo.GetCurrentGroup();
-            var root = scene.GetRootGameObjects().FirstOrDefault(g => g.name == RootName);
-            if (root == null)
-            {
-                root = new GameObject(RootName);
-                SceneManager.MoveGameObjectToScene(root, scene);
-                Undo.RegisterCreatedObjectUndo(root, "BuildBible World");
-            }
-            var wanted = new HashSet<string>((doc.edits ?? new Edit[0]).Select(e => "BB " + e.id));
-            foreach (Transform child in root.transform.Cast<Transform>().ToArray())
-                if (child.name.StartsWith("BB ") && !wanted.Contains(child.name)) Undo.DestroyObjectImmediate(child.gameObject);
-
             var results = new Json();
-            results.Open('[');
             int ok = 0, failed = 0;
-            foreach (var e in doc.edits ?? new Edit[0])
+            bool saved;
+            within = doc.made ? scene : default;
+            try
             {
-                string status = "applied", message = "", made = null;
-                Vector3? at = null;
-                try
-                {
-                    var go = ApplyOne(e, root, out message);
-                    if (go != null) { made = PathOf(go.transform); at = go.transform.position; }
-                    ok++;
-                }
-                catch (Exception ex) { status = "failed"; message = ex.Message; failed++; }
-                results.Open('{').Key("id").Str(e.id).Key("op").Str(e.op).Key("status").Str(status).Key("message").Str(message).Key("object").Str(made);
-                if (at.HasValue) results.Key("pos").Vec(at.Value);
-                results.Close('}');
+                results.Open('[');
+                Change(scene, doc, results, ref ok, ref failed);
+                results.Close(']');
+                Undo.CollapseUndoOperations(group);
+                EditorSceneManager.MarkSceneDirty(scene);
+                saved = save && EditorSceneManager.SaveScene(scene);
+                if (save && !saved) throw new IOException("сцена не сохранилась: " + scene.path);
             }
-            results.Close(']');
-            Undo.CollapseUndoOperations(group);
-            EditorSceneManager.MarkSceneDirty(scene);
+            catch (Exception) { Undo.RevertAllDownToGroup(group); throw; }   // half of it is worse than nothing: the scene is as it was
+            finally { within = default; }
             var report = new Json();
-            report.Open('{').Key("format").Str("buildbible.world-apply").Key("version").Num(1)
-                .Key("edits_sha256").Str(ShaText(text)).Key("applied_at").Str(DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv))
-                .Key("scene").Str(scene.path).Key("saved").Bool(false).Key("applied").Num(ok).Key("failed").Num(failed)
+            report.Open('{').Key("format").Str("buildbible.world-apply").Key("version").Num(1).Key("request").Str(doc.id).Key("project").Str(Project)
+                .Key("applied_at").Str(started.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv))
+                .Key("scene").Str(scene.path).Key("saved").Bool(saved).Key("dirty_before").Bool(dirty).Key("applied").Num(ok).Key("failed").Num(failed)
                 .Key("results").Raw(results.ToString()).Close('}');
-            File.WriteAllText(Path.Combine(dir, "apply_report.json"), report.ToString(), new UTF8Encoding(false));
-            Export(scene, folder);
+            if (!doc.made && !IsMade(dir)) Export(scene, folder);   // before the answer: who reads the answer reads the new map
+            Note(scene, dir, saved);
+            Write(Path.Combine(dir, "apply_report.json"), report.ToString());
             return $"Правок применено {ok}, не вышло {failed}. Отчёт: {Path.Combine(dir, "apply_report.json")}.";
         }
 
-        static GameObject ApplyOne(Edit e, GameObject root, out string message)
+        /// <summary>What has changed since the last time is done, what is not wanted any more is taken back, the rest is not touched: neither what stands
+        /// as it was put, nor what a person has moved by hand since.</summary>
+        static void Change(Scene scene, EditsDoc doc, Json results, ref int ok, ref int failed)
+        {
+            var root = RootOf(scene);
+            if (root == null)
+            {
+                root = new GameObject(RootName);
+                if (root.scene != scene) SceneManager.MoveGameObjectToScene(root, scene);
+                Undo.RegisterCreatedObjectUndo(root, "BuildBible World");
+            }
+            var memory = new Memory(root);
+            var stands = memory.Stands();
+            var mine = Mine(scene);
+            var rows = new List<Stand>();
+            var held = new List<(GameObject go, Vector3 at, Quaternion turn)>();
+            var todo = new List<Edit>();
+            void Told(string id, string op, string status, string message, GameObject go)
+            {
+                results.Open('{').Key("id").Str(id).Key("op").Str(op).Key("status").Str(status).Key("message").Str(message).Key("object").Str(go == null ? null : PathOf(go.transform));
+                if (go != null) results.Key("pos").Vec(go.transform.position);
+                results.Close('}');
+            }
+
+            foreach (var e in doc.edits ?? new Edit[0])
+            {
+                GameObject go = null;
+                var holds = stands.TryGetValue(e.id, out var was) && was.Holds(mine, out go);
+                if (e.op == "keep" && was == null && mine.TryGetValue(Mark + e.id, out go)) { rows.Add(new Stand { id = e.id, op = "place", sha = "", go = go }); continue; }   // put here before anything was remembered
+                if (e.op == "keep" && !holds) { failed++; Told(e.id, e.op, "failed", "в сцене этого уже нет", null); continue; }
+                if (!holds || e.op != "keep" && (e.again || was.sha != e.sha)) { todo.Add(e); continue; }
+                rows.Add(was);
+                if (was.op == "move") held.Add((go, go.transform.position, go.transform.rotation));
+            }
+
+            var kept = new HashSet<string>(rows.Select(r => r.id));
+            var fresh = todo.ToDictionary(e => e.id);
+            var gone = new HashSet<string>(doc.gone ?? new string[0]);
+            foreach (var was in stands.Values.ToArray())
+            {
+                if (kept.Contains(was.id)) continue;
+                var other = fresh.TryGetValue(was.id, out var now) && (now.op != was.op || (now.target ?? "") != was.target);   // the same number, another thing
+                if (now != null && !other) continue;
+                if (now == null && !gone.Contains(was.id)) { rows.Add(was); continue; }   // the Studio has not said a word of it: it stays
+                GameObject go; var message = "убрано";
+                if (was.Scenic) message = memory.Return(was, stands.Values.Any(s => s != was && s.target == was.target && kept.Contains(s.id)), out go);
+                else if (mine.TryGetValue(Mark + was.id, out go)) { Drop(go); mine.Remove(Mark + was.id); go = null; }
+                else message = "уже убрано раньше";
+                if (now == null) { ok++; Told(was.id, was.op, "returned", message, go); }
+            }
+            foreach (var id in gone.Where(id => !stands.ContainsKey(id) && !fresh.ContainsKey(id)))
+                if (mine.TryGetValue(Mark + id, out var old)) { Drop(old); mine.Remove(Mark + id); ok++; Told(id, "place", "returned", "убрано", null); }
+
+            // every thing is remembered before any is moved: one may stand within another
+            foreach (var e in todo.Where(e => e.op == "move" || e.op == "remove")) if (Seek(e.target) is GameObject go) memory.Keep(go, e.target);
+            var paints = new Dictionary<string, Material>();
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith(Mark + "#")) paints[r.sharedMaterial.name] = r.sharedMaterial;
+            foreach (var e in todo.OrderBy(e => e.op == "remove" ? 0 : e.op == "move" ? 1 : 2).ThenBy(e => e.op == "move" ? Depth(Seek(e.target)) : 0))
+            {
+                mine.TryGetValue(Mark + e.id, out var existing);
+                try
+                {
+                    var go = ApplyOne(e, root, existing, memory, paints, out var message);
+                    if (existing == null && !e.Scenic()) Sort(go, root, e);
+                    rows.Add(new Stand { id = e.id, op = e.op, sha = e.sha ?? "", target = e.target ?? "", go = go });
+                    ok++; Told(e.id, e.op, "applied", message, go);
+                }
+                catch (Exception ex)
+                {
+                    failed++; Told(e.id, e.op, "failed", ex.Message, null);
+                    if (stands.TryGetValue(e.id, out var was) && was.op == e.op && was.Holds(mine, out _)) rows.Add(was);
+                }
+            }
+            foreach (var (go, at, turn) in held.OrderBy(h => Depth(h.go)))   // what it stands in has moved, the thing itself was not asked to
+                if (Vector3.Distance(go.transform.position, at) > .0005f || Quaternion.Angle(go.transform.rotation, turn) > .05f)
+                {
+                    Undo.RecordObject(go.transform, RootName);
+                    go.transform.SetPositionAndRotation(at, turn);
+                    Changed(go);
+                }
+            memory.Close(rows);
+            foreach (var t in root.transform.Cast<Transform>().Where(t => t.childCount == 0 && !t.name.StartsWith(Mark) && t.name != MemoryName && t.GetComponents<Component>().Length == 1).ToArray()) Undo.DestroyObjectImmediate(t.gameObject);
+        }
+
+        static bool Scenic(this Edit e) => e.op == "move" || e.op == "remove";
+        static GameObject RootOf(Scene scene) => scene.GetRootGameObjects().FirstOrDefault(g => g.name == RootName);
+        static int Depth(GameObject go) { int n = 0; if (go != null) for (var t = go.transform.parent; t != null; t = t.parent) n++; return n; }
+
+        /// <summary>Everything the edits have made, wherever in the scene a person has put it since.</summary>
+        static Dictionary<string, GameObject> Mine(Scene scene)
+        {
+            var mine = new Dictionary<string, GameObject>();
+            foreach (var t in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)))
+                if (t.name.StartsWith(Mark) && !mine.ContainsKey(t.name)) mine[t.name] = t.gameObject;
+            return mine;
+        }
+
+        /// <summary>A thing of ours goes; what a person has put into it stays where it is.</summary>
+        static void Drop(GameObject go)
+        {
+            var own = PrefabUtility.IsAnyPrefabInstanceRoot(go) ? PrefabUtility.GetAddedGameObjects(go).Select(a => a.instanceGameObject.transform) : go.transform.Cast<Transform>();
+            foreach (var t in own.ToArray()) Undo.SetTransformParent(t, go.transform.parent, t.name);
+            Undo.DestroyObjectImmediate(go);
+        }
+
+        /// <summary>A part of a prefab keeps a change only when it is told of it.</summary>
+        static void Changed(GameObject go)
+        {
+            if (!PrefabUtility.IsPartOfPrefabInstance(go)) return;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(go);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
+        }
+
+        /// <summary>What belongs to one house or to one kind lies together under its name.</summary>
+        static void Sort(GameObject go, GameObject root, Edit e)
+        {
+            var under = string.IsNullOrEmpty(e.group) ? root.transform : root.transform.Find(e.group.Replace('/', '∕'));
+            if (under == null)
+            {
+                var made = new GameObject(e.group.Replace('/', '∕'));
+                made.transform.SetParent(root.transform, false);
+                Undo.RegisterCreatedObjectUndo(made, made.name);
+                under = made.transform;
+            }
+            if (go.transform.parent != under) Undo.SetTransformParent(go.transform, under, go.name);
+        }
+
+        /// <summary>One edit that stands in the scene: its number, the print of what was asked and where the thing was put by it.</summary>
+        class Stand
+        {
+            public string id, op, sha, target = "";
+            public Vector3 at; public float yaw;
+            public GameObject go;
+            public bool Scenic => op == "move" || op == "remove";
+            /// <summary>Whether the scene still has what was asked: a thing of ours may be deleted, one that was taken away - switched on again.</summary>
+            public bool Holds(Dictionary<string, GameObject> mine, out GameObject thing)
+            {
+                thing = Scenic ? Seek(target) : mine.TryGetValue(Mark + id, out var own) ? own : null;
+                return op == "remove" ? thing == null || !thing.activeSelf : thing != null;
+            }
+            /// <summary>Whether a person has moved it since.</summary>
+            public bool Shifted(GameObject thing) => op != "remove" && sha != "" && (Vector3.Distance(thing.transform.position, at) > .02f || Mathf.Abs(Mathf.DeltaAngle(thing.transform.eulerAngles.y, yaw)) > 1);
+            public string Line()
+            {
+                if (go != null) { at = go.transform.position; yaw = go.transform.eulerAngles.y; }
+                return string.Join("|", id, op, sha, target, at.x.ToString("0.###", Inv), at.y.ToString("0.###", Inv), at.z.ToString("0.###", Inv), yaw.ToString("0.##", Inv));
+            }
+            public static Stand Of(string line)
+            {
+                var p = line.Split('|');
+                if (p.Length != 8) return null;
+                float F(int i) => float.TryParse(p[i], NumberStyles.Float, Inv, out var v) ? v : 0;
+                return new Stand { id = p[0], op = p[1], sha = p[2], target = p[3], at = new Vector3(F(4), F(5), F(6)), yaw = F(7) };
+            }
+        }
+
+        /// <summary>What was done here is kept in the scene itself, so that it is saved, undone and thrown away together with the scene: what stands by the edits,
+        /// and where the things of the scene stood before them. Empty switched off objects, the game does not get them.</summary>
+        class Memory
+        {
+            const string List = "стоит", World = "in:", Tag = "tag:";
+            readonly GameObject root;
+            Transform host;
+            public Memory(GameObject root) { this.root = root; host = root.transform.Find(MemoryName); }
+
+            Transform Empty(string name, Transform under)
+            {
+                var made = new GameObject(name).transform;
+                made.SetParent(under, false);
+                Undo.RegisterCreatedObjectUndo(made.gameObject, RootName);
+                return made;
+            }
+            Transform Host()
+            {
+                if (host != null) return host;
+                host = Empty(MemoryName, root.transform);
+                host.gameObject.tag = "EditorOnly";
+                host.gameObject.SetActive(false);
+                return host;
+            }
+            Transform Of(string target) => host == null ? null : host.Cast<Transform>().FirstOrDefault(t => t.name == target);
+            static string ParentOf(GameObject go) => go.transform.parent == null ? "" : GlobalObjectId.GetGlobalObjectIdSlow(go.transform.parent.gameObject).ToString();
+
+            public Dictionary<string, Stand> Stands()
+            {
+                var list = Of(List);
+                return list == null ? new Dictionary<string, Stand>() : list.Cast<Transform>().SelectMany(t => t.name.Split('\n')).Select(Stand.Of).Where(s => s != null).GroupBy(s => s.id).ToDictionary(g => g.Key, g => g.First());
+            }
+
+            /// <summary>The place a thing has now, unless an earlier one is known.</summary>
+            public void Keep(GameObject go, string target)
+            {
+                if (Of(target) != null) return;
+                var made = Empty(target, Host());
+                made.localPosition = go.transform.localPosition; made.localRotation = go.transform.localRotation; made.localScale = go.transform.localScale;
+                var world = Empty(World + ParentOf(go), made);
+                world.localPosition = go.transform.position; world.localRotation = go.transform.rotation;
+            }
+            public void KeepTag(GameObject go, string target) { var had = Of(target); if (!had.Cast<Transform>().Any(t => t.name.StartsWith(Tag))) Empty(Tag + go.tag, had); }
+
+            /// <summary>A thing of the scene comes back to where it stood, unless a person has moved it since.</summary>
+            public string Return(Stand was, bool shared, out GameObject go)
+            {
+                var had = Of(was.target);
+                go = Seek(was.target);
+                var message = "возвращено на место";
+                if (go == null) message = "самой вещи в сцене уже нет";
+                else if (had == null) message = "прежнее место не записано: оставлено, как есть";
+                else
+                {
+                    Undo.RegisterFullObjectHierarchyUndo(go, RootName);
+                    var world = had.Cast<Transform>().FirstOrDefault(t => t.name.StartsWith(World));
+                    if (was.Shifted(go)) message = "в Unity передвинуто руками: оставлено там, где стоит";
+                    else if (was.op == "move")
+                    {
+                        if (world == null || world.name == World + ParentOf(go)) { go.transform.localPosition = had.localPosition; go.transform.localRotation = had.localRotation; }
+                        else go.transform.SetPositionAndRotation(world.localPosition, world.localRotation);
+                    }
+                    var tag = had.Cast<Transform>().FirstOrDefault(t => t.name.StartsWith(Tag));
+                    if (tag != null && was.op == "remove") { go.tag = tag.name.Substring(Tag.Length); go.SetActive(true); message = "снова в сцене"; }
+                    Changed(go);
+                }
+                if (had != null && !shared) Undo.DestroyObjectImmediate(had.gameObject);   // another edit of the same thing still needs it
+                return message;
+            }
+
+            public void Close(List<Stand> rows)
+            {
+                var list = Of(List);
+                if (list != null) Undo.DestroyObjectImmediate(list.gameObject);
+                if (rows.Count > 0)
+                {
+                    list = Empty(List, Host());
+                    for (int i = 0; i < rows.Count; i += 40) Empty(string.Join("\n", rows.Skip(i).Take(40).Select(r => r.Line())), list);
+                }
+                if (host != null && host.childCount == 0) Undo.DestroyObjectImmediate(host.gameObject);
+            }
+        }
+
+        // ---- what stands in the scene, for the Studio ------------------------------------------------------
+
+        static bool stale = true;
+
+        /// <summary>The Studio believes the scene, not what it has asked for: a scene may be closed without being saved, undone or thrown away.</summary>
+        static void Notice()
+        {
+            stale = false;
+            foreach (var dir in Directory.GetDirectories(Folder))
+            {
+                var scene = OpenOne(dir);
+                if (scene.IsValid()) { Note(scene, dir, false); continue; }
+                var was = StandingOf(dir);
+                if (was == null || !Same(was.project, Project)) continue;
+                if (was.unsaved) Put(dir, was.scene, was.saved ?? new Row[0], null);
+                else if (IsMade(dir) && was.applied != null && was.applied.Length > 0 && !File.Exists(MadePath(Path.GetFileName(dir)))) Put(dir, was.scene, new Row[0], null);
+            }
+        }
+
+        static void Note(Scene scene, string dir, bool saved)
+        {
+            var root = RootOf(scene);
+            var was = StandingOf(dir);
+            if (root == null && was == null) return;   // nothing has ever come here
+            var rows = new List<Row>();
+            if (root != null)
+            {
+                var mine = Mine(scene);
+                var stands = new Memory(root).Stands();
+                foreach (var s in stands.Values) if (s.Holds(mine, out var go)) rows.Add(new Row { id = s.id, sha = s.sha, hand = s.Shifted(go) });
+                foreach (var name in mine.Keys.Select(k => k.Substring(Mark.Length)).Where(id => !stands.ContainsKey(id) && !id.StartsWith("#"))) rows.Add(new Row { id = name, sha = "" });
+            }
+            var disk = was == null ? new Row[0] : (was.unsaved ? was.saved : was.applied) ?? new Row[0];
+            string Prints(IEnumerable<Row> all) => string.Join("\n", all.Select(r => r.id + " " + r.sha).OrderBy(s => s, StringComparer.Ordinal));
+            Put(dir, scene.path, rows.ToArray(), saved || !scene.isDirty || Prints(rows) == Prints(disk) ? null : disk);
+        }
+
+        static StandingDoc StandingOf(string dir) => File.Exists(StandingFile(dir)) ? JsonUtility.FromJson<StandingDoc>(File.ReadAllText(StandingFile(dir))) : null;
+
+        static void Put(string dir, string scene, Row[] applied, Row[] saved)
+        {
+            var w = new Json();
+            void Rows(string key, Row[] rows)
+            {
+                w.Key(key).Open('[');
+                foreach (var r in rows) { w.Open('{').Key("id").Str(r.id).Key("sha").Str(r.sha); if (r.hand) w.Key("hand").Bool(true); w.Close('}'); }
+                w.Close(']');
+            }
+            w.Open('{').Key("format").Str("buildbible.world-standing").Key("version").Num(1).Key("project").Str(Project).Key("scene").Str(scene).Key("unsaved").Bool(saved != null);
+            Rows("applied", applied);
+            if (saved != null) Rows("saved", saved);
+            var text = w.Close('}').ToString();
+            if (File.Exists(StandingFile(dir)) && File.ReadAllText(StandingFile(dir)) == text) return;
+            Directory.CreateDirectory(Path.Combine(dir, "send"));
+            Write(StandingFile(dir), text);
+        }
+
+        // ---- whose map it is ------------------------------------------------------------------------------
+
+        static string Head(string dir)
+        {
+            var file = Path.Combine(dir, "scene.world.json");
+            if (!File.Exists(file)) return "";
+            using (var r = new StreamReader(file)) { var head = new char[2000]; return new string(head, 0, r.Read(head, 0, head.Length)); }
+        }
+        static string Said(string head, string key)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(head, $"\"{key}\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+            return m.Success ? System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value) : "";
+        }
+        static string SceneOf(string dir) => Said(Head(dir), "scene");
+        static bool Same(string a, string b) => string.Equals((a ?? "").Replace('\\', '/').TrimEnd('/'), (b ?? "").Replace('\\', '/').TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Whether the map of this folder is of this very scene: two scenes of a project may have one name, and two projects may share a folder.</summary>
+        static bool Belongs(string dir, Scene scene)
+        {
+            if (!scene.IsValid() || !scene.isLoaded || string.IsNullOrEmpty(scene.path) || MapId(scene) != Path.GetFileName(dir)) return false;
+            if (IsMade(dir)) return Same(scene.path, MadePath(Path.GetFileName(dir)));
+            var head = Head(dir); var path = Said(head, "scene"); var project = Said(head, "project");
+            if (project != "" && !Same(project, Project) && Directory.Exists(project)) return false;
+            return path == "" || Same(path, scene.path) || !File.Exists(path);   // a scene that has moved is still that scene
+        }
+        static Scene OpenOne(string dir) => Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).FirstOrDefault(s => Belongs(dir, s));
+
+        static GameObject ApplyOne(Edit e, GameObject root, GameObject existing, Memory memory, Dictionary<string, Material> paints, out string message)
         {
             message = "";
-            var name = "BB " + e.id;
-            var existing = root.transform.Find(name)?.gameObject;
+            var name = Mark + e.id;
             switch (e.op)
             {
                 case "place":
@@ -409,7 +804,7 @@ namespace BuildBible.World
                     var go = existing;
                     if (go == null || PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(go) != e.prefab)
                     {
-                        if (go != null) Undo.DestroyObjectImmediate(go);
+                        if (go != null) Drop(go);
                         go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.scene);
                         Undo.RegisterCreatedObjectUndo(go, name);
                         go.transform.SetParent(root.transform, true);
@@ -436,9 +831,11 @@ namespace BuildBible.World
                 {
                     var go = Find(e.target);
                     Undo.RecordObject(go.transform, name);
-                    var y = e.ground ? Ground(e.x, e.z, go, e.Hint(0), out message) : e.y;
+                    // as high over the ground as it was: its own origin may be anywhere, and a lamp hangs on its wall
+                    var y = e.ground ? Ground(e.x, e.z, go, e.Hint(0), out message) + (float.IsNaN(e.over) ? go.transform.position.y - Bottom(go) : e.over) : e.y;
                     var eu = go.transform.eulerAngles;
                     go.transform.SetPositionAndRotation(new Vector3(e.x, y, e.z), Quaternion.Euler(eu.x, e.yaw, eu.z));
+                    Changed(go);
                     return go;
                 }
                 case "remove":
@@ -446,10 +843,37 @@ namespace BuildBible.World
                     GameObject go;
                     try { go = Find(e.target); }
                     catch (Exception) { message = "уже убран раньше"; return null; }
-                    var path = PathOf(go.transform);
-                    Undo.DestroyObjectImmediate(go);
-                    message = "убран " + path;
-                    return null;
+                    // switched off and kept out of the game, not deleted: «Вернуть как было» brings it back, and a part of a prefab may not be deleted at all
+                    memory.KeepTag(go, e.target);
+                    Undo.RegisterFullObjectHierarchyUndo(go, name);
+                    go.tag = "EditorOnly";
+                    go.SetActive(false);
+                    Changed(go);
+                    message = "выключен " + PathOf(go.transform);
+                    return go;
+                }
+                case "mesh":
+                {
+                    var go = existing;
+                    if (go == null || go.GetComponent<MeshFilter>() == null)
+                    {
+                        if (go != null) Drop(go);
+                        go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+                        if (go.scene != root.scene) SceneManager.MoveGameObjectToScene(go, root.scene);
+                        go.transform.SetParent(root.transform, false);
+                        Undo.RegisterCreatedObjectUndo(go, name);
+                    }
+                    else Undo.RegisterFullObjectHierarchyUndo(go, name);
+                    var mesh = Solid(e);
+                    mesh.name = string.IsNullOrEmpty(e.name) ? name : e.name;
+                    go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                    if (e.pass) { if (go.TryGetComponent<MeshCollider>(out var no)) Undo.DestroyObjectImmediate(no); }
+                    else (go.TryGetComponent<MeshCollider>(out var c) ? c : go.AddComponent<MeshCollider>()).sharedMesh = mesh;
+                    var renderer = go.GetComponent<MeshRenderer>();
+                    if (renderer.sharedMaterial == null || renderer.sharedMaterial.name.StartsWith(Mark + "#")) renderer.sharedMaterial = Paint(e.colour, paints);   // a material the person has put on stays
+                    go.transform.SetPositionAndRotation(new Vector3(e.x, e.y, e.z), Quaternion.Euler(0, e.yaw, 0));
+                    go.isStatic = true;
+                    return go;
                 }
                 case "road":
                 case "platform":
@@ -459,6 +883,7 @@ namespace BuildBible.World
                     if (go == null)
                     {
                         go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
+                        if (go.scene != root.scene) SceneManager.MoveGameObjectToScene(go, root.scene);
                         Undo.RegisterCreatedObjectUndo(go, name);
                         go.transform.SetParent(root.transform, false);
                     }
@@ -470,9 +895,10 @@ namespace BuildBible.World
                     mesh.name = name;
                     go.GetComponent<MeshFilter>().sharedMesh = mesh;
                     go.GetComponent<MeshCollider>().sharedMesh = mesh;
-                    var mat = MaterialFrom(e.material_from);
-                    if (mat != null) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
-                    else if (go.GetComponent<MeshRenderer>().sharedMaterial == null) message += (message.Length > 0 ? "; " : "") + "материал не задан: назначьте сами";
+                    var mat = MaterialFrom(e.material_from) ?? (string.IsNullOrEmpty(e.colour) ? null : Paint(e.colour, paints));
+                    var renderer = go.GetComponent<MeshRenderer>();
+                    if (mat != null) renderer.sharedMaterial = mat;
+                    else if (renderer.sharedMaterial == null) { renderer.sharedMaterial = Paint("#8f9296", paints); message += (message.Length > 0 ? "; " : "") + "материал не задан: пока серый, назначьте сами"; }
                     go.isStatic = true;
                     return go;
                 }
@@ -487,7 +913,7 @@ namespace BuildBible.World
             var go = existing;
             if (go == null || PrefabUtility.IsPartOfPrefabInstance(go) || go.GetComponent<BoxCollider>() == null)
             {
-                if (go != null) Undo.DestroyObjectImmediate(go);
+                if (go != null) Drop(go);
                 go = ObjectFactory.CreatePrimitive(PrimitiveType.Cube);
                 SceneManager.MoveGameObjectToScene(go, root.scene);
                 go.transform.SetParent(root.transform, true);
@@ -503,13 +929,197 @@ namespace BuildBible.World
             return go;
         }
 
+        /// <summary>Triangles by three corners, and boxes by the middle, the size and the turn; every face has corners of its own, so its edges are sharp.</summary>
+        static Mesh Solid(Edit e)
+        {
+            var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+            for (int i = 0; e.tris != null && i + 8 < e.tris.Length; i += 9)
+            {
+                for (int k = 0; k < 3; k++) { var p = new Vector3(e.tris[i + 3 * k], e.tris[i + 3 * k + 1], e.tris[i + 3 * k + 2]); tris.Add(verts.Count); verts.Add(p); uvs.Add(new Vector2(p.x, p.z)); }
+            }
+            for (int i = 0; e.boxes != null && i + 6 < e.boxes.Length; i += 7)
+            {
+                var mid = new Vector3(e.boxes[i], e.boxes[i + 1], e.boxes[i + 2]);
+                var half = new Vector3(e.boxes[i + 3], e.boxes[i + 4], e.boxes[i + 5]) / 2;
+                var turn = Quaternion.Euler(0, e.boxes[i + 6], 0);
+                foreach (var n in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                {
+                    var u = n.y != 0 ? Vector3.right : Vector3.up;
+                    var v = Vector3.Cross(n, u);
+                    int b = verts.Count;
+                    foreach (var (s, t) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
+                    {
+                        var p = Vector3.Scale(n + u * s + v * t, half);
+                        verts.Add(mid + turn * p);
+                        uvs.Add(n.y != 0 ? new Vector2(p.x, p.z) : new Vector2(n.x != 0 ? p.z : p.x, p.y));
+                    }
+                    tris.AddRange(new[] { b, b + 1, b + 2, b, b + 2, b + 3 });
+                }
+            }
+            if (tris.Count == 0) throw new Exception("пустая форма");
+            return Build(verts, uvs, tris);
+        }
+
+        /// <summary>A plain material of a colour: one for all that is painted so; it lives in the scene.</summary>
+        static Material Paint(string colour, Dictionary<string, Material> paints)
+        {
+            var name = Mark + "#" + (colour ?? "").TrimStart('#');
+            if (paints.TryGetValue(name, out var m) && m != null) return m;
+            var usual = UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline?.defaultMaterial;
+            m = usual != null ? new Material(usual) : new Material(Shader.Find("Standard"));
+            m.name = name;
+            if (!ColorUtility.TryParseHtmlString(colour ?? "", out var c)) c = Color.gray;
+            foreach (var slot in new[] { "_BaseColor", "_Color" }) if (m.HasProperty(slot)) m.SetColor(slot, c);
+            foreach (var slot in new[] { "_Smoothness", "_Glossiness" }) if (m.HasProperty(slot)) m.SetFloat(slot, 0.05f);
+            return paints[name] = m;
+        }
+
+        // ---- what the Studio sends ------------------------------------------------------------------------
+
+        static double next, told;
+        static string last = "", why = "";
+        static readonly Dictionary<string, DateTime> looked = new Dictionary<string, DateTime>();
+
+        [InitializeOnLoadMethod]
+        static void Watch()
+        {
+            if (Application.isBatchMode) return;   // a build or a test of somebody does not take requests
+            EditorApplication.update += Tick;
+            Undo.undoRedoPerformed += () => stale = true;
+            EditorApplication.projectChanged += () => stale = true;
+            EditorSceneManager.sceneOpened += (scene, mode) => stale = true;
+            EditorSceneManager.sceneClosed += scene => stale = true;
+            EditorSceneManager.sceneSaved += Saved;
+        }
+
+        /// <summary>At once: a moment later the scene may be changed again, and what has been saved is not seen any more.</summary>
+        static void Saved(Scene scene)
+        {
+            try { if (Ours()) foreach (var dir in Directory.GetDirectories(Folder)) if (Belongs(dir, scene)) Note(scene, dir, true); }
+            catch (Exception ex) { why = ex.Message; }
+        }
+
+        static void Tick()
+        {
+            if (EditorApplication.timeSinceStartup < next) return;
+            next = EditorApplication.timeSinceStartup + 2;
+            try { if (Ours()) { why = ""; if (stale && !EditorApplication.isPlayingOrWillChangePlaymode) Notice(); if (Listens) Take(); else why = "приём из Студии выключен в меню"; Pulse(); } }
+            catch (Exception ex) { why = ex.Message; }
+        }
+
+        /// <summary>The folder of exchange belongs to a project of the Studio: another project of this computer does not take what is not its own.</summary>
+        static bool Ours()
+        {
+            var file = string.IsNullOrEmpty(Folder) ? "" : Path.Combine(Folder, "studio.json");
+            if (file == "" || !File.Exists(file)) return false;
+            var product = JsonUtility.FromJson<StudioDoc>(File.ReadAllText(file))?.product;
+            return !string.IsNullOrEmpty(product) && (Path.GetFullPath(Application.dataPath).Replace('\\', '/') + "/").StartsWith(Path.GetFullPath(product).Replace('\\', '/').TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static void NotForeign()
+        {
+            if (!string.IsNullOrEmpty(Folder) && File.Exists(Path.Combine(Folder, "studio.json")) && !Ours()) throw new InvalidOperationException("Папка обмена принадлежит другому проекту BuildBible: выберите свою в BuildBible → Мир → Папка обмена…");
+        }
+
+        /// <summary>A word for the Studio: the editor is open, what is in it and why a request waits.</summary>
+        static void Pulse()
+        {
+            var scene = SceneManager.GetActiveScene();
+            var now = $"{scene.path}|{why}";
+            if (now == last && EditorApplication.timeSinceStartup < told) return;
+            last = now; told = EditorApplication.timeSinceStartup + 8;
+            var w = new Json();
+            w.Open('{').Key("format").Str("buildbible.world-engine").Key("adapter").Num(Version).Key("at").Num((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds, 0)
+                .Key("project").Str(Project).Key("unity").Str(Application.unityVersion).Key("scene").Str(scene.name).Key("map").Str(MapId(scene)).Key("why").Str(why).Close('}');
+            Write(Path.Combine(Folder, "engine.json"), w.ToString());
+        }
+
+        static void Take()
+        {
+            foreach (var dir in Directory.GetDirectories(Folder))
+            {
+                var file = RequestFile(dir);
+                if (!File.Exists(file)) continue;
+                var stamp = File.GetLastWriteTimeUtc(file);
+                if (looked.TryGetValue(file, out var seen) && seen == stamp) continue;
+                var doc = Read(file);
+                var answer = Path.Combine(dir, "apply_report.json");
+                var said = File.Exists(answer) ? JsonUtility.FromJson<ReportDoc>(File.ReadAllText(answer)) : null;
+                if (doc.done || said?.request == doc.id || File.Exists(TakenFile(dir, doc.id))) { looked[file] = stamp; continue; }
+                var home = doc.made ? said?.project : Said(Head(dir), "project");
+                if (!string.IsNullOrEmpty(home) && !Same(home, Project) && Directory.Exists(home)) { looked[file] = stamp; continue; }   // another Unity of the same project has this map
+                if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - doc.time > 86400) { why = "заявка старше суток: примените её из меню BuildBible → Мир или отправьте снова"; continue; }
+                if (EditorApplication.isPlayingOrWillChangePlaymode) { why = "идёт Play Mode"; return; }
+                if (EditorApplication.isCompiling || EditorApplication.isUpdating) { why = "редактор собирает скрипты"; return; }
+                var scene = OpenOne(dir);
+                if (!doc.made && !scene.IsValid()) { why = $"открыта сцена «{SceneManager.GetActiveScene().name}», а правки для сцены «{doc.map}»"; continue; }
+                looked[file] = stamp;
+                if (!Claim(dir, doc.id) || Read(file).id != doc.id) { looked.Remove(file); continue; }   // withdrawn or sent anew this very moment
+                try { Debug.Log("[BuildBible] Из Студии: " + (doc.made ? BuildMade(doc) : Apply(scene, null, doc) + " Сцена не сохранена: посмотрите и сохраните.")); }
+                catch (Later ex) { File.Delete(TakenFile(dir, doc.id)); looked.Remove(file); why = ex.Message; }   // nothing has been touched yet: it waits until it may
+                catch (Exception ex)
+                {   // it is not tried again and again over the scene of the person: the Studio is told
+                    Debug.LogException(ex);
+                    stale = true;
+                    var w = new Json();
+                    w.Open('{').Key("format").Str("buildbible.world-apply").Key("version").Num(1).Key("request").Str(doc.id).Key("project").Str(Project).Key("applied_at").Str(DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", Inv))
+                        .Key("scene").Str(scene.IsValid() ? scene.path : "").Key("error").Str(ex.Message).Key("results").Open('[').Close(']').Close('}');
+                    Write(answer, w.ToString());
+                }
+            }
+        }
+
+        /// <summary>A map made in BuildBible gets a scene of its own, beside the scenes that are open; they are not touched.</summary>
+        static string BuildMade(EditsDoc doc)
+        {
+            var path = MadePath(doc.map);
+            var scene = SceneManager.GetSceneByPath(path);
+            var open = scene.IsValid() && scene.isLoaded;
+            var active = SceneManager.GetActiveScene();
+            if (!open)
+            {
+                if (Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).Any(s => string.IsNullOrEmpty(s.path))) throw new Later("в редакторе открыта новая сцена без имени: сохраните её или закройте");
+                Directory.CreateDirectory(MapsFolder);
+                var had = File.Exists(path);
+                scene = had ? EditorSceneManager.OpenScene(path, OpenSceneMode.Additive) : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                if (!had)
+                {
+                    var sun = new GameObject("Солнце", typeof(Light));
+                    if (sun.scene != scene) SceneManager.MoveGameObjectToScene(sun, scene);
+                    sun.transform.rotation = Quaternion.Euler(50, -30, 0);
+                    var light = sun.GetComponent<Light>(); light.type = LightType.Directional; light.shadows = LightShadows.Soft;
+                    if (!EditorSceneManager.SaveScene(scene, path)) throw new IOException("сцена не сохранилась: " + path);   // from here on it has a name, and the map is found by it
+                }
+            }
+            SceneManager.SetActiveScene(scene);   // what is made is made in it, the scene of the person does not become changed
+            try { return Apply(scene, null, doc, !open || !scene.isDirty) + $" Сцена: {path}."; }
+            finally
+            {
+                if (active.IsValid() && active.isLoaded) SceneManager.SetActiveScene(active);
+                if (!open) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        static GameObject Seek(string id)
+        {
+            if (string.IsNullOrEmpty(id) || !GlobalObjectId.TryParse(id, out var gid)) return null;
+            var obj = GlobalObjectId.GlobalObjectIdentifierToObjectSlow(gid);
+            if (obj is GameObject go) return go;
+            return obj is Component part ? part.gameObject : null;
+        }
+
         static GameObject Find(string id)
         {
-            if (string.IsNullOrEmpty(id) || !GlobalObjectId.TryParse(id, out var gid)) throw new Exception("неверный id объекта");
-            var obj = GlobalObjectId.GlobalObjectIdentifierToObjectSlow(gid);
-            var go = obj as GameObject ?? (obj as Component)?.gameObject;
+            var go = Seek(id);
             if (go == null) throw new Exception("объект не найден в сцене (сцена изменилась после выгрузки?)");
             return go;
+        }
+
+        /// <summary>How low a thing comes, whatever its own origin is.</summary>
+        static float Bottom(GameObject go)
+        {
+            var all = go.GetComponentsInChildren<Renderer>();
+            return all.Length == 0 ? go.transform.position.y : all.Min(r => r.bounds.min.y);
         }
 
         static Material MaterialFrom(string id)
@@ -523,8 +1133,9 @@ namespace BuildBible.World
         static float Ground(float x, float z, GameObject self, float hint, out string message)
         {
             message = "";
+            Physics.SyncTransforms();   // what was moved a moment ago is not in the way any more
             var hits = Physics.RaycastAll(new Vector3(x, 1000, z), Vector3.down, 2000, ~0, QueryTriggerInteraction.Ignore)
-                .Where(h => (self == null || !h.collider.transform.IsChildOf(self.transform)) && !h.collider.transform.name.StartsWith("BB "))
+                .Where(h => (!within.IsValid() || h.collider.gameObject.scene == within) && (self == null || !h.collider.transform.IsChildOf(self.transform)) && !h.collider.transform.name.StartsWith(Mark))
                 .OrderBy(h => h.distance).ToArray();
             if (!float.IsNaN(hint))
             {
@@ -670,12 +1281,6 @@ namespace BuildBible.World
             mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
             return mesh;
-        }
-
-        static string ShaText(string text)
-        {
-            using (var sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(new UTF8Encoding(false).GetBytes(text))).Replace("-", "").ToLowerInvariant();
         }
 
         // ---- a small JSON writer (invariant numbers, escaped strings) ------------------------------------

@@ -69,9 +69,24 @@ def test_a_new_measurement_shows_at_once_under_the_changes(place):
     assert (names["G2"], names["G3"]) == ("Столовая", "Мастерская")
 
 
+def test_a_change_of_what_has_been_measured_away_waits_and_breaks_nothing(place):
+    product, companion = place
+    was = plan.save(product, companion, town.MAP, town.HOUSE, {"areas": {"G2": {"name": "Столовая"}, "G3": {"name": "Мастерская"}}, "links": {"D3": None}}, "", "owner")
+    told = town.layout()
+    told["rooms"] = [r for r in told["rooms"] if r["id"] != "G2"]
+    (product / "docs/house/layout.json").write_text(json.dumps(told, ensure_ascii=False), encoding="utf-8")
+    now = _open(place)
+    assert now["aside"] == [{"list": "areas", "id": "G2", "name": "Столовая"}] and "G2" not in {r["id"] for r in plan.full(product, companion, town.MAP, town.HOUSE)["areas"]}
+    more = {**now["changes"], "bodies": {"dog": {"height": 0.6, "width": 0.4}}}
+    assert plan.save(product, companion, town.MAP, town.HOUSE, more, was["changes_sha256"], "owner")["changed"] == 4, "it does not stand in the way of the next save"
+    assert _open(place)["changes"]["areas"]["G2"] == {"name": "Столовая"}, "and is kept: the room may come back"
+    assert next(b for b in plan.full(product, companion, town.MAP, town.HOUSE)["bodies"] if b["id"] == "dog")["name"] == "dog"
+
+
 @pytest.mark.parametrize("changes, words", [
     ({"walls": {}}, "такого списка нет"), ({"areas": {"../x": {}}}, "id"), ({"areas": {"N": {"level": "G"}}}, "не хватает polygon"), ({"areas": {"N": {"level": "Z", "polygon": town.rect(0, 0, 1, 1)}}}, "этажа «Z»"),
-    ({"links": {"D2": {"width": float("nan")}}}, "число"), ({"areas": {"G2": {"color": "red"}}}, "такого поля нет"), ({"areas": {"G2": {"polygon": [[0, 0], [1, 1]]}}}, "не меньше 3")])
+    ({"links": {"D2": {"width": float("nan")}}}, "число"), ({"areas": {"G2": {"color": "red"}}}, "такого поля нет"), ({"areas": {"G2": {"polygon": [[0, 0], [1, 1]]}}}, "от 3 до"),
+    ({"links": {"N": {"level": "G", "axis": "x", "at": 0, "along": 0, "width": 1}}}, "не хватает between"), ({"levels": {"N": {"y": 3}}}, "не хватает name")])
 def test_a_wrong_change_is_refused_by_name(place, changes, words):
     with pytest.raises(wm.WorldError, match=words):
         plan.save(*place, town.MAP, town.HOUSE, changes, "", "owner")
@@ -151,6 +166,18 @@ def test_the_check_of_the_district_goes_from_the_street_to_the_houses(known):
     ring = [{"id": f"f{k}", "op": "platform", "name": "Стена", "points": points, "top": 2.5, "height": 2.5} for k, points in enumerate(([-24, 2, -6, 2, -6, 3, -24, 3], [-24, 2, -23, 2, -23, 18, -24, 18], [-7, 2, -6, 2, -6, 18, -7, 18], [-24, 17, -6, 17, -6, 18, -24, 18]))]
     shut = act(known, "check", edits=ring)
     assert shut["bad"] >= 1 and any(p["ref"] and p["ref"]["id"] == town.HOUSE for p in shut["problems"])
+
+
+def test_the_check_of_the_district_takes_the_house_that_is_not_saved_yet(known, monkeypatch):
+    asked = []
+    monkeypatch.setattr(tool.outdoors, "check_district", lambda *a, **k: asked.append(a) or {"bodies": [], "problems": []})
+    act(known, "check")
+    act(known, "check", drawn={"house": town.HOUSE, "changes": {"bodies": {"cat": None}}})
+    assert [[b["id"] for b in a[1]] for a in asked] == [["adult", "cat"], ["adult"]]
+    with pytest.raises(ValueError, match="drawn"):
+        act(known, "check", drawn="N01")
+    with pytest.raises(wm.WorldError):
+        act(known, "check", drawn={"house": town.HOUSE, "changes": {"walls": {}}})
 
 
 def test_an_agent_gets_the_answer_without_the_drawings(known):

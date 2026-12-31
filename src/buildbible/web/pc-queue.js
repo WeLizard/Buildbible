@@ -105,7 +105,8 @@
   async function leave(form) {
     const project = form.elements.project.value;
     const text = form.elements.text.value.trim();
-    if (!project || !text) { form.elements.text.focus(); return; }
+    if (!text) { window.BBControls.askFor(form.elements.text); return; }
+    if (!project) { window.BBControls.askFor(form.elements.project, 'Сначала выберите проект'); return; }
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     const key = form.dataset.key || (form.dataset.key = newKey()); // a second press is the same order

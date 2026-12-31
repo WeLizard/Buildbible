@@ -25,13 +25,15 @@ export function check(app) {
 
   const plan = () => (place ? inner().plan : null), level = () => (place ? inner().level : ''), body = () => answer?.bodies.find(b => b.id === who) || answer?.bodies[0] || null;
   const tone = id => TONES[Math.max(0, answer.bodies.findIndex(b => b.id === id)) % TONES.length];
-  const key = () => JSON.stringify([app.map, place, from, to, app.work.edits, place ? app.work.changes : 0]), stale = () => Boolean(answer) && asked !== key();
+  /** What is checked: the house, or the district with the house that is changed and not saved yet. */
+  const asking = () => ({ house: place, edits: app.work.edits, ...(place ? { changes: app.work.changes } : app.work.changesDirty ? { drawn: { house: inner().house, changes: app.work.changes } } : {}) });
+  const key = () => JSON.stringify([app.map, from, to, asking()]), stale = () => Boolean(answer) && asked !== key();
   const ground = (x, z) => app.ground(x, z) ?? 0, marks = () => app.data?.points || [];
 
   // ---- the check itself ----
   async function run() {
     if (!app.data || place === null) return;
-    const mine = count += 1, now = key(), first = !answer, keep = { house: place, edits: app.work.edits, ...(place ? { changes: app.work.changes } : {}) };
+    const mine = count += 1, now = key(), first = !answer, keep = asking();
     busy = 'Прохожу план…'; wrong = ''; app.show();
     try {
       const got = await app.act('check', { ...keep, route: from || to ? { from, to } : undefined });
@@ -39,7 +41,7 @@ export function check(app) {
       answer = got; asked = now; at = null; shown ||= new Set(got.bodies.map(b => b.id)); if (!got.bodies.some(b => b.id === who)) who = got.bodies.find(b => b.height > 1.4)?.id || got.bodies[0]?.id || '';
       tints = new Map(); spots = [];
       follow();
-      const view = JSON.stringify([app.map, place, keep.edits, keep.changes]);
+      const view = JSON.stringify([app.map, keep]);
       if (view !== solids) {
         const boxes = (await app.act('solids', keep)).solids; if (mine !== count) return;
         if (place) eyes.house(boxes); else eyes.district(boxes, app.data);
@@ -63,7 +65,7 @@ export function check(app) {
   /** What is found, as volumes for the eyes of the one who walks. */
   function red() {
     const p = plan();
-    return answer.problems.map(q => {
+    return answer.problems.filter(q => q.at).map(q => {
       const o = p && q.ref?.list === 'links' && p.links.find(l => l.id === q.ref.id), y = p ? floorAt(p, q.level, ...q.at) : ground(...q.at);
       if (o) { const tall = Math.min(o.height || 2.1, 2.4), size = o.axis === 'x' ? [p.wall + .06, tall, o.width] : [o.width, tall, p.wall + .06]; return { at: [q.at[0], y + (o.sill || 0) + tall / 2, q.at[1]], size }; }
       return q.kind === 'house-noway' ? null : { at: [q.at[0], y + .05, q.at[1]], size: [.8, .1, .8] };
@@ -101,7 +103,7 @@ export function check(app) {
     spots = [];
     const taken = [];
     for (const q of [...listed()].reverse()) {
-      if (q.level !== lv) continue;
+      if (!q.at || q.level !== lv) continue;
       const [px, py] = sheet.toScreen(...q.at), c = q.sign === 'bad' ? RED : AMBER, mine = q.id === at, r = mine ? 17 : 12;
       g.beginPath(); g.arc(px, py, r, 0, 7); g.fillStyle = `${c}38`; g.fill(); g.strokeStyle = c; g.lineWidth = mine ? 3 : 2; g.stroke();
       spots.push([px, py, r + 5, q.id]);
@@ -143,7 +145,7 @@ export function check(app) {
       wrong ? el('p', { class: 'wp-chosen k-bad' }, wrong) : !answer ? el('p', { class: 'wp-chosen wp-about' }, busy || 'План ещё не проверен.')
         : rows.length ? el('ul', { class: 'wp-problems' }, rows.map(q => el('li', { class: `wp-problem ${q.sign === 'bad' ? 'is-bad' : ''} ${q.id === at ? 'is-on' : ''}`, 'data-kind': q.kind, 'data-ref': q.ref?.id },
           el('h3', {}, icon(q.sign === 'bad' ? 'warn' : 'info', 16), q.title), el('p', {}, q.text), q.bodies && answer.bodies.length > 1 ? el('p', { class: 'wp-who' }, q.bodies.length === answer.bodies.length ? 'Касается всех' : `Касается: ${names(q).join(', ')}`) : null,
-          el('div', { class: 'wp-does' }, button('Показать', { class: 'is-small', on: () => show(q) }, 'eye'), button('Исправить', { class: 'is-small', title: 'Открыть это место в редакторе', on: () => mend(q) }, 'pencil')))))
+          el('div', { class: 'wp-does' }, q.at ? button('Показать', { class: 'is-small', on: () => show(q) }, 'eye') : null, button('Исправить', { class: 'is-small', title: q.at ? 'Открыть это место в редакторе' : 'Открыть редактор', on: () => mend(q) }, 'pencil')))))
           : el('div', { class: 'wp-chosen' }, el('p', { class: 'wp-ok' }, answer.count ? 'Критичных проблем нет.' : place ? 'Все проходят везде, где им положено.' : marks().length ? 'Дойти можно до каждого места.' : 'К каждому дому можно подойти.'), answer.bodies.some(b => b.beyond.length) ? el.note({}, answer.bodies.filter(b => b.beyond.length).map(b => `${b.name} не заходит: ${b.beyond.map(id => plan()?.areas.find(a => a.id === id)?.name || id).join(', ')} — туда ведёт только лаз.`).join(' ')) : null)];
   }
 
@@ -202,9 +204,10 @@ export function check(app) {
   }
 
   async function go(id) {
-    place = id; answer = null; from = to = ''; at = null; app.sel = null; app.keep('checked', id); app.show();
-    if (id && inner().house !== id) await inner().load(id);
+    const was = place; place = id; answer = null; from = to = ''; at = null; app.sel = null; app.show();
+    const now = await inner().bring(id, was);
     if (app.mode !== mode || place !== id) return;
+    place = now; app.keep('checked', now);
     mode.fit(); run();
   }
 

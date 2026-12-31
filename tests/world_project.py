@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import time
+from pathlib import Path
 
 from buildbible.onboarding import world_map as wm
 
@@ -97,3 +99,59 @@ def put_map(companion, dump=None, name=MAP):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / wm.DUMP).write_text(json.dumps(dump or scene(), ensure_ascii=False), encoding="utf-8")
     return folder
+
+
+class Engine:
+    """The manners of the adapter in a few lines, for a scene that is open: it remembers by prints what stands in it, touches only what has another
+    print and takes away only what it is told to. All of it lies in the folder of the map, so another look at it is another ``Engine``."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.doc = self._read("send/standing.json") or {"format": "buildbible.world-standing", "version": 1, "project": "", "scene": "", "unsaved": False, "applied": []}
+
+    def _read(self, name):
+        path = self.folder / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+    @property
+    def stands(self):
+        return {r["id"]: r["sha"] for r in self.doc["applied"]}
+
+    def tell(self, stands, hands=(), unsaved=True):
+        """What stands in the scene; what is on the disk is kept until the scene is saved."""
+        disk = self.doc.get("saved", self.doc["applied"])
+        self.doc = {**self.doc, "unsaved": unsaved, "applied": [{"id": k, "sha": v, **({"hand": True} if k in hands else {})} for k, v in stands.items()]}
+        self.doc.pop("saved", None)
+        if unsaved:
+            self.doc["saved"] = disk
+        (self.folder / "send").mkdir(exist_ok=True)
+        (self.folder / "send" / "standing.json").write_text(json.dumps(self.doc), encoding="utf-8")
+
+    def save(self):
+        self.tell(self.stands, unsaved=False)
+
+    def close(self):
+        """Closed without being saved: what is on the disk is all there is."""
+        self.tell({r["id"]: r["sha"] for r in self.doc.get("saved", self.doc["applied"])}, unsaved=False)
+
+    def claim(self, ident):
+        with open(self.folder / "send" / f"{ident}.taken", "x", encoding="utf-8") as f:
+            f.write(json.dumps({"by": "engine", "at": int(time.time())}))
+
+    def take(self, wrong=(), scene="Assets/Scenes/Town.unity", saved=False, **more):
+        """What was asked is done, all but ``wrong`` (numbers or kinds of edits). The answer: what has been touched."""
+        asked, stands, done = self._read("send/request.json"), self.stands, []
+        self.claim(asked["id"])
+        for ident in asked["gone"]:
+            if stands.pop(ident, None) is not None:
+                done.append({"id": ident, "op": "", "status": "returned", "message": "убрано"})
+        for e in asked["edits"]:
+            if e["op"] == "keep" or not e.get("again") and stands.get(e["id"]) == e["sha"]:
+                continue
+            bad = e["id"] in wrong or e["op"] in wrong
+            done.append({"id": e["id"], "op": e["op"], "status": "failed" if bad else "applied", "message": "нет такой модели" if bad else ""})
+            if not bad:
+                stands[e["id"]] = e["sha"]
+        self.tell(stands, unsaved=not saved)
+        (self.folder / "apply_report.json").write_text(json.dumps({"format": "buildbible.world-apply", "request": asked["id"], "scene": scene, "applied_at": "2026-12-31T10:00:00Z", "saved": saved, "results": done, **more}), encoding="utf-8")
+        return {r["id"]: r["status"] for r in done}

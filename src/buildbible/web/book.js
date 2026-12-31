@@ -129,7 +129,7 @@
     async function put() {
       const now = body();
       if (!dirty()) { cancel(); return; }
-      if (name && !name.value.trim()) { name.focus(); return; }
+      if (name && !name.value.trim()) { window.BBControls.askFor(name, 'Впишите заголовок'); return; }
       save.disabled = true;
       try {
         done(await send(projectId, 'PUT', '/documents/block', { source: base.source, path: base.path, line: base.line, was: base.text, ...now }));
@@ -221,7 +221,7 @@
     const note = el('p', { class: 'bk-bad', role: 'status', hidden: true });
     const save = button('Сохранить', 'primary', put);
     async function put() {
-      if (!area.value.trim()) { area.focus(); return; }
+      if (!area.value.trim()) { window.BBControls.askFor(area, 'Запись пустая: напишите текст'); return; }
       save.disabled = true;
       try { await send(spec.projectId, 'PUT', '/lists/records', { item: spec.id, text: area.value }); if (spec.saved) spec.saved(); back(); }
       catch (e) { save.disabled = false; note.hidden = false; note.textContent = e.message; }
@@ -633,7 +633,7 @@
       name.addEventListener('input', () => { own = true; });
       const note = el('p', { class: 'bk-bad', role: 'status', hidden: true });
       const make = button('Создать', 'primary', async () => {
-        if (!title.value.trim()) { title.focus(); return; }
+        if (!title.value.trim()) { window.BBControls.askFor(title, 'Сначала дайте документу название'); return; }
         make.disabled = true;
         try {
           const made = await send(projectId, 'POST', '/documents/new', { folder: folder.value, name: name.value.trim() || 'document.md', title: title.value });

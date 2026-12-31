@@ -714,7 +714,8 @@ def _plan(place: _Place, item: Dict[str, Any], row: Optional[Dict[str, Any]]) ->
         cand, todo, paths = _recipe_for(place, row)
         lines = [f"уже есть у: {place.named(have)}"] if have else []
         if cand is None:
-            return ([f"{lines[0]}{_lacking(place, lack)}"], None) if have else ([], "у агентов этого проекта его нет")
+            return ([f"{lines[0]}{_lacking(place, lack)}"], None) if have else (
+                [], "у агентов этого проекта его нет" if place.clients else "это для ИИ-помощника, а к проекту он ещё не подключён")
         lines += [f"добавит: {_whom(place, todo, bool(paths))}", *_origin(cand)]
         return lines, _needs_program(cand)
     if kind != "candidate":

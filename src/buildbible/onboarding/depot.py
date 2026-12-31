@@ -118,12 +118,14 @@ def _strong(path: Path) -> bool:
 
 
 def _kind_of(path: Path, globs: Iterable[Any]) -> str:
-    """Git or the project's own queue makes one project; so do project files without projects inside."""
+    """Git or the project's own queue makes one project; so do project files without projects inside, and so do files
+    BuildBible knows nothing about — a book, a family film — when nothing inside of the folder is a project."""
     if _strong(path):
         return "project"
-    if _is_root(path, list(globs)) and not any(_strong(c) for c in _subdirs(path)):
+    globs = list(globs)
+    if _is_root(path, globs) and not any(_strong(c) for c in _subdirs(path)):
         return "project"
-    return "projects"
+    return "project" if path.name and _files(path, 1) and not _scan(path, globs) else "projects"
 
 
 def _same(entry: Dict[str, Any], folder: str) -> bool:
@@ -250,6 +252,25 @@ def _subdirs(path: Path) -> List[Path]:
         return []
 
 
+def _files(path: Path, enough: int) -> int:
+    """How many files a person sees in the folder, counted up to ``enough``; a shortcut leads elsewhere and is not one."""
+    count = 0
+    try:
+        with os.scandir(path) as it:
+            for entry in it:
+                if not _hidden(entry) and not entry.name.lower().endswith(".lnk") and entry.is_file(follow_symlinks=False):
+                    count += 1
+                    if count >= enough:
+                        break
+    except OSError:
+        pass
+    return count
+
+
+def _filled(path: Path) -> bool:
+    return bool(_files(path, 1) or _subdirs(path))
+
+
 def _file_globs() -> List[Any]:
     return [s["glob"] for d in load_detectors() for s in d["signals"] if s["kind"] == "file"]
 
@@ -362,7 +383,8 @@ def places_overview(state_dir: Path, connected: Dict[str, str]) -> Dict[str, Any
     """What every place holds. ``connected`` maps product paths to project ids.
 
     Read-only: nothing is connected, moved or written here. A project reachable
-    from two places is shown once, under the first of them.
+    from two places is shown once, under the first of them. ``plain``: folders of a
+    place where BuildBible knows no file; whether they are projects, the owner says.
     """
     entries = places(state_dir)
     known = {_key(p): pid for p, pid in connected.items() if p}
@@ -374,26 +396,33 @@ def places_overview(state_dir: Path, connected: Dict[str, str]) -> Dict[str, Any
     for entry, kind in zip(entries, kinds):
         path = Path(entry["path"])
         place: Dict[str, Any] = {"path": entry["path"], "name": path.name or entry["path"], "kind": kind,
-                                 "missing": False, "both": False, "found": []}
+                                 "missing": False, "both": False, "found": [], "plain": []}
         out.append(place)
         if not _plain_directory(path):
             place["missing"] = True
             continue
         inner = _scan(path, globs)
+        met = {_key(p) for p, *_ in inner}
+        inside = {name for _, name, *_ in inner}
+        other = [p for p in _subdirs(path) if p.name not in inside and _key(p) not in met]
+        inner += [(p, None, None, False) for p in other if _key(p) in known]  # a project just begun has no files yet
         own_git = _git_marker(path)
         # Both readings fit (a repository of repositories, a readme beside projects):
         # the Studio lets the owner switch what this place is.
-        place["both"] = bool(any(_strong(p) for p, *_ in inner) and (own_git or _is_root(path, globs)))
+        rooted = own_git or _is_root(path, globs)
+        other = [p for p in other if _key(p) not in known and not _hidden(p) and _filled(p)]
+        place["both"] = any(_strong(p) for p, *_ in inner) if rooted else bool(other and not inner)
         listed = [(path, None, None, False)] if kind == "project" else inner
-        for p, group, name, shortcut in listed:
-            key = _key(p)
-            if key in seen:
-                continue
-            seen.add(key)
-            place["found"].append({
-                "name": name or p.name, "path": str(p), "group": group, "place": entry["path"],
-                "git": _git_marker(p), "origin": _origin(p), "connected": known.get(key),
-                "shortcut": shortcut, "companion": str(companion_for(state_dir, p, folders))})
+        for where, rows in (("found", listed), ("plain", [] if kind == "project" else [(p, None, None, False) for p in other])):
+            for p, group, name, shortcut in rows:
+                key = _key(p)
+                if key in seen:
+                    continue
+                seen.add(key)
+                place[where].append({
+                    "name": name or p.name, "path": str(p), "group": group, "place": entry["path"],
+                    "git": _git_marker(p), "origin": _origin(p), "connected": known.get(key),
+                    "shortcut": shortcut, "companion": str(companion_for(state_dir, p, folders))})
         # Loose projects first, then each group in one run: the Studio draws a group
         # header where the group changes, so a loose project never lands under one.
         place["found"].sort(key=lambda f: (f["group"] is not None, (f["group"] or "").lower(), f["name"].lower()))
@@ -519,7 +548,7 @@ def roots() -> List[str]:
     return ["/"] + ([home] if home != "/" else [])
 
 
-def _hidden(entry: "os.DirEntry[str]") -> bool:
+def _hidden(entry: "os.DirEntry[str] | Path") -> bool:
     name = entry.name
     if name.startswith((".", "$")) or name.lower() in HIDDEN_NAMES:
         return True
@@ -591,7 +620,7 @@ def browse(path: Optional[str] = None) -> Dict[str, Any]:
         folders.append(info)
     parent = folder.parent
     return {"path": str(folder), "parent": None if parent == folder else str(parent),
-            "roots": drives, "folders": folders, "truncated": truncated}
+            "roots": drives, "folders": folders, "files": _files(folder, MAX_ENTRIES), "truncated": truncated}
 
 
 # --------------------------------------------------------------------------- appearance

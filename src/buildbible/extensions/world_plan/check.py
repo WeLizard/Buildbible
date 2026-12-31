@@ -13,7 +13,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from ...onboarding import world_map as wm
 from .passage import CELL, REACH, Sheet, Wave, bits, length
-from .plan import box_of, contains, turned
+from .plan import BODIES, box_of, contains, turned
 
 SQUEEZE = ("crawl", "climb_window", "hatch")   # ways of those who can: too small for the others is no fault
 OPEN = ("open_zone", "gate")                   # nothing above the head outdoors
@@ -618,9 +618,9 @@ def check_house(plan: Dict[str, Any], edits: Iterable[Dict[str, Any]] = (), samp
         if route.get(end) and route[end] not in house.areas:
             raise ValueError(f"Комнаты «{route[end]}» в плане нет")
     bodies, found = [], {}
-    for body in plan["bodies"]:
-        if not body.get("height") or not body.get("width"):
-            continue
+    if not house.areas:
+        found["empty"] = {"kind": "empty", "sign": "bad", "level": "", "at": None, "ref": None, "title": "В плане нет комнат", "text": "Ходить негде: нарисуй комнаты в редакторе дома."}
+    for body in [b for b in plan["bodies"] if b.get("height") and b.get("width")] or BODIES:
         walk = Walk(house, body)
         wave = walk.go()
         problems, about = _look(walk, wave)

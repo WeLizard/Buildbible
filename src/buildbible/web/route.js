@@ -51,7 +51,7 @@
       el('div', { class: 'cx-row' }, send, el('button', { class: 'secondary', type: 'button', on: { click: () => box.remove() } }, 'Отмена')));
     send.addEventListener('click', async () => {
       const text = area.value.trim() || fallback || '';
-      if (!text) { area.focus(); return; }
+      if (!text) { window.BBControls.askFor(area); return; }
       if (link && link.value && !link.checkValidity()) { link.reportValidity(); return; }
       send.disabled = true;
       try { await onSend(text, link && link.value.trim() ? link.value.trim() : null, pick && pick.value ? pick.value : null); box.remove(); }

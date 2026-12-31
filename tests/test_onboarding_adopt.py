@@ -101,8 +101,9 @@ def test_hardware_tiers_and_fit():
     ok, reasons = fits(motion_model, laptop)
     assert not ok and any("видеопамяти" in r for r in reasons) and any("nvidia" in r for r in reasons)
     assert fits(motion_model, workstation) == (True, [])
-    assert fits({"tools": ["ollama"], "os": ["Windows"]}, workstation)[1] == ["ОС Linux не из ['Windows']",
+    assert fits({"tools": ["ollama"], "os": ["Windows"]}, workstation)[1] == ["работает на Windows, а здесь Linux",
                                                                           "не установлено: ollama"]
+    assert fits({"os": ["Windows", "Darwin"]}, workstation)[1] == ["работает на Windows или macOS, а здесь Linux"]
 
 
 def test_environment_profile_and_diff():

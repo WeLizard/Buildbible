@@ -237,22 +237,38 @@ def request_review(state, payload):
     return {"ok": True, "item_key": key, "sha256": sha, **_apart(state, pid, root, rel, listing)}
 
 
-def takes(state, payload):
-    """The attempts of one work that lie beside a file: for the owner, who may put them on one card (``join_takes``)."""
+def takes(state, payload, *, walked=False):
+    """The attempts of one work that lie beside a file: for the owner, who may put them on one card (``join_takes``).
+
+    They are read from the list the board has just shown: in a project of thousands of files a walk takes seconds, and the words would
+    come up under his hand in a window that is long open. ``walked``: by the folders as they are now, for what is written down."""
     pid = board._validate_project_id(payload.get("project_id"))
     key = board._validate_item_key(payload.get("item_key"))
     root, _, rel = key.partition(":")
     folder, _, name = rel.rpartition("/")
-    files = board._run_action("list_files", {"project_id": pid, "roots": [root]}, state)["roots"][root].get("files", {})
-    for kind, cells in files.items():
-        if any(f["name"] == name for f in cells.get(folder, ())):
-            return {"project_id": pid, "item_key": key, "takes": [f"{root}:{p}" for p in board.review_files.takes_beside(rel, kind, cells)]}
+    shown = lambda: _shown(state, pid, root)  # noqa: E731
+    now = lambda: board._run_action("list_files", {"project_id": pid, "roots": [root]}, state)["roots"][root].get("files", {})  # noqa: E731
+    for files in (now,) if walked else (shown, now):   # a file the list does not have yet is looked for in the folders
+        for kind, cells in files().items():
+            if any(f["name"] == name for f in cells.get(folder, ())):
+                return {"project_id": pid, "item_key": key, "takes": [f"{root}:{p}" for p in board.review_files.takes_beside(rel, kind, cells)]}
     return {"project_id": pid, "item_key": key, "takes": []}
+
+
+def _shown(state, pid, root):
+    """The files of a source as the board has shown them last."""
+    from . import review_bin, review_opening
+    there = {r: folder for r, folder in guide.roots(state, pid, private=True).items() if r == root}
+    try:
+        settings = board._load_board_settings(state, pid)["roots"]
+    except ValueError:
+        return {}
+    return review_opening.files(state, pid, there, settings, review_bin.gone(state, pid)).get(root, {}).get("files", {})
 
 
 def join_takes(state, payload):
     """The file and the attempts beside it become versions of one result. A series one of them has is kept, two of them are not merged."""
-    found = takes(state, payload)
+    found = takes(state, payload, walked=True)
     pid, key = found["project_id"], found["item_key"]
     if state is None:
         raise ValueError("Не задана папка состояния Студии для сохранения названий медиа")

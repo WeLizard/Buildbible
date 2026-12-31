@@ -26,6 +26,15 @@
     }
   }
 
+  /** A button was pressed while its field is still empty: the browser says ``words`` beside the field, and the field stays marked until
+   *  something is written there. A cursor that only moves into the field looks like a button that does not work. */
+  function askFor(field, words = 'Сначала напишите здесь, что нужно') {
+    field.setCustomValidity(words);
+    field.setAttribute('aria-invalid', 'true');
+    field.addEventListener('input', () => { field.setCustomValidity(''); field.removeAttribute('aria-invalid'); }, { once: true });
+    field.reportValidity();
+  }
+
   // The shell sets HTML defaults (form.reset). Workshops update live properties instead.
   function renderer(properties) {
     function el(tag, attrs, ...items) {
@@ -75,6 +84,6 @@
       setTimeout(() => box.remove(), duration);
     },
     shell: renderer([]), form: renderer(['value', 'checked']), gates: renderer(['value', 'checked', 'disabled']),
-    el: renderer(['value', 'checked', 'disabled', 'selected', 'hidden']), setChildren, repaint,
+    el: renderer(['value', 'checked', 'disabled', 'selected', 'hidden']), setChildren, repaint, askFor,
   });
 })();

@@ -159,7 +159,8 @@ def check_district(district: District, bodies: Sequence[Dict[str, Any]], bounds:
         sheet.polygon(q, shut)
     shut = [s & ~o for s, o in zip(shut, over)]
     houses = {h["group"]: h for h in district.houses if h.get("base", 0) - district.at((h["box"][0] + h["box"][2]) / 2, (h["box"][1] + h["box"][3]) / 2) < 1.0} | marks
-    begin = route.get("from") or next(iter(marks), "")
+    usual = next(iter(marks), "")       # everyone is let out here; the way that is asked for may begin elsewhere
+    begin = route.get("from") or usual
     around = {g: [n & ~i for n, i in zip(sheet.polygon(_box([h["box"][0] - NEAR, h["box"][1] - NEAR, h["box"][2] + NEAR, h["box"][3] + NEAR])), sheet.polygon(_box(h["box"])))] for g, h in houses.items()}
     for end in ("from", "to"):
         if route.get(end) and route[end] not in houses:
@@ -172,11 +173,11 @@ def check_district(district: District, bodies: Sequence[Dict[str, Any]], bounds:
                 sheet.polygon(s["outline"], solid)
                 sheet.line([*s["outline"], s["outline"][0]], solid)
         free = [g & ~o for g, o in zip(sheet.inner(ground, radius), sheet.grown(solid, radius))]
-        starts = _starts(sheet, free, streets, around.get(begin))
+        starts = _starts(sheet, free, streets, around.get(usual))
         wave = Wave({"": (sheet, free)})
         wave.run([("", i, j) for i, j in starts], [])
         lost = [g for g in houses if not any(a & s for a, s in zip(around[g], wave.seen[""]))]
-        for g in lost if not route.get("from") else []:
+        for g in lost:
             h = houses[g]
             key = ("house-noway", g)
             if key in found:
@@ -188,14 +189,20 @@ def check_district(district: District, bodies: Sequence[Dict[str, Any]], bounds:
             origin = "От начала пути" if marks else "От улицы"
             found[key] = {"kind": "house-noway", "sign": "bad", "level": "", "at": [round(x, 2), round(z, 2)], "ref": {"list": "points" if h.get("mark") else "houses", "id": g}, "title": f"{'Сюда не дойти' if h.get('mark') else 'К дому не подойти'}: {name(h)}", "bodies": [body["id"]],
                           "text": "Идти не от чего: начало пути закрыто." if not starts and marks else "Улицы рядом нет: идти не от чего." if not starts else f"{origin} дорогу закрывает {', '.join(guilty)}." if guilty else f"{origin} сюда нет прохода."}
-        reach = {g: at for g, h in houses.items() if (at := sheet.near([a & s for a, s in zip(around[g], wave.seen[""])], *ahead[g], 200))}
-        goal = route.get("to") or max((g for g in reach if g != begin), key=lambda g: wave.step_of("", *reach[g]) or 0, default=None)
-        way = wave.way("", *reach[goal]) if goal in reach else []
+        out = wave
+        if begin != usual:
+            out = Wave({"": (sheet, free)})
+            out.run([("", i, j) for i, j in _starts(sheet, free, streets, around.get(begin))], [])
+        reach = {g: at for g, h in houses.items() if (at := sheet.near([a & s for a, s in zip(around[g], out.seen[""])], *ahead[g], 200))}
+        goal = route.get("to") or max((g for g in reach if g != begin), key=lambda g: out.step_of("", *reach[g]) or 0, default=None)
+        way = out.way("", *reach[goal]) if goal in reach else []
         total = sum(length(p["points"]) for p in way)
         answer.append({"id": body["id"], "name": body["name"], "height": body["height"], "width": body["width"], "speed": pace(body), "percent": int(100 * (len(houses) - len(lost)) / len(houses)) if houses else 100,
                        "rooms": len(houses) - len(lost), "of": len(houses), "lost": lost, "beyond": [],
                        "route": {"to": goal, "length": round(total, 1), "seconds": round(total / pace(body)), "parts": [{"level": "", "points": [[round(x, 2), round(z, 2)] for x, z in p["points"]], "over": None} for p in way]} if way else None,
                        **({"floors": {"": {"seen": sheet.coarse(wave.seen[""]), "lost": sheet.coarse([f & ~s for f, s in zip(free, wave.seen[""])])["rows"]}}} if masks else {})})
+    if not houses:
+        found["empty"] = {"kind": "empty", "sign": "warn", "level": "", "at": None, "ref": None, "title": "Идти некуда", "text": "На карте нет ни домов, ни отмеченных мест: проверять нечего."}
     rows = sorted([*found.values(), *_edits(district, name)], key=lambda p: (p["sign"] != "bad", p["kind"]))
     return summary(answer, rows)
 

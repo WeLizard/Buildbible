@@ -1,5 +1,7 @@
 /* The first steps of a newcomer (first-steps.js): five steps on the left, the picture of the installer on the right. */
-.fs-again { margin-top: 10px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fs-again-row { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; }
+.fs-again-row > .cx-warn { flex-basis: 100%; }
+.fs-again { padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .fs-again:hover { color: var(--accent-hover); }
 #first-steps { display: grid; grid-template-columns: minmax(0, 760px) minmax(0, 420px); gap: 12px 20px; justify-content: start; align-items: start; color: var(--paper); font-family: var(--font-ui); }
 #first-steps > :not(.fs-main, .fs-pic) { grid-column: 1 / -1; }

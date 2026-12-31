@@ -192,6 +192,9 @@ def test_takes_of_one_work_beside_a_file_are_known_by_their_names():
     assert beside("walk_v2.mp4", "walk.mp4", "walk_heel.mp4", "run_v2.mp4") == ["v/walk.mp4"]
     assert beside("walk.mp4", "walk_new.mp4", "walk_take03.mp4") == ["v/walk_new.mp4", "v/walk_take03.mp4"]
     assert beside("walk.mp4", "talk.mp4") == [] and beside("01.mp4", "02.mp4") == []
+    # A number alone is the number of a thing in a set (31.12.2026: sixteen spines of books were offered as takes of one).
+    assert beside("spine_01.mp4", "spine_02.mp4", "spine.mp4", "spine (3).mp4") == []
+    assert beside("spine_01_v2.mp4", "spine_01.mp4", "spine_02.mp4", "spine_02_v2.mp4") == ["v/spine_01.mp4"]
 
 
 def test_the_listing_reads_folders_once_and_says_when_nothing_changed(tmp_path, monkeypatch):

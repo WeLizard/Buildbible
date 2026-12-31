@@ -3,6 +3,7 @@ to every house, and what the person has chosen becomes a map that every part of 
 from __future__ import annotations
 
 import json
+import random
 import math
 import re
 
@@ -230,6 +231,19 @@ def test_every_layout_is_a_dungeon_whose_key_lies_before_its_lock(layout, rules)
         assert any("люч" in s for s in v["said"]), "what is left out is told"
 
 
+@pytest.mark.parametrize("seed", range(6))
+def test_the_smallest_ring_is_a_place_too(seed):
+    v = made("ring", seed, {"size": 40, "rooms": 4, "loops": 0, "needs": [*depths.NEEDS]}, kind="dungeon")
+    assert len(v["plan"]["rooms"]) >= 3 and v["lost"] == [] and overlaps(v["plan"]) == []
+
+
+def test_a_single_hall_is_told_and_has_no_lock():
+    said = []
+    rooms = [{"id": "R1", "box": [10, 10, 20, 20]}]
+    order = depths._order(depths.Rock(40, rooms), rooms, ["lock", "treasure"], random.Random(1), False, said)
+    assert (order["start"], order["goal"], order["key"], order["lock"]) == ("R1", "R1", "", []) and "один зал" in said[0]
+
+
 def test_a_dungeon_is_the_same_for_its_number_and_keeps_what_is_liked():
     first = made("tree", 6, DEEP, kind="dungeon")
     assert first == made("tree", 6, DEEP, kind="dungeon") and first["plan"] != made("tree", 7, DEEP, kind="dungeon")["plan"]
@@ -293,7 +307,7 @@ def test_a_description_becomes_rules():
     assert make.words(None, "settlement", "фыва олдж") == {"rules": {}, "told": []}
 
 
-@pytest.mark.parametrize("change, said", [({"kind": "castle"}, "Вида места"), ({"layout": "zigzag"}, "Планировки"), ({"seed": "7"}, "seed"), ({"seed": -1}, "seed"), ({"rules": {"needs": ["volcano"]}}, "needs"), ({"rules": {"setting": "moon"}}, "Обстановки"),
+@pytest.mark.parametrize("change, said", [({"kind": "castle"}, "Вида места"), ({"kind": ["dungeon"]}, "Вида места"), ({"layout": {}}, "Планировки"), ({"rules": {"setting": ["town"]}}, "Обстановки"), ({"layout": "zigzag"}, "Планировки"), ({"seed": "7"}, "seed"), ({"seed": -1}, "seed"), ({"rules": {"needs": ["volcano"]}}, "needs"), ({"rules": {"setting": "moon"}}, "Обстановки"),
                                           ({"rules": {"colour": 1}}, "Таких правил нет"), ({"hold": ["sky"], "plan": {}}, "Закреп"), ({"hold": ["roads"]}, "Закреп"), ({"hold": ["roads"], "plan": {"size": 100}}, "не читается"),
                                           ({"hold": ["roads"], "plan": {"size": 100, "roads": [{"id": "x"}]}}, "не читается"), ({"hold": ["roads"], "plan": {"size": 100, "roads": [[float("nan")]]}}, "не число")])
 def test_wrong_words_are_refused_in_plain_words(change, said):
@@ -392,6 +406,14 @@ def test_a_made_dungeon_opens_as_a_plan_with_its_things(act):
     assert len(edits["edits"]) == len(v["plan"]["goods"]) and {e["op"] for e in edits["edits"]} == {"place"}, "a chest is moved as any other thing"
     walked = act("check", map=got["map"], house=one["house"], masks=False)
     assert walked["problems"] == [] and walked["bodies"][0]["percent"] == 100
+
+
+def test_the_largest_maze_becomes_a_map(act):
+    v = act("make", kind="dungeon", layout="maze", seed=1, rules={"size": 140, "rooms": 24, "loops": 100})
+    assert max(len(a["polygon"]) for a in v["plan"]["areas"]) > wm.MAX_POINTS, "a maze is one room with more corners than any line drawn by hand"
+    got = act("make_apply", variant=v, title="Лабиринт")
+    (one,) = act("houses", map=got["map"])["houses"]
+    assert one["areas"] == len(v["plan"]["areas"])
 
 
 def test_a_made_land_is_walked_by_its_heights(act):

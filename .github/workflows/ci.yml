@@ -123,12 +123,21 @@ jobs:
       - name: Browser check of the review on the full screen
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'review' }}
         run: python -m pytest tools/e2e/review_full_check.py -q -p no:cacheprovider
+      - name: Browser check of the review board
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'review' }}
+        run: python -m pytest tools/e2e/review_board_check.py -q -p no:cacheprovider
+      - name: Browser check of a picture of the screen with marks
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'review' }}
+        run: python -m pytest tools/e2e/screenshot_check.py -q -p no:cacheprovider
       - name: Browser check of the pictures of future tools
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'review' }}
         run: python -m pytest tools/e2e/stub_pictures_check.py -q -p no:cacheprovider
       - name: Browser check of a tool added from a folder and of a report about BuildBible
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
         run: python -m pytest tools/e2e/taking_part_check.py -q -p no:cacheprovider
+      - name: Browser check of the first ten minutes of a new person (no projects, no agents, no internet)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
+        run: python -m pytest tools/e2e/newcomer_check.py -q -p no:cacheprovider
       - name: Browser check of the access from a phone (a way out is chosen, two phones are linked, strangers are refused)
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
         run: python tools/e2e/studio_phone_access_check.py

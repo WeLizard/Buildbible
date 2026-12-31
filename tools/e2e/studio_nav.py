@@ -6,9 +6,15 @@ from playwright.sync_api import Page, expect
 
 def open_tab(page: Page, tab: str) -> None:
     """Show one tab of the project page. Only the tabs of the open section are on the screen, so the sections are
-    tried one after another until the tab is there; a section with a single tab shows its panel at once."""
+    tried one after another until the tab is there; a section with a single tab shows its panel at once. A narrow window
+    keeps all of them in one list."""
     panel, button = page.locator(f'.pj-panel[data-panel="{tab}"]'), page.locator(f'.pj-tab[data-tab="{tab}"]')
-    expect(page.locator('.pj-sec').first).to_be_visible()
+    listed = page.locator('.pj-section-picker select')
+    expect(page.locator('.pj-sec:visible, .pj-section-picker select:visible').first).to_be_visible()
+    if listed.is_visible():
+        listed.select_option(tab)
+        expect(panel).to_be_visible()
+        return
     for section in [None, *page.locator('.pj-sec').all()]:
         if section is not None:
             section.click()

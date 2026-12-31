@@ -226,3 +226,37 @@ def test_private_folders_are_set_after_connecting(world):
     assert client.put(f"/api/connected/{pid}/private", json={"folders": ["relative/docs"]}).status_code == 422
     assert client.put(f"/api/connected/{pid}/private", json={"folders": [str(world["root"] / "missing")]}).status_code == 422
     assert {p: _content(p) for p in (solo, notes)} == before, "the product and the private folder are only read"
+
+
+@pytest.mark.parametrize("files, kind, found, plain, both", [
+    (["Глава 1.md", "Глава 2.docx"], "project", ["place"], [], False),  # a book: files BuildBible knows nothing about
+    (["Письмо.docx", "Картинки/1.png"], "project", ["place"], [], True),
+    (["Книга/Глава 1.md", "Фото/1.txt", "Пустая/"], "projects", [], ["Книга", "Фото"], True),
+    (["Игра/README.md", "Книга/Глава 1.md"], "projects", ["Игра"], ["Книга"], False),
+    (["Список.txt", "Игра/README.md"], "projects", ["Игра"], [], False),
+    (["$RECYCLE.BIN/1.txt", ".кэш/1.txt", "System Volume Information/1.txt", "Книга/Глава 1.md"], "projects", [], ["Книга"], True),  # a drive
+    ([], "projects", [], [], False),
+])
+def test_a_folder_of_unknown_files_is_not_a_dead_end(tmp_path, files, kind, found, plain, both):
+    """A person names the folder of his book and hears that there are no projects in it (31.12.2026)."""
+    place = tmp_path / "place"
+    place.mkdir()
+    for name in files:
+        if name.endswith("/"):
+            (place / name).mkdir()
+        else:
+            _write(place, name)
+    state = tmp_path / "state"
+    assert depot.add_place(state, str(place))["as"] == kind
+    seen = depot.places_overview(state, {})["places"][0]
+    assert ([f["name"] for f in seen["found"]], [f["name"] for f in seen["plain"]], seen["both"]) == (found, plain, both)
+
+
+def test_a_project_begun_a_minute_ago_is_in_its_folder(tmp_path):
+    """The wizard makes an empty folder: it holds no file yet, and still it is one of the projects of the place."""
+    home, begun = tmp_path / "Projects", tmp_path / "Projects" / "Новая игра"
+    begun.mkdir(parents=True)
+    (home / "Пустая").mkdir()
+    depot.add_place(tmp_path / "state", str(home))
+    seen = depot.places_overview(tmp_path / "state", {str(begun.resolve()): "game"})["places"][0]
+    assert [(f["name"], f["connected"]) for f in seen["found"]] == [("Новая игра", "game")] and seen["plain"] == []

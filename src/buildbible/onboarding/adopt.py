@@ -21,7 +21,7 @@ from ..storage.db import DatabaseManager
 from ..storage.project_store import ProjectStore
 from ..storage.safe_io import atomic_write_file_cas
 from .latin import latin
-from .observe import NESTED_ONLY_QUESTION, _frontmatter, _read_text, _snapshot, _walk, observe_project, render_markdown
+from .observe import NESTED_ONLY_QUESTION, NO_QUEUE_QUESTION, _frontmatter, _read_text, _snapshot, _walk, observe_project, render_markdown
 from .relink import _checked_path, git_identity
 
 MAPPING_SCHEMA = "buildbible.onboarding.mapping/1"
@@ -146,8 +146,7 @@ def propose_mapping(reports: Dict[str, Any], roots: Optional[Dict[str, Path]] = 
                                    "options": [f"{where(r['source_id'], r['path'])} ← вложенный проект {r['nested_in']}"
                                                for r in nested_roles[:10]]})
     elif canonical is None and not live_roles:
-        owner_questions.insert(0, {"topic": "queue", "question": "Очередь задач не найдена ни в одном источнике. "
-                                   "Где ведётся работа: GitHub Issues, внешний трекер или её нужно завести?", "options": []})
+        owner_questions.insert(0, {"topic": "queue", "question": NO_QUEUE_QUESTION, "options": []})
     elif canonical is None or len(live_roles) > 1:
         owner_questions.insert(0, {"topic": "queue",
                                    "question": "Найдено несколько живых очередей. Какая из них каноническая, а какие — планы, "

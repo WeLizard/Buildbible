@@ -101,6 +101,18 @@ def test_what_waits_for_him_comes_first_and_every_task_says_where_it_stands(stan
     assert steps["T1"] == "Шаг: На приёмке" and steps["T2"] == "Шаг: В работе", steps
 
 
+def test_a_new_task_is_seen_beside_those_that_wait_for_him(stand):
+    """The list shows what waits for him, a new task does not wait: written down, it was nowhere to be seen (31.12.2026)."""
+    page = stand.page
+    expect(stand.rows).to_have_count(1)
+    page.get_by_role("button", name="Новая задача").click()
+    page.locator(".pj-new textarea").fill("Придумать имя коту")
+    page.get_by_role("button", name="Добавить задачу", exact=True).click()
+    expect(stand.rows.filter(has_text="Придумать имя коту")).to_be_visible()
+    expect(page.locator(".cx-task:visible")).to_contain_text("Придумать имя коту")
+    expect(page.locator('.pj-list[data-list="tasks"] [data-chip="review"]')).to_contain_text("1")
+
+
 def test_a_mark_on_the_picture_goes_back_to_the_agent(stand):
     page, task = stand.page, stand.task("T1")
     decide = task.get_by_role("group", name="Решение по задаче")

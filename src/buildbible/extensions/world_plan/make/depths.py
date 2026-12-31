@@ -129,12 +129,14 @@ class Halls:
             for k in range(count - 1):
                 a = start + math.tau * k / (count - 1)
                 most = max(4, math.tau * far * 0.8 / (count - 1) - GAP)
-                w, d = self.side(1, most), self.side(1, most)
                 c, s = math.cos(a), math.sin(a)
                 by = 1 / max(abs(c), abs(s))        # along the sides of a square and not of a circle: the corners are not lost
-                x, z = size / 2 + c * by * (far - w / 2) - w / 2, size / 2 + s * by * (far - d / 2) - d / 2
-                if self.add(min(size - 1 - w, max(1, x)), min(size - 1 - d, max(1, z)), w, d):
-                    row.append(len(self.rooms) - 1)
+                for less in (1, 0.8, 0.6, 0.4):     # between the middle and the edge there may be little room
+                    w, d = self.side(less, most), self.side(less, most)
+                    x, z = size / 2 + c * by * (far - w / 2) - w / 2, size / 2 + s * by * (far - d / 2) - d / 2
+                    if self.add(min(size - 1 - w, max(1, x)), min(size - 1 - d, max(1, z)), w, d):
+                        row.append(len(self.rooms) - 1)
+                        break
             return [*zip(row, row[1:]), *([(row[-1], row[0])] if len(row) > 2 else []), *([(0, dice.choice(row))] if row and self.rooms[0]["box"][0] == at else [])]
         if layout == "spine":
             across, wide = dice.random() < 0.5, 4
@@ -389,6 +391,8 @@ def _order(rock: Rock, rooms: List[Room], needs: Sequence[str], dice: random.Ran
     halls = [r for r in rooms if not r.get("maze") and not r.get("spine")]
     doors = {r["id"]: [q for q in rock.joins if r["id"] in q["between"]] for r in rooms}
     mouths = {r["id"]: m for r in rooms if not r.get("maze") and (m := _mouths(rock, r))}
+    if not mouths:
+        raise ValueError("Залы не поместились: прибавь размер")
     deep = {k: max(_hang(ids, rock.joins, k).values()) for k in mouths}
     best = max(deep.values())
     start = dice.choice([k for k in mouths if deep[k] >= best - 2 and not (by[k].get("great") and len(mouths) > 1)] or list(mouths))
@@ -396,7 +400,10 @@ def _order(rock: Rock, rooms: List[Room], needs: Sequence[str], dice: random.Ran
     rest = [r["id"] for r in halls if r["id"] != start]
     ends = [k for k in rest if len(doors[k]) == 1]
     role: Dict[str, str] = {start: "mouth", **{r["id"]: "maze" for r in rooms if r.get("maze")}, **{r["id"]: "way" for r in rooms if r.get("spine") and r["id"] != start}}
-    goal = max(rest, key=lambda k: (steps[k] + 2 * (k in ends) + ((-4 if "treasure" in needs else 0.5) if by[k].get("great") else 0), dice.random()))
+    goal = max(rest, key=lambda k: (steps[k] + 2 * (k in ends) + ((-4 if "treasure" in needs else 0.5) if by[k].get("great") else 0), dice.random()), default=start)
+    if goal == start:
+        said.append("Поместился один зал: идти дальше некуда. Прибавь размер.")
+        needs = [k for k in needs if k not in ("treasure", "lock")]
     if "treasure" in needs:
         role[goal] = "treasury"
     great = [r["id"] for r in halls if r.get("great") and r["id"] not in role]

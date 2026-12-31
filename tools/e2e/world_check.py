@@ -15,6 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 sys.path[:0] = [str(Path(__file__).resolve().parents[2] / part) for part in ("src", "tests")]
 
 import world_project as town  # noqa: E402
+from buildbible.onboarding import world_map as wm  # noqa: E402
 from studio_stand import SIZES, owner_page, running  # noqa: E402
 
 
@@ -64,6 +65,12 @@ class Stand:
         self.inner.wait_for_function("() => { const { mode } = window.BBWorld; return mode.answer && !mode.stale && !mode.hint(); }")
         self.settled()
 
+    def another(self, house, changes):
+        """Somebody else saves the plan of a house while this page is open."""
+        said = self.page.context.request.post(f"{self.base}/api/workbench/tools/world/action", headers={"Origin": self.base},
+                                              data={"action": "house_save", "payload": {"project": self.project, "map": town.MAP, "house": house, "changes": changes, "base": ""}})
+        assert said.ok, said.text()
+
     def filling(self, room="", level=""):
         """«Наполнение» with the house in it and one of its rooms."""
         self.mode("Наполнение")
@@ -73,6 +80,22 @@ class Stand:
         for ident in filter(None, (level, room)):
             self.frame.locator(f".wp-tiles [data-id={ident}]").click()
         self.settled()
+
+    def sending(self):
+        self.mode("Отправка в игру")
+        self.inner.wait_for_function("() => window.BBWorld.mode.id === 'send' && window.BBWorld.mode.told")
+        self.settled()
+
+    @property
+    def engine(self):
+        """The scene that is open in the engine, played by the double of the adapter."""
+        return town.Engine(self.folder)
+
+    def engine_answers(self, wrong=(), scene="Assets/Scenes/Town.unity"):
+        """What the adapter in the engine does when it takes what was asked; ``wrong`` - the kinds of edits that have not come out."""
+        asked = self.kept("send/request.json")
+        self.engine.take(wrong=wrong, scene=scene)
+        return asked
 
     def take(self, words):
         """A thing of the warehouse into the hand."""
@@ -380,11 +403,39 @@ def test_what_another_has_saved_meanwhile_stays_beside_mine(stand):
     stand.inside("G2")
     stand.frame.get_by_role("textbox", name="Название").fill("Столовая")
     stand.page.keyboard.press("Tab")
-    said = stand.page.context.request.post(f"{stand.base}/api/workbench/tools/world/action", headers={"Origin": stand.base},
-                                           data={"action": "house_save", "payload": {"project": stand.project, "map": town.MAP, "house": town.HOUSE, "changes": {"areas": {"G3": {"name": "Склад"}}}, "base": ""}})
-    assert said.ok, said.text()
+    stand.another(town.HOUSE, {"areas": {"G3": {"name": "Склад"}}})
     stand.save()
     assert stand.changes() == {"areas": {"G3": {"name": "Склад"}, "G2": {"name": "Столовая"}}} and stand.rooms() == ["Прихожая", "Столовая", "Склад"]
+
+
+def test_two_rooms_drawn_at_once_by_two_are_two_rooms(stand):
+    stand.inside("G2")
+    stand.tool("Стены")
+    stand.click(-12.5, 7)
+    mine, = [i for i in stand.inner.evaluate("() => Object.keys(window.BBWorld.work.changes.areas)") if i != "G2"]
+    name = stand.room(mine)["name"]
+    stand.another(town.HOUSE, {"areas": {mine: {"level": "U", "name": "Чулан", "polygon": town.rect(-12, 5.2, -10.2, 7)}}})
+    stand.save()
+    kept = stand.changes()["areas"]
+    assert kept[mine]["name"] == "Чулан" and [r["name"] for i, r in kept.items() if i not in ("G2", mine)] == [name], "neither has gone over the other"
+
+
+def test_a_house_that_is_not_opened_is_not_checked_in_place_of_another(stand):
+    stand.another("Сарай", {"levels": {"L1": {"name": "Первый этаж", "y": 0, "height": 2.7, "walls": True}}, "areas": {"L1-1": {"level": "L1", "name": "Склад", "polygon": town.rect(0, 0, 5, 4)}}})
+    stand.inner.evaluate("() => window.BBWorld.loadHouses(true)")
+    stand.inside("G2")
+    stand.frame.get_by_role("textbox", name="Название").fill("Столовая")
+    stand.page.keyboard.press("Tab")
+    stand.checked()
+    where = stand.frame.get_by_role("combobox", name="Что проверить")
+    where.select_option("Сарай")
+    stand.button("Отмена").click()
+    stand.answered()
+    assert where.input_value() == town.HOUSE == stand.inner.evaluate("() => window.BBWorld.mode.answer.house")
+    where.select_option("Сарай")
+    stand.button("Не сохранять").click()
+    stand.answered()
+    assert where.input_value() == "Сарай" == stand.inner.evaluate("() => window.BBWorld.mode.answer.house") and not stand.changes()
 
 
 def test_a_house_without_a_plan_is_drawn(browser, tmp_path):
@@ -582,7 +633,121 @@ def test_a_description_sets_the_rules_and_a_long_making_can_be_stopped(stand):
     assert len(stand.plans()) < 9
 
 
-@pytest.mark.parametrize("mode", ["", "Редактор дома", "Генератор карт", "Проверка карты", "Наполнение"])
+def test_what_is_ticked_goes_to_the_engine_and_comes_back(stand):
+    stand.tool("Проп")
+    stand.frame.locator(".wp-stock [data-id='Assets/Bench.prefab']").click()
+    stand.click(20, 10)
+    stand.inside("G2")
+    stand.click(-12.8, 7.2)
+    stand.pull((-12.8, 7.2), (-12.3, 6.7))
+    stand.sending()
+    rows = stand.frame.locator(".wp-send-group .wp-row")
+    expect(rows).to_have_count(3)                       # the cup goes with the table it stands on
+    expect(stand.frame.get_by_role("group", name="Передвинуто")).to_contain_text("Стол")
+    assert stand.inner.evaluate("() => [window.BBWorld.mode.place, window.BBWorld.mode.level]") in ([town.HOUSE, "G"], ["", ""])
+    stand.frame.get_by_role("checkbox", name="Отправить: Скамья").uncheck()
+    expect(stand.frame.locator(".wp-send-sum")).to_contain_text("Отмечено 2 из 3")
+    stand.button("Отправить в игру").click()             # what is not saved is saved on the way
+    expect(stand.frame.get_by_text("Отправлено, ждёт Unity")).to_be_visible()
+    asked = stand.engine_answers()
+    assert sorted((e["op"], e["target"]) for e in asked["edits"]) == [("move", "obj-cup"), ("move", "obj-table")] and len(stand.kept("edits.json")["edits"]) == 3
+    expect(stand.frame.get_by_role("heading", name="Сделано: 2")).to_be_visible(timeout=15000)
+    expect(rows).to_have_count(1)
+
+    stand.button("Выбрать все").click()
+    stand.button("Отправить в игру").click()
+    expect(stand.frame.get_by_text("Отправлено, ждёт Unity")).to_be_visible()
+    stand.engine_answers(wrong=["place"])
+    expect(stand.frame.get_by_role("heading", name="Не вышло: 1")).to_be_visible(timeout=15000)
+    expect(stand.frame.get_by_text("нет такой модели")).to_be_visible()
+    expect(rows).to_have_count(1)
+
+    stand.button("Вернуть как было").click()
+    stand.button("Вернуть").click()
+    expect(stand.frame.get_by_text("Отправлено, ждёт Unity")).to_be_visible()
+    stand.button("Отозвать").click()
+    expect(stand.frame.get_by_text("Отправлено, ждёт Unity")).to_have_count(0)
+    expect(rows).to_have_count(1)
+
+
+def test_the_page_believes_the_scene_and_not_what_was_sent(stand):
+    stand.inside("G2")
+    stand.click(-12.8, 7.2)
+    stand.pull((-12.8, 7.2), (-12.3, 6.7))
+    stand.save()
+    stand.sending()
+    rows = stand.frame.locator(".wp-send-group .wp-row")
+    expect(rows).to_have_count(2)
+    # an agent saves while the page is open: the list is read again and goes, it is not refused time after time
+    edits = stand.kept("edits.json")["edits"]
+    wm.save_edits(stand.companion, town.MAP, {"edits": [*edits, {"id": "agent-1", "op": "place", "prefab": "Assets/Bench.prefab", "x": 4, "z": 2, "yaw": 0}]}, wm.read_edits(stand.companion, town.MAP)[1], "agent")
+    stand.button("Отправить в игру").click()
+    expect(rows).to_have_count(3)                       # what was not seen is shown first
+    assert not (stand.folder / "send").exists()
+    stand.button("Отправить в игру").click()
+    expect(stand.frame.get_by_text("Отправлено, ждёт Unity")).to_be_visible()
+    stand.engine.claim(stand.kept("send/request.json")["id"])
+    expect(stand.frame.get_by_text("Unity применяет правки")).to_be_visible(timeout=15000)
+    expect(stand.button("Отозвать")).to_have_count(0)
+    (stand.folder / "send" / f"{stand.kept('send/request.json')['id']}.taken").unlink()
+    stand.engine_answers()
+    expect(stand.frame.get_by_text("Без сохранения правки вернутся")).to_be_visible(timeout=15000)
+    expect(rows).to_have_count(0)
+
+    engine = stand.engine
+    table = next(e["id"] for e in edits if e["target"] == "obj-table")
+    engine.tell(engine.stands, hands=[table], unsaved=False)
+    expect(rows).to_have_count(1, timeout=15000)
+    expect(rows).to_contain_text("передвинута руками")
+    expect(rows.get_by_role("checkbox")).not_to_be_checked()
+    expect(stand.frame.get_by_text("Сцена сохранена")).to_be_visible()
+    engine.tell({k: v for k, v in engine.stands.items() if k != "agent-1"}, unsaved=False)
+    expect(rows).to_have_count(1, timeout=15000)
+    expect(stand.frame.get_by_role("checkbox", name="Отправить: Bench")).to_be_checked()
+    stand.button("Отправить в игру").click()
+    expect(stand.frame.get_by_text("Отправлено, ждёт Unity")).to_be_visible()
+    stand.engine_answers()
+    expect(stand.frame.get_by_role("heading", name="Сделано: 1")).to_be_visible(timeout=15000)
+    stand.button("Отправить всё заново").click()
+    expect(stand.frame.get_by_text("Отправлено, ждёт Unity")).to_be_visible()
+    stand.engine_answers()
+    expect(stand.frame.get_by_role("heading", name="Сделано: 3")).to_be_visible(timeout=15000)
+
+
+def test_walls_that_are_drawn_and_not_saved_yet_are_in_the_list(stand):
+    stand.inside("G2")
+    stand.inner.evaluate("() => { const { work } = window.BBWorld; work.change(() => work.put('areas', 'G2', { name: 'Столовая' })); window.BBWorld.show(); }")
+    stand.sending()
+    expect(stand.frame.get_by_text("в сцену они не уходят")).to_be_visible()
+
+
+def test_both_plans_go_together_and_a_change_is_found_on_them(stand):
+    stand.inside("G2")
+    stand.click(-12.8, 7.2)
+    stand.pull((-12.8, 7.2), (-12.3, 6.7))
+    stand.save()
+    stand.sending()
+    view = lambda: stand.inner.evaluate("() => { const { before, after } = window.BBWorld.mode.sheets; return [before, after].map(s => [s.view.cx, s.view.cz, s.view.s]); }")
+    whole = view()
+    assert whole[0] == whole[1]
+    expect(stand.frame.locator(".wp-send-top")).to_contain_text("Сдвиг 0 м")
+    stand.frame.get_by_role("button", name="Стол").click()
+    stand.settled()
+    near = view()
+    assert near[0] == near[1] and near[0][2] > whole[0][2], "both come to the thing"
+    after = stand.frame.get_by_label("Как станет", exact=True)
+    after.hover()
+    stand.page.mouse.wheel(0, -300)
+    stand.settled()
+    assert view()[0] == view()[1] and view()[0][2] > near[0][2]
+    stand.frame.get_by_role("checkbox", name="Синхронный зум").uncheck()
+    stand.page.mouse.move(*[v + 40 for v in (after.bounding_box()["x"], after.bounding_box()["y"])])
+    stand.page.mouse.wheel(0, -300)
+    stand.settled()
+    assert view()[0] != view()[1]
+
+
+@pytest.mark.parametrize("mode", ["", "Редактор дома", "Генератор карт", "Проверка карты", "Наполнение", "Отправка в игру"])
 def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
     if mode == "Редактор дома":
         stand.inside()
@@ -593,6 +758,15 @@ def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
     elif mode == "Генератор карт":
         stand.generator()
         stand.card("Центральная площадь").get_by_role("button", name="Закрепить", exact=True).click()
+    elif mode == "Отправка в игру":
+        stand.inside("G2")
+        stand.click(-12.8, 7.2)
+        stand.pull((-12.8, 7.2), (-12.3, 6.7))
+        stand.sending()
+        stand.button("Отправить в игру").click()
+        expect(stand.frame.get_by_text("Отправлено, ждёт Unity")).to_be_visible()
+        stand.engine_answers(scene="Assets/BuildBible/Maps/A_very_long_name_of_a_scene_without_a_single_break.unity")
+        expect(stand.frame.get_by_role("heading", name="Сделано: 2")).to_be_visible(timeout=15000)
     elif mode:
         stand.inside()
         stand.checked()
@@ -606,6 +780,12 @@ def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
         if mode == "Генератор карт":
             shown = stand.frame.locator(".wp-card canvas").first.bounding_box()
             assert shown["width"] > 150 and shown["height"] > 150, f"{width}: the plans are too small to see"
+            continue
+        if mode == "Отправка в игру":
+            halves = [stand.frame.get_by_label(name, exact=True).bounding_box() for name in ("Как было", "Как станет")]
+            assert all(b["width"] > 220 and b["height"] > 200 for b in halves), f"{width}: the plans are too small to see"
+            tight = stand.inner.evaluate("() => [...document.querySelectorAll('.wp-send-right, .wp-send-right section, .wp-send-top')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)")
+            assert not tight, f"{width}: {tight}"
             continue
         strip = stand.frame.locator(".wp-strip").bounding_box()
         stage = stand.frame.locator(".wp-stage").bounding_box()

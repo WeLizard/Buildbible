@@ -126,7 +126,23 @@
     function answer(qid, value) {
       edited = true;
       given = { ...given, [qid]: value };
+      mark(qid, value);
       go();
+    }
+
+    // A press is seen at once and the next one counts from it: on a busy computer the tools and the route come seconds later,
+    // and a card that waited for them looked dead, while a second card pressed meanwhile took the first one off.
+    function mark(qid, value) {
+      const q = last.groups.find(g => g.id === qid);
+      last.answers = { ...last.answers, [qid]: value };
+      if (!q) return;
+      const ids = idsOf(value), some = new Set(value.some || []), no = new Set(value.not || []);
+      q.own = value.own || null;
+      q.options.forEach(o => {
+        if (ids.includes(o.id)) o.level = !q.mix ? 'on' : o.id === ids[0] ? 'base' : some.has(o.id) ? 'some' : 'equal';
+        else if (!q.layered || no.has(o.id)) o.level = null; // a fact may also be ticked by another card
+      });
+      render();
     }
 
     // The picks of a question as they are on screen: the first one is the base.
@@ -477,10 +493,11 @@
     function create(ev) {
       ev.preventDefault();
       const name = dom.name.value.trim();
-      if (!name) { dom.name.focus(); return; }
+      if (!name) { window.BBControls.askFor(dom.name, 'Сначала дайте проекту название'); return; }
       finish(async () => {
         const made = await api(`${base}/create`, { ...finalPayload(), name, folder: dom.folder.value.trim() || null });
         reset();
+        host.replaceChildren(); // the cards of the project just made do not greet the next one: a press on them did nothing
         if (opts.onDone) opts.onDone({ ...made, name });
       });
     }
@@ -514,7 +531,7 @@
       const done = el('button', { class: 'primary wz-go', type: 'submit' }, 'Создать проект');
       const fail = failLine();
       const resources = el('div', { class: 'wz-resource-templates' });
-      return { name, folder, done, fail, resources, form: el('form', { class: 'wz-box wz-form', on: { submit: create } },
+      return { name, folder, done, fail, resources, form: el('form', { class: 'wz-box wz-form', novalidate: true, on: { submit: create } },
         el('h2', {}, 'Создать'),
         el('label', {}, el('span', {}, 'Название'), name),
         el('div', { class: 'wz-field' }, el('label', { for: 'wz-folder' }, 'Папка'), el('div', { class: 'fp-field' }, folder, browse)),
@@ -556,6 +573,33 @@
       if (box) watch.observe(box);
     }
 
+    // An answer brings the next question under the cards, and in a small window that is below its edge: a press looked as if
+    // it did nothing (V-33). The page is not moved from under the mouse, more cards may be pressed: a button says what
+    // comes next and leads there.
+    const next = existing ? null : el('button', { class: 'secondary wz-next', type: 'button' });
+    const nextAt = next && el('div', { class: 'wz-next-at', hidden: true }, next);
+    const EDGE = 130; // px: the foot with this button and one line over it; a question that shows less than that is not seen yet
+    const heads = () => [...dom.groups.querySelectorAll('.wz-group > h3'), dom.form.querySelector('h2')];
+    const below = () => {
+      if (!dom || !last || !last.groups.some(g => g.place === 'what' && g.options.some(o => o.level))) return null;
+      const head = heads().find(n => n.getBoundingClientRect().top > window.innerHeight - EDGE);
+      return head ? head.parentElement : null;
+    };
+    const edge = next && new IntersectionObserver(() => {
+      const to = below();
+      nextAt.hidden = !to;
+      if (to) next.textContent = `Дальше: ${to === dom.form ? 'название и папка' : to.getAttribute('aria-label')} ↓`;
+    }, { rootMargin: `0px 0px -${EDGE}px 0px` });
+    function watchNext() {
+      if (!edge) return;
+      edge.disconnect();
+      heads().forEach(n => edge.observe(n));
+    }
+    if (next) next.addEventListener('click', () => {
+      const to = below();
+      if (to) to.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+
     // Drawing replaces buttons: the one in focus gets it back, so the keyboard stays where it was.
     function keepFocus(draw) {
       const at = document.activeElement;
@@ -584,7 +628,7 @@
         own: el('form', { class: 'wz-add', on: { submit: ev => {
           ev.preventDefault();
           const text = own.value.trim();
-          if (!text) return;
+          if (!text) { window.BBControls.askFor(own, 'Сначала назовите этап'); return; }
           const n = Math.max(0, ...route.own.map(s => Number(s.id.split('_').pop()) || 0)) + 1;
           route = { ...route, own: [...route.own, { id: `own:stage_${n}`, title: text }] };
           own.value = '';
@@ -606,7 +650,8 @@
             el('aside', { class: 'wz-box', 'aria-label': 'Инструменты' }, el('h2', {}, 'Инструменты'), dom.tools),
             keepRoute ? null : el('aside', { class: 'wz-box', 'aria-label': 'Маршрут' }, el('h2', {}, 'Маршрут', dom.count),
               dom.size, dom.position, dom.line, dom.cut, dom.own),
-            finishBox.form))));
+            finishBox.form)),
+        nextAt));
       follow(side);
     }
 
@@ -623,6 +668,7 @@
         foundList();
       });
       if (!keepRoute) drawRoute();
+      watchNext();
     }
 
     return { host, open, start(initial) { reset(initial); return open(); } };

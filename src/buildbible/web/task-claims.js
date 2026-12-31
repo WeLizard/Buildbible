@@ -52,7 +52,7 @@
       send.addEventListener('click', async () => {
         if (!ready()) return;
         const missing = fields.find(f => !f.optional && !f.value.trim());
-        if (missing) { missing.focus(); return; }
+        if (missing) { window.BBControls.askFor(missing); return; }
         send.disabled = true;
         try {
           await api(base + path, { method: 'POST', body: JSON.stringify(body()) });

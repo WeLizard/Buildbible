@@ -4,6 +4,7 @@
 .qs-modes { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: var(--round); overflow: hidden; }
 .qs-modes button { padding: 4px 12px; font-size: .92rem; border: 0; border-radius: 0; background: transparent; color: var(--paper-dim); font: inherit; font-family: var(--font-ui); white-space: nowrap; cursor: pointer; }
 .qs-modes button + button { border-left: 1px solid var(--line); }
+.qs-modes button:focus-visible { outline-offset: -3px; }
 .qs-modes button:hover { background: var(--sheet); color: var(--paper); }
 .qs-modes button[aria-pressed="true"] { background: var(--sheet-up); color: var(--paper); font-weight: 600; }
 

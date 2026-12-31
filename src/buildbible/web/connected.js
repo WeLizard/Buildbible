@@ -15,7 +15,7 @@
   let current = null;
   let projectLoad = 0, listLoad = 0;
 
-  const { shell: el, repaint } = globalThis.BBControls;
+  const { shell: el, repaint, askFor } = globalThis.BBControls;
 
   async function api(path, options = {}) {
     const res = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
@@ -32,6 +32,8 @@
 
   // ``also``: a tick beside the text ({ label, on }); its state goes to onSend.
   function composer(host, { placeholder, button, onSend, hint, also }) {
+    const begun = host.querySelector(':scope > .cx-composer > textarea');
+    if (begun && begun.placeholder === placeholder && begun.value.trim()) { begun.focus(); return; } // the same form asked for twice keeps what is written in it
     host.querySelectorAll(':scope > .cx-composer').forEach(c => c.remove());
     const area = el('textarea', { rows: 3, placeholder, 'aria-label': placeholder, maxlength: '20000' });
     const send = el('button', { class: 'primary' }, button);
@@ -42,7 +44,7 @@
     cancel.addEventListener('click', () => box.remove());
     send.addEventListener('click', async () => {
       const text = area.value.trim();
-      if (!text) { area.focus(); return; }
+      if (!text) { askFor(area); return; }
       send.disabled = true;
       box.dataset.sent = 'true'; // the page is drawn anew before this form goes: it is not a draft to keep
       try { await onSend(text, !!(tick && tick.checked)); box.remove(); } catch (e) { delete box.dataset.sent; toast(e.message, true); send.disabled = false; }
@@ -56,9 +58,10 @@
     const made = await api(`/api/connected/${encodeURIComponent(projectId)}/events`, {
       method: 'POST', body: JSON.stringify({ kind, target, text, ref }),
     });
-    toast(made.duty_event
-      ? `Сохранено в проекте. ${made.duty_note}`
-      : 'Сохранено в проекте. Подключённые агенты получат изменение при следующем обращении.');
+    // A new task is seen in the list, open: only what does not show there is said.
+    if (kind === 'create') Object.assign(listState('tasks', projectId), { sel: made.target, q: '', chip: 'open' });
+    if (made.duty_event) toast(`Сохранено в проекте. ${made.duty_note}`);
+    else if (kind !== 'create') toast('Сохранено в проекте. Подключённые агенты получат изменение при следующем обращении.');
     if (then) await then().catch(e => toast(e.message, true));
     if (current === projectId) await openProject(projectId);
   }
@@ -103,7 +106,7 @@
     const path = el('input', { type: 'text', maxlength: '1024', 'aria-label': 'Путь к файлу задач внутри папки',
       placeholder: 'путь к файлу, например docs/TASKS.md' });
     const other = el('button', { class: 'primary', type: 'button', on: { click: () => {
-      if (!path.value.trim()) { path.focus(); return; }
+      if (!path.value.trim()) { askFor(path, 'Впишите путь к файлу'); return; }
       choose(source.value, path.value.trim(), other);
     } } }, 'Сделать главным');
     const cancel = el('button', { class: 'secondary', type: 'button', on: { click: () => box.remove() } }, 'Закрыть');
@@ -133,7 +136,7 @@
       area, link, el('div', { class: 'cx-row' }, send, cancel));
     send.addEventListener('click', async () => {
       const text = area.value.trim();
-      if (!text) { area.focus(); return; }
+      if (!text) { askFor(area); return; }
       if (link.value && !link.checkValidity()) { link.reportValidity(); return; }
       send.disabled = true;
       try {
@@ -505,6 +508,7 @@
 
   const { plural } = window.BBWords;
   const projectsWord = n => `${n} ${plural(n, 'проект', 'проекта', 'проектов')}`;
+  const foldersWord = n => `${n} ${plural(n, 'папка', 'папки', 'папок')}`;
 
   // "owner/repo" from the cleaned origin address; the whole address goes to the tooltip.
   function shortOrigin(origin) {
@@ -526,6 +530,7 @@
   // Second line of a found project: where it comes from, and the full text for the tooltip.
   function depotFrom(f, single) {
     if (f.shortcut) return ['ярлык → ' + tailPath(f.path), 'ярлык ведёт в ' + f.path];
+    if (f.plain) return ['', f.path];
     if (single) return [f.path, f.path];
     if (!f.git) return ['без git', f.path];
     const short = shortOrigin(f.origin);
@@ -542,12 +547,12 @@
 
   // "+ Добавить место": the folder picker, or a typed path for those who have one at hand.
   function addPlaceControls(first) {
-    const input = el('input', { type: 'text', placeholder: 'или вставьте путь, например D:/Projects',
+    const input = el('input', { type: 'text', placeholder: first ? 'или вставьте путь, например D:/Projects' : 'или вставьте путь',
       'aria-label': 'Путь к месту с проектами', maxlength: '1000' });
     const add = async (folder, button) => {
-      if (!folder) { input.focus(); return; }
+      if (!folder) { askFor(input, 'Вставьте путь к папке'); return; }
       button.disabled = true;
-      try { await renderPlaces(await placesCall('/api/places', folder)); }
+      try { await renderPlaces(await placesCall('/api/places', folder), true); }
       catch (e) { toast(e.message, true); button.disabled = false; }
     };
     const pick = el.action({ class: first ? 'primary pl-pick' : 'pl-add', on: { click: async ev => {
@@ -561,10 +566,11 @@
   }
 
   function placeRow(p) {
-    const count = p.found.length;
+    const count = p.found.length, plain = p.plain.length;
     const what = p.missing ? 'папка сейчас недоступна'
       : p.kind === 'project' ? 'один проект'
-        : count ? `папка с проектами, найдено ${projectsWord(count)}` : 'папка с проектами, проектов не нашлось';
+        : count ? `папка с проектами, найдено ${projectsWord(count)}`
+          : plain ? `папка с проектами, внутри ${foldersWord(plain)}` : 'папка для проектов, пока пустая';
     const remove = el.action({ class: 'pl-remove', title: 'Убрать место из списка. Подключённые проекты останутся',
       'aria-label': 'Убрать место ' + p.name, on: { click: async ev => {
         ev.currentTarget.disabled = true;
@@ -574,8 +580,8 @@
           await renderPlaces(left);
         } catch (e) { toast(e.message, true); }
       } } }, 'Убрать');
-    // Only when the files fit both readings (a readme beside projects, a repository of repositories),
-    // or nothing was found: perhaps the folder is one project without the usual files.
+    // Only when the files fit both readings (a readme beside projects, a repository of repositories, folders where
+    // BuildBible knows no file), or nothing was found: perhaps the folder is one project without the usual files.
     const other = p.kind === 'project' ? 'projects' : 'project';
     const flip = p.both || (p.kind === 'projects' && !count && !p.missing) ? el.action({ class: 'pl-flip', on: { click: async ev => {
       ev.currentTarget.disabled = true;
@@ -601,7 +607,8 @@
   }
 
   // ``given``: the overview a change of places has already returned, so it is not read twice.
-  async function renderPlaces(given) {
+  // ``added``: the owner has just named the last of them.
+  async function renderPlaces(given, added) {
     const host = document.getElementById('cx-places');
     if (!host) return;
     let data = given;
@@ -618,23 +625,25 @@
       el('h3', {}, 'Где лежат ваши проекты'),
       el('ul', { class: 'pl-places' }, data.places.map(placeRow)),
       pick, path);
-    host.replaceChildren(list, foundBlock(data));
+    host.replaceChildren(list, foundBlock(data, added ? data.places[data.places.length - 1] : null));
   }
 
   // Found projects of every place in one list: a section per folder of projects, single
   // projects together, groups (theme folders) inside a section as before.
-  function foundBlock(data) {
+  function foundBlock(data, added) {
     const sections = [];
     const singles = [];
     data.places.forEach(p => {
       if (p.kind === 'project') singles.push(...p.found);
-      else if (p.found.length) sections.push({ title: p.name, path: p.path, items: p.found });
+      else if (p.found.length || p.plain.length) sections.push({ title: p.name, path: p.path, items: p.found, plain: p.plain.map(f => ({ ...f, plain: true })) });
     });
-    if (singles.length) sections.push({ title: 'Отдельные проекты', items: singles, single: true });
+    if (singles.length) sections.push({ title: 'Отдельные проекты', items: singles, plain: [], single: true });
     const all = sections.flatMap(s => s.items);
-    const host = el('section', { id: 'cx-depot', class: 'cx-block pl-found' }, el('h3', {}, 'Найденные проекты'));
-    if (!all.length) {
-      host.appendChild(el('p', { class: 'cx-muted pl-none' }, 'В этих местах проектов не нашлось. Добавьте другое место — например, папку самого проекта.'));
+    const host = el('section', { id: 'cx-depot', class: 'cx-block pl-found' }, el('h3', {}, all.length ? 'Найденные проекты' : 'Что подключить'));
+    if (!sections.length) {
+      const wizard = document.querySelector('.nav-item[data-view="wizard"]');
+      host.append(el('p', { class: 'pl-none' }, 'Здесь пока ничего нет. Если проект лежит в другой папке, выберите её.'),
+        el('div', { class: 'cx-row' }, addPlaceControls(true).pick, el.action({ class: 'secondary', on: { click: () => wizard.click() } }, 'Начать новый проект')));
       return host;
     }
     const checks = [];
@@ -668,14 +677,16 @@
           el('button', { class: 'link cx-depot-state', type: 'button', 'aria-label': `Открыть подключённый проект ${f.name}`,
             on: { click: () => showProject(f.connected) } }, 'Открыть проект'));
       }
-      const box = el.check({ 'aria-label': 'Подключить ' + f.name, on: { change: () => sync() } });
+      // The folder of one project he has just named himself: that is what he came to connect. Where it may as well be a
+      // folder of projects, he says first.
+      const box = el.check({ 'aria-label': 'Подключить ' + f.name, checked: Boolean(added && added.kind === 'project' && !added.both && added.path === f.path), on: { change: () => sync() } });
       checks.push([box, f]);
       return el('label', { class: 'cx-depot-row', title: f.path }, el('span', { class: 'cx-depot-check' }, box), text,
         el('span', { class: 'cx-depot-state' }));
     };
     const meta = (items, boxes) => {
       const done = items.length - boxes.length;
-      return projectsWord(items.length) + (!done ? '' : !boxes.length ? ', все подключены' : `, подключено ${done}`);
+      return !items.length ? '' : projectsWord(items.length) + (!done ? '' : !boxes.length ? ', все подключены' : `, подключено ${done}`);
     };
     const boxesOf = items => checks.filter(([, f]) => items.includes(f)).map(([b]) => b);
     // A theme folder inside a place: folds, with its own "tick all".
@@ -692,13 +703,21 @@
         el('div', { class: 'cx-depot-ghead' }, fold, boxes.length ? tickAll(boxes, 'отметить все в группе', 'снять') : null),
         body);
     };
-    const fresh = all.filter(f => !f.connected);
+    // Folders where BuildBible knows no file: a book, photographs, somebody's own kind of work. Beside projects they are folded.
+    const plainBox = s => {
+      if (!s.plain.length) return [];
+      const rows = el('div', { class: 'cx-depot-gbody' }, s.plain.map(f => row(f)));
+      return s.items.length
+        ? [el('details', { class: 'pl-plain' }, el('summary', {}, `Другие папки: ${s.plain.length}`), el('p', { class: 'cx-muted' }, 'Знакомых файлов в них нет. Если это тоже проекты, отметьте их.'), rows)]
+        : [el('p', { class: 'cx-muted pl-plain-said' }, 'По файлам не видно, проекты ли это. Отметьте те, что подключить.'), rows];
+    };
+    const fresh = all.filter(f => !f.connected), rest = sections.flatMap(s => s.plain);
     const connectedTotal = all.length - fresh.length;
     const bar = el('div', { class: 'cx-depot-bar' },
       el('span', { class: 'cx-depot-sum' },
         el('span', {}, `Найдено ${projectsWord(all.length)}` + (connectedTotal ? ',' : '')),
         connectedTotal ? ' ' : null, connectedTotal ? el('span', {}, `подключено ${connectedTotal}`) : null));
-    host.appendChild(bar);
+    if (all.length) host.appendChild(bar);
     sections.forEach(s => {
       // Loose projects first, then each theme group in one run (the server sorts them so).
       const groups = new Map();
@@ -707,7 +726,7 @@
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(f);
       });
-      const parts = [...groups].map(([key, items]) => groupBox(key, items, s.single));
+      const parts = [...[...groups].map(([key, items]) => groupBox(key, items, s.single)), ...plainBox(s)];
       if (sections.length === 1) { host.append(...parts); return; }
       const boxes = boxesOf(s.items);
       host.appendChild(el('section', { class: 'pl-sec', 'data-place': s.path || '' },
@@ -717,7 +736,7 @@
           boxes.length > 1 ? tickAll(boxes, 'отметить все здесь', 'снять') : null),
         ...parts));
     });
-    if (fresh.length) bar.appendChild(tickAll(checks.map(([b]) => b), 'Отметить все новые', 'Снять все отметки'));
+    if (fresh.length) bar.appendChild(tickAll(boxesOf(fresh), 'Отметить все новые', 'Снять все отметки'));
     // Where BuildBible keeps its own data: one line; another folder only on request.
     const note = el('p', { class: 'pl-note' });
     const paintNote = () => {
@@ -731,7 +750,7 @@
         : 'В проектах ничего не меняется. Журнал и ответы BuildBible хранит рядом с ними, в папке _buildbible. ', other);
     };
     paintNote();
-    if (fresh.length) {
+    if (fresh.length || rest.length) {
       const progress = el('div', { class: 'cx-muted pl-progress', role: 'status' });
       const results = el('div', { class: 'pl-results' });
       const sep = root => (root.includes('\\') ? '\\' : '/');
@@ -760,7 +779,6 @@
           results.appendChild(line);
         }
         progress.textContent = `Подключено ${done} из ${chosen.length}`;
-        toast(`Подключено: ${done} из ${chosen.length}. В проектах ничего не изменилось.`);
         if (done < chosen.length) {
           // Stay on this screen so the error lines remain readable; only refresh the side menu.
           await refreshNav();
@@ -3300,18 +3318,23 @@
     const about = el('p', { class: 'cx-muted' });
     const explain = () => {
       about.textContent = remove ? 'Из настроек программы уйдёт только MCP-сервер этого проекта. Остальное в файле не меняется.'
-        : mcpOnly.has(client.value) ? 'В настройки программы будет записан MCP-сервер проекта: агент в ней увидит задачи проекта и ваши изменения. Skills и hooks для неё не ставятся.'
-          : 'Агент получит skills BuildBible, инструменты проекта (MCP) и уведомления о ваших изменениях (hooks).';
+        : mcpOnly.has(client.value) ? 'В настройки программы будет записан MCP-сервер проекта: агент в ней увидит задачи проекта и ваши изменения. Навыки и уведомления для неё не ставятся.'
+          : 'Агент увидит задачи проекта и ваши правки, сможет брать работу и сдавать её вам. Для этого в настройки его программы добавятся навыки BuildBible, инструменты проекта (MCP) и уведомления (hooks).';
     };
     client.addEventListener('change', () => { name.value = client.value; explain(); });
     explain();
+    // A program that is not on this computer can be written down for, and the owner knows that it is so.
+    const missing = async id => {
+      const found = !remove && window.BBRuns ? await window.BBRuns.foundAgents() : null;
+      return Boolean(found && !found.unread && !found.some(a => a.client === id || a.shares === id));
+    };
     const out = el('div');
     const base = `/api/connected/${encodeURIComponent(current)}/agent-setup`;
     const preview = async () => {
       out.replaceChildren(el('p', { class: 'cx-muted' }, 'Проверяю…'));
       try {
         const q = `client=${encodeURIComponent(client.value)}&agent=${encodeURIComponent(name.value.trim())}` + (remove ? '&remove=true' : '');
-        const r = await api(`${base}?${q}`);
+        const [r, absent] = await Promise.all([api(`${base}?${q}`), missing(client.value)]);
         const apply = el('button', { class: 'primary', 'data-act': 'apply' }, remove ? 'Отключить' : 'Подключить');
         apply.addEventListener('click', async () => {
           apply.disabled = true;
@@ -3322,14 +3345,16 @@
                 x.command ? el('pre', { class: 'cx-pre' }, x.command.join(' ') + `\n(в папке ${x.cwd})`) : null)),
               ...done.notes.map(n => el('div', { class: 'cx-item cx-warn' }, n)),
               ...(mcpOnly.has(client.value) ? []
-                : [el('p', { class: 'cx-muted' }, 'Перезапустите клиент агента, чтобы он подхватил skills, MCP и hooks.')]));
+                : [el('p', { class: 'cx-muted' }, 'Перезапустите программу агента: новые настройки она читает при запуске.')]));
             toast(remove ? 'Агент отключён' : 'Агент подключён');
             loadTools(projectId, true);
             if (window.BBMachine) window.BBMachine.refresh();
           } catch (e) { toast(e.message, true); apply.disabled = false; }
         });
-        out.replaceChildren(el('h4', {}, 'Что изменится на этом компьютере'),
-          ...r.changes.map(c => el('div', { class: 'cx-item' }, el('strong', {}, c.what),
+        out.replaceChildren(...(absent ? [el('p', { class: 'cx-warn', 'data-absent': client.value },
+          `Программа ${clientName(client.value)} на этом компьютере не найдена. Сначала установите её. Можно подключить и заранее: она прочитает настройки, когда появится.`)] : []),
+        el('h4', {}, 'Что изменится на этом компьютере'),
+          ...r.changes.map(c => el('div', { class: 'cx-item' }, el('strong', {}, c.what.replace(/^skill /, 'навык ')),
             el('div', { class: 'cx-muted cx-detail' }, `${c.state}: ${c.where}`))),
           ...r.notes.map(n => el('div', { class: 'cx-item cx-warn' }, n)),
           el('p', { class: 'cx-muted' }, 'В репозиторий проекта ничего не пишется. Изменённые файлы настроек сохраняются с резервной копией.'),
@@ -3340,7 +3365,7 @@
       el('h3', {}, remove ? 'Отключить агента' : 'Подключить агента'),
       about,
       el('div', { class: 'cx-row' },
-        el('label', { for: 'cx-agent-client' }, 'Клиент'), client,
+        el('label', { for: 'cx-agent-client' }, 'Программа'), client,
         el('label', { for: 'cx-agent-name' }, 'Имя агента'), name,
         el('button', { class: 'secondary', on: { click: preview } }, 'Показать изменения'),
         el('button', { class: 'secondary', on: { click: () => box.remove() } }, 'Закрыть')),

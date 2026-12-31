@@ -4,6 +4,7 @@ Everything here is neutral: a fake executor, a fake slot and a fake processing s
 pipeline whose steps and engines exist only as files.
 """
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -102,6 +103,16 @@ def _settled(companion, run, step_id, count):
             return state
         return None
     return _wait(check, what=f"{step_id} take {count}")
+
+
+def test_a_run_being_changed_and_the_workshops_being_loaded_do_not_wait_for_each_other(companion, tmp_path, monkeypatch):
+    """Right after a start of the Studio one request changes a run and asks for an operation nobody loaded yet, while
+    another request is loading the workshops: each held what the other waited for, and both stood for good."""
+    monkeypatch.setattr(jobs, "_SCANNED", set())
+    loaded = threading.Event()
+    with pipelines._locked(companion):
+        threading.Thread(target=lambda: (jobs.ensure_loaded(tmp_path / "state"), loaded.set()), daemon=True).start()
+        assert loaded.wait(60), "the workshops load while a run is being changed"
 
 
 def test_a_slot_with_engines_from_files_is_an_ordinary_operation(pack, companion):
