@@ -31,3 +31,9 @@ PILOT_OPERATIONS = {op.id: jobs.register(op) for op in (
     jobs.Operation("locale-check.v1", "Проверка локализаций", ["reference", "translation"],
                    LocaleParams, compare_locales, ["report"], derives=True, version=1),
 )}
+
+
+def configure(state_dir):
+    """As every module of the workbench does: whoever loads the operations gets these too, not only the first one to import the module."""
+    for operation in PILOT_OPERATIONS.values():
+        jobs.register(operation)

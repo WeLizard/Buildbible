@@ -424,12 +424,13 @@ def about_of(card: Dict[str, Any]) -> str:
     return line if len(line) <= ABOUT_MAX else line[:ABOUT_MAX].rsplit(" ", 1)[0].rstrip(" ,;:—-")
 
 
-def read(companion: Path, name: Any, state_dir: Optional[Path] = None, *, start: bool = True) -> Dict[str, Any]:
-    """The board of one thing. ``start``: checks that are missing begin, as an approved take of a pipeline goes on when it is read."""
+def read(companion: Path, name: Any, state_dir: Optional[Path] = None, *, start: bool = True, patience: float = 0.0) -> Dict[str, Any]:
+    """The board of one thing. ``start``: checks that are missing begin, as an approved take of a pipeline goes on when it is read.
+    ``patience``: as in ``_go``."""
     companion = Path(companion)
     card, plan, thing = _of(companion, name)
     if start:
-        _go(companion, plan, thing, state_dir)
+        _go(companion, plan, thing, state_dir, patience)
     kept = _kept(companion, thing)
     held = _held(companion, plan, kept, state_dir, start)
     _checks(companion, plan, held, state_dir, start, kept.get("again"))
@@ -750,13 +751,14 @@ def _paid(operation: str, state_dir: Optional[Path]) -> Dict[str, str]:
     return ((op.params.model_json_schema().get("properties", {}) if op else {}).get("engine") or {}).get("enum_paid") or {}
 
 
-def _go(companion: Path, plan: Dict[str, Any], thing: str, state_dir: Optional[Path]) -> None:
+def _go(companion: Path, plan: Dict[str, Any], thing: str, state_dir: Optional[Path], patience: float = 0.0) -> None:
     """A build told to go to its end makes the next part as soon as the one before is there. It approves nothing: every take waits for the
-    owner. It stops by itself at the first part that has not come out."""
+    owner. It stops by itself at the first part that has not come out. ``patience``: how long to wait for another who is at it, seconds. A page
+    asks again soon and does not wait. The end of a job is told once: the one who is at it may have looked before that end, so it is waited for."""
     if not (_kept(companion, thing).get("go") or {}).get("on"):
         return
     try:
-        with file_lock(_file(companion, thing).with_suffix(".go"), 0.0, "сборка"):   # the page and the end of a job come here at once: one of them is enough
+        with file_lock(_file(companion, thing).with_suffix(".go"), patience, "сборка"):   # the page and the end of a job come here at once
             kept = _kept(companion, thing)
             if not (kept.get("go") or {}).get("on"):
                 return
@@ -805,7 +807,7 @@ def _on_job_finished(companion: Path, job: str) -> None:
     origin = (_read_json(Path(companion) / "jobs" / job / "manifest.json", {}) or {}).get("origin") or {}
     thing = origin.get("thing")
     if origin.get("pipeline_run") and isinstance(thing, str) and re.fullmatch(r"t-[0-9a-f]{8}", thing) and _file(companion, thing).is_file():
-        read(companion, thing, engines._STATE)
+        read(companion, thing, engines._STATE, patience=60.0)
 
 
 jobs.FINISH_LISTENERS.append(_on_job_finished)

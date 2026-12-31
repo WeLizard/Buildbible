@@ -589,6 +589,7 @@ def test_a_look_that_was_cut_short_begins_again_and_a_failed_one_when_asked(boar
     done = _wait(lambda: (lambda c: c if c.get("report") else None)(looks()), what="the second try")
     assert done["try"] == 1 and done["job"] not in cut
     monkeypatch.setattr(jobs, "start_job", real)
+    _wait(lambda: jobs.job_state(companion, cut[0])["finished"], what="the first one is only said to be cut short: it ends too")
 
     def broken(inputs, params, out):
         LOG.append(("look", [], {}))
@@ -773,6 +774,28 @@ def test_one_press_goes_from_a_picture_to_the_file_for_a_game_and_approves_nothi
     _do(board, "build_verdict", cell="rig", take=rig["id"], value="rejected")
     b = _do(board, "build_go", on=True)
     assert _do(board)["go"]["on"] is False and "отклонён" in _do(board)["go"]["why"], "a part he sent back is not made behind his back"
+
+
+def test_a_part_made_before_its_start_is_written_down_does_not_leave_the_build_standing(board, monkeypatch):
+    """The end of a job is told once. It comes while the start of the same job is still being written down, and nobody has the page open."""
+    companion = board[0]
+    real, slow = pipelines.start_gated, []
+
+    def start(*args, **kwargs):
+        made = real(*args, **kwargs)
+        if not slow:
+            slow.append(made["steps"][0]["takes"][0]["job"])
+            _wait(lambda: jobs.job_state(companion, slow[0])["finished"], what="the first drawing")
+            time.sleep(0.5)     # those who were told of its end have come by now
+        return made
+
+    monkeypatch.setattr(pipelines, "start_gated", start)
+    _do(board, "build_input", input="picture", file=_asset(companion, "sketch", png_bytes(8, 8, lambda x, y: (9, 9, 9))))
+    build.go(companion, "owner", board[3], True)
+    build.read(companion, board[3], board[2])
+    kept = lambda: json.loads(read_settled(next((companion / "builds").glob("t-*.json"))))  # noqa: E731
+    _wait(lambda: not kept()["go"]["on"], what="the end of the build")
+    assert slow and [name for name, *_ in LOG][-1] == "pack"
 
 
 def test_one_press_makes_a_character_of_one_mesh_when_he_wants_no_head_apart(board):

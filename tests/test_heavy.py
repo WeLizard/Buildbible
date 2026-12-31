@@ -249,6 +249,21 @@ def test_waiting_heavy_jobs_do_not_hold_up_the_light_ones(studio, pc, monkeypatc
     light = _start(companion, "hv-light")
     _wait(lambda: _status(companion, light) == "preview", what="the light job")
     assert _status(companion, waits) == "queued"
+    _wait(lambda: jobs._key(companion, light) not in jobs.ACTIVE, what="the light one left")
+    jobs.cancel_job(companion, "owner", waits)
+
+
+def test_a_place_is_given_back_where_it_was_taken(studio, pc, monkeypatch):
+    _, companion, _ = studio
+    mine, gate = threading.BoundedSemaphore(1), threading.Event()
+    monkeypatch.setattr(jobs, "_WORKERS", mine)
+    _op("hv-long", gate=gate)
+    job = _start(companion, "hv-long")
+    _wait(lambda: _status(companion, job) == "running", what="at work")
+    monkeypatch.setattr(jobs, "_WORKERS", threading.BoundedSemaphore(1))
+    gate.set()
+    _wait(lambda: jobs._key(companion, job) not in jobs.ACTIVE, what="the worker left")
+    assert mine.acquire(blocking=False)
 
 
 def test_a_model_left_loaded_is_not_asked_room_for_again(studio, pc):

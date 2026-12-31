@@ -1327,7 +1327,7 @@ def _execute(ctx: _Ctx, checked: BaseModel, files: Dict[str, Path], needs: Optio
     """The work of one job in the current thread. Never raises: every outcome is a journal record."""
     op, folder, companion, job = ctx.op, ctx.folder, ctx.companion, ctx.job
     turn: Optional[heavy.Pass] = None
-    slot = worked = False
+    workers, slot, worked = _WORKERS, False, False  # a place is given back where it was taken
     _here.ctx = ctx
     threading.Thread(target=_watch_cancel_request, args=(ctx,), name=f"job-{job}-cancel", daemon=True).start()
     try:
@@ -1337,7 +1337,7 @@ def _execute(ctx: _Ctx, checked: BaseModel, files: Dict[str, Path], needs: Optio
                                say=lambda what, words: _update_progress(folder, text=words, waiting=what))
             _update_progress(folder, text="", waiting=None)
         while not slot:  # a bounded number of workers; the rest stay queued
-            slot = _WORKERS.acquire(timeout=0.1)
+            slot = workers.acquire(timeout=0.1)
             if not slot and ctx.cancel.is_set():
                 raise JobCancelled()
         with _FINAL:
@@ -1385,12 +1385,14 @@ def _execute(ctx: _Ctx, checked: BaseModel, files: Dict[str, Path], needs: Optio
         for tree in trees:
             tree.kill()
             tree.close()
-        if turn:
-            turn.close(worked)
-        if slot:
-            _WORKERS.release()
-        with _ACTIVE_GUARD:
-            ACTIVE.pop(_key(companion, job), None)
+        try:
+            if turn:
+                turn.close(worked)
+        finally:  # whatever happened to the turn, the job is over: its place is free and it is not among those at work
+            if slot:
+                workers.release()
+            with _ACTIVE_GUARD:
+                ACTIVE.pop(_key(companion, job), None)
         for listener in list(FINISH_LISTENERS):
             try:
                 listener(companion, job)
