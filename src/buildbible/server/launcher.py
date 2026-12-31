@@ -81,7 +81,7 @@ def main():
     if args.snip:
         import subprocess
         subprocess.Popen([sys.executable, "-m", "buildbible.snip", "--url", url, "--state-dir", str(db_mgr.db_path.parent)])
-    # One-time owner sign-in link (WeLizard/BuildBible#2). It works once and
+    # One-time owner sign-in link. It works once and
     # expires; a new launcher start issues a new link.
     login_url = f"{url}/auth/bootstrap?code={app.state.session_mgr.issue_bootstrap_code()}"
     print(f"\n==========================================")

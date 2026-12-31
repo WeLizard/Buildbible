@@ -65,6 +65,7 @@ _NAMED_KEY = re.compile(r"(?i)\b(authorization\s*[:=]\s*(?:bearer|basic)?|bearer
 _MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"\b[a-z][a-z0-9+.-]{2,}://[^\s<>\"'»)\]]+", re.I)
 _LOCAL_URL = re.compile(r"https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:[/?#]|$)", re.I)
+_PUBLIC_URL = re.compile(r"https://(?:[a-z0-9-]+\.)+(?!(?:local|lan|home|internal|localdomain)\b)[a-z]{2,}(?:/[^\s<>\"'»)\]?#@]*)?(?=[?#\s<>\"'»)\]]|$)", re.I)
 _IP = re.compile(r"(?<![\w.])(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
 _HEAD = r"(?:[A-Za-z]:[\\/]|\\\\[^\\/\s]+[\\/]|/(?:home|Users|mnt|media|root|Volumes|opt|srv)/|~[\\/]|%\w+%[\\/])"
 _QUOTED = re.compile(r"([\"'`«“])(" + _HEAD + r"[^\"'`»”\r\n]*)(?=[\"'`»”])")
@@ -123,8 +124,8 @@ def scrub(text: str, known: Private = Private()) -> Tuple[str, Dict[str, int]]:
     text = _ATTACHED.sub(lambda m: put("картинка", "<картинка>"), text)
     text = _NAMED_KEY.sub(lambda m: put(KEY, f"{m.group(1)}{m.group(2)}<ключ>"), text)
     text = _KEY.sub(lambda m: put(KEY, "<ключ>"), text)
+    text = _URL.sub(address, text)  # before the mail: a login inside an address looks like one
     text = _MAIL.sub(lambda m: put("почта", "<почта>"), text)
-    text = _URL.sub(address, text)
     text = _QUOTED.sub(lambda m: m.group(1) + path(m.group(2)), text)
     for folder in known.folders:  # a known folder may have spaces in its name: the general rule would stop at the first one
         loose = r"[\\/]".join(map(re.escape, re.split(r"[\\/]+", folder.rstrip("\\/"))))
@@ -136,6 +137,23 @@ def scrub(text: str, known: Private = Private()) -> Tuple[str, Dict[str, int]]:
         for word in words:
             text = re.sub(r"(?<!\w)" + re.escape(word) + r"(?!\w)", lambda m, k=kind, w=said: put(k, w), text, flags=re.I)
     return text, counts
+
+
+def scrub_with_links(text: str, known: Private = Private()) -> Tuple[str, Dict[str, int]]:
+    """The same for an answer that is an address to be seen by everybody: public addresses stay as they are, without what
+    follows «?» and «#» (an access key may be there). An address with a login, of this computer or of a home network goes."""
+    parts, counts, at = [], {}, 0
+    for match in _URL.finditer(text):
+        kept = _PUBLIC_URL.match(match.group())
+        if kept:
+            parts += [text[at:match.start()], kept.group()]
+            at = match.end()
+    parts.append(text[at:])
+    for i in range(0, len(parts), 2):
+        parts[i], found = scrub(parts[i], known)
+        for kind, n in found.items():
+            counts[kind] = counts.get(kind, 0) + n
+    return "".join(parts), counts
 
 
 # ---- the draft ----------------------------------------------------------------------------------------------------------
@@ -161,13 +179,13 @@ def draft(kind: str, fields: Dict[str, str], title: str = "", state_dir: Optiona
     known = private(state_dir) if known is None else known
     counts: Dict[str, int] = {}
 
-    def clean(words: str) -> str:
-        done, found = scrub((words or "").replace("\r\n", "\n").strip(), known)
+    def clean(words: str, link: bool = False) -> str:
+        done, found = (scrub_with_links if link else scrub)((words or "").replace("\r\n", "\n").strip(), known)
         for what, n in found.items():
             counts[what] = counts.get(what, 0) + n
         return done
 
-    said = {key: clean(fields.get(key, "")) for key in names}
+    said = {key: clean(fields.get(key, ""), bool(field.get("link"))) for key, field in names.items()}
     missing = [f["title"] for f in form["fields"] if f.get("required") and not said[f["id"]]]
     first = next((line.strip() for line in said[form["fields"][0]["id"]].split("\n") if line.strip()), "")
     head = clean(title) or (first if len(first) <= 80 else first[:79].rsplit(" ", 1)[0] + "…")

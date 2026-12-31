@@ -1,4 +1,4 @@
-"""Browser check of the Studio security gate (package 0B, WeLizard/BuildBible#2).
+"""Browser check of the Studio security gate (package 0B).
 
 Starts a throwaway server, drives real Chromium through the anonymous and the
 signed-in Studio, and fuzzes the Markdown sanitizer. Exit code 0 only if every

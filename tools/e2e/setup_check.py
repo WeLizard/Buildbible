@@ -45,7 +45,11 @@ def wait_for(what, seconds: float = 60) -> bool:
 def registered() -> dict:
     """What Windows shows in its list of programs, for the current user."""
     import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, KEY) as root:
+    try:
+        programs = winreg.OpenKey(winreg.HKEY_CURRENT_USER, KEY)
+    except FileNotFoundError:
+        return {}  # a new user of Windows: nothing has been installed for them yet
+    with programs as root:
         for index in range(winreg.QueryInfoKey(root)[0]):
             with winreg.OpenKey(root, winreg.EnumKey(root, index)) as key:
                 try:

@@ -90,7 +90,7 @@ class LocalSessionManager:
         self._set_token(token)
         return token
 
-    # --- Owner bootstrap (WeLizard/BuildBible#2) -------------------------------
+    # --- Owner bootstrap -------------------------------
     # The launcher opens the browser with a one-time code. The server exchanges
     # it for an HttpOnly cookie. The owner token itself is never sent in a
     # response body, and a loopback address alone never grants the owner role.

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -15,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from buildbible.onboarding import agent_setup, skill_base
+from buildbible.onboarding import agent_setup, machine_tools, skill_base
 from buildbible.server.app import create_app
 from buildbible.server.public_policy import owner_route, pc_owner_route
 from conftest import owner_client
@@ -309,3 +310,54 @@ def test_catalog_describes_the_main_copy_and_read_errors_are_plain(home, tmp_pat
     for bad in ("a\0b", "C:/Windows/win.ini", "/etc/passwd"):
         with pytest.raises(ValueError):
             skill_base.read("alpha", bad, state_dir=state)
+
+
+SHIPPED = "game-design-architect"
+
+
+def test_a_skill_shipped_with_buildbible_is_read_without_being_installed(home, tmp_path):
+    assert skill_base.library()[SHIPPED] == agent_setup.SKILLS_DIR / SHIPPED
+    assert not [name for name in skill_base.library() if name.startswith("buildbible-")]
+    listed = skill_base.catalog("механик")
+    assert SHIPPED in listed and "[BuildBible]" in listed
+    full = skill_base.read(SHIPPED)
+    files = [line for line in full.split("FILES\n")[1].splitlines() if line]
+    assert "references/gameplay-patterns.md" in files
+    for rel in files:
+        assert skill_base.read(SHIPPED, rel).strip()
+    named = set(re.findall(r"references/[a-z-]+\.md", full.split("FILES\n")[0]))
+    assert named == set(files), "what the skill sends to is there, and nothing lies there unnamed"
+    row = next(r for r in machine_tools._skills(home) if r["title"] == SHIPPED)
+    assert row["buildbible"] and not row.get("clients") and "механик" in row["detail"]
+    assert not list(home.rglob(SHIPPED)), "nothing is put into the folders of the programs"
+    assert SHIPPED not in [source.parent.name for source in agent_setup.skill_sources()]
+
+
+def test_the_persons_own_copy_of_a_shipped_skill_comes_first(home, tmp_path):
+    _skill(home / ".claude" / "skills", SHIPPED, "мой вариант про механики")
+    assert f"{SHIPPED} — мой вариант про механики [claude]" in skill_base.catalog("механики")
+    assert "мой вариант" in skill_base.read(SHIPPED)
+
+
+def test_an_agent_hears_of_the_skill_on_the_stage_it_helps_with(home, tmp_path):
+    from buildbible.onboarding.route import set_route
+    companion = _project(tmp_path)
+    set_route(companion, "owner", "Игра", ["game"])
+
+    async def steps(session):
+        route = _text(await session.call_tool("project_route", {}))
+        taken = _text(await session.call_tool("take_task", {"task_id": "T1", "stage": "game:mechanic_prototype"}))
+        skill = _text(await session.call_tool("read_skill", {"name": SHIPPED}))
+        return route, taken, skill
+    route, taken, skill = asyncio.run(_session_run(companion, steps))
+    vision = next(line for line in route.splitlines() if " game:vision " in line)
+    assert f"навык: read_skill({SHIPPED})" in vision
+    assert f"Навык для этого этапа: read_skill({SHIPPED})" in taken
+    assert "Game Design Architect" in skill
+
+
+def test_every_skill_a_stage_names_comes_with_buildbible():
+    from buildbible.tracks.service import ProductionTracks
+    tracks = ProductionTracks()
+    named = {name for track in tracks._tracks.values() for name in [*track.skills, *(s for stage in track.stages for s in stage.skills)]}
+    assert named and named <= set(skill_base.library())

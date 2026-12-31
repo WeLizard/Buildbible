@@ -5,14 +5,18 @@ footpath, a tree, a lamp inside the house) is enough to check the reading. Edits
 dump and guarded against a concurrent writer; the Studio routes and a GLB import run end to end.
 """
 import json
+import os
 import struct
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 from buildbible.onboarding import world_map as wm
 from buildbible.server.app import create_app
 from conftest import owner_client
-from world_project import box, district, slab
+from world_project import box, district, put_map, slab
 
 
 def test_words_and_classification_follow_the_first_known_word():
@@ -259,3 +263,11 @@ def test_the_picture_of_the_map_shows_the_island_in_the_sea():
     colors = {l["id"]: world_render._rgb(l["color"]) for l in analysis["layers"]}
     middle = im.getpixel((im.width // 2 + 7, im.height // 2 + 7))
     assert middle == colors["lot"] and middle != colors["water"]
+
+
+def test_a_map_that_was_read_is_not_read_again_by_another_process(tmp_path):
+    put_map(tmp_path)
+    code = "import sys; from pathlib import Path; from buildbible.onboarding import world_map as wm; wm.now = lambda: sys.argv[2]; print(wm.build(Path(sys.argv[1]), 'Town')['built_at'])"
+    src = str(Path(wm.__file__).resolve().parents[2])
+    said = [subprocess.run([sys.executable, "-c", code, str(tmp_path), f"run {seed}"], env={**os.environ, "PYTHONHASHSEED": str(seed), "PYTHONPATH": src}, capture_output=True, text=True, check=True).stdout.strip() for seed in (1, 2)]
+    assert said == ["run 1", "run 1"], "the Studio that was started again takes what has been read"

@@ -198,7 +198,7 @@ def test_api_tool_discovery_and_pipeline_execution(api_client):
     assert len(resp_detect.json()) == len(tools)
 
     # 4. Test Tool Execution POST /api/tools/python/execute
-    # Arbitrary tool execution is opt-in since package 0B (WeLizard/BuildBible#2).
+    # Arbitrary tool execution is opt-in since package 0B.
     import os
     os.environ["BUILDBIBLE_ENABLE_TOOL_EXECUTE"] = "1"
     try:

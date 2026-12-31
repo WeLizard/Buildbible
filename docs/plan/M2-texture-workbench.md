@@ -11,7 +11,7 @@
 <a id="bb-511"></a>
 ## BB-51.1 Операции с изображением по маске
 
-**Состояние.** Обработка написана GPT-6 в [#27](https://github.com/WeLizard/BuildBible/pull/27): `extensions/texture_workbench/masked_edit.py` (`render_preview`: `fill`, `patch`, `blur`; строгая проверка PNG; вне маски не меняется ни один пиксель; прозрачность исходника сохраняется) и `model_backends.py` (ComfyUI на этой машине и images/edits-совместимый HTTP; настройки только от владельца). Осталась **обёртка** — подключить это к контракту заданий.
+**Состояние.** Обработка написана GPT-6 в #27: `extensions/texture_workbench/masked_edit.py` (`render_preview`: `fill`, `patch`, `blur`; строгая проверка PNG; вне маски не меняется ни один пиксель; прозрачность исходника сохраняется) и `model_backends.py` (ComfyUI на этой машине и images/edits-совместимый HTTP; настройки только от владельца). Осталась **обёртка** — подключить это к контракту заданий.
 
 **Файлы.** Новый `src/buildbible/extensions/workbench/texture.py`; перенести `workbench_tests/*` в `tests/` и добавить Pillow в группу `test` в `pyproject.toml` (один набор тестов для всех; `tests/test_texture_optional_import.py` по-прежнему проверяет работу без Pillow через подмену `sys.modules`); убрать отдельный шаг из `.github/workflows/texture-workbench.yml`, если он дублирует общий CI; новый `tests/test_workbench_texture_ops.py`.
 

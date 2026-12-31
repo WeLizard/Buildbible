@@ -55,6 +55,14 @@ class Stand:
             self.frame.locator(f".wp-tiles [data-id={room}]").click()
         self.settled()
 
+    def checked(self):
+        self.mode("Проверка карты")
+        self.answered()
+
+    def answered(self):
+        self.inner.wait_for_function("() => { const { mode } = window.BBWorld; return mode.answer && !mode.stale && !mode.hint(); }")
+        self.settled()
+
     def settled(self):
         """What was asked to be drawn is drawn, and what was changing its size smoothly has come to it."""
         self.inner.evaluate("""async () => {
@@ -280,16 +288,75 @@ def test_a_house_without_a_plan_is_drawn(browser, tmp_path):
         assert stand.room("L1-1")["polygon"] == [[-19.8, 5.2], [-10.2, 5.2], [-10.2, 12.8], [-19.8, 12.8]]
 
 
-@pytest.mark.parametrize("inside", [False, True])
-def test_nothing_goes_past_the_side_of_a_narrow_window(stand, inside):
-    if inside:
+def test_the_check_finds_a_narrow_door_shows_it_and_leads_to_it(stand):
+    stand.inside()
+    stand.click(-15, 11)
+    expect(stand.head).to_have_text("Дверь")
+    width = stand.frame.get_by_role("spinbutton", name="Ширина", exact=True)
+    width.fill("0.45")
+    stand.page.keyboard.press("Tab")
+    stand.checked()
+    found = stand.frame.locator(".wp-problem")
+    expect(found).to_have_count(1)
+    expect(found).to_contain_text("Дверь узкая: 0,45 м")
+    expect(stand.frame.locator("[data-sum=percent]")).not_to_contain_text("100")
+    found.get_by_role("button", name="Показать").click()
+    stand.settled()
+    assert stand.inner.evaluate("() => { const { me } = window.BBWorld.mode.eyes; return Math.hypot(me.x + 15, me.z - 11) < 1.5 && me.level === 'G'; }"), "the eyes stand before the door"
+    stand.clear(-15, 11)
+    found.get_by_role("button", name="Исправить").click()
+    expect(stand.head).to_have_text("Дверь")
+    width.fill("0.9")
+    stand.page.keyboard.press("Tab")
+    stand.checked()
+    expect(stand.frame.locator(".wp-found h2")).to_have_text("Найдено проблем: 0")
+    assert not stand.changes(), "a check saves nothing"
+
+
+def test_a_walk_by_the_eyes_goes_up_the_stair_and_by_hand(stand):
+    stand.inside()
+    stand.checked()
+    assert not stand.inner.evaluate("() => window.BBWorld.mode.eyes.broken")
+    stand.frame.get_by_role("slider", name="Скорость").fill("4")
+    stand.button("Старт").click()
+    stand.inner.wait_for_function("() => window.BBWorld.mode.eyes.me.level === 'U' && !window.BBWorld.mode.eyes.going")
+    expect(stand.frame.get_by_role("combobox", name="Этаж")).to_have_value("U")
+    expect(stand.frame.locator(".wp-facts-of")).to_contain_text("Спальня")
+    seen = stand.inner.evaluate("""() => { const { canvas } = window.BBWorld.mode.eyes, c = document.createElement('canvas'); c.width = c.height = 40; window.BBWorld.mode.eyes.draw();
+        return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => { window.BBWorld.mode.eyes.look(); const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, 40, 40); done(new Set([...new Uint32Array(g.getImageData(0, 0, 40, 40).data.buffer)]).size); }))); }""")
+    assert seen > 8, "there is a room before the eyes, not an empty picture"
+    stand.click(-14, 8)
+    before = stand.inner.evaluate("() => ({ ...window.BBWorld.mode.eyes.me })")
+    assert abs(before["x"] + 14) < .1 and abs(before["z"] - 8) < .1
+    stand.frame.locator(".wp-eyes").focus()
+    stand.page.keyboard.down("ArrowUp")
+    stand.inner.wait_for_function("([x, z]) => { const { me } = window.BBWorld.mode.eyes; return Math.hypot(me.x - x, me.z - z) > .3; }", arg=[before["x"], before["z"]])
+    stand.page.keyboard.up("ArrowUp")
+
+
+def test_the_district_is_walked_from_the_street_to_the_house(stand):
+    stand.mode("Проверка карты")
+    stand.answered()
+    expect(stand.frame.locator(".wp-found h2")).to_have_text("Найдено проблем: 0")
+    expect(stand.frame.locator(".wp-body")).to_have_count(2)
+    stand.frame.get_by_role("combobox", name="Что проверить").select_option(town.HOUSE)
+    stand.answered()
+    expect(stand.frame.get_by_role("combobox", name="Этаж")).to_be_visible()
+
+
+@pytest.mark.parametrize("mode", ["", "Редактор дома", "Проверка карты"])
+def test_nothing_goes_past_the_side_of_a_narrow_window(stand, mode):
+    if mode == "Редактор дома":
         stand.inside()
+    elif mode:
+        stand.inside()
+        stand.checked()
     for width, height in SIZES:
         stand.page.set_viewport_size({"width": width, "height": height})
         stand.settled()
         wide = stand.inner.evaluate("() => [document.documentElement.scrollWidth, innerWidth]")
         assert wide[0] <= wide[1], f"{width}: {wide}"
-        cut = stand.inner.evaluate("""() => [...document.querySelectorAll('.wp-tool > span, .wp-keep button, .wp-strip button, .wp-top button, .wp-does button')].filter(n => n.offsetParent && n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)""")
+        cut = stand.inner.evaluate("""() => [...document.querySelectorAll('.wp-tool > span, .wp-keep button, .wp-strip button, .wp-top button, .wp-does button, .wp-sum, .wp-body, .wp-problem h3')].filter(n => n.offsetParent && n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)""")
         assert not cut, f"{width}: words are cut: {cut}"
         strip = stand.frame.locator(".wp-strip").bounding_box()
         stage = stand.frame.locator(".wp-stage").bounding_box()

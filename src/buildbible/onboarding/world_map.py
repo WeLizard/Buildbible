@@ -739,7 +739,8 @@ def build(companion: Path, map_id: str, force: bool = False) -> Dict[str, Any]:
     if not dump_path.is_file():
         raise WorldError(f"У карты {map_id} нет выгрузки {DUMP}")
     rules = load_rules(companion)
-    rules_sha = hashlib.sha256(json.dumps(rules.get("layers"), default=str, sort_keys=True).encode()).hexdigest()[:16]
+    said = [{k: v for k, v in layer.items() if not k.startswith("_")} for layer in rules.get("layers") or []]   # what is made of the words has another order in every process
+    rules_sha = hashlib.sha256(json.dumps(said, default=str, sort_keys=True).encode()).hexdigest()[:16]
     sha = sha256_file(dump_path)
     out = folder / "out"
     cached = _read_json(out / "analysis.json")

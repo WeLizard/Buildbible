@@ -501,4 +501,4 @@ def drop(companion: Path, map_id: str, house: str) -> None:
     _update(wm.map_dir(companion, map_id), lambda doc: doc["houses"].pop(house, None))
 
 
-__all__ = ["FORMAT", "LISTS", "box_of", "check_changes", "contains", "drop", "empty", "full", "houses", "look_for", "merged", "opened", "read_measured", "save", "sources", "turned"]
+__all__ = ["BODIES", "FORMAT", "LISTS", "box_of", "check_changes", "contains", "drop", "empty", "full", "houses", "look_for", "merged", "opened", "read_measured", "save", "sources", "turned"]

@@ -10,7 +10,7 @@ already announced.
 Everything lives in the companion. Events come from two places: notes the owner
 records through BuildBible, and edits the owner makes directly in the canonical
 queue (detected by comparing items with the previous snapshot). Each agent keeps
-its own acknowledgements (GPT-6, WeLizard/BuildBible#1): ``applied``,
+its own acknowledgements (GPT-6): ``applied``,
 ``acknowledged`` or ``deferred``; deferred events come back, the others do not.
 Agent names are labels until agent tokens exist; this is an owner-local tool.
 """
@@ -237,7 +237,7 @@ def _journal_lock(companion: Path, timeout: float = 15.0):
     """One inter-process lock for the event journal, acknowledgements and the queue snapshot.
 
     Several agents and the Studio write here concurrently; read-modify-write without a
-    lock lets one acknowledgement overwrite another (review on WeLizard/BuildBible#14).
+    lock lets one acknowledgement overwrite another (found in review).
     The thread that holds it enters again at once: the bin keeps the journal still while it asks what the
     files are, and that question reads the journal too. Other threads and processes wait.
     """

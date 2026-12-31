@@ -312,7 +312,12 @@ def _register_tools(server, companion: Path, agent: str, selective: bool):
         """Take your authorized task atomically and retain the returned claim ID. A retry of the same active claim returns the original ID without adding another take or placement. Use place_tasks to state a new stage separately. A conflicting holder or finished/withdrawn task is refused. If the owner sent the last answer back, his remarks and marks on the pictures come with the claim: they are the task now."""
         from .answers import taken_words
         event = receipt(work.take(companion, agent, task_id, stage=stage))
-        return taken_words(companion, task_id, agent, event["id"])
+        said = taken_words(companion, task_id, agent, event["id"])
+        from .route import stage_of
+        from .wizard import stage_skills
+        at = event.get("task_stage") or stage_of(task_id)
+        skills = stage_skills(companion, [at])[at] if at else []
+        return said + ("\nНавык для этого этапа: " + ", ".join(f"read_skill({name})" for name in skills) if skills else "")
 
     @server.tool()
     @_explained
@@ -439,6 +444,8 @@ def _register_tools(server, companion: Path, agent: str, selective: bool):
                 parts.append(f"вещей {count['things']}" + (f" (ждут владельца {count['things_review']})" if count["things_review"] else ""))
             if s["todo"]:
                 parts.append("сделать: " + "; ".join(row["text"] for row in s["todo"]))
+            if s["skills"]:
+                parts.append("навык: " + ", ".join(f"read_skill({name})" for name in s["skills"]))
             if s["needs"]:
                 parts.append("нужно: " + "; ".join(s["needs"]))
             out_names, ev_names = s.get("output_labels") or {}, s.get("evidence_labels") or {}

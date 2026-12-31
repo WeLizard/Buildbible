@@ -108,17 +108,44 @@
 .wp-none > .bb-icon { color: var(--chosen-edge); } .wp-none p { max-width: 560px; margin: 0; color: var(--paper-dim); line-height: 1.5; }
 .wp-none h2 { font-size: 1.2rem; }
 
+/* «Проверка карты»: who walks and the sum over the plan; beside it what is found and the eyes of the one who walks */
+.wp-what { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; } .wp-what label { display: flex; align-items: center; gap: 8px; color: var(--graphite); font-size: .87rem; } .wp-what .k-input { width: auto; max-width: 300px; min-height: 34px; padding-block: 4px; font-size: .92rem; }
+.wp-checked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 12px; --slide-on: var(--sheet); }
+.wp-checked > .k-slide { flex: 0 1 auto; min-width: 0; }
+.wp-body > i { flex: none; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; }
+.wp-ends { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--graphite); font-size: .87rem; } .wp-ends .k-input { width: auto; max-width: 220px; min-height: 34px; padding-block: 4px; font-size: .9rem; }
+.wp-sums { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.wp-sum { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--paper-dim); font-size: .86rem; white-space: nowrap; }
+.wp-sum.is-bad { border-color: color-mix(in srgb, var(--stop) 55%, transparent); background: color-mix(in srgb, var(--stop) 14%, transparent); color: var(--stop); } .wp-sum.is-warn { border-color: color-mix(in srgb, var(--signal) 50%, transparent); background: color-mix(in srgb, var(--signal) 10%, transparent); color: var(--signal); } .wp-sum.is-good { border-color: color-mix(in srgb, var(--ok) 50%, transparent); color: var(--ok); }
+.wp-board[data-mode="check"] { grid-template: "stage left right" minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 21vw, 310px) clamp(270px, 22vw, 330px); }
+.wp-board[data-mode="check"] > .wp-left { align-self: stretch; } .wp-board[data-mode="check"] > .wp-rail { display: none; }
+.wp-found { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.wp-problems { list-style: none; display: grid; gap: 8px; margin: 0; padding: 10px; }
+.wp-problem { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--signal) 45%, transparent); border-radius: var(--round); background: color-mix(in srgb, var(--signal) 7%, transparent); }
+.wp-problem.is-bad { border-color: color-mix(in srgb, var(--stop) 50%, transparent); background: color-mix(in srgb, var(--stop) 9%, transparent); } .wp-problem.is-on { outline: 2px solid var(--link); outline-offset: -1px; }
+.wp-problem h3 { display: flex; gap: 8px; margin: 0; font-family: var(--font-ui); font-size: .93rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .wp-problem h3 .bb-icon { flex: none; margin-top: 1px; color: var(--signal); } .wp-problem.is-bad h3 .bb-icon { color: var(--stop); }
+.wp-problem p { margin: 0; color: var(--paper-dim); font-size: .87rem; line-height: 1.4; } .wp-problem .wp-who { color: var(--graphite); font-size: .82rem; }
+.wp-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--graphite); } .wp-ways .k-check { gap: 6px; } .wp-ways i { width: 16px; border-top: 3px dashed; }
+.wp-stale { color: var(--signal); }
+.wp-view { position: relative; overflow: hidden; border-radius: 7px; background: #16222b; } .wp-eyes { display: block; width: 100%; aspect-ratio: 4 / 3; outline: none; cursor: grab; touch-action: none; } .wp-eyes:focus-visible { box-shadow: inset 0 0 0 2px var(--link); }
+.wp-pov { position: absolute; top: 7px; left: 7px; max-width: calc(100% - 14px); padding: 3px 9px; border-radius: 6px; background: rgba(12, 20, 26, .8); font-size: .8rem; pointer-events: none; }
+.wp-pad { position: absolute; right: 7px; bottom: 7px; display: flex; gap: 4px; } .k-page .wp-step { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: rgba(12, 20, 26, .78); color: var(--paper); cursor: pointer; touch-action: none; } .k-page .wp-step:hover { border-color: var(--link); }
+.wp-facts-of .is-free { color: var(--ok); font-weight: 500; } .wp-facts-of .is-shut { color: var(--stop); font-weight: 500; }
+
 /* the layers go over the chosen thing when three columns do not fit */
 @media (max-width: 1080px) {
   .wp-board { grid-template: "rail stage left" auto "rail stage right" minmax(0, 1fr) / 94px minmax(0, 1fr) clamp(236px, 30vw, 300px); }
   .wp-left { max-height: 236px; width: 100%; }
   .wp-now { display: none; }
+  .wp-board[data-mode="check"] { grid-template: "stage right" minmax(0, 1.1fr) "stage left" minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 32vw, 320px); } .wp-board[data-mode="check"] > .wp-left { max-height: none; }
 }
 @media (max-width: 1240px) { .wp-floors { grid-template-columns: auto minmax(0, 1fr); } .wp-floors > .is-floors { flex-wrap: wrap; } }
 /* one column: the page is as long as it is, the tools stand in a row over the map */
 @media (max-width: 719px) {
   .wp-app { height: auto; min-height: 0; padding: 10px; }
   .wp-board { grid-template: "rail" auto "stage" auto "left" auto "right" auto / minmax(0, 1fr); }
+  .wp-board[data-mode="check"] { grid-template: "stage" auto "left" auto "right" auto / minmax(0, 1fr); } .wp-what { margin-left: 0; flex: 1 1 100%; } .wp-what label, .wp-ends { flex: 1 1 auto; } .wp-what .k-input { flex: 1 1 auto; max-width: none; } .wp-ends .k-input { flex: 1 1 130px; } .wp-sums { margin-left: 0; }
+  .k-page .wp-step { width: 44px; height: 44px; }
   .wp-rail { overflow: visible; }
   .wp-rail-in { flex-direction: row; gap: 4px; }
   .wp-tool > span { overflow: visible; }

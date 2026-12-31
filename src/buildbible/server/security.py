@@ -1,6 +1,6 @@
-"""Security gate for the local Studio server (package 0B, WeLizard/BuildBible#2).
+"""Security gate for the local Studio server (package 0B).
 
-Threat model (WeLizard/BuildBible#1): BuildBible protects cooperating local
+Threat model: BuildBible protects cooperating local
 writers and the owner's decisions from accidental or forged use. It does not
 claim protection from an arbitrary process running as the same OS user.
 

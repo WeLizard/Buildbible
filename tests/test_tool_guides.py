@@ -34,7 +34,8 @@ def test_every_tool_of_the_studio_has_a_memo(place):
     shipped = {e.id: e for e in tool_guides.entries(companion)}
     for tool in ("motion-studio", "review-board", "image-3d", "mesh-check", "sound-fx", "textures", "video-gif", "world"):
         assert len(shipped[tool].guide) > 200, tool
-        assert shipped[tool].title and shipped[tool].about, tool
+    for entry in shipped.values():
+        assert entry.title and entry.about and not entry.guide.startswith("operations:"), entry.id
 
 
 def test_a_memo_names_only_what_exists(place):

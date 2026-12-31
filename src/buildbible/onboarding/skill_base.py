@@ -112,6 +112,18 @@ def _own(name: str) -> Optional[str]:
     return setup._skill_copy(source)
 
 
+def library() -> Dict[str, Path]:
+    """Skills that come with BuildBible for a kind of work, not for working with BuildBible itself: agents read
+    them through BuildBible, nothing is put into the folders of their programs. A copy the person keeps there
+    under the same name comes first."""
+    try:
+        folders = sorted(setup.SKILLS_DIR.iterdir())
+    except OSError:
+        return {}
+    return {f.name: f for f in folders
+            if not f.name.startswith("buildbible-") and NAME.match(f.name) and (f / "SKILL.md").is_file()}
+
+
 def _home(home: Optional[Path]) -> Optional[Path]:
     return Path(home) if home is not None else setup.agent_home_override()
 
@@ -205,7 +217,7 @@ def _pick_main(name: str, real: List[Dict[str, Any]], mains: Dict[str, str]) -> 
     return next((c for c in real if c["where"] == mains.get(name)), None) or max(real, key=lambda c: c["changed"])
 
 
-def _about(folder: Path) -> str:
+def about(folder: Path) -> str:
     try:
         with open(folder / "SKILL.md", encoding="utf-8", errors="replace") as f:
             return toolbelt._front_matter_description(f.read(8192).lstrip("\ufeff"))
@@ -237,7 +249,7 @@ def _skill(state_dir: Path, name: str, found: List[Dict[str, Any]], mains: Dict[
             row.update(changed_at=_when(c["changed"]), files=c["files"], same=c["same"],
                        main=main is not None and c is main, partial=c["partial"])
         rows.append(row)
-    return {"name": name, "description": _about((main or (real[0] if real else found[0]))["path"]),
+    return {"name": name, "description": about((main or (real[0] if real else found[0]))["path"]),
             "own": own is not None,
             "main": "buildbible" if own is not None else (main["where"] if main else ""),
             "chosen": main is not None and mains.get(name) == main["where"],
@@ -476,18 +488,22 @@ def catalog(query: str = "", mcp: Optional[List[Dict[str, Any]]] = None, state_d
     words = [w for w in query.lower().split() if w]
     mains = _read_state(state_dir)["main"] if state_dir is not None else {}
     lines = []
-    for name, found in sorted(copies(home).items(), key=lambda item: item[0].casefold()):
-        if _own(name) is not None:
-            about = toolbelt._front_matter_description(_own(name) or "")
+    shipped = library()
+    everywhere = {**{name: [] for name in shipped}, **copies(home)}
+    for name, found in sorted(everywhere.items(), key=lambda item: item[0].casefold()):
+        if not found:
+            told = about(shipped[name])
+        elif _own(name) is not None:
+            told = toolbelt._front_matter_description(_own(name) or "")
         else:
             real = [c for c in found if "same_as" not in c]
             _measure(real, None)
             main = _pick_main(name, real, mains)
-            about = _about(main["path"]) if main else ""
-        if words and not all(w in f"{name} {about}".lower() for w in words):
+            told = about(main["path"]) if main else ""
+        if words and not all(w in f"{name} {told}".lower() for w in words):
             continue
-        clients = sorted({c["client"] for c in found})
-        lines.append(f"{name} — {about[:120] or 'без описания'} [{', '.join(clients)}]")
+        clients = sorted({c["client"] for c in found}) or ["BuildBible"]
+        lines.append(f"{name} — {told[:120] or 'без описания'} [{', '.join(clients)}]")
     out = [f"SKILLS {len(lines)}" + (f" matching «{query}»" if words else "")] + lines
     if mcp:
         out.append(f"MCP {len(mcp)}")
@@ -506,7 +522,7 @@ def read(name: str, file: str = "", state_dir: Optional[Path] = None, home: Opti
     if not NAME.match(name or ""):
         raise ValueError(f"Нет навыка {name!r}")
     own = _own(name)
-    folder = setup.SKILLS_DIR / name if own is not None else _main_folder(name, state_dir, home)
+    folder = setup.SKILLS_DIR / name if own is not None else _main_folder(name, state_dir, home) or library().get(name)
     if folder is None:
         raise ValueError(f"Навыка «{name}» нет ни в одной папке навыков")
     try:

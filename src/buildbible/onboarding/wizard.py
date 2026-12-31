@@ -533,6 +533,21 @@ def project_kit(companion: Path) -> Dict[str, bool]:
     return _stored_kit(_read_setup(companion))
 
 
+def _tracks(companion: Path) -> ProductionTracks:
+    """The project's own directions, or the ones of BuildBible."""
+    rails = companion / "rails"
+    try:
+        return ProductionTracks(catalog_dir=rails) if rails.is_dir() and not rails.is_symlink() else ProductionTracks()
+    except ValueError:
+        return ProductionTracks()  # a broken catalog of the project does not hide its route
+
+
+def stage_skills(companion: Path, stage_ids: Iterable[str]) -> Dict[str, List[str]]:
+    """The skills an agent reads for the work of each stage."""
+    tracks = _tracks(Path(companion))
+    return {sid: tracks.stage_skills(sid) for sid in stage_ids}
+
+
 def stage_todo(companion: Path, stage_ids: Iterable[str]) -> Dict[str, List[Dict[str, str]]]:
     """What to do at each stage: ``[{"text", "from"?}]``, ``from`` — the owner's answer it comes from.
 
@@ -542,11 +557,7 @@ def stage_todo(companion: Path, stage_ids: Iterable[str]) -> Dict[str, List[Dict
     companion = Path(companion)
     route = _read_setup(companion).get("route")
     told = route.get("todo") if isinstance(route, dict) and isinstance(route.get("todo"), dict) else {}
-    rails = companion / "rails"
-    try:
-        tracks = ProductionTracks(catalog_dir=rails) if rails.is_dir() and not rails.is_symlink() else ProductionTracks()
-    except ValueError:
-        tracks = ProductionTracks()  # a broken catalog of the project does not hide its route
+    tracks = _tracks(companion)
     out = {}
     for sid in stage_ids:
         rows = told.get(sid)

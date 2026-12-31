@@ -1,4 +1,4 @@
-"""Start-of-session brief for an agent joining an adopted project (scenario 2, WeLizard/BuildBible#1)."""
+"""Start-of-session brief for an agent joining an adopted project (scenario 2)."""
 import os
 
 from buildbible.onboarding.adopt import adopt_project

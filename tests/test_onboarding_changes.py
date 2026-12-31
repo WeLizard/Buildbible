@@ -1,4 +1,4 @@
-"""Owner changes reach agents at session start and while they work (scenario 2, WeLizard/BuildBible#1)."""
+"""Owner changes reach agents at session start and while they work (scenario 2)."""
 import json
 import os
 import subprocess

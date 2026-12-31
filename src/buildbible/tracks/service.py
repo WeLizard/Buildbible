@@ -42,6 +42,8 @@ class StageSpec(BaseModel):
     # What to do at the stage, in plain words. Both stay outside the plan, like the hints above.
     from_size: int = Field(default=1, ge=1, le=3)
     todo: list[str] = Field(default_factory=list, max_length=12)
+    # Skills an agent reads for the work of this stage (onboarding/skill_base.py). Also outside the plan.
+    skills: list[str] = Field(default_factory=list, max_length=8)
     # Words of a task or of a section of the task file that speak of this stage: ``stem*`` or an exact form.
     # Only a guess where a task belongs, until someone says it (onboarding/stage_work.py). Also outside the plan.
     words: list[str] = Field(default_factory=list, max_length=40)
@@ -436,6 +438,13 @@ class ProductionTracks:
         track = self._tracks.get(track_id)
         stage = next((s for s in track.stages if s.id == stage_id), None) if track else None
         return list(stage.todo) if stage else []
+
+    def stage_skills(self, qualified_id: str) -> list[str]:
+        """Skills that help with a stage ``track:stage``; the skills of the whole track stand for all its stages."""
+        track_id, _, stage_id = qualified_id.partition(":")
+        track = self._tracks.get(track_id)
+        stage = next((s for s in track.stages if s.id == stage_id), None) if track else None
+        return list(dict.fromkeys([*stage.skills, *track.skills])) if stage else []
 
     def stage_words(self, qualified_id: str) -> list[str]:
         """Words that speak of a stage ``track:stage``: a guess, never a decision."""

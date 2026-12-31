@@ -119,3 +119,79 @@ def test_an_agent_reads_one_floor_and_not_the_whole_house(place):
 def test_the_screen_gets_its_own_colours_of_the_layers(place):
     layers = {l["id"]: l for l in wm.view_data(place[1], town.MAP)["analysis"]["layers"]}
     assert layers["building"]["screen"].startswith("#") and layers["building"]["screen"] != layers["building"]["color"]
+
+
+def act(place, name, **payload):
+    return tool._action(name, {"map": town.MAP, **payload}, place[0].parent / "state")
+
+
+@pytest.fixture
+def known(place, monkeypatch):
+    monkeypatch.setattr(tool, "project_folders", lambda payload, state_dir: place)
+    return place
+
+
+def test_the_check_takes_what_is_not_saved_yet(known):
+    assert act(known, "check", house=town.HOUSE)["count"] == 0
+    narrow = {"links": {"D3": {"width": 0.45}}}
+    now = act(known, "check", house=town.HOUSE, changes=narrow)
+    assert [p["ref"]["id"] for p in now["problems"]] == ["D3"] and now["title"] == "TownHouse" and now["bodies"][0]["floors"]["G"]["seen"]["rows"]
+    sofa = {"id": "e1", "op": "place", "prefab": "Assets/Props/Sofa.fbx", "x": -14.4, "y": 0, "z": 11, "yaw": 90, "ground": False}
+    assert act(known, "check", house=town.HOUSE, edits=[sofa])["problems"][0]["things"] == ["e1"]
+    assert act(known, "check", house=town.HOUSE)["count"] == 0, "a question writes nothing down"
+    with pytest.raises(ValueError):
+        act(known, "check", house=town.HOUSE, route="G1")
+    with pytest.raises(ValueError):
+        act(known, "check", house=town.HOUSE, changes={"links": {"D3": {"width": -1}}})
+
+
+def test_the_check_of_the_district_goes_from_the_street_to_the_houses(known):
+    got = act(known, "check")
+    assert (got["title"], got["house"], got["count"]) == ("Район", "", 0) and {b["id"] for b in got["bodies"]} == {"adult", "cat"}, "the same who walk the house walk the street"
+    ring = [{"id": f"f{k}", "op": "platform", "name": "Стена", "points": points, "top": 2.5, "height": 2.5} for k, points in enumerate(([-24, 2, -6, 2, -6, 3, -24, 3], [-24, 2, -23, 2, -23, 18, -24, 18], [-7, 2, -6, 2, -6, 18, -7, 18], [-24, 17, -6, 17, -6, 18, -24, 18]))]
+    shut = act(known, "check", edits=ring)
+    assert shut["bad"] >= 1 and any(p["ref"] and p["ref"]["id"] == town.HOUSE for p in shut["problems"])
+
+
+def test_an_agent_gets_the_answer_without_the_drawings(known):
+    got = tool._check_view(act(known, "check", house=town.HOUSE), {})
+    assert all("floors" not in b and set(b["route"]) == {"to", "length", "seconds"} for b in got["bodies"]) and len(json.dumps(got)) < 4000
+
+
+def test_a_plan_as_solid_things(known):
+    rows = act(known, "solids", house=town.HOUSE)["solids"]
+    kinds = {kind: [r for r in rows if r["kind"] == kind] for kind in {r["kind"] for r in rows}}
+    assert set(kinds) == {"wall", "floor", "ceiling", "step", "thing", "item"}
+
+    def solid(x, y, z, but=()):
+        """What stands at a point; the made-up house has only straight walls."""
+        out = []
+        for r in rows:
+            w, h, d = r["size"]
+            if abs(round(r["yaw"])) % 180 == 90:
+                w, d = d, w
+            if r["kind"] not in but and abs(r["at"][0] - x) < w / 2 and abs(r["at"][1] - y) < h / 2 and abs(r["at"][2] - z) < d / 2:
+                out.append(r["kind"])
+        return out
+    assert solid(-14.95, 1, 7) == [] and solid(-14.95, 2.3, 7) and solid(-15.05, 2.3, 7) and solid(-14.95, 1, 8.5), "a door is a hole with a wall over it"
+    assert solid(-10.1, 0.5, 7) and solid(-10.1, 1.5, 7) == [] and solid(-10.1, 2.4, 7), "a window has a wall under it and over it"
+    assert solid(-20 + 0.05, 1, 5 + 0.05), "the outer corner is closed"
+    assert solid(-12.5, 0.7, 7) == ["thing"] and solid(-12.5, 0.3, 7) == [], "there is air under the table"
+    assert solid(-19.2, 2.95, 10) == [], "the floor above has a hole over the stair"
+    assert solid(-12, 2.95, 7), "and is whole beside it"
+    assert len(kinds["step"]) >= 15 and max(r["at"][1] for r in kinds["step"]) == pytest.approx(3 - 0.09, abs=0.01)
+    turned = act(known, "solids", house=town.HOUSE, edits=[{"id": "move-1", "op": "move", "target": "obj-table", "x": -13, "y": 0, "z": 7, "yaw": 90, "ground": False}])["solids"]
+    table = next(r for r in turned if r.get("id") == "obj-table")
+    assert table["at"][::2] == [-13, 7] and table["yaw"] == 90
+
+
+def test_what_stands_in_the_district_is_seen_as_it_is_checked(known):
+    edits = [{"id": "p1", "op": "platform", "points": [12, 0, 16, 0, 16, 4, 12, 4], "top": 1.2, "height": 1.2}, {"id": "b1", "op": "place", "prefab": "Assets/Bench.prefab", "x": 20, "z": 10, "yaw": 30}]
+    rows = act(known, "solids", edits=edits)["solids"]
+    house = next(r for r in rows if r["kind"] == "house")
+    assert (house["at"], house["size"]) == ([-15, 3, 9], [10, 6, 8])
+    slab, bench = (next(r for r in rows if r.get("id") == ident) for ident in ("p1", "b1"))
+    assert slab["size"] == [4, 1.2, 4] and slab["at"] == [14, 0.6, 2] and bench["size"] == [2, 0.8, 0.6] and bench["yaw"] == 30
+    assert [p["kind"] for p in act(known, "check", edits=edits)["problems"]] == ["platform"]
+    ramp = {"id": "r1", "op": "ramp", "points": [18, -4, 14, 0], "y_from": 0, "y_to": 1.2, "width": 1.5}
+    assert act(known, "check", edits=[*edits, ramp])["problems"] == []

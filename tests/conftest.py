@@ -1,6 +1,6 @@
 """Shared test policy for BuildBible.
 
-Baseline-truth rules (package 0A, see WeLizard/BuildBible#1):
+Baseline-truth rules (package 0A):
 
 * A test may only be skipped when it is explicitly marked as depending on the
   environment (``requires_local_data``), a decoder (``requires_ffmpeg``), symlink support/permission

@@ -1,4 +1,4 @@
-"""Onboarding of existing projects onto BuildBible (WeLizard/BuildBible#1, docs/VISION.md).
+"""Onboarding of existing projects onto BuildBible (docs/VISION.md).
 
 Step 1, ``observe``: a strictly read-only inventory of how a project is already
 run — work queues, questions, decisions, pipeline, agent setup, documentation —

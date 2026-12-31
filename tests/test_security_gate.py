@@ -1,4 +1,4 @@
-"""Security gate, package 0B (WeLizard/BuildBible#2).
+"""Security gate, package 0B.
 
 Each test states an attack or mistake and requires a refusal. A green run means
 these specific paths are closed; it does not claim the whole server is secure.
@@ -90,7 +90,7 @@ def test_cookie_session_rejects_cross_origin_state_change(app, tmp_path):
     assert cross_site.status_code == 403
     assert not (tmp_path / "csrf").exists()
 
-    # Review on WeLizard/BuildBible#3: a cookie write must carry a same-origin signal.
+    # Found in review: a cookie write must carry a same-origin signal.
     no_signal = client.post("/api/projects", json=payload)
     assert no_signal.status_code == 403
     other_scheme = client.post("/api/projects", json=payload, headers={"Origin": "https://testserver"})

@@ -70,7 +70,9 @@ export function slides(row, what = 'Показать') {
     row.classList.toggle('is-long', more >= 2);
   }
   row.addEventListener('scroll', paint, { passive: true });
-  new ResizeObserver(paint).observe(row);
+  // a row that comes into the page with one chosen shows the chosen one, not its beginning
+  let met = false;
+  new ResizeObserver(() => { paint(); if (!met && row.clientWidth) { met = true; const on = row.querySelector('[aria-pressed="true"]'), more = on && on.offsetLeft + on.offsetWidth + 40 - row.clientWidth; if (more > 0) row.scrollLeft = more; } }).observe(row);
   new MutationObserver(paint).observe(row, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   document.fonts?.ready.then(paint);
 

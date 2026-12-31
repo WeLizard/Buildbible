@@ -1,6 +1,6 @@
 """Start-of-session brief for an agent joining an adopted project.
 
-Scenario 2 of WeLizard/BuildBible#1: a fresh agent understands the current
+Scenario 2: a fresh agent understands the current
 state without the owner explaining it again and without thousands of lines of
 history. The brief is built from the companion (mapping, observe report) and a
 fresh read-only pass over the product's canonical queue. It points to files
@@ -476,10 +476,11 @@ def route_view(companion: str | Path) -> Dict[str, Any]:
             "position": position, "here": here}
     said = set(said_stages(view))
     marks = (position or {}).get("said") or {}
-    from .wizard import stage_todo  # lazy: the wizard imports the route
-    todo = stage_todo(companion, [s["id"] for s in view["stages"]])
+    from .wizard import stage_skills, stage_todo  # lazy: the wizard imports the route
+    ids = [s["id"] for s in view["stages"]]
+    todo, skills = stage_todo(companion, ids), stage_skills(companion, ids)
     for stage in view["stages"]:
-        stage["todo"] = todo[stage["id"]]
+        stage["todo"], stage["skills"] = todo[stage["id"]], skills[stage["id"]]
         stage["said"] = stage["id"] in said
         # On what "passed before BuildBible" rests, so the owner can see why the stage is marked.
         stage["said_basis"] = marks.get(stage["id"], "owner_word") if stage["said"] else None

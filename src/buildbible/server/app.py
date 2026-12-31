@@ -315,7 +315,7 @@ def create_app(
         state_dir=Path(db_path).parent if db_path else get_default_db_path().parent)
     app.state.session_mgr = session_mgr
     # No CORS: the Studio is served same-origin. The gate requires an owner
-    # session for every /api route and checks Host/Origin (WeLizard/BuildBible#2).
+    # session for every /api route and checks Host/Origin.
     from .mobile_device import Devices, MobileGate, register_mobile_routes
 
     if mobile_only and not mobile_origin:
@@ -374,7 +374,7 @@ def create_app(
             if not token:
                 token = owner_cookie(request, session_mgr)
 
-        # A loopback address alone never grants the owner role (WeLizard/BuildBible#2).
+        # A loopback address alone never grants the owner role.
         return session_mgr.resolve_actor(
             token=token,
             declared_actor_id=declared_actor_id,
@@ -427,7 +427,7 @@ def create_app(
         request: Request,
         x_buildbible_owner_token: Optional[str] = Header(None, alias="X-BuildBible-Owner-Token")
     ):
-        """Reports the caller's role. Never returns the owner token (WeLizard/BuildBible#2)."""
+        """Reports the caller's role. Never returns the owner token."""
         if mobile_only:
             return {"authenticated": True, "is_owner": False, "role": "device", "mobile": True,
                     "actor_id": request.state.mobile_device, "extensions": [], "local_signin": False}
@@ -1330,7 +1330,7 @@ def create_app(
             raise HTTPException(status_code=403, detail="Unauthorized tool execution: Owner session token required")
 
         # Arbitrary argument execution stays off until the runner gets operation
-        # classes and process-tree control (WeLizard/BuildBible#1, #2).
+        # classes and process-tree control.
         if os.environ.get("BUILDBIBLE_ENABLE_TOOL_EXECUTE") != "1":
             raise HTTPException(status_code=403, detail="Tool execution is disabled. Set BUILDBIBLE_ENABLE_TOOL_EXECUTE=1 to enable it explicitly.")
 
@@ -1820,7 +1820,7 @@ def create_app(
     def rank_ecc_skills(req: RankSkillsRequest):
         # The ranker works on a catalog the caller supplies. The core ships no
         # built-in catalog of specific products' skills (BB-19); a project
-        # registry provides the real catalog later (WeLizard/BuildBible#1).
+        # registry provides the real catalog later.
         skills = req.skills or []
         results = ecc_ranker.rank(req.query, skills, top_k=req.top_k)
         return {"query": req.query, "matches": results}

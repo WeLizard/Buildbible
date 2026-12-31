@@ -1,6 +1,6 @@
 """Guard: the universal core does not know any specific project, product or owner (BB-19).
 
-This is the central architectural rule of BuildBible (WeLizard/BuildBible#1).
+This is the central architectural rule of BuildBible.
 Product-specific code lives in ``buildbible/extensions/`` and is loaded only
 on explicit request. The repository is open source: it must not contain the
 owner's private projects, names or disk paths.

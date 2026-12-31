@@ -45,7 +45,7 @@ def code_state(cwd: Path) -> Dict[str, Any]:
     Commit, tracked changes (binary-safe diff) and the content of untracked files that
     the project does not ignore. Ignored files (caches, reports) do not count. Without
     git, or with an unreadable or oversized untracked file, the state is unknown and
-    no evidence can count for it (review on WeLizard/BuildBible#16).
+    no evidence can count for it (found in review).
     """
     head = (_git(cwd, "rev-parse", "HEAD") or b"").decode("ascii", "replace").strip()
 

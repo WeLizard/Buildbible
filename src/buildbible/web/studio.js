@@ -182,7 +182,7 @@
     });
   }
 
-  // HTML sanitizer for rendered Markdown (BB-03, WeLizard/BuildBible#2).
+  // HTML sanitizer for rendered Markdown (BB-03).
   // Allowlist, not blocklist: unknown elements are unwrapped to their text,
   // dangerous containers are dropped, and URLs must use a safe scheme.
   // DOMParser builds an inert document: nothing loads or runs while we clean it.

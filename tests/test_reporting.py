@@ -70,6 +70,21 @@ def test_a_long_text_does_not_go_into_the_address():
     assert "очень длинно" in told["body"]
 
 
+@pytest.mark.parametrize("said, left", [
+    ("https://github.com/vasya/secret-game-skills/tree/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "https://github.com/vasya/secret-game-skills/tree/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"),
+    ("https://example.com/a.zip?token=abcd1234efgh#x, это моё", "https://example.com/a.zip это моё"),
+    ("https://vasya:котик99@example.com/a.zip", "<адрес>"),
+    ("https://nas.local/share и https://192.168.0.12/x", "<адрес> и <адрес>"),
+    ("http://example.com/x", "<адрес>"),
+    (r"лежит в D:\work\My Secret Game\skill.md у vasya", "лежит в <путь>.md у <имя>"),
+])
+def test_a_link_to_share_stays_and_the_rest_is_cleaned(said, left):
+    told = draft("share", {"what": "Навык, описание на https://example.com/about", "where": said, "license": "моё, MIT"}, known=KNOWN)
+    assert told["parts"][1]["text"] == left
+    assert told["parts"][0]["text"] == "Навык, описание на <адрес>", "только там, где ссылку и спрашивают"
+    assert not told["missing"] and "template=share.yml" in told["url"]
+
+
 def test_what_is_missing_or_unknown_is_named():
     assert draft("tool", {"files": "ролик"}, known=KNOWN)["missing"] == ["Что он делает для человека"]
     with pytest.raises(ValueError, match="Нет такого вида"):

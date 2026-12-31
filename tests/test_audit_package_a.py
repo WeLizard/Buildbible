@@ -142,7 +142,7 @@ def test_bb01_pipeline_graph_and_mesh_validation(package_a_client):
 
 
 def test_bb02_owner_authorization_and_session(package_a_client):
-    """BB-02 (WeLizard/BuildBible#2): the owner role comes only from a verified session.
+    """BB-02: the owner role comes only from a verified session.
 
     Replaces the earlier test, which asserted that /api/session hands the owner
     token to any loopback client and thereby locked the defect in place.

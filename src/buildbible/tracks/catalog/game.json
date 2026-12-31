@@ -52,6 +52,7 @@
     {
       "id": "vision",
       "title": "Игровой замысел",
+      "skills": ["game-design-architect"],
       "words": ["замысел*", "геймдизайн*", "диздок*", "vision", "game design"],
       "todo": ["Записать, что игрок делает снова и снова", "Записать, чего в игре точно не будет"],
       "passed_hints": [
@@ -85,6 +86,7 @@
     {
       "id": "mechanic_prototype",
       "title": "Прототип ключевой механики",
+      "skills": ["game-design-architect"],
       "words": ["прототип*", "prototype*"],
       "todo": ["Собрать главное действие без графики", "Дать поиграть одному человеку"],
       "passed_hints": [
@@ -194,6 +196,7 @@
     {
       "id": "integration",
       "title": "Интеграция механик и контента",
+      "skills": ["game-design-architect"],
       "words": ["интеграци*", "integration"],
       "from_size": 3,
       "todo": ["Пройти игру целиком в сборке"],
@@ -222,6 +225,7 @@
     {
       "id": "playtesting",
       "title": "Тестирование игрового опыта",
+      "skills": ["game-design-architect"],
       "words": ["плейтест*", "игровой тест*", "проба игрок*", "playtest*"],
       "todo": ["Посмотреть, как играет человек, который не знает правил"],
       "passed_hints": [

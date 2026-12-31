@@ -40,7 +40,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
-from . import agent_clients, catalog, environment, programs, services, stubs, toolbelt
+from . import agent_clients, catalog, environment, programs, services, skill_base, stubs, toolbelt
 from .changes import _read_json, _write_json
 
 SCHEMA = "buildbible.machine-tools/1"
@@ -365,10 +365,16 @@ def _skills(home: Optional[Path] = None) -> List[Dict[str, Any]]:
         row["places"].append(skill["path"])
         row["clients"].add(skill["client"])
         row["description"] = row["description"] or skill["description"]
+    shipped = skill_base.library()
+    for name, folder in shipped.items():
+        if name not in by_name:
+            by_name[name] = {"places": [str(folder)], "clients": set(), "description": skill_base.about(folder),
+                             "buildbible": True}
     rows = []
     for name, info in sorted(by_name.items(), key=lambda item: item[0].casefold()):
         rows.append(_row(name, name, "skill", "on_pc", where="; ".join(info["places"]),
-                         detail=info["description"], source="папки навыков клиентов агентов",
+                         detail=info["description"],
+                         source="папки навыков клиентов агентов" if info["clients"] else "навыки BuildBible",
                          clients=sorted(info["clients"]), buildbible=info["buildbible"] or None))
     return rows
 

@@ -2,6 +2,7 @@
 // with one list of edits that goes to the engine. This file holds what the modes share: the map, the choice, the edits and the frame around them.
 import { api, bar, button, el, fromStudio, icon, number as said, projectOf, redraw, remembered, setChildren, slides, toast, when } from '/static/kit/kit.mjs';
 import { pageTakes, question } from '/static/kit/work.mjs';
+import { check } from './check.mjs';
 import { district } from './district.mjs';
 import { Work } from './edits.mjs';
 import { boxOf, groundOf, n1, n2, snapped } from './geometry.mjs';
@@ -46,7 +47,7 @@ async function loadHouses(fresh = false) {
   if (map !== app.map) return;
   app.houses = got; app.housesAsked = map;
   const inner = app.modes.get('house');
-  if (app.mode === inner) inner.in(); else if (!inner.base && got.some(h => h.measured)) await inner.load(got.find(h => h.measured).house);
+  if (app.mode === inner) inner.in(); else if (app.mode.houses) app.mode.houses(); else if (!inner.base && got.some(h => h.measured)) await inner.load(got.find(h => h.measured).house);
   app.show(); app.draw();
 }
 app.loadHouses = loadHouses;
@@ -187,14 +188,14 @@ function railButton([id, words, sign, hint]) {
 }
 
 function paintTop() {
-  const src = app.data?.analysis.source || {}, engine = { unity: 'Unity', gltf: 'Модель', plan: 'План' }[src.kind] || src.kind || '';
+  const src = app.data?.analysis.source || {}, engine = { unity: 'Unity', gltf: 'Модель', plan: 'План' }[src.kind] || src.kind || '', files = !app.data || !app.mode?.quiet;
   setChildren(top,
     app.mode?.head ? app.mode.head() : app.maps.length ? el('label', { class: 'wp-map' }, el('span', {}, 'Карта'), choice('Карта', app.maps.map(m => [m.map, `${m.map}${m.edits ? ` · правок ${said(m.edits, 0)}` : ''}`]), app.map, async id => {
       if (await mayLeave()) { app.map = id; app.sel = null; loadMap(); } else app.show();
     })) : null,
-    button('Загрузить', { title: 'Карта из модели .glb, .gltf или из выгрузки сцены .json', on: () => file.click() }, 'bring'),
-    app.data ? button('Экспорт', { title: 'Картинка плана и правки файлом', on: out }, 'fetch') : null,
-    app.map ? button('Перечитать', { title: 'Прочитать выгрузку сцены заново', on: again }, 'refresh') : null,
+    files ? button('Загрузить', { title: 'Карта из модели .glb, .gltf или из выгрузки сцены .json', on: () => file.click() }, 'bring') : null,
+    files && app.data ? button('Экспорт', { title: 'Картинка плана и правки файлом', on: out }, 'fetch') : null,
+    files && app.map ? button('Перечитать', { title: 'Прочитать выгрузку сцены заново', on: again }, 'refresh') : null,
     el('span', { class: 'wp-source', role: 'status' }, app.busy || [engine, src.exported_at ? when(src.exported_at) : '', src.dirty ? 'сцена была не сохранена' : ''].filter(Boolean).join(' · ')),
     app.mode?.top?.() || null);
 }
@@ -230,7 +231,8 @@ function paint() {
   redraw(rail, () => setChildren(rail, mode.rail.map(t => (t ? railButton(t) : el('i', { class: 'wp-gap', 'aria-hidden': 'true' })))));
   const held = [left.scrollTop, right.scrollTop];
   redraw(left, () => setChildren(left, mode.left()));
-  redraw(right, () => setChildren(right, app.data ? mode.right() : null));
+  const rows = app.data ? [mode.right()].flat() : [];   // a pane that is the same stays in the page: one who walks in it is not stopped by another floor on the plan
+  if (!rows.length || rows.length !== right.childNodes.length || rows.some((node, i) => node !== right.childNodes[i])) redraw(right, () => setChildren(right, rows));
   [left.scrollTop, right.scrollTop] = held;
   redraw(strip, () => setChildren(strip, mode.strip()));
   redraw(keep, paintKeep);
@@ -246,14 +248,14 @@ function noMap() {
 
 // ---- the start ---------------------------------------------------------------------------------------------
 
-for (const make of [district, house]) { const mode = make(app); app.modes.set(mode.id, mode); }
+for (const make of [district, house, check]) { const mode = make(app); app.modes.set(mode.id, mode); }
 const first = [asked.get('mode'), app.kept.mode].find(id => app.modes.has(id)) || 'district';
 
 function go(id) {
   const mode = app.modes.get(id), was = app.mode;
   was?.out?.();
   if (was && was !== mode) was.view = { ...app.sheet.view };
-  app.mode = mode; app.sel = null; app.keep('mode', id);
+  app.mode = mode; app.came = was?.id || ''; app.sel = null; app.keep('mode', id);
   tools?.stand(id);
   if (mode.view) Object.assign(app.sheet.view, mode.view); else if (was) mode.fit?.();
   mode.in?.();

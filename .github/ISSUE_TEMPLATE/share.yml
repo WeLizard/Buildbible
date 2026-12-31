@@ -1,0 +1,50 @@
+name: Наработка / Something to share
+description: Готовое из вашего проекта, что пригодится другим. A skill, script or recipe of yours that may help others.
+labels: ["shared work"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Навык для агента, скрипт, рецепт, цепочка шагов — то, что уже работает у вас. Что будет дальше — в разделе [«Поделиться наработкой»](https://github.com/WeLizard/Buildbible/blob/HEAD/CONTRIBUTING.md).
+        *An agent skill, a script, a recipe that already works for you. English is fine.*
+  - type: textarea
+    id: what
+    attributes:
+      label: Что это и кому поможет / What it is and who it helps
+      description: Одна вещь, одним-двумя предложениями
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Где лежит / Where it is
+      description: Открытая ссылка, лучше на конкретный коммит или выпуск. По ней видно и имя вашей учётной записи
+    validations:
+      required: true
+  - type: textarea
+    id: license
+    attributes:
+      label: Чьё это и на каких условиях / Whose it is and its license
+      placeholder: Моё, лицензия MIT
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: Как применить / How to use it
+      description: По шагам, на простом примере
+  - type: textarea
+    id: checked
+    attributes:
+      label: Что проверено и где не работает / What was checked and its limits
+  - type: textarea
+    id: system
+    attributes:
+      label: Версия и система / Version and system
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Проверка / Check
+      options:
+        - label: Прочитал текст и то, что лежит по ссылке. Личного, ключей и чужих закрытых материалов там нет. / I read it all, nothing private is there.
+          required: true

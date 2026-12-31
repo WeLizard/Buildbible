@@ -141,8 +141,9 @@ def test_project_without_registers_asks_where_work_lives(tmp_path):
     report = observe_project(root)
     questions = {q["topic"]: q for q in report["owner_questions"]}
     assert "GitHub Issues" in questions["queue"]["question"]
-    assert "pipeline" in questions
-    assert questions["pipeline"]["options"] == []
+    # Nothing to run was found, so the ways to choose from are about how a person checks: none of them is a command.
+    assert questions["pipeline"]["options"][0] == "Смотрю или пробую сам"
+    assert not any(ch in option for option in questions["pipeline"]["options"] for ch in "`/=")
 
 
 def test_project_without_ci_but_with_test_scripts_names_them(tmp_path):

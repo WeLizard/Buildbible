@@ -149,7 +149,7 @@ def test_ignored_check_artifacts_do_not_change_the_code_state(tmp_path):
     assert _verdict(companion) == "checks_passed"
 
 
-# Review on WeLizard/BuildBible#16: three ways to get a false "checks passed".
+# Found in review: three ways to get a false "checks passed".
 
 def test_changing_an_untracked_file_after_the_check_is_not_passed(tmp_path):
     product, companion = _project(tmp_path)

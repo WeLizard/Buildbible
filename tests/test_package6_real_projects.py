@@ -76,7 +76,7 @@ def test_multi_source_registration_and_boundaries(workspace_env):
     assert src.is_private is True
 
     # 2. List sources
-    # Private sources are listed only for a verified owner (fail-closed, WeLizard/BuildBible#2).
+    # Private sources are listed only for a verified owner (fail-closed).
     from buildbible.core.models import Actor, ActorRole
     assert all(not s.is_private for s in srv.list_sources(project.id))
     sources = srv.list_sources(project.id, actor=Actor(id="owner", role=ActorRole.OWNER))
