@@ -90,6 +90,9 @@ jobs:
       - name: Browser check of the shelf of models
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/models_check.py -q -p no:cacheprovider
+      - name: Browser check of the copies of project files in work
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m pytest tools/e2e/work_files_check.py -q -p no:cacheprovider
       - name: Browser check of the project's documents as pages
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/documents_check.py -q -p no:cacheprovider
@@ -116,6 +119,9 @@ jobs:
       - name: Browser check of a tool added from a folder and of a report about BuildBible
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/taking_part_check.py -q -p no:cacheprovider
+      - name: Browser check of the access from a phone (a way out is chosen, two phones are linked, strangers are refused)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python tools/e2e/studio_phone_access_check.py
       - name: Browser check that no edge cuts a frame or is crossed by a button on any screen
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest tools/e2e/edges_check.py -q -p no:cacheprovider

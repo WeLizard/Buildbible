@@ -19,7 +19,7 @@ export function rigCatalog(models, data, current, index = {}) {
     if (!all.has(key)) all.set(key, { ...f, key, name: f.name || f.path.split('/').pop() });
   }
   if (current?.skinned && current.sha256 && /\.glb$/i.test(current.path) && !all.has(current.key))
-    all.set(current.key, { source: current.place, name: current.name, path: current.path, key: current.key, history: true });
+    all.set(current.key, { source: current.place, name: current.name, path: current.path, key: current.key, history: 'Открытая версия' });
   const groups = new Map(rigGroups(index, data).map(g => [g.track ?? g.thing, { ...g, names: new Set() }]));
   const attempts = new Set();
   for (const row of data?.movements || []) {
@@ -49,7 +49,12 @@ export function rigCatalog(models, data, current, index = {}) {
       if (file) { links.set(file.key, link); file.character = group.title; }
     }
     if (link.manual) {
-      if (all.has(link.manual)) add(main, group.title, [all.get(link.manual)], true, [], link);
+      // a version fixed for the movements stays in sight after its copy has gone on; the newer one stands beside it
+      if (link.newer && !all.has(link.manual)) {
+        const path = link.manual.slice(link.manual.indexOf(':') + 1);
+        all.set(link.manual, { source: 'companion', path, name: path.split('/').pop(), key: link.manual, history: 'Закреплённая версия' });
+      }
+      add(main, group.title, [link.manual, link.newer].map(key => all.get(key)).filter(Boolean), true, [], link);
       continue;
     }
     if (link.conflict) continue;
@@ -109,7 +114,7 @@ export function rigPage(files, query, page, keep = '') {
 }
 
 function label(f) {
-  if (f.history) return 'Открытая версия · ' + f.name;
+  if (f.history) return f.history + ' · ' + f.name;
   if (f.pack) return f.pack.name + ' · ' + f.name + ' · v' + f.pack.version;
   const asset = /^assets\/([^/]+)\/revs\/([^/]+)\//.exec(f.path);
   if (asset) return asset[1] + ' · ' + asset[2].slice(0, 8) + ' · ' + f.name;

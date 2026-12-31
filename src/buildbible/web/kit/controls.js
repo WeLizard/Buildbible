@@ -7,6 +7,25 @@
     .map(x => typeof x === 'string' || typeof x === 'number' ? document.createTextNode(String(x)) : x);
   const setChildren = (parent, ...items) => parent?.replaceChildren(...nodes(items));
 
+  /** A list that is painted from memory at once and again with every answer of the Studio. What looks the same stays the very same node: it is
+   *  not taken from under the hand that presses it, and the keys do not lose their place. A node says of itself: ``known`` is who it is among
+   *  its neighbours (without it it is always put anew), ``rows``: look into it as well, ``act``: what a press on it does now. */
+  function repaint(box, fresh) {
+    if (!box.firstElementChild) { box.replaceChildren(...fresh); return; }
+    const names = new Set(fresh.map(n => n.known).filter(Boolean)), had = new Map();
+    for (const n of [...box.children]) if (names.has(n.known) && !had.has(n.known)) had.set(n.known, n); else n.remove();
+    let at = box.firstElementChild;
+    for (const node of fresh) {
+      const old = had.get(node.known);
+      had.delete(node.known);
+      let stays = node;
+      if (old?.rows) { stays = old; repaint(old, [...node.children]); if (old.open !== node.open) old.open = node.open; }
+      else if (old?.isEqualNode(node)) { stays = old; old.act = node.act; }
+      else if (old) { if (old === at) at = node; old.replaceWith(node); }
+      if (stays === at) at = at.nextElementSibling; else box.insertBefore(stays, at);
+    }
+  }
+
   // The shell sets HTML defaults (form.reset). Workshops update live properties instead.
   function renderer(properties) {
     function el(tag, attrs, ...items) {
@@ -56,6 +75,6 @@
       setTimeout(() => box.remove(), duration);
     },
     shell: renderer([]), form: renderer(['value', 'checked']), gates: renderer(['value', 'checked', 'disabled']),
-    el: renderer(['value', 'checked', 'disabled', 'selected', 'hidden']), setChildren,
+    el: renderer(['value', 'checked', 'disabled', 'selected', 'hidden']), setChildren, repaint,
   });
 })();

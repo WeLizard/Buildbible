@@ -26,7 +26,8 @@ export function mountGameset(ctx) {
   const states = () => pack()?.slots || [];
   const all = () => moves.state.data?.movements || [];
   const groups = () => [...new Map(all().filter(m => m.track).map(m => [m.track, { track: m.track, title: m.group || m.track, names: m.names }])).values()];
-  const rigFile = () => env.files().assets.find(a => `${a.asset}@${a.sha}` === pack()?.riggedCharRef);
+  // the character by its name: its copy may have been renewed since the set was made
+  const rigFile = () => env.files().assets.find(a => a.asset === String(pack()?.riggedCharRef || '').split('@')[0]);
   const track = () => (G.track ??= whose(pack(), groups(), pack()?.riggedCharRef || '', moves.current()?.track || ''));
   const own = () => all().filter(m => !track() || m.track === track());
   /** A set of a group has the group's character; one made before the groups — the character it was made for. */

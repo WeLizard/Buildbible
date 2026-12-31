@@ -194,17 +194,40 @@
     } catch (e) { if (!conflict(id, e)) toast(e.message, true); }
   }
 
+  /** The file of the project has changed since it was taken: its new content becomes the next version of the same copy. */
+  async function renew(id, asset) {
+    try {
+      await api(`${base(id)}/assets`, { method: 'POST', body: JSON.stringify({ asset: asset.asset, ...asset.behind }) });
+      load(id);
+    } catch (e) { if (!conflict(id, e)) toast(plain(e.message), true); }
+  }
+
+  /** Every copy that has fallen behind, one after another: a project brings dozens of them at once. */
+  async function renewAll(id, assets, button) {
+    const kept = [];
+    button.disabled = true;
+    for (const [n, a] of assets.entries()) {
+      button.textContent = `Обновляю ${n + 1} из ${assets.length}…`;
+      try { await api(`${base(id)}/assets`, { method: 'POST', body: JSON.stringify({ asset: a.asset, ...a.behind }) }); } catch (e) { kept.push(human(a.asset)); }
+    }
+    if (kept.length) toast(`Не обновились: ${kept.slice(0, 3).join(', ')}${kept.length > 3 ? ` и ещё ${kept.length - 3}` : ''}. Посмотрите их по одному.`, true);
+    load(id);
+  }
+
   function workTile(id, work) {
     const main = work.files.find(a => IMAGE.test(a.file)) || work.files.find(a => VIDEO.test(a.file)) || work.files[0];
     const words = work.files.map(a => fileKind(a)[2]);
     const part = (a, i) => (words.filter(w => w === words[i]).length > 1 ? `${words[i]} ${human(a.asset.slice(work.stem.length).replace(/^-/, '')) || ''}`.trim() : words[i]);
     const back = work.files.map((a, i) => [a, part(a, i)]).filter(([a]) => a.can_undo);
+    const old = work.files.map((a, i) => [a, part(a, i)]).filter(([a]) => a.behind);
     return el('li', { class: 'wf-card', 'data-assets': work.files.map(a => a.asset).join(' ') },
       el.action({ class: 'wf-pic', 'aria-label': `Открыть «${work.name}»`, on: { click: () => openFile(id, main) } }, cover(id, work.files)),
       el('div', { class: 'wf-text' }, el('span', { class: 'wf-name' }, work.name),
         el('span', { class: 'wf-about' }, [work.files.length > 1 ? null : words[0], who(work.last.by), when(work.last.at)].filter(Boolean).join(', ')),
         work.files.length > 1 ? el('div', { class: 'wf-parts' }, work.files.map((a, i) => el.action({ class: 'pj-chip', title: `Открыть ${fileName(a.file)}`,
           on: { click: () => openFile(id, a) } }, part(a, i)))) : null,
+        old.length ? el('div', { class: 'wf-old' }, el('span', {}, 'В проекте файл новее'), old.map(([a, word]) => el.action({ class: 'secondary small', 'data-act': 'renew',
+          title: `Взять ${a.behind.path}. Прежняя версия останется, её можно вернуть`, on: { click: () => renew(id, a) } }, old.length > 1 ? `Обновить: ${word}` : 'Обновить'))) : null,
         back.length ? el('details', { class: 'wf-back' }, el('summary', {}, 'Прежняя версия'), back.map(([a, word]) => el.action({ class: 'secondary small', 'data-act': 'undo',
           title: 'Вернуть файл таким, каким он был до последнего изменения', on: { click: () => undo(id, a) } }, work.files.length > 1 ? `Вернуть: ${word}` : 'Вернуть'))) : null));
   }
@@ -219,7 +242,7 @@
       form.reset();
       load(id);
     } catch (e) {
-      toast(e.status === 409 ? `Имя «${name}» уже занято: назовите иначе.` : plain(e.message), true);
+      toast(e.status === 409 && !/не менялся/.test(e.message) ? `Имя «${name}» уже занято: назовите иначе.` : plain(e.message), true);
     }
   }
 
@@ -271,7 +294,7 @@
 
   function assetsBox(id, data) {
     const s = st(id), suits = s.only ? suiting(data) : () => true;
-    const own = data.assets.filter(suits), rest = data.assets.filter(a => !suits(a));
+    const own = data.assets.filter(suits), rest = data.assets.filter(a => !suits(a)), old = own.filter(a => a.behind);
     const grid = el('ul', { class: 'wf-grid' }), foot = el('div', { class: 'wf-foot' });
     const found = own.filter(a => fileKind(a)).length ? FILE_KINDS.filter(([kind]) => own.some(a => fileKind(a)[0] === kind)) : [];
     const draw = () => {
@@ -298,6 +321,8 @@
       own.length ? el('p', { class: 'cx-muted wb-note' }, 'Копии, с которыми работают инструменты и агенты. Сами файлы проекта от этого не меняются.')
         : window.BBStubs.empty({ glyph: 'cards', title: 'Файлов в работе пока нет', about: rest.length ? 'Для этого инструмента ещё ничего не взяли.'
           : 'Возьмите картинку, модель, видео или запись: инструменты сделают из неё новую, а исходный файл останется нетронутым.' }),
+      old.length > 1 ? el('div', { class: 'wf-old', 'data-old': '' }, el('span', {}, `В проекте новее: ${old.length}`), el.action({ class: 'secondary small',
+        title: 'Прежние версии останутся, любую можно вернуть', on: { click: ev => renewAll(id, old, ev.currentTarget) } }, 'Обновить все')) : null,
       kinds, grid, foot,
       packsBox(id, data),
       rest.length ? el('details', { class: 'wb-more', 'data-rest': '' }, el('summary', {}, `Остальные файлы: ${rest.length}`), el('ul', { class: 'wf-grid' }, works(rest).map(w => workTile(id, w)))) : null,
@@ -460,7 +485,7 @@
       const key = `${op.id}/${name}`, kind = inputKind(op, name);
       const packs = s.packs.filter(f => (kind || roleList(op, name).length ? suits(op, name, f) : true)), given = s.inputs[key];
       if (!isPack(given) && !data.assets.some(a => a.asset === given)) delete s.inputs[key];
-      const option = a => el.option({ value: a.asset, selected: a.asset === s.inputs[key] }, human(a.asset));
+      const option = a => el.option({ value: a.asset, selected: a.asset === s.inputs[key] }, a.behind ? `${human(a.asset)} (в проекте новее)` : human(a.asset));
       const fit = kind ? data.assets.filter(a => kind.fits(a.file)) : data.assets, other = kind ? data.assets.filter(a => !kind.fits(a.file)) : [];
       const select = el('select', { name: `in:${name}` }, el.option({ value: '' }, '— выберите файл —'),
         fit.map(option),

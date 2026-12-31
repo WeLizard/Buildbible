@@ -7,7 +7,7 @@ import { characterFor, shortTitle, splitKey, stageTab, stageAllowed } from './mo
 import { readVideo } from './views.mjs';
 import { mountFrames } from './frames.mjs';
 import { titleOf } from './things.mjs';
-import { movementCharacter } from './character-resources.mjs';
+import { givenOf, movementCharacter } from './character-resources.mjs';
 import { AJIAN, PROCEDURAL, ajianOff, checkRecipe, forAjian, greeting, recipeFields } from './ajian.mjs';
 import { BODIES, bodyOf, bodyPicture, bodyTiles, isCreature, surelyCreature, unasked } from './who.mjs';
 
@@ -718,6 +718,8 @@ export function mountRelay(ctx) {
   }
 
   /** Models to choose a character from: the project's own ones, then the ready figures. `none` — what is said while nothing is chosen. */
+  /** A model that is not offered any more, said for a person: a copy in work by its name, not by the number of its version. */
+  const placeName = key => { const path = splitKey(key)[1], [, copy, name] = /^assets\/([^/]+)\/revs\/[^/]+\/(.+)$/.exec(path) || []; return copy ? `${name}, рабочая копия «${copy}»` : path; };
   function modelSelect({ names, chosen, none, on }) {
     const words = names.map(n => n.toLowerCase()), files = env.files().models.filter(f => !f.temp && /\.(glb|gltf|fbx)$/i.test(f.path)), figures = env.figures().map(f => ({ key: `figures:${f.file.split('/').pop()}`, title: `Готовая фигура: ${f.title}` }));
     // characters lie in folders of characters or are called like the group; clips and props are not offered
@@ -726,22 +728,24 @@ export function mountRelay(ctx) {
     const list = files.filter(f => like(f) < 9).sort((a, b) => like(a) - like(b) || a.path.localeCompare(b.path)).slice(0, 80).map(f => ({ key: `${f.source}:${f.path}`, title: titleOf(f) }));
     const known = [...list, ...figures], option = x => el('option', { value: x.key, selected: x.key === chosen }, x.title);
     return el('label', { class: 'bn-stack' }, 'Персонаж', el('select', { on: { change: ev => on(ev.target.value) } }, el('option', { value: '', selected: !chosen }, none),
-      chosen && !known.some(x => x.key === chosen) ? option({ key: chosen, title: splitKey(chosen)[1] }) : null, list.map(option), figures.map(option)));
+      chosen && !known.some(x => x.key === chosen) ? option({ key: chosen, title: placeName(chosen) }) : null, list.map(option), figures.map(option)));
   }
 
   /** `found`: the model that stands for him while none is chosen; `after`: what is done with another choice. */
   function characterSelect(m, found = null, after = null) {
     const way = wayOf(m), who = (!way.character && found) || characterOf(m);
-    return modelSelect({ names: m.names, chosen: way.character, none: way.character ? 'По карточке или имени' : who ? `${found ? 'Как было в наборе' : who.expectedSha ? 'Из карточки' : 'Найден по имени'}: ${who.path.split('/').pop()}` : 'Не выбран', on: async character => { await setWay(m, { character }); after?.(); } });
+    return modelSelect({ names: m.names, chosen: givenOf(env.files(), way).key, none: way.character ? 'По карточке или имени' : who ? `${found ? 'Как было в наборе' : who.expectedSha ? 'Из карточки' : 'Найден по имени'}: ${who.path.split('/').pop()}` : 'Не выбран', on: async character => { await setWay(m, { character }); after?.(); } });
   }
 
   /** How the whole group is made: its character and kind. */
   function wayBox(m) {
     const way = wayOf(m), who = characterOf(m);
-    const about = [who ? who.path.split('/').pop() : 'персонаж не найден', bodyOf(way.kind)?.word || ''].filter(Boolean).join(', ');
+    const about = [who ? who.path.split('/').pop() : 'персонаж не найден', bodyOf(way.kind)?.word || '', who?.newer ? 'есть модель новее' : ''].filter(Boolean).join(', ');
     return el('details', { class: 'bn-box', open: R.wayOpen || null, on: { toggle: ev => { R.wayOpen = ev.target.open; } } }, el('summary', {}, `Как делать: ${about}`),
       el('p', { class: 'bn-muted' }, m.group ? `Для всей группы «${m.group}».` : 'Для всех движений проекта.'),
-      characterSelect(m), kindSelect(m));
+      characterSelect(m),
+      ...(who?.newer ? [el('p', { class: 'bn-muted' }, 'За движениями закреплена прежняя версия модели.'), press('Взять новую', () => setWay(m, { character: who.newer }), { hint: 'Готовые движения и оценки не изменятся' })] : []),
+      kindSelect(m));
   }
 
   /** In «Правка»: the corrected clip goes back to the movement as a new attempt. */

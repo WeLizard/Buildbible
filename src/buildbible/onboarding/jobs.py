@@ -822,6 +822,18 @@ def _store_revision(companion: Path, asset: str, source: Path, name: str, origin
     return sha
 
 
+def _must_stand(asset: str, state: Optional[Dict[str, Any]], expected: Optional[str]) -> None:
+    actual = state["sha"] if state else None
+    if actual != expected:
+        raise Conflict(f"Asset {asset} is at {(actual or 'nothing')[:12]}, not at {(expected or 'nothing')[:12]}; "
+                       "reload and decide again")
+
+
+def _before_storing(companion: Path, asset: str, expected: Optional[str]) -> None:
+    """A refused file must not stay among the versions of the asset: what can be refused at once is, before it is stored."""
+    _must_stand(asset, _read_json(_asset_dir(companion, asset) / "current.json", None), expected)
+
+
 def _move_current(companion: Path, asset: str, expected: Optional[str], change: Callable[[Dict[str, Any]], Dict[str, Any]],
                   generation: Optional[int] = None) -> Dict[str, Any]:
     """Change ``current.json`` only if the asset is at ``expected`` (None: it must not exist yet).
@@ -837,15 +849,12 @@ def _move_current(companion: Path, asset: str, expected: Optional[str], change: 
 
     def update(previous: Optional[bytes]) -> bytes:
         state = json.loads(previous) if previous else None
-        actual = state["sha"] if state else None
-        if actual != expected:
-            raise Conflict(f"Asset {asset} is at {(actual or 'nothing')[:12]}, not at {(expected or 'nothing')[:12]}; "
-                           "reload and decide again")
+        _must_stand(asset, state, expected)
         seen = len(state["log"]) if state else 0
         if generation is not None and generation != seen:
             raise Conflict(f"Asset {asset} changed {seen - generation} time(s) since you looked; reload and decide again")
         result.update(change(state or {"sha": None, "stack": [], "log": []}))
-        if result["sha"] != actual and not (path.parent / "revs" / str(result["sha"])).is_dir():
+        if result["sha"] != expected and not (path.parent / "revs" / str(result["sha"])).is_dir():
             raise Conflict(f"Версию {str(result['sha'])[:12]} рабочего файла «{asset}» только что убрали. Повторите ещё раз")
         return (json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
@@ -853,8 +862,8 @@ def _move_current(companion: Path, asset: str, expected: Optional[str], change: 
     return result
 
 
-def _log(state: Dict[str, Any], action: str, sha: str, by: str, job: Optional[str] = None) -> None:
-    state["log"].append({"at": _now(), "action": action, "sha": sha, "by": by, **({"job": job} if job else {})})
+def _log(state: Dict[str, Any], action: str, sha: str, by: str, job: Optional[str] = None, **more: Any) -> None:
+    state["log"].append({"at": _now(), "action": action, "sha": sha, "by": by, **({"job": job} if job else {}), **more})
 
 
 def _already_in_work(companion: Path, rel_path: str) -> str:
@@ -872,8 +881,10 @@ def copied_from(companion: Path, rel_path: str) -> Optional[str]:
     parts = rel_path.replace("\\", "/").split("/")
     if len(parts) != 5 or parts[0] != "assets" or parts[2] != "revs":
         return None
-    meta = _read_json(Path(companion, *parts[:4], "meta.json"), {})
-    came = (meta.get("origin") or {}).get("import") if isinstance(meta, dict) else None
+    held, meta = (_read_json(Path(companion, *parts[:n], name), {}) for n, name in ((2, "current.json"), (4, "meta.json")))
+    log = held.get("log") if isinstance(held, dict) else None  # it knows where the file has moved to since, the version does not
+    origin = next((e["origin"] for e in reversed(log or []) if e.get("action") == "import" and e.get("sha") == parts[3] and e.get("origin")), None)
+    came = (origin or (meta.get("origin") if isinstance(meta, dict) else None) or {}).get("import")
     return f"{came['source']}:{came['path']}" if isinstance(came, dict) and came.get("source") and came.get("path") else None
 
 
@@ -920,12 +931,55 @@ def _validate_resource_media(companion: Path, name: str, binding: Dict[str, Any]
     validate_media(Path(companion), name, binding)
 
 
+def taken_from(companion: Path, row: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], bool]:
+    """The entry of the log by which the current version of an asset was copied from a file (``origin`` says which), and
+    whether that is the last thing decided about the asset. The bin decides nothing here: it takes away and brings back
+    versions, the current one stays what it is. The log is asked first, not the stored version: the same content may have
+    come first as an upload or a result."""
+    log = [e for e in row["log"] if e["action"] not in ("binned", "returned")]
+    entry = next((e for e in reversed(log) if e["action"] == "import" and e["sha"] == row["sha"]), None)
+    if entry is None:
+        return None, False
+    origin = entry.get("origin") or revision_meta(companion, row["asset"], row["sha"]).get("origin") or {}
+    return {**entry, "origin": origin}, log[-1] is entry
+
+
+def _moved(companion: Path, old: Dict[str, Any], new: Dict[str, Any]) -> bool:
+    """Whether a file taken from ``old`` lies at ``new`` now: another folder of the same source, the same file name, and
+    nothing left in the old place."""
+    was, now = old.get("import"), new["import"]
+    if not isinstance(was, dict) or "binding" in old or was.get("source") != now["source"] or now["source"] == "companion":
+        return False
+    try:
+        return Path(was["path"]).name == Path(now["path"]).name and not safe_resolve_path(source_path(companion, was["source"]), was["path"]).exists()
+    except (KeyError, TypeError, ValueError, OSError, InvalidPathOrIdentifierError):
+        return False
+
+
+def _copy_of(companion: Path, origin: Dict[str, Any], by: str, asset: str, anywhere: bool) -> Optional[Dict[str, Any]]:
+    """The copy of this very file that takes its new content: the one named ``asset``, or with ``anywhere`` the one taken
+    last when the name is free. A copy that was worked on is a thing of its own. One the owner has put back to an earlier
+    version moves on only when the owner calls it by its name. A copy called by its name also follows its file to another
+    folder."""
+    if "binding" in origin:
+        return None
+    named = asset_exists(companion, asset)
+    found = []
+    for row in [asset_state(companion, asset)] if named else list_assets(companion) if anywhere else []:
+        entry, last = taken_from(companion, row)
+        if entry and (entry["origin"] == origin or named and _moved(companion, entry["origin"], origin)) and (last or named and by == "owner"):
+            found.append((entry["at"], row))
+    return max(found, key=lambda one: one[0])[1] if found else None
+
+
 @changing_inputs
 def import_asset(companion: Path, by: str, asset: str, source_id: str, rel_path: str,
                  task: Optional[str] = None, reuse: bool = False, *,
                  binding: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Copy a file of a registered source (the product is only read) in as a new asset. With ``reuse`` a file whose
-    exact content is in work already is not copied again: the asset that holds it is returned."""
+    """Copy a file of a registered source (the product is only read) in as an asset. A file taken before that has changed
+    since becomes the next version of its own copy: asked for by the name of the copy, or, with ``reuse``, by the file
+    alone. With ``reuse`` a file whose exact content is in work already is not copied again: the asset that holds it is
+    returned."""
     _check(BY, "author", by)
     companion = Path(companion)
     binding = _validated_binding(companion, binding)
@@ -941,7 +995,8 @@ def import_asset(companion: Path, by: str, asset: str, source_id: str, rel_path:
         raise ValueError(str(exc)) from exc
     if not path.is_file():
         raise ValueError(f"{rel_path} is not a file in source {source_id}")
-    if path.stat().st_size > IMPORT_LIMIT:
+    seen = path.stat()
+    if seen.st_size > IMPORT_LIMIT:
         raise ValueError(f"{rel_path} is larger than {IMPORT_LIMIT // (1 << 20)} MB")
     if task is not None:
         _check(TASK_ID, "task id", task)
@@ -965,18 +1020,26 @@ def import_asset(companion: Path, by: str, asset: str, source_id: str, rel_path:
         if current["sha"] == sha_file(path) and old_origin == origin:
             return current
         raise Conflict(f"Asset {asset} already exists with different content or origin")
+    was = _copy_of(companion, origin, by, asset, reuse)
+    if was:
+        asset = was["asset"]
+        if was["sha"] == sha_file(path) and (taken_from(companion, was)[0] or {}).get("origin") == origin:
+            raise Conflict(f"Этот файл уже в работе под именем «{asset}» и с тех пор не менялся")
+    elif asset_exists(companion, asset):
+        raise Conflict(f"Имя «{asset}» занято: под ним другой файл или копия, над которой уже поработали. Возьмите файл под другим именем")
     if binding and binding.get("type") == "resource":
         _validate_resource_media(companion, path.name, binding)
     else:
         _validate_bound_media(path.name, binding)
     sha = _store_revision(companion, asset, path, path.name, origin, by)
 
-    def create(state: Dict[str, Any]) -> Dict[str, Any]:
-        state.update(sha=sha, stack=[sha])
-        _log(state, "import", sha, by)
+    def put(state: Dict[str, Any]) -> Dict[str, Any]:
+        if sha != state["sha"]:  # the same content from the new place of the file is no new version
+            state.update(sha=sha, stack=[*state["stack"], sha])
+        _log(state, "import", sha, by, origin=origin, file=[seen.st_size, seen.st_mtime_ns])
         return state
 
-    _move_current(companion, asset, None, create)
+    _move_current(companion, asset, was and was["sha"], put, was and was["generation"])
     _record(companion, by, "asset_imported", task, f"{asset} ← {source_id}:{rel}", asset=asset, sha=sha)
     return asset_state(companion, asset)
 
@@ -1033,6 +1096,7 @@ def add_asset_file(companion: Path, by: str, asset: str, name: str, source: Path
     if expected is not None:
         _check(SHA, "expected revision", expected)
     companion = Path(companion)
+    _before_storing(companion, asset, expected)
     sha = _store_revision(companion, asset, source, name, {"upload": {"name": name}}, by)
 
     def put(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -1058,7 +1122,10 @@ def add_asset_bytes(companion: Path, by: str, asset: str, name: str, data: bytes
     name = upload_name(name)
     if not isinstance(data, (bytes, bytearray)) or len(data) > IMPORT_LIMIT:
         raise ValueError("Data must be bytes up to the import limit")
+    if expected is not None:
+        _check(SHA, "expected revision", expected)
     companion = Path(companion)
+    _before_storing(companion, asset, expected)
     staging = companion / "jobs" / f".upload-{uuid.uuid4().hex}"
     staging.mkdir(parents=True)
     try:
@@ -1066,8 +1133,6 @@ def add_asset_bytes(companion: Path, by: str, asset: str, name: str, data: bytes
         sha = _store_revision(companion, asset, staging / name, name, {"upload": {"name": name}}, by)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
-    if expected is not None:
-        _check(SHA, "expected revision", expected)
 
     def put(state: Dict[str, Any]) -> Dict[str, Any]:
         state["sha"] = sha

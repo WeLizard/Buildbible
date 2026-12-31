@@ -171,6 +171,39 @@ def test_a_knee_on_the_floor_seen_from_above_is_not_taken_for_the_other_leg():
     assert got["RightLeg"][60:, 1].max() < .2 and got["LeftLeg"][60:, 1].min() > .4, "it kneels on the right knee"
 
 
+def test_a_foot_the_side_view_puts_on_the_other_one_for_a_moment_stays_where_it_lies():
+    """It kneels still. For three frames the side view takes the near foot for the far one as well, the front view shows
+    that the foot behind did not move: neither that foot nor its shin goes up."""
+    p = kneeler()
+    front, side = filmed(p, noise=.1)
+    front[..., 1] += .3 * p[..., 2]
+    far, near = [tv.ANK_R, tv.HEEL_R, tv.BIG_R, tv.SMALL_R], [tv.ANK_L, tv.HEEL_L, tv.BIG_L, tv.SMALL_L]
+    side[:, far, 2] = .55
+    clean = tv.walk(*tv.solve((front, side.copy()))[:3])
+    lost = side.copy()
+    lost[70:73, far, :2] = side[70:73, near, :2]
+    got = tv.walk(*tv.solve((front, lost))[:3])
+    for bone in ("RightFoot", "RightLeg"):
+        assert np.linalg.norm(got[bone] - clean[bone], axis=1)[64:80].max() < .03, bone
+
+
+def test_a_foot_that_does_go_there_and_back_is_believed():
+    """A quick step ahead and back is seen by the front view too, in how high the foot is; and one that stays there went there."""
+    size = 170
+    front, side = np.zeros((40, 133, 3)) + [100, 400, .9], np.zeros((40, 133, 3)) + [500, 400, .9]
+    side[20:23, tv.ANK_R, 0] += 60
+    assert np.abs(tv.not_there(front, side, size)[..., 0] - 500).max() < 1e-6
+    steps = front.copy()
+    steps[20:23, tv.ANK_R, 1] -= 20
+    assert np.array_equal(tv.not_there(steps, side, size), side)
+    side[20:, tv.ANK_R, 0] = 560
+    assert np.array_equal(tv.not_there(front, side, size), side)
+    blind = front.copy()
+    blind[:, tv.ANK_R, 2] = .3
+    side[23:, tv.ANK_R, 0] = 500
+    assert np.array_equal(tv.not_there(blind, side, size), side), "the front view does not see that foot"
+
+
 def test_legs_that_change_names_in_one_frame_of_the_front_view_get_them_back():
     """It hardly sees whose the soles are and takes one leg for the other from the fortieth frame to the end. A leg that is
     seen well and does cross to the other side keeps its name."""

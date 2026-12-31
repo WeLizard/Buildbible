@@ -48,7 +48,7 @@
       now && now.news ? el('div', { class: 'up-news', tabindex: '0', role: 'region', 'aria-label': 'Что нового' }, globalThis.BBMarkdown.render(now.news, { lines: false }).node) : null,
       now && data.can ? el('p', { class: 'tp-care' }, 'Студия закроется, поставит новую версию и откроется сама. Проекты, оценки и настройки останутся. Агенты, подключённые к BuildBible сейчас, потеряют связь: перезапустите их после обновления.') : null,
       now && !data.can ? el('p', { class: 'tp-care' }, data.itself ? 'Установщика у этой версии нет. ' : 'Эта копия запущена из исходников, поэтому сама себя не обновляет. ', el('a', { href: now.page, target: '_blank', rel: 'noopener noreferrer' }, 'Страница выпуска ↗')) : null,
-      el('p', { class: 'tp-care', role: 'status' }, says || data.silent || (data.asked_at ? `Проверено ${day(data.asked_at)}.` : ''))];
+      el('p', { class: 'tp-care', role: 'status' }, says || data.silent || (data.asked_at ? `Проверено ${day(data.asked_at)}.` : data.first_at ? `Первый раз проверю ${day(data.first_at)}.` : ''))];
   }
 
   function open() {

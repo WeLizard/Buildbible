@@ -267,7 +267,9 @@ const fileUrl = (root, path) => (root === 'figures' ? `figures/${encodeURICompon
 
 // ---- what the bench asks of the Studio ----------------------------------------------------------------------------------
 const engineField = operation => (S.workbench?.operations || []).find(o => o.id === operation)?.params?.properties?.engine;
-const mine = pattern => assets().filter(a => pattern.test(a.file || '')).map(a => ({ source: 'companion', path: a.file, name: fileName(a.file) }));
+/** Files in work after those already ``listed``. A copy the project has a newer file for is not offered: the file itself stands instead of it. */
+const mine = (pattern, listed) => assets().filter(a => pattern.test(a.file || '')).map(a => a.behind || { source: 'companion', path: a.file })
+  .filter(f => !listed.some(l => l.source === f.source && l.path === f.path)).map(f => ({ ...f, name: fileName(f.path) }));
 
 const environment = {
   el, setChildren, toast, projectName, fileUrl, importFile, first: firstLook,
@@ -347,7 +349,7 @@ const environment = {
   },
   // the search begins when the project itself is read: till then an empty list says nothing
   refreshResources: readPacks,
-  files: () => ({ models: [...S.packs, ...S.models, ...mine(MODEL)], videos: [...S.videos, ...mine(VIDEO)], assets: assets(),
+  files: () => ({ models: [...S.packs, ...S.models, ...mine(MODEL, S.models)], videos: [...S.videos, ...mine(VIDEO, S.videos)], assets: assets(),
     resources: S.resources, sourceFiles: S.sourceFiles || [], templates: S.templates, readingResources: S.readingResources, rigChoices: S.rigChoices, resourceError: S.resourceError,
     searching: S.loading || S.searching.model || S.readingResources, searchingVideo: S.loading || S.searching.video }),
 };

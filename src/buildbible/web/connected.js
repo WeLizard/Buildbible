@@ -15,7 +15,7 @@
   let current = null;
   let projectLoad = 0, listLoad = 0;
 
-  const el = globalThis.BBControls.shell;
+  const { shell: el, repaint } = globalThis.BBControls;
 
   async function api(path, options = {}) {
     const res = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
@@ -1690,10 +1690,11 @@
       await loadPrograms(id);
     } } }, 'Обновить список');
     const own = el.action({ class: 'secondary small', 'data-act': 'own-tools', title: 'Подключить инструмент из папки: свой или присланный', on: { click: () => window.BBOwnTools.open(() => paintPrograms(id)) } }, 'Свои инструменты…');
+    const named = (known, node, rows = true) => Object.assign(node, { known, rows });   // painted twice as the page opens: what is the same stays (kit/controls.js repaint)
     return [
-      el('div', { class: 'tc-head' }, el('h3', { class: 'tl-run-title' }, 'Инструменты'), ...(isRemote() ? [] : [again, own])),
-      el('div', { class: 'tc-groups' }, ...groups.map(g => el('div', { class: 'tc-group' },
-        g.title ? el('h4', { class: 'tt-group' }, g.title) : null, cards(g.tools)))),
+      named('head', el('div', { class: 'tc-head' }, el('h3', { class: 'tl-run-title' }, 'Инструменты'), ...(isRemote() ? [] : [again, own])), false),
+      named('groups', el('div', { class: 'tc-groups' }, ...groups.map(g => named(`group ${g.id}`, el('div', { class: 'tc-group' },
+        g.title ? named('title', el('h4', { class: 'tt-group' }, g.title), false) : null, named('cards', cards(g.tools))))))),
       // the owner has a better one for the same work: this one left the menu, but not the project
       away.length ? el('details', { class: 'tc-away' }, el('summary', {}, `Запасные: ${away.map(t => t.title).join(', ')}`), cards(away)) : null].filter(Boolean);
   }
@@ -1740,7 +1741,7 @@
   function paintPrograms(id) {
     if (current !== id) return;
     const host = document.querySelector('#pj-panel-tools .tl-run');
-    if (host) host.replaceChildren(...programsContent(id));
+    if (host) repaint(host, programsContent(id).filter(Boolean));
     const tab = document.getElementById('pj-tab-tools');
     if (tab) paintToolsTab(tab, id);
   }
@@ -2903,7 +2904,11 @@
     finally { if (button.isConnected) button.disabled = false; }
   }
 
+  // The page is drawn once more when the lists of the project have been read. Its tools have nothing to do with them: they stay as they are,
+  // with what he has opened there and what he is pressing.
+  let toolsKept = null;
   function render(data, regs) {
+    const same = toolsKept?.data === data ? toolsKept : null;
     const { brief, events } = data;
     const kit = data.project_kit || {};
     const showChecks = kit.test_run !== false;
@@ -2972,7 +2977,7 @@
       ...(ok ? ['questions', 'decisions', 'ideas'].flatMap(k => ((ok[k] || {}).items || []).map(it => [it.id, it.title])) : [])]);
     const state = pageState(current);
     const panels = {};
-    const library = data.manage_capabilities && window.BBWorkbench?.capabilities(current);
+    const library = same ? same.library : data.manage_capabilities && window.BBWorkbench?.capabilities(current);
     const lists = {};
     const filesHere = data.work_files || {};
     const hasWorkFiles = !!window.BBWorkbench && (kit.asset_workbench ?? (filesHere.assets > 0 || filesHere.jobs > 0));
@@ -3215,20 +3220,21 @@
           info.previews ? el('span', { class: 'pj-tab-n is-signal' }, String(info.previews)) : null].filter(Boolean));
       } });
     }
-    const stubSlot = el('div', { class: 'tl-stubs' }); // future parts of the project's kit (stubs.js)
+    const stubSlot = same ? same.stubSlot : el('div', { class: 'tl-stubs' }); // future parts of the project's kit (stubs.js)
     const stubMeta = el('span', { class: 'cx-muted tl-stubs-meta' }, '');
-    const stubWrap = el('details', { class: 'cx-block tl-stubs-disclosure', hidden: true },
+    const stubWrap = same ? same.stubWrap : el('details', { class: 'cx-block tl-stubs-disclosure', hidden: true },
       el('summary', { class: 'wb-cap-summary' }, el('span', { class: 'wb-cap-summary-title' }, 'Эскизы будущих частей'), stubMeta),
       el('div', { class: 'wb-cap-body' }, stubSlot));
     const needed = kitLine(data.tools_summary), waits = ((data.tools_summary || {}).chosen || 0) > ((data.tools_summary || {}).connected || 0);
     // the form that connects an agent opens above the list: below it nobody sees that it has opened
-    panels.tools = el('div', { class: 'tl' }, el('div', { class: 'tl-slot' }), waits ? needed : null, el('section', { class: 'tl-run' }, programsContent(current)), waits ? null : needed,
+    panels.tools = same ? same.panel : el('div', { class: 'tl' }, el('div', { class: 'tl-slot' }), waits ? needed : null, el('section', { class: 'tl-run' }, programsContent(current)), waits ? null : needed,
       el('section', { class: 'tl-run tl-act' }, actionsContent(current)),
       showChecks ? el('section', { class: 'tl-run tl-chk', id: 'pj-checks' }, checksContent(current)) : null,
       el('details', { class: 'cx-block tl-stubs-disclosure', open: agentsOpen, on: { toggle: ev => { agentsOpen = ev.target.open; } } },
         el('summary', { class: 'wb-cap-summary' }, el('span', { class: 'wb-cap-summary-title' }, 'Как настроены агенты'), el('span', { class: 'cx-muted' }, 'подключение, инструкции и доступ к программам')),
         el('div', { class: 'wb-cap-body tl-content' }, toolsContent(current))),
       orderBlock(brief), library?.node, stubWrap);
+    toolsKept = { data, library, stubSlot, stubWrap, panel: panels.tools };
     const body = Object.entries(panels).map(([k, node]) => el('section', { class: 'pj-panel', role: 'tabpanel',
       id: `pj-panel-${k}`, 'aria-labelledby': `pj-tab-${k}`, 'data-panel': k }, node));
     Object.keys(panels).forEach((k, i) => { panels[k] = body[i]; });

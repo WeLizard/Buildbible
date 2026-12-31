@@ -4005,6 +4005,7 @@ button.vw-crumb:hover { background: var(--sheet-up); border-color: var(--line); 
 .wf-about { font-size: .86rem; color: var(--graphite); }
 .wf-parts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .wf-parts button { padding: 2px 8px; font-size: .84rem; }
+.wf-old { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; font-size: .86rem; color: var(--signal); }
 .wf-back { margin-top: 6px; font-size: .86rem; }
 .wf-back > summary { width: max-content; cursor: pointer; color: var(--graphite); }
 .wf-back button { margin-top: 4px; text-align: left; }

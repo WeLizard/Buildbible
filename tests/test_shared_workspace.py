@@ -10,8 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from buildbible.core.models import AuthorityLevel
-from buildbible.onboarding import mcp_server, route as route_mod, workspace
+from buildbible.onboarding import jobs as wb_jobs, mcp_server, route as route_mod, workspace
 from buildbible.onboarding.adopt import adopt_project
+from buildbible.onboarding.copies import with_news
 from buildbible.server.app import create_app
 from buildbible.services.project_service import ProjectService
 from buildbible.storage.db import DatabaseManager
@@ -334,6 +335,25 @@ def test_capture_draft_idempotent_and_survives_temp_cleanup(tmp_path):
     )
     assert resp.status_code == 200
     assert resp.content[:4] == b"glTF"
+
+
+def test_a_captured_file_of_the_project_goes_on_after_it_like_any_copy(tmp_path):
+    _, _, product, _, _, companion = _make_game_project(tmp_path)
+    source = product / "captured.bin"
+    source.write_bytes(b"\x01")
+    take = lambda by="agent:a": workspace.workspace_capture_draft(companion, by=by, source_id="product", rel_path="captured.bin")  # noqa: E731
+    news = lambda: [a for a in with_news(companion, wb_jobs.list_assets(companion)) if a["asset"] == first["asset_id"]][0].get("behind")  # noqa: E731
+    first = take()
+    source.write_bytes(b"\x02\x02")
+    assert news() == {"source": "product", "path": "captured.bin"}
+    second = take()
+    assert second["asset_id"] == first["asset_id"] and second["asset"]["can_undo"] and news() is None
+    source.write_bytes(b"\x03\x03\x03")
+    assert news(), "the second capture is followed as the first one was"
+    wb_jobs.undo(companion, "owner", first["asset_id"], second["asset"]["sha"])
+    with pytest.raises(wb_jobs.Conflict):  # the owner has put it back
+        take()
+    assert take("owner")["asset"]["sha"] != first["asset"]["sha"]
 
 
 def test_http_routes_multisource_security_and_mobile_guard(tmp_path):

@@ -40,7 +40,7 @@
   const things = {};       // key of a tool -> the thing of the project it was opened for from its card
   const embeds = {};       // id of a running program -> does it let its page be shown inside the Studio; asked once per run
 
-  const el = globalThis.BBControls.shell;
+  const { shell: el, repaint } = globalThis.BBControls;
 
   async function api(path, options = {}) {
     const res = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
@@ -141,14 +141,18 @@
     if (!rows.length) return null;
     const open = title in groupOpen ? groupOpen[title] : (!folded || rows.some(r => r.classList.contains('active')));
     const box = el('details', { class: 'nav-tgroup', open },
-      el('summary', { title: hint || null }, title, el('span', { class: 'nav-tgroup-n' }, String(rows.length))), rows);
+      Object.assign(el('summary', { title: hint || null }, title, el('span', { class: 'nav-tgroup-n' }, String(rows.length))), { known: 'title' }), rows);
     box.addEventListener('toggle', () => { groupOpen[title] = box.open; persistGroups(); });
+    Object.assign(box, { known: `group ${title}`, rows: true });
     return box;
   }
 
-  const row = (cls, data, state, title, hint, click, icon) => el.action({ class: `nav-tool ${cls}`.trim(), ...data,
-    'data-state': state, title: hint, on: { click } }, icon ? window.BBIcons.icon(icon) : el('span', { class: 'nav-tool-dot', 'aria-hidden': 'true' }),
-  el('span', { class: 'nav-project-name' }, title));
+  function row(cls, data, state, title, hint, click, icon) {
+    const node = el.action({ class: `nav-tool ${cls}`.trim(), ...data, 'data-state': state, title: hint, on: { click: () => node.act() } },
+      icon ? window.BBIcons.icon(icon) : el('span', { class: 'nav-tool-dot', 'aria-hidden': 'true' }), el('span', { class: 'nav-project-name' }, title));
+    Object.assign(node, { act: click, known: `${cls.replace(/\bactive\b/, '').trim()} ${JSON.stringify(data)}` });   // which row it is, whatever its look is now
+    return node;
+  }
 
   // ---- the tools of a project, by what they are for ------------------------------------------------------
 
@@ -235,7 +239,7 @@
         })] : [];
       const groups = [group('Инструменты других проектов', others, 'Ваши инструменты, которые подключены не к открытому проекту', true),
         group('Будущие', future, 'Заглушки: что BuildBible будет уметь — макет экрана и карточки на реализацию', true)].filter(Boolean);
-      nav.replaceChildren(...groups);
+      repaint(nav, groups);
       nav.hidden = !groups.length;
     }
     paintDaily();
@@ -244,7 +248,7 @@
       const rows = tools.filter(t => t.kind !== 'page' && !t.tool && !t.per_project).sort(byTitle).map(t => row(isActive(t.id, null) ? 'active' : '',
         { 'data-program': t.id }, t.state, t.title, `${t.title} — программа: открывается отдельно`, () => open(t.id, null)));
       const box = group('Программы', rows, 'Открываются отдельно, своим окном', true);
-      list.replaceChildren(...(box ? [box] : []));
+      repaint(list, box ? [box] : []);
       list.hidden = !rows.length;
     }
   }
@@ -260,8 +264,8 @@
     // The name of the project stands at the top of the Studio (switcher.js); here is the way back from a tool to its page.
     const page = here ? row(`nav-page${window.BBConnected.onPage() ? ' active' : ''}`, {}, 'ready', 'Страница проекта', `${projectName(here)}: что сейчас, работа, документы`,
       () => document.dispatchEvent(new CustomEvent('bb:open-project', { detail: here })), 'stages') : null;
-    box.replaceChildren(...(groups.length ? [page || el('div', { class: 'nav-daily-title' }, 'Инструменты'),
-    ...groups.flatMap(g => (g.title ? [group(g.title, g.tools.map(t => toolRow(t)))] : g.tools.map(t => toolRow(t))))] : []));
+    repaint(box, groups.length ? [page || el('div', { class: 'nav-daily-title' }, 'Инструменты'),
+      ...groups.flatMap(g => (g.title ? [group(g.title, g.tools.map(t => toolRow(t)))] : g.tools.map(t => toolRow(t))))] : []);
     box.hidden = !groups.length;
   }
   document.addEventListener('bb:current-project', () => paintNav());

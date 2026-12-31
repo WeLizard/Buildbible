@@ -1485,6 +1485,7 @@ def register_connected_routes(app: FastAPI, proj_service: ProjectService, db_pat
 
     # ---- Workbench jobs run in the background: start (202), poll progress, cancel (owner only) ----------
     from ..onboarding import jobs as wb_jobs
+    from ..onboarding.copies import with_news
 
     def _job_error(exc: Exception):
         if isinstance(exc, wb_jobs.Conflict):
@@ -1706,7 +1707,7 @@ def register_connected_routes(app: FastAPI, proj_service: ProjectService, db_pat
             operation.pop("instruction")
             wb_jobs.recover_jobs(companion)
             return {"operations": [operation], "tools": [], "load_errors": {},
-                    "assets": wb_jobs.list_assets(companion),
+                    "assets": with_news(companion, wb_jobs.list_assets(companion)),
                     "jobs": wb_jobs.list_jobs(companion, 20, operation=capability)}
         except ValueError as exc:
             raise _job_error(exc)
@@ -1721,7 +1722,7 @@ def register_connected_routes(app: FastAPI, proj_service: ProjectService, db_pat
         operations = wb_jobs.describe_operations(product, scoped=True, companion=companion, state_dir=state_dir)
         return {"operations": operations, "tools": wb_jobs.describe_tools(product, operations=operations),
                 "load_errors": dict(wb_jobs.LOAD_ERRORS),
-                "assets": wb_jobs.list_assets(companion), "jobs": wb_jobs.list_jobs(companion, 20)}
+                "assets": with_news(companion, wb_jobs.list_assets(companion)), "jobs": wb_jobs.list_jobs(companion, 20)}
 
     _PLUGIN_UI_TYPES = {
         ".html": "text/html; charset=utf-8",

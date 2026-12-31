@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from . import changes as ch
 from .mcp_presence import ObservedTools, receipt, resume
+from .copies import old_inputs, with_news
 from . import checks, duty, jobs, questions, route, runs, stage_work, tool_guides, wizard, work, workspace as workspace_mod
 from .brief import STAGE_MARK, build_brief, render_compact, route_focus, route_view, verify_requests, verification_reports
 
@@ -828,8 +829,9 @@ def _register_tools(server, companion: Path, agent: str, selective: bool):
     def list_assets() -> str:
         """The project's assets — files taken into work as copies. Each line gives the reference
         `asset@sha256` that start_job takes as an input."""
-        rows = jobs.list_assets(companion)
-        return "\n".join(f"{r['asset']}@{r['sha']} — {r['file']}" for r in rows) or \
+        rows = with_news(companion, jobs.list_assets(companion))
+        return "\n".join(f"{r['asset']}@{r['sha']} — {r['file']}" + (" [СТАРАЯ КОПИЯ: в проекте файл новее, возьми его "
+                         f"под тем же именем из {r['behind']['source']}:{r['behind']['path']}]" if r.get("behind") else "") for r in rows) or \
             "Ассетов нет. Возьми файл проекта в работу: import_asset."
 
     @server.tool()
@@ -838,7 +840,8 @@ def _register_tools(server, companion: Path, agent: str, selective: bool):
                      binding: Optional[Dict[str, Any]] = None) -> str:
         """Take a file of the project into work as an asset: a copy in the companion, the project itself is
         only read. ``path`` is relative to the source (``product`` is the project folder). Returns the
-        reference `asset@sha256` for start_job. An existing asset name is refused: pick another one. Optional
+        reference `asset@sha256` for start_job. The name of a copy taken from this same file brings its next version
+        when the file has changed since; any other existing name is refused: pick another one. Optional
         ``binding`` may attach it to a movement or explicitly link it to a project thing and package role; a resource link is a candidate, not package approval."""
         options = {"task": task}
         if binding is not None:
@@ -873,7 +876,7 @@ def _register_tools(server, companion: Path, agent: str, selective: bool):
         if thing is not None:
             options["origin"] = {"thing": thing}
         done = jobs.start_job(companion, f"agent:{agent}", operation, inputs, params or {}, **options)
-        return _line(done)
+        return "\n".join([_line(done), *old_inputs(companion, inputs)])
 
     @server.tool()
     @_explained

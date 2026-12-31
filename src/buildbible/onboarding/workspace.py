@@ -1300,43 +1300,25 @@ def workspace_capture_draft(companion: Path, *, by: str, source_id: str, rel_pat
 
     clean_rel = target.relative_to(src["path"].resolve()).as_posix()
     chosen_asset = _derive_asset_id(source_id, clean_rel, asset_id)
-    file_sha = wb_jobs.sha_file(target)
-
-    if wb_jobs.asset_exists(companion, chosen_asset):
-        current = wb_jobs.asset_state(companion, chosen_asset)
-        if current["sha"] == file_sha:
-            invalidate_cache(companion)
-            return {
-                "captured": True,
-                "already_captured": True,
-                "asset_id": chosen_asset,
-                "resource_id": f"asset:{chosen_asset}",
-                "asset": current,
-            }
-        updated = wb_jobs.add_asset_file(
-            companion, by, chosen_asset, target.name, target,
-            expected=current["sha"], generation=current["generation"], task=task,
-        )
-        invalidate_cache(companion)
-        return {
-            "captured": True,
-            "already_captured": False,
-            "asset_id": chosen_asset,
-            "resource_id": f"asset:{chosen_asset}",
-            "asset": updated,
-        }
-
+    was = wb_jobs.asset_state(companion, chosen_asset) if wb_jobs.asset_exists(companion, chosen_asset) else None
+    same = was is not None and was["sha"] == wb_jobs.sha_file(target)
     try:
         ch.source_path(companion, source_id)
-        imported = wb_jobs.import_asset(companion, by, chosen_asset, source_id, clean_rel, task=task)
-    except ValueError:
-        imported = wb_jobs.add_asset_file(companion, by, chosen_asset, target.name, target, task=task)
-
+        registered = True
+    except ValueError:  # a folder of drafts: nothing remembers where such a copy came from
+        registered = False
+    if same:
+        asset = was
+    elif registered:  # the same copy with the same rules as everywhere: its next version, unless somebody has worked on it
+        asset = wb_jobs.import_asset(companion, by, chosen_asset, source_id, clean_rel, task=task)
+    else:
+        asset = wb_jobs.add_asset_file(companion, by, chosen_asset, target.name, target, expected=was and was["sha"],
+                                       generation=was and was["generation"], task=task)
     invalidate_cache(companion)
     return {
         "captured": True,
-        "already_captured": False,
+        "already_captured": same,
         "asset_id": chosen_asset,
         "resource_id": f"asset:{chosen_asset}",
-        "asset": imported,
+        "asset": asset,
     }

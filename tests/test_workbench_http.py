@@ -125,6 +125,20 @@ def test_a_stale_apply_or_undo_is_a_conflict_and_changes_nothing(studio):
         "nothing left to undo"
 
 
+def test_the_panel_tells_that_the_file_of_the_project_is_newer_and_takes_it_under_the_same_name(studio):
+    app, owner, product, base = studio
+    first = owner.post(f"{base}/assets", json={"asset": "skin", "path": "art/skin.bin"}).json()
+    told = lambda: owner.get(f"{base}/workbench").json()["assets"]  # noqa: E731
+    assert "behind" not in told()[0]
+    same = owner.post(f"{base}/assets", json={"asset": "skin", "path": "art/skin.bin"})
+    assert same.status_code == 409 and "не менялся" in same.json()["detail"]
+    (product / "art" / "skin.bin").write_bytes(b"\x05\x06\x07\x08")
+    assert told()[0]["behind"] == {"source": "product", "path": "art/skin.bin"}
+    renewed = owner.post(f"{base}/assets", json={"asset": "skin", **told()[0]["behind"]})
+    assert renewed.status_code == 201 and renewed.json()["can_undo"] and renewed.json()["sha"] != first["sha"]
+    assert [a["asset"] for a in told()] == ["skin"] and "behind" not in told()[0]
+
+
 def test_a_file_from_the_owners_computer_becomes_an_asset_and_its_next_revision(studio):
     app, owner, product, base = studio
     text = base64.b64encode(b"first").decode()

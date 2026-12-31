@@ -4,6 +4,21 @@ const norm = value => String(value || '').trim().toLowerCase();
 const glb = item => /\.glb$/i.test(item.path);
 const versions = (slot, state) => (slot?.[state] || []).filter(glb).map(f => ({ ...f, state }));
 
+// A model under review is a candidate: nothing moves on to it by itself.
+const COPY = /^companion:assets\/(?!review-)([^/]+)\/revs\//;
+
+const copyOf = (index, key) => { const name = COPY.exec(key)?.[1]; return name && index.assets?.find(a => a.asset === name); };
+const placeOf = copy => (copy.behind ? copy.behind.source + ':' + copy.behind.path : 'companion:' + copy.file);
+const putBack = copy => (copy.log || []).filter(e => e.action !== 'binned' && e.action !== 'returned').at(-1)?.action === 'undo';
+
+/** The character given to a group. A copy is given as a model, not as one frozen version of it, so its news come by themselves;
+ *  only a version fixed together with its content stays, and `newer` tells what has come after it. */
+export function givenOf(index, way) {
+  const key = way?.character || '', copy = copyOf(index, key), now = copy ? placeOf(copy) : key;
+  if (!way?.character_sha256) return { key: now, newer: '' };
+  return { key, newer: now === key || putBack(copy) ? '' : now };
+}
+
 // A card may have a first result before it has any movement codes.
 export function rigGroups(index, data) {
   const groups = [...(data?.groups || [])];
@@ -24,10 +39,10 @@ export function characterLink(index, data, group) {
   const approved = versions(slot, 'approved');
   const incoming = [...versions(slot, 'waiting'), ...versions(slot, 'candidate'), ...versions(slot, 'outdated')];
   const conflict = Boolean(matches.length > 1 || (group.thing && !card) || card?.missing || card?.temporary);
-  const manual = way.character || '';
+  const { key: manual, newer } = givenOf(index, way);
   const effective = manual || (!conflict && approved.length === 1 ? approved[0].path : '');
   const rows = (data?.movements || []).filter(row => row.track === group.track);
-  return { track: group.track, title: group.title, card, manual, effective, approved, incoming,
+  return { track: group.track, title: group.title, card, manual, newer, effective, approved, incoming,
     conflict, related: rows.map(row => row.code), resources: [...approved, ...incoming] };
 }
 
@@ -35,7 +50,7 @@ export function linkOf(index, data, key, thing) {
   if (!key && !thing) return null;
   const links = rigGroups(index, data).map(group => characterLink(index, data, group));
   const exact = links.filter(link => thing ? link.card?.thing === thing :
-    link.manual === key || link.resources.some(r => r.path === key));
+    link.manual === key || link.newer === key || link.resources.some(r => r.path === key));
   return exact.length === 1 ? exact[0] : null;
 }
 
@@ -58,7 +73,7 @@ export function movementCharacter(index, data, movement, fallback) {
     if (split < 1) return null;
     const sha = data?.ways?.[group.track || 'all']?.character_sha256 || pinFor(index, link.effective);
     return { root: link.effective.slice(0, split), path: link.effective.slice(split + 1),
-      ...(sha ? { expectedSha: sha } : {}) };
+      ...(sha ? { expectedSha: sha } : {}), ...(link.newer ? { newer: link.newer } : {}) };
   }
   if (group.thing || link.conflict || link.approved.length || link.incoming.length || index.resourceError || index.readingResources) return null;
   const known = index.rigChoices?.get(group.track);

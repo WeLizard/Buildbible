@@ -96,8 +96,8 @@
     if (line(tool)) say('tc-line', line(tool));
     if (tool.problem) say('tc-problem', `Сейчас не запустить: ${tool.problem}`);
     node.append(pic, text);
-    node.addEventListener('click', open);
-    return node;
+    node.addEventListener('click', () => node.act());
+    return Object.assign(node, { known: tool.id, act: open });
   }
 
   function grid(cards) {

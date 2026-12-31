@@ -484,6 +484,51 @@ def test_what_he_opens_while_the_page_loads_stays(stand):
     expect(stand.home).to_be_visible()
 
 
+def test_the_page_of_tools_is_not_painted_anew_under_the_hand(stand):
+    """It is painted from memory and again with the answers: the buttons that are the same stay, and a press on them is not lost."""
+    page, held = stand.page, []
+    page.goto(f"{stand.base}/?project={stand.forest[0]}&tab=tools")
+    expect(page.locator('[data-act="own-tools"]')).to_be_visible()
+    page.route("**/api/programs/catalog*", lambda route: held.append(route))
+    page.reload()
+    own, cards = page.locator('[data-act="own-tools"]'), page.locator("#pj-panel-tools .tc-card")
+    expect(own).to_be_visible()
+    page.evaluate("() => document.querySelectorAll('#pj-panel-tools .tc-card, [data-act=own-tools]').forEach(n => { n.seen = true; })")
+    expect(page.locator("#pj-panel-tools .tl-run").first).to_contain_text("Читаю список программ")
+    page.wait_for_timeout(500)
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/programs/catalog*")
+    expect(page.locator("#pj-panel-tools .tl-run").first).not_to_contain_text("Читаю список программ")
+    assert cards.count() > 3 and page.evaluate("() => [...document.querySelectorAll('#pj-panel-tools .tc-card, [data-act=own-tools]')].every(n => n.seen)")
+    own.click()
+    expect(page.locator("dialog.tp-dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+
+
+def test_a_row_of_the_menu_is_not_taken_from_under_the_hand(stand):
+    """The menu stands as it was last time and is painted again with every answer: what has not changed is the very same row, and it works."""
+    page, held = stand.page, []
+    stand.open()
+    rows = page.locator("#nav-daily .nav-tool")
+    expect(rows.first).to_be_visible()
+    page.route("**/api/workbench/tools*", lambda route: held.append(route))
+    page.reload()
+    expect(rows.first).to_be_visible()   # from memory: the Studio has not answered yet
+    page.evaluate("() => document.querySelectorAll('#nav-daily .nav-tool').forEach(n => { n.seen = true; })")
+    mine = page.locator('#nav-daily [data-workbench="review-board"]')
+    mine.focus()
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/workbench/tools*")
+    page.wait_for_timeout(1500)
+    assert page.evaluate("() => { const all = [...document.querySelectorAll('#nav-daily .nav-tool')]; return all.length > 3 && all.every(n => n.seen); }")
+    expect(mine).to_be_focused()
+    mine.click()
+    expect(page.locator(".tv-shop-frame")).to_be_visible()
+    expect(mine).to_have_class(re.compile(r"\bactive\b"))
+
+
 def test_nothing_sticks_out_at_any_size(stand):
     page = stand.page
     stand.answer("T1", "Мост больше не скрипит: доски прибиты заново, а перила стали выше на ладонь, чтобы ёжик не упал в воду, когда идёт по нему ночью с фонарём.",

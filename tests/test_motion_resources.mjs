@@ -36,6 +36,29 @@ test('owner pin, separate projects and changed packages do not silently swap a r
   assert.deepEqual(reviewOptions(next, data, { resource: { thing: hero.thing } }, [{ sha256: file(2).sha }]), []);
 });
 
+test('a copy given to movements goes on with its model, a version fixed by its content stays and tells of the newer one', () => {
+  const at = sha => 'assets/fox/revs/' + sha + '/actor.glb', plain = { groups: [{ title: 'Actor', track: 'actor' }], movements: [] };
+  const copy = sha => ({ source: 'companion', path: at(sha), name: 'actor.glb' }), given = way => ({ ...plain, ways: { actor: { character: 'companion:' + at('aaa'), ...way } } });
+  const [move] = plain.groups, none = { resources: [] }, who = (i, d) => movementCharacter(i, d, move, characterFor), shown = (i, d) => rigCatalog(i.models, d, null, i).main.map(x => x.files.map(f => f.key));
+  const same = { ...none, models: [copy('aaa')], assets: [{ asset: 'fox', file: at('aaa') }] };
+  const old = { ...none, models: [named], assets: [{ asset: 'fox', file: at('aaa'), behind: { source: 'product', path: named.path } }] };
+  const renewed = { ...none, models: [named, copy('bbb')], assets: [{ asset: 'fox', file: at('bbb') }] };
+  assert.deepEqual(who(same, given()), { root: 'companion', path: at('aaa') });
+  assert.deepEqual(who(old, given()), { root: 'product', path: named.path });
+  assert.deepEqual(who(renewed, given()), { root: 'companion', path: at('bbb') });
+  assert.deepEqual([same, old, renewed].map(i => shown(i, given())), [[['companion:' + at('aaa')]], [['product:' + named.path]], [['companion:' + at('bbb')]]]);
+  const fixed = given({ character_sha256: 'a'.repeat(64) });
+  assert.deepEqual(who(same, fixed), { root: 'companion', path: at('aaa'), expectedSha: 'a'.repeat(64) });
+  assert.deepEqual(who(renewed, fixed), { root: 'companion', path: at('aaa'), expectedSha: 'a'.repeat(64), newer: 'companion:' + at('bbb') });
+  assert.deepEqual(shown(renewed, fixed), [['companion:' + at('aaa'), 'companion:' + at('bbb')]], 'both stand there to choose from');
+  const back = { ...renewed, assets: [{ ...renewed.assets[0], log: [{ action: 'import' }, { action: 'undo' }, { action: 'binned' }] }] };
+  assert.equal(who(back, fixed).newer, undefined, 'the copy was put back: what it stands on now is not newer');
+  assert.deepEqual(who(back, given()), { root: 'companion', path: at('bbb') });
+  assert.equal(linkOf(renewed, fixed, 'companion:' + at('bbb')).track, 'actor');
+  const review = { ...none, models: [], assets: [{ asset: 'review-1', file: 'assets/review-1/revs/bbb/actor.glb' }] }, candidate = 'assets/review-1/revs/aaa/actor.glb';
+  assert.equal(who(review, given({ character: 'companion:' + candidate })).path, candidate, 'a model under review is not taken by itself');
+});
+
 test('empty templates survive without any folder, a candidate alone is never the working model', () => {
   const blank = { resources: [{ ...hero, roles: {} }], models: [] };
   assert.equal(rigCatalog([], data, null, blank).main[0].empty, true);

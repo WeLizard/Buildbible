@@ -593,8 +593,13 @@ def test_the_same_file_sent_while_it_is_being_taken_away(place, monkeypatch):
 
 
 def test_a_version_taken_away_while_it_is_being_sent_again(place, monkeypatch):
-    [one] = sent(place, "take", "a")
-    store = jobs._store_revision
+    """The thing stands on the second version, the first is sent once more, and the owner takes that first one away meanwhile."""
+    one, now = sent(place, "take", "a", "b")
+    store, source = jobs._store_revision, place["product"] / "take.mp4"
+    source.write_text("a", encoding="utf-8")
+
+    def again():
+        jobs.add_asset_file(place["companion"], "owner", "take", source.name, source, expected=now.split("/")[3])
 
     def stored(*given):
         sha = store(*given)
@@ -603,9 +608,9 @@ def test_a_version_taken_away_while_it_is_being_sent_again(place, monkeypatch):
         return sha
     monkeypatch.setattr(jobs, "_store_revision", stored)
     with pytest.raises(ValueError, match="только что убрали"):
-        sent(place, "take", "a")
-    assert assets(place) == {}
-    sent(place, "take", "a")
+        again()
+    assert assets(place) == {"take": now}
+    again()
     assert assets(place) == {"take": one}
 
 

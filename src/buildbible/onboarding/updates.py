@@ -2,7 +2,7 @@
 
 Only the program put by its Windows installer replaces itself. A copy of the sources and a server only say that a newer version is out. The
 question to the public home carries nothing about the person or this computer, not even the version; the installed program asks once a day,
-until the owner turns that off. The installer is taken only from the releases of the repository named in ``catalog/community.json`` and is
+until the owner turns that off. The first day it does not ask: it has just been brought, and there is time to turn the question off. The installer is taken only from the releases of the repository named in ``catalog/community.json`` and is
 started only when its checksum is the one the release names.
 """
 from __future__ import annotations
@@ -111,8 +111,11 @@ def ask(state: Path) -> Dict[str, Any]:
 
 
 def _ask_if_time(state: Path, saved: Dict[str, Any]) -> None:
+    if not saved.get("tried_at"):
+        _put(state, tried_at=time.time())  # the first start: the day is counted from here
+        return
     wait = FAILED_WAIT if saved.get("silent") else ASK_EVERY
-    if 0 <= time.time() - float(saved.get("tried_at") or 0) < wait or _asking.locked():
+    if 0 <= time.time() - float(saved["tried_at"]) < wait or _asking.locked():
         return
     threading.Thread(target=ask, args=(Path(state),), name="bb-updates", daemon=True).start()
 
@@ -148,9 +151,11 @@ def overview(state: Path, *, look: bool = True) -> Dict[str, Any]:
     auto = bool(saved.get("auto", itself))
     if look and auto:
         _ask_if_time(state, saved)
+    first = auto and not saved.get("asked_at") and not saved.get("silent")
     latest = saved.get("latest") or {}
     newer = bool(latest) and number(latest["version"]) > number(__version__)
-    return {"version": __version__, "itself": itself, "auto": auto, "asked_at": saved.get("asked_at"), "silent": UNKNOWN if saved.get("silent") else "",
+    return {"version": __version__, "itself": itself, "auto": auto, "asked_at": saved.get("asked_at"),
+            "first_at": float(saved.get("tried_at") or time.time()) + ASK_EVERY if first else None, "silent": UNKNOWN if saved.get("silent") else "",
             "newer": {key: latest.get(key) for key in ("version", "page", "news", "at")} | {"size": (latest.get("setup") or {}).get("size", 0)} if newer else None,
             "can": newer and itself and bool(latest.get("setup")), "failed": saved.get("failed", ""), "updated": saved.get("updated"), "work": dict(_work)}
 

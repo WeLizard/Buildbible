@@ -22,7 +22,7 @@ export function rigCard(ctx, picker, openModel, report) {
     if (file && !env.files().readingResources && !env.files().resourceError) env.forCard?.(link?.card);
     box.hidden = !link?.card;
     if (box.hidden) { box.open = false; setChildren(body); return; }
-    const { card, manual, related, incoming, effective, resources } = link;
+    const { card, manual, newer, related, incoming, effective, resources } = link;
     const here = resources.find(f => f.path === file.key);
     const pending = incoming.filter(v => v.state !== 'outdated');
     const changed = effective && effective !== file.key;
@@ -45,10 +45,12 @@ export function rigCard(ctx, picker, openModel, report) {
         text(related.join(' · '))) : null,
       deps.length ? text('Используют · ' + deps.map(d => d.name).join(', ')) : null,
       stale.length ? text('Перепроверить · ' + stale.map(d => d.name).join(', '), 'rb-warn') : null,
-      changed ? text('В движениях используется другая версия.', 'rb-warn') : null,
+      newer === file.key ? text('В движениях закреплена прежняя версия.', 'rb-warn') : changed ? text('В движениях используется другая версия.', 'rb-warn') : null,
+      newer && newer !== file.key ? text('Модель с тех пор обновилась.', 'rb-warn') : null,
+      newer && newer !== file.key ? press('Открыть новую версию', () => openModel(newer), { hint: newer }) : null,
       resources.filter(v => v.path !== file.key).map(v =>
         press(versionName(v), () => openModel(v.path), { hint: v.file })),
-      !here && !manual && file.sha256 ? press('Закрепить для движений', () => assign(false),
+      !here && (!manual || newer === file.key) && file.sha256 ? press('Закрепить для движений', () => assign(false),
         { hint: 'Использовать эту версию для всей группы. Оценки не изменятся.' }) : null,
       manual ? press('Выбирать по карточке', () => assign(true), { hint: 'Снять назначение для группы' }) : null,
       env.toThing && file.sha256 && (!here || here.state === 'candidate') ?

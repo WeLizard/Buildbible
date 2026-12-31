@@ -81,7 +81,7 @@ a.k-btn { text-decoration: none; }
 .k-slider input::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--line) var(--a), var(--link) var(--a) var(--b), var(--line) var(--b)); }
 .k-slider input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--link); }
 .k-check { display: inline-flex; align-items: center; gap: 9px; min-height: 30px; cursor: pointer; }
-.k-check input { width: 17px; height: 17px; margin: 0; accent-color: var(--link); }
+.k-check input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--link); }
 .k-note { margin: 0; color: var(--graphite); font-size: .87rem; line-height: 1.45; }
 .k-bad { margin: 0; color: #ffb4a6; font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
 

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import unicodedata
 from pathlib import Path
@@ -19,6 +18,7 @@ from ..storage.project_store import ProjectStore
 from ..storage.safe_io import safe_resolve_path
 from . import changes as ch
 from . import jobs, machine_tools, services, tool_guides
+from .copies import with_news
 from .mcp_server import _explained, _server_class
 
 # Tools a memo may name that only the server of a project has: here they are told apart, not looked for in vain.
@@ -289,7 +289,7 @@ class ProfileWorkbench:
 
     def list_assets(self, project_id: str) -> str:
         _, companion = self._project(project_id)
-        return json.dumps({"project_id": project_id, "assets": jobs.list_assets(companion)},
+        return json.dumps({"project_id": project_id, "assets": with_news(companion, jobs.list_assets(companion))},
                           ensure_ascii=False, separators=(",", ":"))
 
     def import_asset(self, project_id: str, asset: str, path: str, source: str = "product",

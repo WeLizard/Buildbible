@@ -4,6 +4,8 @@ The operation here is a neutral test operation: the contract must not depend on 
 """
 import hashlib
 import json
+import os
+import shutil
 import threading
 import time
 
@@ -13,6 +15,7 @@ from pydantic import BaseModel, Field
 from buildbible.onboarding import jobs
 from buildbible.onboarding.adopt import adopt_project
 from buildbible.onboarding.changes import pending, read_events, render_changes
+from buildbible.onboarding.copies import behind, old_inputs, with_news
 
 CALLS = []
 
@@ -111,15 +114,171 @@ def test_a_slow_check_of_readiness_does_not_hold_the_panel_and_a_start_looks_aga
         jobs._SLOW.pop("slow-check", None)
 
 
-def test_a_file_asked_for_again_is_the_same_asset_until_it_changes(project):
+def test_a_file_asked_for_again_is_the_same_asset_and_its_next_version_when_it_has_changed(project):
     product, companion = project
     first = jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin", reuse=True)
     again = jobs.import_asset(companion, "owner", "skin-2", "product", "art/skin.bin", reuse=True)
     assert again == first and [a["asset"] for a in jobs.list_assets(companion)] == ["skin"]
     (product / "art" / "skin.bin").write_bytes(b"\x09")
     changed = jobs.import_asset(companion, "owner", "skin-2", "product", "art/skin.bin", reuse=True)
-    assert changed["asset"] == "skin-2" and changed["sha"] != first["sha"]
+    assert changed["asset"] == "skin" and changed["sha"] != first["sha"] and changed["can_undo"]
+    assert [a["asset"] for a in jobs.list_assets(companion)] == ["skin"], "no second copy under a number is left behind"
     assert jobs.import_asset(companion, "owner", "skin-3", "product", "art/skin.bin")["asset"] == "skin-3", "a copy is made when it is asked for"
+
+
+def test_the_name_of_a_copy_brings_the_new_content_of_its_own_file_only(project):
+    product, companion = project
+    (product / "art" / "other.bin").write_bytes(b"\x07")
+    first = jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")
+    with pytest.raises(jobs.Conflict, match="не менялся"):
+        jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")
+    (product / "art" / "skin.bin").write_bytes(b"\x09\x09")
+    with pytest.raises(jobs.Conflict):  # the name belongs to a copy of another file
+        jobs.import_asset(companion, "agent:a", "skin", "product", "art/other.bin")
+    fresh = jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")
+    assert (companion / fresh["file"]).read_bytes() == b"\x09\x09"
+    assert [e["action"] for e in fresh["log"]] == ["import", "import"]
+    back = jobs.undo(companion, "owner", "skin", fresh["sha"])
+    assert back["sha"] == first["sha"]
+    with pytest.raises(jobs.Conflict):  # the owner has put it back: an agent does not push it forward again
+        jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")
+    assert jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")["sha"] == fresh["sha"]
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_a_copy_called_by_its_name_follows_its_file_to_another_folder(project, changed):
+    product, companion = project
+    old, new = product / "art" / "skin.bin", product / "art" / "final" / "skin.bin"
+    first = jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")
+    new.parent.mkdir()
+    new.write_bytes(b"\x09\x09" if changed else old.read_bytes())
+    with pytest.raises(jobs.Conflict, match="занято"):  # the old file is still there: these are two files
+        jobs.import_asset(companion, "agent:a", "skin", "product", "art/final/skin.bin")
+    old.unlink()
+    (new.parent / "other.bin").write_bytes(b"\x07")
+    with pytest.raises(jobs.Conflict, match="занято"):  # a file of another name is another file
+        jobs.import_asset(companion, "agent:a", "skin", "product", "art/final/other.bin")
+    now = jobs.import_asset(companion, "agent:a", "skin", "product", "art/final/skin.bin")
+    assert (now["sha"] != first["sha"]) == now["can_undo"] == changed, "the same content is no new version"
+    assert jobs.copied_from(companion, now["file"]) == "product:art/final/skin.bin"
+    assert behind(companion, now) is None
+    new.write_bytes(b"\x0a\x0b\x0c")
+    assert behind(companion, now) == {"source": "product", "path": "art/final/skin.bin"}
+    jobs.import_asset(companion, "agent:a", "skin", "product", "art/final/skin.bin")
+    with pytest.raises(jobs.Conflict, match="не менялся"):
+        jobs.import_asset(companion, "agent:a", "skin", "product", "art/final/skin.bin")
+
+
+def test_a_copy_somebody_has_worked_on_is_not_replaced_by_its_file(project):
+    product, companion = project
+    original = jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")["sha"]
+    job = jobs.start_job(companion, "owner", "shift", {"source": f"skin@{original}"}, {"by": 1})
+    worked = jobs.apply(companion, "owner", job["id"], "result", "skin", original)
+    (product / "art" / "skin.bin").write_bytes(b"\x09\x09")
+    assert with_news(companion, jobs.list_assets(companion))[0].get("behind") is None, "his work is not called old"
+    with pytest.raises(jobs.Conflict):
+        jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")
+    assert jobs.import_asset(companion, "owner", "skin-2", "product", "art/skin.bin", reuse=True)["asset"] == "skin-2"
+    assert jobs.asset_state(companion, "skin")["sha"] == worked["sha"]
+
+
+def test_throwing_away_an_old_version_does_not_stop_the_news(project):
+    product, companion = project
+    source, news = product / "art" / "skin.bin", lambda: with_news(companion, jobs.list_assets(companion))[0].get("behind")
+    old = jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")["sha"]
+    source.write_bytes(b"\x05\x05")
+    new = jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")["sha"]
+    before = jobs.leaving(companion, "skin", [old])
+    shutil.rmtree(companion / "assets" / "skin" / "revs" / old)
+    jobs.leave_versions(companion, "owner", before)
+    assert jobs.asset_state(companion, "skin")["log"][-1]["action"] == "binned"
+    source.write_bytes(b"\x06\x06\x06")
+    assert news() == {"source": "product", "path": "art/skin.bin"}
+    assert jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")["sha"] not in (old, new)
+    assert news() is None
+
+
+def test_a_copy_remembers_its_file_though_the_same_content_was_first_a_result(project):
+    product, companion = project
+    source, news = product / "art" / "skin.bin", lambda: with_news(companion, jobs.list_assets(companion))[0].get("behind")
+    first = jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")["sha"]
+    job = jobs.start_job(companion, "owner", "shift", {"source": f"skin@{first}"}, {"by": 1})
+    made = jobs.apply(companion, "owner", job["id"], "result", "skin", first)
+    jobs.undo(companion, "owner", "skin", made["sha"])
+    source.write_bytes((companion / made["file"]).read_bytes())  # the owner has saved the result into the project
+    assert news() is None, "put back by the owner"
+    assert jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")["sha"] == made["sha"]
+    assert news() is None
+    source.write_bytes(b"\x07\x07\x07\x07\x07")
+    assert news() == {"source": "product", "path": "art/skin.bin"}
+    assert jobs.import_asset(companion, "agent:a", "skin-2", "product", "art/skin.bin", reuse=True)["asset"] == "skin"
+
+
+def test_a_refused_file_leaves_no_version_behind(project):
+    product, companion = project
+    (product / "art" / "other.bin").write_bytes(b"\x07")
+    held = jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")["sha"]
+    with pytest.raises(jobs.Conflict, match="занято"):
+        jobs.import_asset(companion, "owner", "skin", "product", "art/other.bin")
+    with pytest.raises(jobs.Conflict):
+        jobs.add_asset_file(companion, "owner", "skin", "other.bin", product / "art" / "other.bin")
+    with pytest.raises(jobs.Conflict):
+        jobs.add_asset_bytes(companion, "owner", "skin", "other.bin", b"\x08", expected="0" * 64)
+    assert [p.name for p in (companion / "assets" / "skin" / "revs").iterdir()] == [held]
+
+
+def test_a_copy_put_back_by_the_owner_moves_only_when_it_is_called_by_name(project):
+    product, companion = project
+    source = product / "art" / "skin.bin"
+    first = jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")["sha"]
+    source.write_bytes(b"\x05\x05")
+    jobs.undo(companion, "owner", "skin", jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")["sha"])
+    source.write_bytes(b"\x06\x06\x06")
+    other = jobs.import_asset(companion, "owner", "skin-2", "product", "art/skin.bin", reuse=True)
+    assert other["asset"] == "skin-2" and jobs.asset_state(companion, "skin")["sha"] == first
+    assert jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")["sha"] == other["sha"]
+
+
+def test_an_older_file_put_in_place_of_the_copied_one_is_noticed(project):
+    product, companion = project
+    source = product / "art" / "skin.bin"
+    jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")
+    source.write_bytes(b"\x03\x02\x01")  # of the same size, with the hour of long ago
+    os.utime(source, (1_000_000_000, 1_000_000_000))
+    assert with_news(companion, jobs.list_assets(companion))[0].get("behind")
+
+
+def test_a_copy_taken_before_the_log_kept_its_file_is_followed_too(project):
+    product, companion = project
+    source, state = product / "art" / "skin.bin", companion / "assets" / "skin" / "current.json"
+    jobs.import_asset(companion, "owner", "skin", "product", "art/skin.bin")
+    was = json.loads(state.read_text(encoding="utf-8"))
+    was["log"] = [{k: v for k, v in e.items() if k not in ("origin", "file")} for e in was["log"]]
+    state.write_text(json.dumps(was), encoding="utf-8")
+    assert "behind" not in with_news(companion, jobs.list_assets(companion))[0]
+    source.write_bytes(b"\x05\x05")
+    assert with_news(companion, jobs.list_assets(companion))[0]["behind"] == {"source": "product", "path": "art/skin.bin"}
+    assert jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")["can_undo"]
+
+
+def test_a_copy_that_has_fallen_behind_its_file_is_told_until_it_is_renewed(project):
+    product, companion = project
+    source, row = product / "art" / "skin.bin", lambda: with_news(companion, jobs.list_assets(companion))[0]
+    old = jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")["sha"]
+    assert "behind" not in row() and old_inputs(companion, {"source": f"skin@{old}"}) == []
+    later = time.time() + 60
+    os.utime(source, (later, later))
+    assert "behind" not in row(), "touched, but the same"
+    source.write_bytes(b"\x03\x02\x01")  # of the same size
+    os.utime(source, (later + 1, later + 1))
+    assert row()["behind"] == {"source": "product", "path": "art/skin.bin"}
+    said = old_inputs(companion, {"source": f"skin@{old}", "mask": "job:j-1/out@" + "0" * 64})
+    assert len(said) == 1 and 'import_asset(asset="skin", path="art/skin.bin", source="product")' in said[0]
+    fresh = jobs.import_asset(companion, "agent:a", "skin", "product", "art/skin.bin")["sha"]
+    assert "behind" not in row() and old_inputs(companion, {"source": f"skin@{fresh}"}) == []
+    assert old_inputs(companion, {"source": f"skin@{old}"}) == [], "an older version asked for on purpose"
+    source.unlink()
+    assert "behind" not in row()
 
 
 def test_preview_apply_undo_and_the_product_stays_untouched(project):

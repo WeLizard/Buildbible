@@ -100,11 +100,7 @@ def look(folder: Path, files: dict[str, bytes], shots: Path | None, show: bool, 
                 try:
                     row.first.wait_for(state="attached")
                     step = "есть в меню, но его страница не открылась"
-                    for _ in range(50):   # the menu is drawn anew as the Studio wakes: a row taken a moment ago may be out of the page already
-                        row.first.evaluate("n => { for (let g = n.closest('details'); g; g = g.parentElement?.closest('details')) g.open = true; }")
-                        if row.first.is_visible():
-                            break
-                        page.wait_for_timeout(100)
+                    row.first.evaluate("n => { for (let g = n.closest('details'); g; g = g.parentElement.closest('details')) g.open = true; }")
                     row.first.click()
                     page.locator(".tv-shop-frame").wait_for()
                 except Error as exc:

@@ -53,6 +53,11 @@ class Stand:
             mode.click()
         expect(mode).to_have_attribute("aria-pressed", "true")
 
+    def looks_anew(self):
+        """«Обновить» over the wardrobe. The looks read before are forgotten when this ends: until then a press on one of them shows it at once."""
+        with self.page.expect_response(lambda r: r.url.endswith("/tools/dossier/action") and '"looks"' in (r.request.post_data or "")):
+            self.page.locator('[data-act="refresh"]').click()
+
     def leaving(self, press, stay):
         """What he is asked when he goes away by ``press``; he stays or goes."""
         asked = []
@@ -1109,12 +1114,12 @@ def test_files_go_to_the_look_that_is_shown_and_to_no_other(stand):
     stand.looks("Кот")
     stand.new_look("Кот в плаще")
     held, toast = [], stand.frame.locator(".cx-toast")
-    stand.page.locator('[data-act="refresh"]').click()
+    stand.looks_anew()
     expect(stand.rack.locator(".ds-look-card")).to_have_count(2)
     expect(stand.rack.locator('[aria-pressed="true"] b')).to_have_text("Кот в плаще")
     stand.rack.get_by_role("button", name="Кот Готово").click()
     expect(stand.sheet.locator('[data-file="art/cat/views/front.png"]')).to_be_visible(timeout=20000)
-    stand.page.locator('[data-act="refresh"]').click()
+    stand.looks_anew()
     expect(stand.rack.locator(".ds-look-card")).to_have_count(2)
     # The look he has pressed is still being read: a file let go now is not to land in the cat.
     asks_look = lambda route: held.append(route) if '"open"' in (route.request.post_data or "") else route.continue_()   # noqa: E731

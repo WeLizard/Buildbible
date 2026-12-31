@@ -79,7 +79,19 @@ def test_a_newer_version_is_seen_with_its_news(tmp_path, web, itself):
     assert web.asked == ["https://api.github.com/repos/" + REPOSITORY.removeprefix("https://github.com/") + "/releases/latest"]
 
 
+def test_the_first_day_nothing_is_asked(tmp_path, web, itself):
+    began = time.time()
+    for _ in range(3):
+        now = updates.overview(tmp_path)
+        assert now["auto"] and not now["asked_at"] and 0 <= now["first_at"] - began - updates.ASK_EVERY < 60
+    time.sleep(0.1)
+    assert not web.asked
+    updates.ask(tmp_path)                                         # the button asks at any time
+    assert len(web.asked) == 1 and updates.overview(tmp_path)["first_at"] is None
+
+
 def test_the_installed_program_asks_once_a_day_until_told_not_to(tmp_path, web, itself, monkeypatch):
+    updates._put(tmp_path, tried_at=time.time() - 2 * updates.ASK_EVERY)
     for _ in range(3):
         updates.overview(tmp_path)
         assert wait_for(lambda: updates._saved(tmp_path).get("asked_at"))

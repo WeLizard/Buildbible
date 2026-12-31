@@ -512,6 +512,39 @@ def one_scale(front: np.ndarray, side: np.ndarray, fps=FPS):
     return side, way, *untangle(front, side, way, fps)
 
 
+AWAY_FOR = .25  # seconds: a foot that is elsewhere for no longer than that and then back where it was
+AWAY = .12  # how far elsewhere, and
+AT_REST = .04  # how little it moves in the front view meanwhile, shares of the figure
+
+
+def not_there(front, side, size, fps=FPS):
+    """The side view with the feet that never left put back. The far foot of a figure that kneels is half hidden, and for a
+    few frames a model puts it on the near one: the foot flies ahead by a third of the figure and back, its shin goes up.
+    The front view sees that foot lie still all the while. The place is carried on from before to after, and hardly believed."""
+    out, longest = side.copy(), max(2, round(fps * AWAY_FOR))
+    for feet in ((ANK_L, HEEL_L, BIG_L, SMALL_L), (ANK_R, HEEL_R, BIG_R, SMALL_R)):
+        feet = list(feet)
+        away = np.zeros(len(side), bool)
+        for j in feet:
+            at, seen = side[:, j, :2], front[:, j]
+            for a in range(1, len(side) - 1):
+                if np.linalg.norm(at[a] - at[a - 1]) < AWAY * size:
+                    continue
+                from_here = np.linalg.norm(at[a:a + longest + 1] - at[a - 1], axis=1)
+                back = np.flatnonzero(from_here < AWAY / 2 * size)
+                if not len(back):
+                    continue
+                b = a + int(back[0])
+                there = seen[a - 1:b + 1]
+                if there[:, 2].min() > .5 and np.linalg.norm(there[:, :2] - there[0, :2], axis=1).max() < AT_REST * size:
+                    away[a:b] = True
+        for a, b in runs(away):
+            k = ((np.arange(a, b) - a + 1) / (b - a + 1))[:, None, None]
+            out[a:b, feet, :2] = side[a - 1, feet, :2] * (1 - k) + side[b, feet, :2] * k
+            out[a:b, feet, 2] *= GUESS
+    return out
+
+
 def places(front: np.ndarray, side: np.ndarray, way: float, near: float, known=None, wrong=None, fps=FPS):
     """Where every point is, as the side view measures it: x to the figure's left, y, z ahead; and how sure. ``known``
     is the body already found once: it tells the depth of the points one of the views does not see. ``wrong``: the frames
@@ -1332,6 +1365,7 @@ def two_halves(views, fps=FPS):
     front, side = sort_views([np.asarray(v, float) for v in views])
     front = front_names(front)
     side, way, exchanged, near = one_scale(front, side, fps)
+    side = not_there(front, side, float(np.ptp(front[:, :BODY, 1])), fps)
     front, side, headless = head_held(front, side, way)
     front = in_reach(broad(front, side), side)
     wrong = argue(front, side)
