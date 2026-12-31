@@ -287,7 +287,8 @@ def check_resource_tools(page, project, folder, catalog, out, wizard_companion):
     def handoff(title, tool):
         page.get_by_role('button', name='Инструменты · Кувшин', exact=True).click()
         page.get_by_role('menuitem', name=title, exact=True).click()
-        expect(frame).to_have_attribute('src', re.compile(f'tool={tool}.*card=' + cards['prop'] + '.*sha256=[a-f0-9]{64}'))
+        # The model of the tool that is left is still drawn by the processor on a computer without a video card.
+        expect(frame).to_have_attribute('src', re.compile(f'tool={tool}.*card=' + cards['prop'] + '.*sha256=[a-f0-9]{64}'), timeout=20000)
 
     cards['character'] = next(r['thing'] for r in catalog['resources'] if r['name'] == 'Искра')
     arm = build_glb(joint_names=('RightArm', 'RightForeArm', 'RightHand'))[0]

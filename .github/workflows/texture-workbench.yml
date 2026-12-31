@@ -20,7 +20,9 @@ jobs:
         with:
           python-version: '3.10'
       - name: Install one complete test environment
-        run: python -m pip install -e ".[test]"
+        run: |
+          python -m pip install -e ".[test]"
+          sudo apt-get update && sudo apt-get install -y ffmpeg  # without it some forty checks are skipped
       - name: All tests including model protocol fixtures (no inference or paid API)
         run: python -m pytest -q -p no:cacheprovider -n auto --dist loadfile --junitxml=artifacts/texture/tests.xml
       - name: Render synthetic before/after evidence
