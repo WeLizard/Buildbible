@@ -72,9 +72,10 @@ export function picturesPanel(app) {
   el('img', { src: app.url(p, 160), alt: '', loading: 'lazy', draggable: 'false' }), el('span', {}, p.name)),
   p.asset ? button('', { class: 'is-small is-sign ef-off', title: 'Убрать из списка', 'aria-label': `Убрать «${p.name}» из списка`, on: () => drop(p) }, 'close') : null);
   function draw() {
-    const all = app.data ? app.data.pictures.filter(p => !p.gone) : [], fit = R.picturesBy(all, by);
-    redraw(grid, () => setChildren(grid, fit.slice(0, many).map(one), fit.length > many ? el('li', { class: 'is-more' }, button('Показать ещё', { class: 'is-small', on: () => { many += SHOWN; draw(); } })) : null,
-      app.data && !all.length ? el('li', { class: 'k-note is-more' }, 'Картинок для слоёв в проекте нет. Добавьте свои: PNG или WebP с прозрачным фоном.') : null));
+    const all = app.data ? app.data.pictures.filter(p => !p.gone) : [], fit = R.picturesBy(all, by), seen = fit.slice(0, many), set = seen.filter(R.ofSet);   // the common set comes last
+    redraw(grid, () => setChildren(grid, seen.filter(p => !R.ofSet(p)).map(one),
+      app.data && all.every(R.ofSet) ? el('li', { class: 'k-note is-more' }, 'Картинок для слоёв в проекте нет. Добавьте свои: PNG или WebP с прозрачным фоном.') : null,
+      set.length ? el('li', { class: 'is-more is-set' }, 'Общий набор') : null, set.map(one), fit.length > many ? el('li', { class: 'is-more' }, button('Показать ещё', { class: 'is-small', on: () => { many += SHOWN; draw(); } })) : null));
     found.textContent = fit.length === all.length ? count(all.length, 'картинка', 'картинки', 'картинок') : `${fit.length} из ${all.length}`;
     reset.hidden = !by.mode && !by.q;
   }

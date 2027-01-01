@@ -14,7 +14,7 @@ import { LOOKS } from '../src/buildbible/extensions/effects/ui/looks.mjs';
 import * as THREE from '../src/buildbible/web/vendor/three/three.module.js';
 
 const json = path => JSON.parse(fs.readFileSync(new URL(path, import.meta.url), 'utf8'));
-const CASES = json('./effects_cases.json'), RECIPES = json('../catalog/effects.json').recipes;
+const CASES = json('./effects_cases.json'), RECIPES = json('../catalog/effects.json').recipes, SET = json('../catalog/effects/recipes.json').recipes;
 const effect = (...layers) => E.readEffect({ schema: 'sample.vfx/1.4', duration: 1, layers: layers.map((l, i) => ({ id: `l${i}`, asset: '', renderMode: 'burst3d', ...l })) });
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} ≠ ${b}`);
 
@@ -32,6 +32,7 @@ test('a file of any version is read as Python reads it, and the file itself stay
 test('every ready recipe is read, and bears each of the four sliders to its ends', () => {
   assert.equal(new Set(RECIPES.map(r => r.id)).size, RECIPES.length);
   for (const [id] of R.QUICK) assert.ok(RECIPES.some(r => r.id === id), `${id}: the quick button leads nowhere`);
+  for (const r of SET) assert.ok(E.readEffect(r.effect).duration >= r.at, `${r.id}: its picture is taken after its end`);
   for (const r of RECIPES) {
     const base = E.readEffect(r.effect), snapshot = JSON.stringify(base);
     for (const [key, , least, most] of R.TUNES) for (const v of [least, most]) assert.doesNotThrow(() => E.tuned(base, { ...E.PLAIN, [key]: v, seed: 100000 }), `${r.id}: ${key} ${v}`);

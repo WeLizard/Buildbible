@@ -38,6 +38,7 @@
 /* pictures */
 .ef-pics { flex: 1 1 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-content: start; gap: 8px; min-height: 96px; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
 .ef-pics > li { position: relative; min-width: 0; } .ef-pics > .is-more { grid-column: 1 / -1; text-align: center; }
+.ef-pics > .is-set { text-align: start; color: var(--paper-dim); font-size: .87rem; }
 .ef-pic { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 5px; border: 1px solid var(--line-soft); border-radius: var(--round); background: var(--ink-bg); color: var(--graphite); font-size: .76rem; cursor: grab; }
 .ef-pic:hover { border-color: var(--chosen-edge); color: var(--paper); }
 .ef-pic img { width: 100%; height: 58px; object-fit: contain; }

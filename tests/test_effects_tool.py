@@ -177,7 +177,8 @@ def test_the_library_finds_what_the_project_has(shop):
     assert (knock["home"], knock["title"], knock["at"], knock["materials"]) == (HOME, "Стук в дверь", 0.2, ["oak"])
     assert got["actions"]["knock"] == "Стук" and got["materials"]["oak"] == "Дуб"
     assert sum(r["home"] == "" for r in got["recipes"]) > 40, "the general ones stand beside"
-    assert {p["path"]: p["modes"][0] for p in got["pictures"]} == {"dust/puff_01.png": "burst3d", "flash.webp": "billboard", "star_gold.png": "orbit3d"}
+    assert {p["path"]: p["modes"][0] for p in got["pictures"] if p["root"] != "bb-catalog"} == {"dust/puff_01.png": "burst3d", "flash.webp": "billboard", "star_gold.png": "orbit3d"}
+    assert [p["root"] == "bb-catalog" for p in got["pictures"]].index(True) == 3, "the pictures of the project go before the common set"
     assert got["engine"] == {"family": "sample", "suffix": ".samplevfx"}, "the engine of this project is told by what it already has"
     assert got["own"] == [] and got["roots"] is None
 
@@ -442,7 +443,8 @@ def test_a_project_without_effects_has_the_format_of_buildbible(tmp_path):
 
 def test_an_agent_makes_its_own_and_never_touches_the_owners(shop):
     listed = shop.agent("library")
-    assert "pictures" not in listed and listed["pictures_found"] == 3 and {"key", "title", "about"} <= set(listed["recipes"][0])
+    common = len(list((store.BUILTIN.parent / "effects/pictures").iterdir()))
+    assert "pictures" not in listed and listed["pictures_found"] == 3 + common and {"key", "title", "about"} <= set(listed["recipes"][0])
     assert [p["path"] for p in shop.agent("library", q="puff")["pictures"]] == ["dust/puff_01.png"]
     knock = shop.agent("open", key=RECIPE)
     assert "gravity" not in knock["effect"]["layers"][1], "what goes without saying is not said"
@@ -510,7 +512,7 @@ def shelf(tmp_path):
     (place / "pictures/notes.txt").write_text("not a picture", encoding="utf-8")
     storm = {**MINE, "name": "Storm", "layers": [{"id": "smoke", "asset": "set/smoke 4x4.webp", "renderMode": "burst3d", "end": 0.5}]}
     (place / "recipes.json").write_text(json.dumps({"schema": "buildbible.effect-recipes/1", "actions": {"sky": "Небо"}, "materials": {}, "pictures": {"smoke 4x4.webp": {"title": "Дым", "modes": ["burst3d", "no-such"]}},
-                                                    "recipes": [{"id": "Storm", "title": "Гроза", "description": "", "action": "sky", "materials": [], "project": storm}]}, ensure_ascii=False), encoding="utf-8")
+                                                    "recipes": [{"id": "Storm", "title": "Гроза на полке", "description": "", "action": "sky", "materials": [], "project": storm}]}, ensure_ascii=False), encoding="utf-8")
     return place
 
 
@@ -521,7 +523,7 @@ def test_the_common_shelf_is_seen_from_every_project(shop, shelf):
     smoke = seen["set/smoke 4x4.webp"]
     assert (smoke["name"], smoke["modes"], smoke["root"], smoke["file"], smoke["home"]) == ("Дым", ["burst3d"], "bb-shared", "effects/pictures/smoke 4x4.webp", "")
     assert seen["set/ember.png"]["modes"] == ["billboard"], "what nobody has told is guessed by the name"
-    (one,) = [r for r in library["recipes"] if r["title"] == "Гроза"]
+    (one,) = [r for r in library["recipes"] if r["title"] == "Гроза на полке"]
     opened = shop.act("open", key=one["key"])
     assert opened["effect"]["layers"][0]["asset"] == "set/smoke 4x4.webp"
     kept = shop.act("save", title="Моя гроза", effect=opened["effect"])
@@ -541,6 +543,22 @@ def test_the_shelf_of_the_computer_goes_before_what_comes_with_buildbible(shop, 
     assert store.picture_file(product, companion, "", "set/rune.png") == with_program / "pictures/rune.png"
     for wrong in ("set/none.png", "set/../recipes.json", "set/a/ember.png", "set/notes.txt", "set"):
         assert store.picture_file(product, companion, "", wrong) is None, wrong
+
+
+def test_the_set_that_comes_with_buildbible_is_whole():
+    """Every recipe of the set is read as it is, its pictures lie beside it, and nothing lies there that no recipe needs."""
+    here = store.BUILTIN.parent / "effects"
+    told, plain = (json.loads(path.read_text(encoding="utf-8")) for path in (here / "recipes.json", store.BUILTIN))
+    needed = set()
+    for one in told["recipes"]:
+        effect = check.read(one["effect"])
+        assert effect["layers"] and one["about"] and one["action"] in {**plain["actions"], **told["actions"]} and set(one["materials"]) <= {**plain["materials"], **told["materials"]}.keys(), one["id"]
+        needed |= {layer["asset"] for layer in effect["layers"] if layer["asset"]}
+    assert {f"set/{file.name}" for file in (here / "pictures").iterdir()} == needed == {f"set/{name}" for name in told["pictures"]}
+    every = [*plain["recipes"], *told["recipes"]]
+    for word in ("id", "title"):
+        names = [one[word] for one in every]
+        assert sorted({name for name in names if names.count(name) > 1}) == [], word
 
 
 def test_a_picture_of_the_shelf_goes_into_the_file_for_the_engine(shop, shelf, tmp_path):
@@ -563,4 +581,4 @@ def test_the_server_gives_pictures_of_the_shelf_and_nothing_beside_them(shop, sh
 def test_a_broken_list_of_the_shelf_does_not_close_the_library(shop, shelf):
     (shelf / "recipes.json").write_text("{", encoding="utf-8")
     library = shop.act("library")
-    assert any(p["path"] == "set/ember.png" for p in library["pictures"]) and not any(r["title"] == "Гроза" for r in library["recipes"]) and library["recipes"]
+    assert any(p["path"] == "set/ember.png" for p in library["pictures"]) and not any(r["title"] == "Гроза на полке" for r in library["recipes"]) and library["recipes"]

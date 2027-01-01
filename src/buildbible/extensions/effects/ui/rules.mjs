@@ -93,6 +93,8 @@ export function picturesBy(list, { mode = '', q = '' } = {}) {
 /** Pictures by what a layer calls them; BuildBible's own are the same for every effect. */
 export const common = path => /^(bb|set)\//.test(path);   // BuildBible's own picture or one of the common set: found whatever the home is
 export const pictureKey = (home, path) => `${common(path) ? '' : home}|${path}`;
+/** Whether a picture is of the common set, the same in every project. */
+export const ofSet = p => p.path.startsWith('set/');
 /** Whether a picture may be put into an effect: a layer looks for pictures only beside its own effect. */
 export const near = (picture, home, layers) => !picture.home || picture.home === home || !layers.some(l => l.asset && !common(l.asset));
 

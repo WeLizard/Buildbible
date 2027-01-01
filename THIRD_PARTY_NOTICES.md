@@ -34,8 +34,8 @@ The sample project in `samples/lighthouse/` holds nothing of others and comes un
 figures; the island, the tower and the objects were built by scripts with three.js; the textures were made in TileForge; the
 sounds and the melody were computed by a script, with no recordings; the pictures and films were rendered from these models.
 
-The signs of the tools (`web/tools/`), the pictures of future tools (`web/stubs/`) and the card of the project were drawn for
-BuildBible with image generation models. The pictures of screens in `docs/images/` show BuildBible itself.
+The signs of the tools (`web/tools/`), the pictures of future tools (`web/stubs/`), the sheets of sprites of the common set of effects
+(`catalog/effects/pictures/`) and the card of the project were drawn for BuildBible with image generation models. The pictures of screens in `docs/images/` show BuildBible itself.
 
 ## Python dependencies (installed, not bundled)
 

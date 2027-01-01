@@ -471,7 +471,7 @@ def test_a_step_back_brings_the_folder_of_pictures_too(stand):
     before = address()
     stand.button("Заменить").click()
     stand.dialog.get_by_label("Найти картинку").fill("leaf")
-    stand.dialog.locator(".ef-pic").click()
+    stand.dialog.locator('.ef-pic[title="leaf.png"]').click()   # the common set has leaves of its own
     expect(frame.locator(".ef-picture-words")).to_have_text("leaf")
     assert "second" in address()
     stand.page.keyboard.press("Control+z")
@@ -524,8 +524,10 @@ def test_own_pictures_become_layers(stand):
     frame = stand.frame
     stand.begin()
     frame.get_by_role("tab", name="Спрайты").click()
-    pictures = frame.locator(".ef-pic")
+    pictures = frame.locator('.ef-pic:not([data-id^="|set/"])')
     expect(pictures).to_have_count(3)
+    expect(frame.locator(".ef-pics .is-set")).to_have_text("Общий набор")   # what every project has stands under its own name, after the pictures of this one
+    assert frame.locator(".ef-pics > li").evaluate_all("list => list.findIndex(n => n.matches('.is-set'))") == 3
     with stand.page.expect_file_chooser() as chosen:
         stand.button("Добавить").click()
     chosen.value.set_files([{"name": "искра большая.png", "mimeType": "image/png", "buffer": spot((48, 48), (120, 220, 255))}])
