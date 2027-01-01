@@ -19,7 +19,7 @@ from ...core.exceptions import InvalidPathOrIdentifierError
 from ...onboarding import engines, heavy, jobs, pipelines
 from ...storage.safe_io import is_inside, safe_resolve_path
 from ..motion_studio import atlas, clip_library, engine_exec, providers, translator, unimate_exec, video_frame, video_recipes
-from . import character_rules, face, motion_animator, motion_carry, motion_capture_log, motion_cloth, motion_film, motion_piece, review_guide, video_steady
+from . import character_rules, face, motion_animator, motion_carry, motion_capture_log, motion_cloth, motion_film, motion_piece, review_guide, rig_seat, video_steady
 from .folders import GUIDES, project_folders, sources_of
 from .motion_carry import complaint, progress_line
 
@@ -517,7 +517,7 @@ def configure(state_dir: Optional[Path]) -> List[str]:
         )
     )
 
-    operations = [motion_carry.CARRY, motion_film.FILM, motion_animator.ANIMATOR, RIG, GENERATE, EXPORT, VIDEO_FRAME, video_steady.OP]
+    operations = [motion_carry.CARRY, motion_film.FILM, motion_animator.ANIMATOR, RIG, rig_seat.SEAT, GENERATE, EXPORT, VIDEO_FRAME, video_steady.OP]
     jobs.register_tool(
         jobs.Tool(
             id="motion-studio",
@@ -571,6 +571,7 @@ def configure(state_dir: Optional[Path]) -> List[str]:
     motion_carry.register(lambda: _STATE)
     motion_film.register(lambda: _STATE)
     motion_animator.register(lambda: _STATE)
+    rig_seat.register(lambda: _STATE)
 
     # the motion generators are engines of the slots video-to-motion and text-to-motion; the pack also holds
     # «Текст → видео → движение» and other chains of steps with the owner's gates (V-85)

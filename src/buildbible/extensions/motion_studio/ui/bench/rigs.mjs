@@ -1,6 +1,6 @@
 // A skeleton for a character that came without one: a model is only a statue till it has bones. The skeleton is built by
 // the machine («Подготовка рига»); the result becomes the character of the group, so its movements open on it at once.
-import { titleOf } from './things.mjs';
+import { keyPart, titleOf } from './things.mjs';
 const RIG = 'motion-rig-character', KEY = /^rig:([^:]*):/, POLL = 4000;
 
 /** ctx: { env, el, press, toast, moves, relay, load(what), repaint() } */
@@ -44,7 +44,7 @@ export function mountRigs(ctx) {
     try {
       const mesh = await env.importFile(root, path, 'model');
       relay.still(pid);
-      const job = await env.jobs.start(RIG, { mesh }, { provider: 'skintokens', skip_meshes: O.skip.trim().slice(0, 300) }, `rig:${encodeURIComponent(track()).slice(0, 60)}:${Date.now().toString(36)}`);
+      const job = await env.jobs.start(RIG, { mesh }, { provider: 'skintokens', skip_meshes: O.skip.trim().slice(0, 300) }, `rig:${keyPart(track(), 90)}:${Date.now().toString(36)}`);
       O.jobs.set(job.id, job);
       O.timer = setTimeout(sync, 1500);
     } catch (e) { toast(`Скелет не заказан: ${e.message}`, 'bad'); } finally { O.busy = false; ctx.repaint(); }

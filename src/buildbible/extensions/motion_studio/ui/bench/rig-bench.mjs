@@ -1,6 +1,7 @@
 import { createRigPose } from './rig-pose.mjs';
 import { createRigDiagnostics } from './rig-diagnostics.mjs';
 import { rigView } from './rig-view.mjs';
+import { rigSeats } from './seats.mjs';
 import { rigCard } from './rig-card.mjs';
 import { autoCheckRig } from './rig-auto-check.mjs';
 import { rigPicker } from './rig-models.mjs';
@@ -57,7 +58,7 @@ export function mountRigBench(ctx) {
   const summary = el('summary', { title: 'Выбрать другую модель' }, modelName);
   const picker = rigPicker(ctx, openModel);
   const details = el('details', {}, summary, modelHash, picker.node);
-  const resource = rigCard(ctx, picker, openModel, report);
+  const resource = rigCard(ctx, picker, openModel, report), seats = rigSeats({ env, B, press, report, openModel });
   const automatic = el('details', { class: 'rb-block rb-native', hidden: true });
   let check = null;
   source.append(details);
@@ -74,7 +75,7 @@ export function mountRigBench(ctx) {
   const inspector = el('section', { class: 'rb-block rb-channel-block' }, channel, axisInputs.node, morphList, channelDetails);
   const panel = el('aside', { class: 'rb-right bn-glass', 'aria-label': 'Инспектор и проверка рига' }, inspector, automatic, result, native);
   const tools = el('aside', { class: 'rb-left bn-glass', 'aria-label': 'Управление ригом' },
-    block(el('h2', {}, 'Стенд рига'), source, resource.box), controls);
+    block(el('h2', {}, 'Стенд рига'), source, resource.box, seats.box), controls);
   const cameras = div('rb-cameras'), floater = div('rb-floor');
   const frameBox = div('rb-stage', cameras, stageNode, floater, action, gallery);
   const root = div('rb', tools, frameBox, panel, message);
@@ -175,7 +176,7 @@ export function mountRigBench(ctx) {
     if (!file) details.open = true;
     else if (!source.dataset.key && !editing) details.open = false;
     picker.filter(editing || source.dataset.key === file?.key);
-    resource.refresh(file);
+    resource.refresh(file); seats.refresh();
     summary.hidden = modelHash.hidden = !file;
     source.dataset.key = modelName.title = file?.key || '';
     modelName.textContent = picker.title(file?.key) || file?.name || '';
@@ -563,7 +564,7 @@ export function mountRigBench(ctx) {
     opened = false; root.hidden = true;
     review.leave(true); dropCandidate(); picker.release(); detach(); report(''); root.dataset.panel = '';
     task.value = '';
-    if (reset) { picker.reset(); source.dataset.key = ''; skeleton = false; grid = true; setChildren(native); }
+    if (reset) { picker.reset(); seats.forget(); source.dataset.key = ''; skeleton = false; grid = true; setChildren(native); }
   }
-  return { open, openCard: resource.open, draw, close, files, detach };
+  return { open, openCard: resource.open, draw, close, files, detach, stand: () => pose?.apply() };
 }

@@ -43,7 +43,7 @@ def test_the_limits_beside_a_model_are_its_limits_everywhere(tmp_path):
         folder.mkdir()
     params = {"frames": 2, "hold_feet": False, "stance": False}
     assert told(carried(out[0], {"motion": source}, edits=edits, **params)[1]) == [], "a hand of a person goes so far"
-    (tmp_path / "joint_limits_fox.json").write_text(json.dumps({"about": "x", "joints": {"wrist": {"palm": 45, "back": 45, "turn": 45}}}), encoding="utf-8")
+    (tmp_path / "joint_limits_fox.json").write_text(json.dumps({"about": "x", "joints": {"wrist": {"palm": 45, "back": 45, "turn_in": 45, "turn_out": 45}}}), encoding="utf-8")
     own = told(carried(out[1], {"motion": source}, edits=edits, **params)[1])
     assert len(own) == 1 and "у этой модели до 45°" in own[0], own
     mended, report = carried(out[2], {"motion": source}, edits={**edits, "limits": True}, **params)

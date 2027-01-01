@@ -268,6 +268,37 @@ def test_a_model_tells_the_rig_it_follows(tmp_path):
             character_rules.check_reference({"format": character_rules.REFERENCE, **wrong} if wrong else {"title": "x"})
 
 
+def test_a_model_on_a_standard_carries_how_its_joints_bend(tmp_path):
+    """Inside the file, so that it has it wherever it is taken; a file beside the model goes before."""
+    state, model = tmp_path / "state", tmp_path / "fox.glb"
+    told = {"title": "Standard", "hinges": {"leftLowerArm": [0, 0, 1]}}
+    carried = {"reference": {"format": character_rules.REFERENCE, **told}, "limits": {"joints": {"elbow": {"bend": 120}}}}
+
+    def put(what):
+        data = face_of()
+        size = int.from_bytes(data[12:16], "little")
+        doc = json.loads(data[20:20 + size])
+        doc["asset"] = {**doc.get("asset", {}), "extras": {character_rules.CARRIED: what}}
+        text = json.dumps(doc).encode()
+        text += b" " * (-len(text) % 4)
+        rest = data[20 + size:]
+        model.write_bytes(data[:8] + (20 + len(text) + len(rest)).to_bytes(4, "little") + len(text).to_bytes(4, "little") + data[16:20] + text + rest)
+
+    put(carried)
+    assert character_rules.joints_of(state, model) == {"limits": {"elbow": {"bend": 120}}, "reference": told}
+    assert character_rules.rules_of(state, model)["files"] == {"limits": "fox.glb", "reference": "fox.glb"}
+    (tmp_path / "joint_limits_fox.json").write_text(json.dumps({"joints": {"elbow": {"bend": 99}}}), encoding="utf-8")
+    assert character_rules.joints_of(state, model) == {"limits": {"elbow": {"bend": 99}}, "reference": told}
+    (tmp_path / "joint_limits_fox.json").unlink()
+    for wrong in (["x"], {"reference": {"format": "other/9"}}):
+        put(wrong)
+        if isinstance(wrong, list):
+            assert character_rules.joints_of(None, model) == {"limits": None, "reference": None}
+        else:
+            with pytest.raises(ValueError, match="Эталон рига fox.glb не прочитаны"):
+                character_rules.joints_of(None, model)
+
+
 def test_a_clip_goes_by_the_file_of_limits_that_is_left(tmp_path):
     """A model lies in the game and as a copy in work, each with its file: taken away from one place, it is still there in the other."""
     state, clip, files = tmp_path / "state", tmp_path / "clips" / "walk.glb", []
@@ -317,6 +348,7 @@ def test_what_is_made_for_a_model_goes_by_its_limits(tmp_path, monkeypatch):
 
 def test_a_wrong_file_of_limits_says_what_is_wrong():
     for wrong, says in (({}, "нет joints"), ({"joints": {"hoof": {"bend": 3}}}, "сустава hoof нет; есть: elbow"), ({"joints": {"knee": {"up": 3}}}, "knee: стороны up нет; есть: bend, back"),
+                        ({"joints": {"wrist": {"turn": 85}}}, "wrist: стороны turn нет; есть: .*turn_in, turn_out"),
                         ({"joints": {"knee": {"bend": 200}}}, "knee.bend: нужны градусы от 0 до 180"), ({"joints": {"knee": {"bend": True}}}, "knee.bend"), ({"joints": {"knee": 150}}, "knee: нужны стороны и градусы")):
         with pytest.raises(ValueError, match=says):
             character_rules.check_limits(wrong)

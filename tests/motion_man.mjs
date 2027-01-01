@@ -12,12 +12,12 @@ const { lay } = await import('../src/buildbible/extensions/motion_studio/ui/benc
 
 export { T };
 export const FPS = 30, G = 9.81;
-const MAN = readFileSync(new URL('../src/buildbible/extensions/motion_studio/ui/figures/man.glb', import.meta.url)).toString('base64');
+const made = who => readFileSync(new URL(`../src/buildbible/extensions/motion_studio/ui/figures/${who}.glb`, import.meta.url)).toString('base64');
 
 /** `tiptoe` — degrees his heels are up at rest, the toes flat on the floor: so stands a model made for high heels. `hang` — the toes go down with the
- *  foot, as of a figure that hangs; `one` — only his left heel is up, over a bent knee. */
-export async function figure({ tiptoe = 0, hang = false, one = false } = {}) {
-  const { root } = await loadModel(`data:application/octet-stream;base64,${MAN}`, '.glb', () => 'data:,');
+ *  foot, as of a figure that hangs; `one` — only his left heel is up, over a bent knee. `who` — another figure of the workshop. */
+export async function figure({ tiptoe = 0, hang = false, one = false, who = 'man' } = {}) {
+  const { root } = await loadModel(`data:application/octet-stream;base64,${made(who)}`, '.glb', () => 'data:,');
   if (!tiptoe) return new Performer(T, root);
   const flat = new Performer(T, root), { legL, legR } = flat.rig.limbs;
   const up = l => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0).cross(flat.restWorld[l.toe].clone().sub(flat.restWorld[l.end]).setY(0)).normalize(), tiptoe * Math.PI / 180);  // each foot round its own side
@@ -90,12 +90,13 @@ export async function walker({ speed = 1.3, cycle = 32 / FPS, on = 0.62, steps =
       // the foot from the middle of its stand: still on the floor, or carried over to the next stand
       const z = down ? (share / 2 - p) * stride : -share / 2 * stride + share * stride * wave(q);
       const at = perf.restWorld[l.end].clone().addScaledVector(front, went + z).addScaledVector(up, of(hang)(t) + (down ? 0 : lift * Math.sin(Math.PI * q)));
-      // an ankle goes only so far: where the shin leans over the foot more, the heel comes up and the foot rolls over its toes
+      // an ankle goes only so far, and less without weight on it: where the shin leans over the foot more, the heel comes up and the foot rolls over its toes
+      const bends = rad(50 - 16 * Math.min(1, lift * Math.sin(Math.PI * q) / 0.16));
       const toe = perf.restWorld[l.toe].clone().sub(perf.restWorld[l.end]);
       for (let roll = 0, n = 0; n < 8; n += 1) {
         const turn = about(left, roll);
         perf.solveLimb(l, at.clone().add(toe).sub(toe.clone().applyQuaternion(turn)), turn.clone().multiply(perf.restTurn[l.end]));
-        const up = perf.bones[l.lower].getWorldPosition(new T.Vector3()).sub(perf.bones[l.end].getWorldPosition(new T.Vector3())), next = Math.max(0, Math.atan2(up.dot(front), up.y) - rad(50));
+        const up = perf.bones[l.lower].getWorldPosition(new T.Vector3()).sub(perf.bones[l.end].getWorldPosition(new T.Vector3())), next = Math.max(0, Math.atan2(up.dot(front), up.y) - bends);
         if (Math.abs(next - roll) < 1e-4) break;
         roll = next;
       }

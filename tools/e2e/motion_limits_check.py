@@ -17,7 +17,7 @@ from pathlib import Path
 from bench_stage import ROOT, run
 from playwright.sync_api import expect
 
-OWN = {"about": "проверка", "joints": {"knee": {"bend": 40, "back": 0}, "wrist": {"max": 60, "turn": 85}}}
+OWN = {"about": "проверка", "joints": {"knee": {"bend": 40, "back": 0}, "wrist": {"max": 60, "turn_in": 85, "turn_out": 90}}}
 
 
 def check(bench):
@@ -48,7 +48,7 @@ def check(bench):
     opened()
     expect(fold.locator("summary")).to_have_text("Пределы суставов: свои у этой модели")
     expect(fold.locator("li", has_text="Колено")).to_have_text("Колено: сгиб 40°, назад 0°")
-    expect(fold.locator("li", has_text="Кисть")).to_contain_text("к ладони 60°, к тылу 60°, к большому пальцу 40°")
+    expect(fold.locator("li", has_text="Кисть")).to_contain_text("к ладони 60°, к тылу 60°, к большому пальцу 40°, к мизинцу 50°, поворот внутрь 85°, поворот наружу 90°")
     expect(fold.locator("li", has_text="Локоть")).to_contain_text("как у людей")
     expect(fold).to_contain_text("joint_limits_on_the_spot.json")
     expect(said.first).to_be_visible(timeout=30_000)
@@ -57,8 +57,8 @@ def check(bench):
         bench.resize(width, 900)
         if not fold.is_visible():  # in a narrow window the card is called over the scene
             bench.side("Проверка")
-        fold.scroll_into_view_if_needed()
         expect(fold).to_be_visible()
+        fold.evaluate("n => n.scrollIntoView({ block: 'nearest' })")  # at once: the card is drawn anew after a change of width, and a wait for it to stand still may lose it
         bench.shot(f"3-{width}")
         assert fold.evaluate("n => n.scrollWidth <= n.clientWidth + 1"), width
         box = fold.bounding_box()

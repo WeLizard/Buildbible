@@ -2,6 +2,7 @@
 // heels, and so does one whose feet hang: a movement put on it from that rest would walk on tiptoe, its feet bent down by what the
 // rest lacks. Such a figure is taken to stand with its feet flat and its toes on the floor, the body so much lower.
 import { newDoc } from './doc.mjs';
+import { smooth } from './ground.mjs';
 import { isHuman } from './rig.mjs';
 
 const DEG = 180 / Math.PI;
@@ -116,3 +117,10 @@ export function standOf(perf) {
   const place = (i, p) => { if (moved.has(i)) return moved.get(i)(p); const to = p.clone(); to.y += body; return to; };
   return (perf._stood = { world, turn, own: true, place, toes });
 }
+
+/** How high a bone is over where it is when the figure stands. */
+export const overFloor = (perf, i) => perf.bones[i].getWorldPosition(new perf.T.Vector3()).y - standOf(perf).world[i].y;
+/** How much of a joint of the foot is on the floor: 1 — it stands there, 0 — it is in the air. */
+export const grounding = (perf, i) => 1 - smooth(overFloor(perf, i) / perf.height, 0.015, 0.085);
+/** How much a foot bears: its ankle may be up, on its toes it still does. */
+export const footing = (perf, limb) => Math.max(...[limb.end, limb.toe].filter(i => i >= 0).map(i => grounding(perf, i)));

@@ -29,7 +29,7 @@ STUDIO = ROOT / "src" / "buildbible" / "extensions" / "motion_studio"
 
 @contextlib.contextmanager
 def studio(args, prefix, prepare=None, figure=None):
-    """A Studio with one project that has ``args.character`` and ``args.motion`` in it: (address, app, folder). With
+    """A Studio with one project that has ``args.character``, ``args.motion`` and the models of ``args.more`` in it: (address, app, folder). With
     ``args.real`` it knows the engines of this computer; ``prepare(folder)`` adds others before it starts, ``figure(folder)`` makes
     the character when none is named."""
     with tempfile.TemporaryDirectory(prefix=prefix, ignore_cleanup_errors=True) as name:
@@ -46,7 +46,7 @@ def studio(args, prefix, prepare=None, figure=None):
             heavy.measure = lambda: heavy.Reading()
         if args.character is None:
             args.character = figure(temp) if figure else STUDIO / "ui" / "figures" / "man.glb"
-        for file in filter(None, (args.character, args.motion)):
+        for file in filter(None, (args.character, args.motion, *getattr(args, "more", ()))):
             for each in (file, *(p for p in file.parent.glob(f"{file.stem}*") if p.suffix.lower() in (".png", ".jpg"))):  # with the pictures of its skin
                 shutil.copyfile(each, product / "characters" / each.name)
         if args.motion is None:

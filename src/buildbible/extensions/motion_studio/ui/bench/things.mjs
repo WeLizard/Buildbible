@@ -8,6 +8,13 @@ export const packModels = rows => (rows || []).filter(f => f.kind === 'model').m
 export const titleOf = f => (f.pack ? `${f.pack.name} · ${wordsOf(f.pack)}` : `${f.name} (${f.path.slice(0, -f.name.length - 1)})`);
 export const wordsOf = p => `${p.title}${p.label ? ` «${p.label}»` : ''}, посылка ${p.version}${p.state === 'waiting' ? ', ждёт решения' : ''}`;
 
+/** A name inside the key of a job, as short as the key wants it: cut between letters, so that it is read back. */
+export function keyPart(name, most) {
+  const letters = [...String(name)];
+  while (encodeURIComponent(letters.join('')).length > most) letters.pop();
+  return encodeURIComponent(letters.join(''));
+}
+
 const KEPT = /^(assets\/[^/]+\/revs\/[^/]+\/[^/]+|jobs\/[^/]+\/.+|packages\/[^/]+\/v\d+\/[^/]+)$/;
 /** The files an assembly is made from. A ready figure and a folder outside the project are left out: nothing is known of them. */
 export function madeFrom(doc) {

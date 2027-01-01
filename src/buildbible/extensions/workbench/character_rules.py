@@ -3,7 +3,8 @@ how its joints bend, and the ways its clips carry it over the floor.
 
 A game keeps such rules in files next to the model: ``correctives_<model>.json`` for the shapes, ``rig_laws_<rig>.json`` for
 the bones no clip moves, ``joint_limits_<rig>.json`` for how far the joints go and ``rig_reference_<rig>.json`` for the rig
-they follow (one file for every model of the rig), ``rootmotion_<model>.json`` for the ways. The bench reads them there. A copy of the character in the companion project is
+they follow (one file for every model of the rig), ``rootmotion_<model>.json`` for the ways. The bench reads them there. A model put on the
+skeleton of another one carries inside how the joints of that one bend (``rig_seat.py``); a file beside it goes before. A copy of the character in the companion project is
 looked for beside its original. A clip made on it has no such neighbour, so the rules are remembered by what the figure is
 made of — the names of its bones and shapes — and found again for every file of the same figure.
 """
@@ -28,8 +29,8 @@ _LAWS = {"segments": ("name", "A", "B", "P", "D", "a_rest"), "twist": ("bone", "
          "helpers": ("bone", "X", "Y", "pivot", "w"), "toes": ("bone", "src", "share"), "follow": ("bone", "src", "share")}
 # the joints a model may tell of and the ways each of them goes, as the bench knows them (motion_studio/ui/bench/limits.mjs);
 # ``max`` — every way of a joint aside at once
-JOINTS = {"elbow": ("bend", "back"), "knee": ("bend", "back"), "wrist": ("palm", "back", "thumb", "little", "turn", "max"),
-          "ankle": ("up", "down", "in", "out", "turn", "max"), "collar": ("any", "max"), "neck": ("forward", "back", "side", "turn", "max")}
+JOINTS = {"elbow": ("bend", "back"), "knee": ("bend", "back"), "wrist": ("palm", "back", "thumb", "little", "turn_in", "turn_out", "max"),
+          "ankle": ("up", "lift", "down", "in", "out", "turn", "max"), "collar": ("any", "max"), "neck": ("forward", "back", "side", "turn", "max")}
 
 
 def _json_of(glb: Path) -> Optional[Dict[str, Any]]:
@@ -211,9 +212,9 @@ def beside(character: Path, *, exact: bool = False) -> Optional[Path]:
     return _near(character, f"correctives_{character.stem}.json", f"{character.stem}.correctives.json", exact=exact)
 
 
-def _told(source: Path, read: Any, what: str) -> Dict[str, Any]:
+def _told(source: Path, read: Any, what: str, said: Any = None) -> Dict[str, Any]:
     try:
-        return read(json.loads(source.read_text(encoding="utf-8-sig")))
+        return read(json.loads(source.read_text(encoding="utf-8-sig")) if said is None else said)
     except ValueError as exc:
         raise ValueError(f"{what} {source.name} не прочитаны: {exc}") from exc
 
@@ -235,7 +236,16 @@ _READ = {"rules": (check, "Правила коррективов", None), "bones
          "reference": (check_reference, "Эталон рига", "reference")}
 _KEYS = {"rules": ("rules", "params"), "bones": ("bones",), "limits": ("limits",), "reference": ("reference",)}
 _JOINTS = {"limits": "joint_limits", "reference": "rig_reference"}  # how the joints bend: the kind and the beginning of its file
+CARRIED = "buildbible_rig"  # under this name in the extras of a .glb (motion_studio/ui/bench/seat.mjs)
 _PLACES = 8  # a model lies in the game and as a copy in work: that many of its files of each of them are remembered
+
+
+def _inside(character: Path) -> Dict[str, Any]:
+    """What the model itself carries of its joints, by the kinds of ``_JOINTS``: written there when it was put on a standard."""
+    told = (_json_of(character) or {}).get("asset") or {}
+    for part in ("extras", CARRIED):
+        told = told.get(part) if isinstance(told, dict) else None
+    return {kind: told[kind] for kind in _JOINTS if told.get(kind)} if isinstance(told, dict) else {}
 
 
 def _taken_back(kind: str, place: Optional[str]) -> bool:
@@ -265,25 +275,26 @@ def rules_of(state_dir: Optional[Path], character: Path, *, exact: bool = False,
     except (OSError, ValueError):
         known = {}
     found: Dict[str, Any] = {}
-    files, troubles = {}, []
+    files, troubles, inside = {}, [], {} if exact else _inside(character)
     # where it has been read how the joints of this figure bend, the last place first
     kept_places = known.get("places") if isinstance(known.get("places"), dict) else {}
     places = {kind: [p for p in kept_places.get(kind) or [] if isinstance(p, str)] for kind in _JOINTS}
     for kind, (read, title, key) in _READ.items():
         source = near[kind]
-        if source is None:  # a clip of the figure has them from the file of its model
+        own = source is None and kind in inside
+        if source is None and not own:  # a clip of the figure has them from the file of its model
             source = next((Path(p) for p in places.get(kind, ()) if Path(p).is_file()), None)
-        if source is not None:
+        if source is not None or own:
             try:
-                told = _told(source, read, title)
+                told = _told(character if own else source, read, title, **({"said": inside[kind]} if own else {}))
             except ValueError as exc:
                 if kind in must:
                     raise
                 troubles.append(str(exc))
                 continue
             found.update({key: told} if key else told)
-            files[kind] = source.name
-            if kind in places:
+            files[kind] = (character if own else source).name
+            if kind in places and not own:
                 places[kind] = [str(source), *(p for p in places[kind] if p != str(source))][:_PLACES]
         elif not _taken_back(kind, next(iter(places.get(kind, ())), None)):
             found.update({k: known[k] for k in _KEYS[kind] if k in known})

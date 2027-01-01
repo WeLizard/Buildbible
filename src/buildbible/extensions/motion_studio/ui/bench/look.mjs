@@ -68,8 +68,8 @@ export function mountLook(ctx) {
     const back = () => B.perf?.pose(B.t, B.doc, B.sources), breathe = () => { back(); return new Promise(done => { setTimeout(() => done(mine === L.run), B.playing ? 40 : 4); }); };
     if (await breathe() === false) return;
     const found = await over.scan(t => B.perf.pose(t, B.doc, B.sources), ctx.duration(), ctx.fps(), breathe);
+    if (mine !== L.run) return;  // stopped: the figure is another's by now, as on the stand of the rig
     back();
-    if (mine !== L.run) return;
     L.busy = false; L.marks = found || []; L.shown = '';
     ctx.found();
   }

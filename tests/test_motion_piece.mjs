@@ -5,6 +5,7 @@ import * as THREE from '../src/buildbible/web/vendor/three/three.module.js';
 import { GLTFLoader } from '../src/buildbible/web/vendor/three/loaders/GLTFLoader.js';
 import { bendOf, easeArms, easeHinges, isHuman, posture, twistOf } from '../src/buildbible/extensions/motion_studio/ui/bench/anatomy.mjs';
 import { bestEngine, humanBody, joins, pieceKey } from '../src/buildbible/extensions/motion_studio/ui/bench/anew.mjs';
+import { PEOPLE } from '../src/buildbible/extensions/motion_studio/ui/bench/limits.mjs';
 import { clipMark } from '../src/buildbible/extensions/motion_studio/ui/bench/orders.mjs';
 import { freed, moveEdge, newDoc } from '../src/buildbible/extensions/motion_studio/ui/bench/doc.mjs';
 import { Performer, giveBack } from '../src/buildbible/extensions/motion_studio/ui/bench/performer.mjs';
@@ -249,8 +250,10 @@ test('a hand wound round the forearm unwinds without a jump, a usual turn of it 
   const p = new Performer(THREE, figure()), hand = p.bones[p.byName.get('LeftHand')];  // the forearm goes along x
   const wind = deg => { hand.quaternion.setFromEuler(new THREE.Euler(deg * Math.PI / 180, 0, 0)); hand.updateMatrixWorld(true); easeArms(THREE, p); return twistOf(THREE, p, p.byName.get('LeftHand')); };
   near(wind(70), 70, 1e-3); near(wind(-79), -79, 1e-3);
+  near(wind(0.9 * PEOPLE.wrist.turn_in + 10), 0.9 * PEOPLE.wrist.turn_in, 2);  // a little past the limit it stops there and does not turn back half the way
   let was = wind(-180);
-  for (let deg = -179; deg <= 180; deg += 1) { const now = wind(deg); assert.ok(Math.abs(now) <= 81 && Math.abs(now - was) < 1.5, `${deg}: ${was} → ${now}`); was = now; }
+  // from 108° to nothing in the 72° that are left to half a turn: no gentler than 3° for each of them at the steepest
+  for (let deg = -179; deg <= 180; deg += 1) { const now = wind(deg); assert.ok(now < 0.901 * PEOPLE.wrist.turn_in && now > -0.901 * PEOPLE.wrist.turn_out && Math.abs(now - was) < 3.1, `${deg}: ${was} → ${now}`); was = now; }
   assert.equal(posture(THREE, p).filter(x => x.bone === 'LeftHand').length, 0);
 });
 

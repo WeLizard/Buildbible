@@ -15,6 +15,9 @@
 .rb .rb-field, .rb .rb-muted { color: var(--graphite); }
 .rb .rb-source summary { cursor: pointer; color: var(--teal); }
 .rb .rb-source details[open] > * + * { margin-top: 8px; }
+.rb .rb-resource > summary { cursor: pointer; color: var(--teal); }
+.rb .rb-resource > .rb-picker { margin-top: 9px; }
+.rb .rb-seat { display: grid; justify-items: start; gap: 7px; padding-top: 9px; border-top: 1px solid var(--line); }
 .rb .rb-source strong { color: var(--paper-dim); font-weight: 500; }
 .rb .rb-cast { display: flex; flex-wrap: wrap; gap: 5px;
   max-height: min(32vh, 300px); overflow-y: auto; scrollbar-width: thin; }

@@ -89,23 +89,17 @@ export function pairUp(a, b) {
   return out;
 }
 
-/** A clip of the skeleton `from` as a clip of the skeleton `to`; both are Performers standing in their rest poses. */
-export function carryClip(T, from, clip, to, fps = 30) {
-  const V = () => new T.Vector3(), Q = () => new T.Quaternion();
-  standBy(from, from.source(clip));
-  const bodyA = joints(from), bodyB = joints(to), stoodA = standOf(from), stoodB = standOf(to), bare = ['L', 'R'].filter(s => !(bodyA[`toe${s}`] >= 0));
-  // a movement without toes says nothing of them; where they stand otherwise than they rest they go with the foot
-  const pairs = pairUp(stoodB.own ? { ...bodyA, ...Object.fromEntries(bare.map(s => [`toe${s}`, bodyA[`foot${s}`] ?? -1])) } : bodyA, bodyB), slotOf = new Map(pairs.map(([slot, a, b]) => [slot, { a, b }]));
-  if (!slotOf.has('hips') || pairs.length < 8) throw new Error('у движения и персонажа не нашлось общих суставов');
-  const restA = i => from.restWorld[i], restB = i => to.restWorld[i], beasts = from.onFour && to.onFour;
+/** How the rest poses of two bodies differ: { face: the turn that brings the look of `from` to that of `to`, align: slot → what the rest
+ *  pose of `to` lacks to stand like the one of `from`, slotOf: slot → { a, b } }, `pairs` as `pairUp` gives them. `stand` — a stand on four is not compared, both stand as they live. */
+export function alignment(T, from, to, pairs, stand = from.onFour && to.onFour) {
+  const Q = () => new T.Quaternion(), slotOf = new Map(pairs.map(([slot, a, b]) => [slot, { a, b }]));
+  const restA = i => from.restWorld[i], restB = i => to.restWorld[i];
 
   // both look the same way
   const face = Q(), turnA = Math.atan2(from.front.x, from.front.z), turnB = Math.atan2(to.front.x, to.front.z);
   let yaw = turnB - turnA; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
   if (Math.abs(yaw) > 10 / 180 * Math.PI) face.setFromAxisAngle(new T.Vector3(0, 1, 0), yaw);
-  const back = face.clone().invert();
 
-  // what the target's rest pose lacks to stand like the source's
   const align = new Map();
   const way = (one, two) => {
     const p = slotOf.get(one), q = slotOf.get(two);
@@ -127,7 +121,7 @@ export function carryClip(T, from, clip, to, fps = 30) {
     x.normalize(); n.normalize();
     return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x, n, x.clone().cross(n).normalize()));
   };
-  for (const s of beasts ? [] : ['L', 'R']) {
+  for (const s of stand ? [] : ['L', 'R']) {
     swing(`arm${s}`, `fore${s}`); swing(`fore${s}`, `hand${s}`, `arm${s}`);
     swing(`thigh${s}`, `shin${s}`); swing(`shin${s}`, `foot${s}`, `thigh${s}`);
     const a = palm(from, restA, s, 'a'), b = palm(to, restB, s, 'b');
@@ -144,6 +138,19 @@ export function carryClip(T, from, clip, to, fps = 30) {
       if (Math.min(seg[0].length(), seg[1].length()) > 1e-3) { const q = Q().setFromUnitVectors(seg[1].normalize(), seg[0].normalize()); align.set(`foot${s}`, q); pairs.forEach(([slot]) => { if (slot.startsWith(`toe${s}`)) align.set(slot, q.clone()); }); }
     }
   }
+
+  return { face, align, slotOf };
+}
+
+/** A clip of the skeleton `from` as a clip of the skeleton `to`; both are Performers standing in their rest poses. */
+export function carryClip(T, from, clip, to, fps = 30) {
+  const V = () => new T.Vector3(), Q = () => new T.Quaternion();
+  standBy(from, from.source(clip));
+  const bodyA = joints(from), bodyB = joints(to), stoodA = standOf(from), stoodB = standOf(to), bare = ['L', 'R'].filter(s => !(bodyA[`toe${s}`] >= 0));
+  // a movement without toes says nothing of them; where they stand otherwise than they rest they go with the foot
+  const pairs = pairUp(stoodB.own ? { ...bodyA, ...Object.fromEntries(bare.map(s => [`toe${s}`, bodyA[`foot${s}`] ?? -1])) } : bodyA, bodyB);
+  if (!pairs.some(([slot]) => slot === 'hips') || pairs.length < 8) throw new Error('у движения и персонажа не нашлось общих суставов');
+  const restA = i => from.restWorld[i], restB = i => to.restWorld[i], beasts = from.onFour && to.onFour, { face, align, slotOf } = alignment(T, from, to, pairs), back = face.clone().invert();
 
   const soles = SOLES.filter(s => slotOf.has(s) && bodyA[s] >= 0), standA = standing(from, soles, bodyA);
   const scale = standA > 1e-3 ? standing(to, soles, bodyB) / standA : to.height / from.height;

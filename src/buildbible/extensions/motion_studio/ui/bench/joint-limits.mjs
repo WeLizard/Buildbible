@@ -4,17 +4,14 @@ import { againstOf, bendOf, collarOf, easeCollar, easeHinges, easeWrist, endOf, 
 import { gripping, newLayer, pinned } from './doc.mjs';
 import { heldBy, level, smooth } from './ground.mjs';
 import { nearest } from './overlay.mjs';
-import { standOf } from './stand.mjs';
+import { grounding, overFloor } from './stand.mjs';
 import { lengthOf, rateOf } from './take.mjs';
 
 const RAD = Math.PI / 180;
 const bonesDirection = (T, perf, a, b) => perf.bones[b].getWorldPosition(new T.Vector3()).sub(perf.bones[a].getWorldPosition(new T.Vector3())).normalize();
-const nearFloor = (perf, i) => perf.bones[i].getWorldPosition(new perf.T.Vector3()).y - standOf(perf).world[i].y;
-/** How much of a foot is on the floor: 1 — it stands there, 0 — it is in the air. */
-const grounding = (perf, i) => 1 - smooth(nearFloor(perf, i) / perf.height, 0.015, 0.085);
 
 /** How far a foot is over what it can do: 1 — just at its limit. */
-const over = (perf, l) => { const { angle, limit, turn } = endOf(perf.T, perf, l); return Math.max(angle / limit, Math.abs(turn) / perf.limits.ankle.turn); };
+const over = (perf, l) => { const { angle, limit, turn, turnWay, has } = endOf(perf.T, perf, l); return Math.max(angle / limit, Math.abs(turn) / has[turnWay]); };
 
 /** The most of a turn from straight that `fits`, a little less than that: `put(w)` stands the joint at the share `w` of it. */
 function most(put, fits) {
@@ -102,7 +99,7 @@ function limitLimb(perf, l, planted) {
   }
   if (leg) return ankle(perf, l);
   easeCollar(T, perf, l, [0.845, 0.985]);
-  easeWrist(T, perf, l, [0.9, 0.995], 0.99 * perf.limits.wrist.turn);
+  easeWrist(T, perf, l, [0.9, 0.995], 0.99);
 }
 
 // Distribute excess rotation across neighbouring samples, using actual source times.
@@ -223,7 +220,7 @@ export function correctAnatomy(it, prop = null) {
         Boolean(support?.[f] === 1 || (prop && l.kind === 'arm' && (prop.both || prop.side === l.side)) ||
           pinned(doc, key, from, to) || gripping(doc, key, from, to));
       const original = tracks.map(({ i }) => bones[i].quaternion.clone());
-      const planted = support && (support[f] > 0 || nearFloor(perf, l.end) < perf.height * 0.025);
+      const planted = support && (support[f] > 0 || overFloor(perf, l.end) < perf.height * 0.025);
       if (!locked && issues.some(x => x.part === key)) {
         if (l) limitLimb(perf, l, planted);
         else limitHead(perf, head);

@@ -376,6 +376,7 @@ def test_motion_studio_global_registration_and_status(motion_studio_env):
         "motion-carry",
         "motion-film",
         "motion-animator",
+        "rig-seat",
         "video-steady",
     }
 

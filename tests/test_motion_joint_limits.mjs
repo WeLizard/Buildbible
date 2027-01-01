@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FPS, T, figure, laid, man } from './motion_man.mjs';
-import { along, endOf, hingeOf, posture, twistOf } from '../src/buildbible/extensions/motion_studio/ui/bench/anatomy.mjs';
+import { along, endOf, hingeOf, posture } from '../src/buildbible/extensions/motion_studio/ui/bench/anatomy.mjs';
 import { correctAnatomy } from '../src/buildbible/extensions/motion_studio/ui/bench/joint-limits.mjs';
 
 const RAD = Math.PI / 180;
 const nameOf = (it, key, joint) => it.perf.names[it.perf.rig.limbs[key][joint]];
 const pose = (it, t) => it.perf.pose(t, it.doc, it.sources);
+/** How far a hand is turned with its forearm, shares of its limit. */
+const wound = (perf, arm) => { const { turn, turnWay, has } = endOf(T, perf, arm); return Math.abs(turn) / has[turnWay]; };
 const marks = (it, t) => {
   pose(it, t);
   return posture(T, it.perf).map(m => m.bone);
@@ -25,7 +27,7 @@ async function crooked() {
   const tracks = [
     [legL.lower, hinge, -48],
     [armL.end, across, 135],
-    [armR.end, along(T, perf, armR.end), 148],
+    [armR.end, along(T, perf, armR.end), 175],
   ].map(([i, axis, degrees]) => {
     const rest = perf.rest[i].q;
     const values = times.flatMap(t => {
@@ -64,7 +66,7 @@ test('the backwards knee and both wrist violations are fixed outside the export 
     const corrected = marks(it, t);
     assert.ok(required.every(name => !corrected.includes(name)), `remaining at ${t}: ${corrected}`);
     const left = endOf(T, perf, armL);
-    assert.ok(left.angle <= left.limit && Math.abs(twistOf(T, perf, armR.end)) <= perf.limits.wrist.turn);
+    assert.ok(left.angle <= left.limit && wound(perf, armR) <= 1);
   }
   layer.on = false;
   assert.deepEqual(perf.bake(doc, sources, 0, 1, FPS), original);
@@ -127,7 +129,7 @@ test('the floor keeps the toe of a naturally planted twisted foot while the wris
   const up = new T.Vector3(0, 1, 0).applyQuaternion(perf.restTurn[legL.end].clone().invert());
   const it = laid(perf, 1, [
     rotationTrack(perf, legL.end, up, () => 112),
-    rotationTrack(perf, armR.end, along(T, perf, armR.end), () => 148),
+    rotationTrack(perf, armR.end, along(T, perf, armR.end), () => 175),
   ]);
   assert.deepEqual(it.doc.pins, []);
   const { grounds } = perf.check(it.doc, it.sources, 1, FPS, true);
@@ -143,7 +145,7 @@ test('the floor keeps the toe of a naturally planted twisted foot while the wris
   pose(it, middle);
   assert.ok(perf.rest[legL.end].q.angleTo(perf.bones[legL.end].quaternion) >= 100 * RAD);
   assert.ok(Math.abs(expected[0].y - perf.restWorld[legL.toe].y) < 0.0005);
-  assert.ok(Math.abs(twistOf(T, perf, armR.end)) > perf.limits.wrist.turn);
+  assert.ok(wound(perf, armR) > 1);
 
   const { layer, changed } = correctAnatomy(it);
   assert.ok(layer && changed > 0);
@@ -151,7 +153,7 @@ test('the floor keeps the toe of a naturally planted twisted foot while the wris
   const drift = Math.max(...times.map((t, i) => toeAt(t).distanceTo(expected[i])));
   assert.ok(drift <= 0.0005, `the supporting toe moved ${(drift * 1000).toFixed(3)} mm`);
   pose(it, middle);
-  assert.ok(Math.abs(twistOf(T, perf, armR.end)) <= perf.limits.wrist.turn);
+  assert.ok(wound(perf, armR) <= 1);
 });
 
 test('a sudden wrist turn is spread over time even when both endpoint poses are healthy', async () => {

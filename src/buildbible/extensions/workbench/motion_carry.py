@@ -106,9 +106,14 @@ def problem() -> Optional[str]:
     missing = [name for name, module in (("Pillow", "PIL"), ("numpy", "numpy")) if importlib.util.find_spec(module) is None]
     if missing:
         return f"Для листа кадров в Python Студии нужны {' и '.join(missing)}: поставьте набор «workbench»"
+    return node_problem()
+
+
+def node_problem() -> Optional[str]:
+    """Why the code of the screen cannot be run without the screen."""
     node = programs.find(checks.NODE)
     if not node:
-        return "Не найден Node.js: перенос выполняет тот же код, что и экран, ему нужен Node"
+        return "Не найден Node.js: это делает тот же код, что и экран, ему нужен Node"
     age = _node_age(node)
     return None if age >= checks.OLDEST_NODE else f"Нужен Node.js {checks.OLDEST_NODE} или новее, найден {age or 'неизвестной версии'}"
 

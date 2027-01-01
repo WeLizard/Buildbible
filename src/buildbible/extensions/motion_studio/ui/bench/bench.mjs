@@ -1532,6 +1532,7 @@ export function mountBench(host, env) {
 
   /** The first face put on a character: its own face is shown to the reader of the video with every shape, and from its
    *  answer the bench knows how strong the shapes have to be. Until then, or without the reader, the surface tells it. */
+  const posed = perf => { if (B.ws === 'rig') rig.stand(); else perf.pose(B.t, B.doc, B.sources); };  // back to the pose that is on the screen
   async function studyFace(always = false) {
     const { perf, file } = B, spot = perf?.faceSpot();
     if (!spot || !(always || B.sources.face?.moves) || perf.seenFace !== undefined) return;
@@ -1541,9 +1542,9 @@ export function mountBench(host, env) {
       await file.ready;  // the pictures of the skin
       if (perf !== B.perf) return;
       const sheet = faceCards(THREE, { root: file.root, height: perf.height, front: perf.front, size: spot.size, at, show: s => perf.showShapes(s) }, list);
-      perf.pose(B.t, B.doc, B.sources);
+      posed(perf);
       const seen = seenShapes(await env.studio('face_cards', { sheet: sheet.toDataURL('image/jpeg', 0.92), cell: CELL, names: list.map(p => p.name), project: env.pid(), character: file.key }), list);
-      if (seen) { perf.setSeenFace(seen); if (perf === B.perf) perf.pose(B.t, B.doc, B.sources); }
+      if (seen) { perf.setSeenFace(seen); if (perf === B.perf) posed(perf); }
     } catch (e) { console.info(`Лицо персонажа измерено по поверхности: ${e.message || e}`); }
   }
 
@@ -2200,7 +2201,7 @@ export function mountBench(host, env) {
       el('summary', {}, `Пределы суставов: ${own ? 'свои у этой модели' : human ? 'как у людей' : 'только излом назад'}`),
       el('ul', { class: 'bn-left-out' }, rows.map(r => el('li', {}, el('b', {}, r.joint), `: ${r.text}${own && !r.own ? ' — как у людей' : ''}`))),
       rig ? el('p', { class: 'bn-muted' }, rig) : null,
-      el('p', { class: 'bn-muted' }, own ? `Взяты из файла ${from || 'joint_limits'} рядом с моделью.${human ? ' Чего в нём нет, взято у здоровых взрослых людей.' : ''}`
+      el('p', { class: 'bn-muted' }, own ? `${from && from === B.file.name ? 'Взяты у эталона, на который посажена модель.' : `Взяты из файла ${from || 'joint_limits'} рядом с моделью.`}${human ? ' Чего в нём нет, взято у здоровых взрослых людей.' : ''}`
         : `${human ? 'Это измерения здоровых взрослых людей, только поворот стопы — оценка.' : 'Для такого тела измерений нет.'} Свои пределы модель приносит файлом joint_limits_<имя модели>.json рядом с собой.`));
   }
 
