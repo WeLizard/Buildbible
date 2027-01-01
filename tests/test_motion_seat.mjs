@@ -6,6 +6,7 @@ import { T } from './motion_man.mjs';
 import { readGlb, writeGlb } from '../src/buildbible/extensions/motion_studio/ui/bench/glb.mjs';
 import { Performer } from '../src/buildbible/extensions/motion_studio/ui/bench/performer.mjs';
 import { lookOver, numbered, seatRig } from '../src/buildbible/extensions/motion_studio/ui/bench/seat.mjs';
+import { deal, pairPieces, spotOn, twistsOf } from '../src/buildbible/extensions/motion_studio/ui/bench/twists.mjs';
 import { saysSeat } from '../src/buildbible/extensions/motion_studio/ui/bench/seats.mjs';
 import { keyPart } from '../src/buildbible/extensions/motion_studio/ui/bench/things.mjs';
 import { loadModel } from '../src/buildbible/web/viewer3d.js';
@@ -78,10 +79,10 @@ test('the joints of the seated model bend as the standard has told, and it carri
 });
 
 /** The man with something else in his file: `change(json, add)`, where `add(values, type)` puts a row of numbers in and gives its number. */
-function changed(change) {
-  const { json, bin } = readGlb(bytesOf('man')), parts = [bin]; let size = bin.length;
+function changed(change, from = bytesOf('man')) {
+  const { json, bin } = readGlb(from), parts = [bin]; let size = bin.length;
   const add = (values, type) => {
-    const row = new Uint8Array(Float32Array.from(values).buffer), wide = { SCALAR: 1, VEC3: 3, VEC4: 4 }[type], pad = new Uint8Array(-size & 3);
+    const row = values instanceof Uint8Array ? values : new Uint8Array(Float32Array.from(values).buffer), wide = { SCALAR: 1, VEC3: 3, VEC4: 4 }[type], pad = new Uint8Array(-size & 3);
     json.bufferViews.push({ buffer: 0, byteOffset: size + pad.length, byteLength: row.length }); parts.push(pad, row); size += pad.length + row.length;
     return json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: 5126, count: values.length / wide, type, ...(type === 'SCALAR' ? { min: [Math.min(...values)], max: [Math.max(...values)] } : {}), ...(type === 'VEC3' ? { min: [-9, -9, -9], max: [9, 9, 9] } : {}) }) - 1;
   };
@@ -111,6 +112,167 @@ test('a clip of any kind is told anew as it was, at every moment', async () => {
   }
 });
 
+/** The figure with pieces that share out the twist of its left forearm: `spots` — [name, where along the forearm it holds the most, how: `on` — what it
+ *  hangs on instead of the forearm, `most` — how much of a point it holds at most, `put` — it is a thing put on: it holds its own stretch whole]. */
+async function twisting(name, spots) {
+  const buffer = bytesOf(name), { perf } = await model(buffer), { json, bin } = readGlb(buffer), { upper, lower, end } = perf.rig.limbs.armL, parts = [bin], tables = new Map();
+  let size = bin.length;
+  const add = (values, type, componentType) => {
+    const row = new Uint8Array(values.buffer), pad = new Uint8Array(-size & 3);
+    json.bufferViews.push({ buffer: 0, byteOffset: size + pad.length, byteLength: row.length }); parts.push(pad, row); size += pad.length + row.length;
+    return json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType, count: values.length / { VEC4: 4, MAT4: 16 }[type], type }) - 1;
+  };
+  const from = perf.restWorld[lower], to = perf.restWorld[end], at = spotOn(from, to), knots = [[lower, 0], ...spots.map(([, s], n) => [n, s])];
+  const world = spots.map(([, s]) => perf.bones[lower].matrixWorld.clone().setPosition(from.clone().lerp(to, s)));
+  spots.forEach(([called, , { on } = {}], n) => {
+    const p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), over = on === 'upper' ? upper : lower, node = perf.bones[over].userData.seat_node; perf.bones[over].matrixWorld.clone().invert().multiply(world[n]).decompose(p, q, s);
+    (json.nodes[node].children ??= []).push(json.nodes.push({ name: called, translation: p.toArray(), rotation: q.toArray(), scale: s.toArray() }) - 1);
+  });
+  const first = json.nodes.length - spots.length;
+  perf.root.traverse(m => {
+    if (!m.isSkinnedMesh) return;
+    let o = m; while (o.userData.seat_node === undefined) o = o.parent;
+    const told = json.nodes[o.userData.seat_node], skin = json.skins[told.skin], mine = m.skeleton.bones.indexOf(perf.bones[lower]), wide = m.skeleton.bones.length, list = []; perf.root.traverse(x => { if (x.isMesh && (x === m || x.parent === m.parent && m.parent === o)) list.push(x); });
+    if (mine < 0) return;
+    const { skinIndex: J, skinWeight: W } = m.geometry.attributes, joints = Uint16Array.from({ length: 4 * J.count }, (_, k) => J.getComponent(k >> 2, k % 4)), weights = Float32Array.from({ length: 4 * J.count }, (_, k) => W.getComponent(k >> 2, k % 4));
+    for (let k = 0; k < J.count; k += 1) {
+      const s = Math.min(knots.at(-1)[1], Math.max(0, at(m.getVertexPosition(k, new T.Vector3()).applyMatrix4(m.matrixWorld)).s)), n = Math.max(1, knots.findIndex(([, x]) => x >= s)), way = (s - knots[n - 1][1]) / (knots[n][1] - knots[n - 1][1]), { most = 1, put } = spots[n - 1][2] || {}, part = put ? Number(way > 0.6 && way < 0.9) : way * most;
+      deal(joints, weights, 4 * k, mine, [[n === 1 ? mine : wide + n - 2, 1 - part], [wide + n - 1, part]]);
+    }
+    Object.assign(json.meshes[told.mesh].primitives[Math.max(0, list.indexOf(m))].attributes, { JOINTS_0: add(joints, 'VEC4', 5123), WEIGHTS_0: add(weights, 'VEC4', 5126) });
+    tables.set(skin, [...m.skeleton.boneInverses, ...world.map(w => w.clone().invert().multiply(perf.bones[lower].matrixWorld).multiply(m.skeleton.boneInverses[mine]))]);
+  });
+  for (const [skin, ties] of tables) { spots.forEach((_, n) => skin.joints.push(first + n)); skin.inverseBindMatrices = add(Float32Array.from(ties.flatMap(x => x.toArray())), 'MAT4', 5126); }
+  const whole = new Uint8Array(size); let put = 0; for (const p of parts) { whole.set(p, put); put += p.length; }
+  json.buffers[0].byteLength = size;
+  return writeGlb({ json, bin: whole });
+}
+
+/** Each piece turned round the line of the left forearm by its share of a right angle. */
+const turn = shares => (perf, axis) => { for (const [name, part] of Object.entries(shares)) { const b = perf.bones[perf.byName.get(name)], q = b.getWorldQuaternion(new T.Quaternion()), up = b.parent.getWorldQuaternion(new T.Quaternion()).invert(); b.quaternion.copy(up.multiply(new T.Quaternion().setFromAxisAngle(axis, part * Math.PI / 2)).multiply(q)); } };
+/** How the skin is wrung at every third of the left forearm after `move`; `pieces` — what holds it besides the forearm and the hand. */
+function wrung(perf, pieces, move) {
+  const { lower, end } = perf.rig.limbs.armL, from = perf.restWorld[lower], at = spotOn(from, perf.restWorld[end]), axis = perf.restWorld[end].clone().sub(from).normalize(), sums = [0, 1, 2].map(() => [0, 0]), rows = [];
+  perf.root.updateMatrixWorld(true);
+  const arm = new Set([lower, end, ...pieces.map(n => perf.byName.get(n))]), number = new Map(perf.bones.map((b, i) => [b, i]));
+  perf.root.traverse(m => { if (!m.isSkinnedMesh) return; const { skinIndex: J, skinWeight: W } = m.geometry.attributes; for (let k = 0; k < J.count; k += 1) {
+    let own = 0; for (let c = 0; c < 4; c += 1) if (arm.has(number.get(m.skeleton.bones[J.getComponent(k, c)]))) own += W.getComponent(k, c);
+    const { s, off } = at(m.getVertexPosition(k, new T.Vector3()).applyMatrix4(m.matrixWorld)); if (own > 0.99 && s > 0 && s < 1) rows.push([m, k, s, off]);
+  } });
+  move(perf, axis);
+  perf.root.updateMatrixWorld(true);
+  for (const [m, k, s, off] of rows) { const now = at(m.getVertexPosition(k, new T.Vector3()).applyMatrix4(m.matrixWorld)).off, a = Math.atan2(off.clone().cross(now).dot(axis), off.dot(now)), row = sums[Math.floor(s * 3)]; row[0] += Math.sin(a); row[1] += Math.cos(a); }
+  return sums.map(([y, x]) => Math.atan2(y, x) * 180 / Math.PI);
+}
+
+test('the pieces that share out a twist get their part of the skin of a model that had none', async () => {
+  const shares = { twist_a: 1 / 3, twist_b: 2 / 3, twist_c: 1 }, { standard, made, report, seen } = await seated(await twisting('man', [['twist_a', 1 / 3], ['twist_b', 2 / 3], ['twist_c', 0.95]]), bytesOf('woman'));
+  assert.deepEqual(twistsOf(T, standard.perf).map(g => [g.limb, g.what, g.pieces.map(i => standard.perf.names[i])]), [['armL', 'lower', Object.keys(shares)]]);
+  assert.equal(report.twists, 3);
+  assert.ok(seen.rest_mm < 0.05 && seen.clips_mm < 0.5 && seen.pose_deg < 0.5, JSON.stringify(seen));
+  const [was, now] = [standard.perf, made.perf].map(p => wrung(p, Object.keys(shares), turn(shares)));
+  assert.ok(was[0] > 5 && was[1] > was[0] + 15 && was[2] > was[1] + 15, `the standard itself is wrung otherwise: ${was}`);
+  now.forEach((v, i) => assert.ok(Math.abs(v - was[i]) < 10, `the third ${i} is wrung by ${v}°, in the standard by ${was[i]}°`));
+});
+
+test('a palm that rests otherwise than in the standard is shared out too: the skin does not break at the wrist', async () => {
+  const own = await model(bytesOf('woman')), names = ['twist_a', 'twist_b', 'twist_c'];
+  // the hand of the standard is made to rest a good way round from where that of the model does
+  const spots = names.map((n, i) => [n, [1 / 3, 2 / 3, 0.95][i]]), standard = await model(await twisting('man', spots)), by = 70 * Math.PI / 180, S = standard.perf, hand = S.rig.limbs.armL.end, wrist = S.restWorld[hand].clone(), way = wrist.clone().sub(S.restWorld[S.rig.limbs.armL.lower]).normalize();
+  const q = new T.Quaternion().setFromAxisAngle(way, by);
+  for (const i of [hand, ...[...S.names.keys()].filter(i => S.rig.partOf[i] === 'fingersL')]) { S.restTurn[i].premultiply(q); S.restWorld[i].sub(wrist).applyQuaternion(q).add(wrist); }
+  const made = await model(seatRig(T, standard, own).buffer), turns = new Map([...names, S.names[hand]].map(n => { const i = S.byName.get(n), up = S.parentOf[i]; return [n, S.restTurn[up].clone().invert().multiply(S.restTurn[i])]; }));
+  let whole = 0;
+  const now = wrung(made.perf, names, (perf, axis) => {
+    const b = perf.bones[perf.byName.get(S.names[hand])], was = b.getWorldQuaternion(new T.Quaternion());
+    turns.forEach((q, n) => perf.bones[perf.byName.get(n)].quaternion.copy(q)); perf.root.updateMatrixWorld(true);
+    const d = b.getWorldQuaternion(new T.Quaternion()).multiply(was.invert()); whole = 2 * Math.atan2(d.x * axis.x + d.y * axis.y + d.z * axis.z, d.w) * 180 / Math.PI; whole -= 360 * Math.round(whole / 360);
+  });
+  assert.ok(Math.abs(whole) > 50, `the hands rest alike: ${whole}°`);
+  const parts = now.map(v => v / whole);
+  assert.ok(parts[0] > 0.1 && parts[1] > parts[0] + 0.1 && parts[2] > 0.7 && parts[2] < 1.1, `of ${whole}° the thirds of the forearm take ${parts}`);
+});
+
+test('the pieces a model has become those of the standard, and one too many goes with the nearest', async () => {
+  const shares = { twist_a: 1 / 3, twist_b: 2 / 3 }, { made, report, seen } = await seated(await twisting('man', [['twist_a', 1 / 3], ['twist_b', 2 / 3]]), await twisting('man', [['own_twist_1', 0.3], ['own_twist_2', 0.6], ['own_twist_3', 0.9]]));
+  assert.ok(seen.rest_mm < 0.05 && seen.clips_mm < 1, JSON.stringify(seen));
+  assert.equal(report.twists, 0);
+  const { perf } = made, left = perf.names.filter(n => n.startsWith('own_twist'));
+  assert.equal(left.length, 1);
+  assert.ok(perf.byName.has('twist_a') && perf.byName.has('twist_b'));
+  assert.match(perf.names[perf.parentOf[perf.byName.get(left[0])]], /^twist_[ab]$/);
+  const now = wrung(perf, [...Object.keys(shares), ...left], turn(shares));
+  assert.ok(now[0] > 10 && now[1] > now[0] + 5 && now[2] > now[1] + 5, String(now));
+});
+
+const THREE_PIECES = [['twist_a', 1 / 3], ['twist_b', 2 / 3], ['twist_c', 0.95]];
+
+test('a file that stands otherwise than its skin was bound keeps its skin where it is', async () => {
+  const own = changed((json, add, of) => { for (const [name, by] of [['LeftForeArm', 0.9], ['LeftArm', -0.4]]) json.nodes[of(name)].rotation = turned(json, of(name), by); });
+  const { report, seen } = await seated(await twisting('man', THREE_PIECES), own);
+  assert.equal(report.twists, 3);
+  assert.ok(seen.rest_mm < 0.05 && seen.clips_mm < 1, JSON.stringify(seen));
+});
+
+test('a piece that is nowhere the first to hold the skin goes over with the others', async () => {
+  const { report, seen } = await seated(await twisting('man', [['twist_a', 0.5], ['twist_b', 0.95, { most: 0.3 }]]), bytesOf('woman'));
+  assert.equal(report.twists, 2);
+  assert.ok(seen.rest_mm < 0.05 && seen.clips_mm < 1, JSON.stringify(seen));
+});
+
+test('one mesh on two skeletons and a table that is packed are shared out too', async () => {
+  const twins = changed(json => {
+    const told = json.nodes.find(n => n.skin !== undefined);
+    json.skins.push(structuredClone(json.skins[told.skin]));
+    json.scenes[json.scene || 0].nodes.push(json.nodes.push({ name: 'twin', mesh: told.mesh, skin: json.skins.length - 1 }) - 1);
+  });
+  const packed = changed((json, add) => {  // what differs is told apart: here the first point, by what it is anyway
+    const { attributes } = json.meshes[json.nodes.find(n => n.skin !== undefined).mesh].primitives[0], acc = json.accessors[attributes.WEIGHTS_0], view = json.bufferViews[acc.bufferView], size = { 5121: 1, 5123: 2, 5126: 4 }[acc.componentType];
+    const { bin } = readGlb(bytesOf('man')), from = (view.byteOffset || 0) + (acc.byteOffset || 0), first = Uint8Array.from(bin.subarray(from, from + 4 * size)), views = [new Uint8Array(4), first].map(v => json.accessors[add(v, 'SCALAR')].bufferView);
+    json.accessors.splice(-2);
+    acc.sparse = { count: 1, indices: { bufferView: views[0], componentType: 5123 }, values: { bufferView: views[1] } };
+  });
+  for (const [what, own] of Object.entries({ twins, packed })) {
+    const { made, report, seen } = await seated(await twisting('man', THREE_PIECES), own), held = [];
+    assert.equal(report.twists, 3, what);
+    assert.ok(seen.rest_mm < 0.05 && seen.clips_mm < 1, `${what}: ${JSON.stringify(seen)}`);
+    made.perf.root.traverse(m => { if (!m.isSkinnedMesh) return; const k = m.skeleton.bones.findIndex(b => b.name === 'twist_b'), { skinIndex: J, skinWeight: W } = m.geometry.attributes; let sum = 0; for (let n = 0; n < J.count; n += 1) for (let c = 0; c < 4; c += 1) if (J.getComponent(n, c) === k) sum += W.getComponent(n, c); held.push(sum); });
+    assert.equal(held.filter(v => v > 1).length, what === 'twins' ? 2 : 1, `${what}: ${held}`);
+  }
+});
+
+test('a piece that hangs beside its bone goes with it between the keys too, by as few keys as it takes', async () => {
+  const bend = (json, add, of) => clip(json, [[add([0, 1], 'SCALAR'), add([0, 1.5].flatMap(a => turned(json, of('LeftForeArm'), a)), 'VEC4'), 'LINEAR', of('LeftForeArm'), 'rotation']]);
+  const { made, report, seen } = await seated(await twisting('man', THREE_PIECES.map(([name, s]) => [name, s, { on: 'upper' }])), changed(bend));
+  assert.equal(report.twists, 3);
+  assert.ok(seen.clips_mm < 0.5, JSON.stringify(seen));
+  const keys = made.clips[0].tracks.filter(t => /^twist_/.test(t.name)).map(t => t.times.length);
+  assert.ok(keys.length && Math.max(...keys) < 60 && Math.max(...keys) > 3, `keys: ${keys}`);
+  // and a piece of its own that is the piece of the standard now, and hangs elsewhere
+  const other = await seated(await twisting('man', [['twist_a', 0.6, { on: 'upper' }]]), changed(bend, await twisting('man', [['own_twist', 0.6]])));
+  assert.ok(other.seen.clips_mm < 0.5, JSON.stringify(other.seen));
+  assert.ok(other.made.perf.byName.has('twist_a') && !other.made.perf.byName.has('own_twist'));
+});
+
+test('a thing put on an arm is no piece of it', async () => {
+  for (const spot of [['forearm_extra', 0.7, { put: true }], ['LeftForearm_bracer', 0.7]]) assert.deepEqual(twistsOf(T, (await model(await twisting('man', [spot]))).perf), [], spot[0]);
+  assert.equal(twistsOf(T, (await model(await twisting('man', [['LeftForearm_helper', 0.7]]))).perf).length, 1);
+});
+
+test('pieces are paired in order, the nearest stretches first', () => {
+  assert.deepEqual(pairPieces([['a', 0.3], ['b', 0.7]], [[1, 0.1], [2, 0.3], [3, 0.8]]), [['a', 2], ['b', 3]]);
+  assert.deepEqual(pairPieces([['a', 0.3]], []), []);
+});
+
+test('a share of the skin is dealt within its four places, the whole weight stays', () => {
+  const joints = [5, 7, 0, 0], weights = [0.75, 0.25, 0, 0];
+  assert.ok(deal(joints, weights, 0, 5, [[5, 0.2], [8, 0.5], [9, 0.3]]));
+  assert.deepEqual([joints.slice().sort(), weights.reduce((a, b) => a + b, 0)], [[5, 7, 8, 9], 1]);
+  const full = [5, 1, 2, 3], own = [0.4, 0.3, 0.2, 0.1];
+  deal(full, own, 0, 5, [[5, 0.4], [8, 0.6]]);
+  assert.deepEqual([full, own], [[8, 1, 2, 3], [0.4, 0.3, 0.2, 0.1]]);
+});
+
 test('a thing that is a joint itself stays where it is', async () => {
   const held = changed((json, add, of) => { json.meshes.push({ primitives: [{ attributes: { POSITION: add([0, 0, 0, 0.3, 0, 0, 0, 0.3, 0.05], 'VEC3') } }] }); json.nodes[of('RightHand')].mesh = json.meshes.length - 1; });
   const { seen, made } = await seated(bytesOf('fox'), held);
@@ -136,6 +298,7 @@ test('what came of it is said in words', () => {
   const [done, look] = saysSeat({ bones: 52, added: 3, kept: 12, absent: [], clips: 1, known: { standard: 'names', model: 'names', guessed: false } });
   assert.equal(done, 'Общих костей 52, добавлено 3, своих осталось 12. Кожа не сдвинулась, поза эталона сошлась. Пересчитан 1 клип.');
   assert.equal(look, '');
+  assert.match(saysSeat({ bones: 40, added: 24, kept: 0, absent: [], clips: 0, known: {}, joints: false, twists: 24 })[0], /делят между собой кости скрутки эталона/);
   const [, warned] = saysSeat({ bones: 20, added: 9, kept: 0, absent: ['a', 'b', 'c', 'd', 'e'], clips: 0, known: { standard: 'names', model: 'build', guessed: true } });
   assert.match(warned, /a, b, c, d и ещё 1\..*Кости модели узнаны по строению.*перепутаны/);
 });

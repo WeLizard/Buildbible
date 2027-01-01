@@ -6,8 +6,8 @@ const SEAT = 'rig-seat', KEY = /^seat:(.*):[^:]+$/, POLL = 2500, LAST = 'bb-moti
 
 /** What the report of a job says to a person: [what came of it, what he has to look at]. */
 export function saysSeat(report) {
-  const { bones, added, kept, absent = [], clips, known = {}, joints } = report, n = globalThis.BBWords.plural;
-  const done = [`Общих костей ${bones}${added ? `, добавлено ${added}` : ''}${kept ? `, своих осталось ${kept}` : ''}.`, 'Кожа не сдвинулась, поза эталона сошлась.', joints ? 'Суставы гнутся по правилам эталона.' : '', clips ? `${n(clips, 'Пересчитан', 'Пересчитаны', 'Пересчитано')} ${clips} ${n(clips, 'клип', 'клипа', 'клипов')}.` : ''].filter(Boolean).join(' ');
+  const { bones, added, kept, absent = [], clips, known = {}, joints, twists } = report, n = globalThis.BBWords.plural;
+  const done = [`Общих костей ${bones}${added ? `, добавлено ${added}` : ''}${kept ? `, своих осталось ${kept}` : ''}.`, 'Кожа не сдвинулась, поза эталона сошлась.', joints ? 'Суставы гнутся по правилам эталона.' : '', twists ? 'Поворот кистей и стоп делят между собой кости скрутки эталона, которых у модели не было.' : '', clips ? `${n(clips, 'Пересчитан', 'Пересчитаны', 'Пересчитано')} ${clips} ${n(clips, 'клип', 'клипа', 'клипов')}.` : ''].filter(Boolean).join(' ');
   const look = [absent.length ? `Этих суставов у модели нет, кости стоят по пропорциям: ${absent.slice(0, 4).join(', ')}${absent.length > 4 ? ` и ещё ${absent.length - 4}` : ''}.` : '',
     known.model === 'build' || known.standard === 'build' ? `Кости ${known.model === 'build' ? 'модели' : 'эталона'} узнаны по строению. Проверьте «Части тела» в «Правке».` : '', known.guessed ? 'Левая и правая сторона могут быть перепутаны.' : ''].filter(Boolean).join(' ');
   return [done, look];

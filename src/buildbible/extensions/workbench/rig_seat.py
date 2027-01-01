@@ -27,7 +27,7 @@ class SeatParams(BaseModel):
 def said(report: Dict[str, object]) -> str:
     """What came of it, in a line."""
     parts = [f"общих костей {report['bones']}", *([f"добавлено {report['added']}"] if report["added"] else []), *([f"своих осталось {report['kept']}"] if report["kept"] else []),
-             *([f"клипов {report['clips']}"] if report["clips"] else [])]
+             *([f"скруток получили кожу {report['twists']}"] if report.get("twists") else []), *([f"клипов {report['clips']}"] if report["clips"] else [])]
     return f"Модель сидит на эталоне: {', '.join(parts)}"
 
 
@@ -50,7 +50,7 @@ def register(state: Callable[[], Optional[Path]]) -> str:
     jobs.register(jobs.Operation(
         SEAT, "Посадить модель на эталон", ["model", "standard"], SeatParams, lambda inputs, params, out: _run(inputs, params, out, state()), ["rigged_glb", "report"],
         about="Ставит скелет одной модели — эталона — в другую: те же имена, порядок и оси костей, а суставы там, где они у модели. После этого "
-              "движения и настройки эталона подходят ей без переноса. Кожа, веса и материалы не меняются, волосы, одежда и хвост остаются на "
+              "движения и настройки эталона подходят ей без переноса. Кожа и материалы не меняются; долю веса получают только кости скрутки эталона, которых у модели не было. Волосы, одежда и хвост остаются на "
               "своих костях, клипы модели пересчитываются. Перед выдачей файл сверяется с исходным. Обе модели — на двух ногах или обе на четырёх лапах.",
         labels={"model": "модель, которую сажают (.glb)", "standard": "эталон: модель с нужным скелетом (.glb)", "rigged_glb": "модель со скелетом эталона (.glb)", "report": "что сделано и сверка (.json)"},
         roles={"rigged_glb": "rig"}, derives=True, problem=motion_carry.node_problem))
