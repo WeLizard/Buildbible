@@ -5,6 +5,7 @@ Every program, folder and project here is made up in the test's temp directory.
 import json
 import os
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -44,6 +45,22 @@ def test_a_catalog_entry_that_cannot_be_trusted_is_named(change, said):
     entry = {"id": "tool", "title": "Tool", "kind": "program", "gives": "Does a thing", "find": {}, **change}
     problems = programs.validate({"schema": programs.SCHEMA, "programs": [entry]})
     assert any(said in problem for problem in problems), problems
+
+
+def test_the_program_that_came_with_the_installer_is_taken_before_another(tmp_path, monkeypatch):
+    """Another copy on PATH may be old or come without its neighbour; the one of the installer was checked with the tools."""
+    theirs, ours = tmp_path / "somewhere", tmp_path / "programs/reader/bin"
+    for folder in (theirs, ours):
+        folder.mkdir(parents=True)
+        for name in ("reader.exe", "reader"):
+            (folder / name).write_text("", encoding="utf-8")
+            (folder / name).chmod(0o755)
+    entry, env = {"find": {"commands": ["reader"]}}, {"PATH": str(theirs), "PATHEXT": ".EXE"}
+    assert Path(programs.find(entry, env)).parent == theirs, "a copy from git brings none"
+    monkeypatch.setattr(programs, "OURS", tmp_path / "programs")
+    programs._FOUND.clear()
+    assert programs.find(entry, env, "windows") == str(ours / "reader.exe") and programs.find(entry, env, "linux") == str(ours / "reader")
+    assert programs.find({"find": {"commands": ["other"]}}, env) is None
 
 
 def test_a_program_is_found_by_command_by_pattern_and_on_any_drive(tmp_path):

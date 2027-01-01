@@ -70,6 +70,11 @@ export class Performer {
     this.height = Math.max(0.05, Math.max(...ys) - Math.min(...ys, 0));
     this.onFour = standOnFour(this.rig, i => ys[i], this.height);
     this.front = this._front();
+    // one on four is longer than he is tall, and his hips are his end: he is shown by the middle of his back and by his length
+    const head = this.onFour ? this.rig.parts.find(p => p.id === 'head')?.bones || [] : [];
+    this.withers = head.find(i => !head.includes(this.parentOf[i])) ?? -1;
+    const mid = this.withers < 0 ? null : this.middle();
+    this.long = mid ? 2 * Math.max(...this.restWorld.map(p => Math.hypot(p.x - mid.x, p.z - mid.z))) : 0;
     this.fingerAxes = this._fingerAxes();
     this._q = new THREE.Quaternion();
     this._p = new THREE.Vector3();
@@ -103,6 +108,12 @@ export class Performer {
     for (const l of Object.values(this.rig.limbs)) if (l.toe >= 0) to.add(this.restWorld[l.toe]).sub(this.restWorld[l.end]);
     to.y = 0;
     return to.length() > 1e-4 ? to.normalize() : new T.Vector3(0, 0, 1);
+  }
+
+  /** What the camera goes after in the pose of now: the hips, and the middle of the back of one on four. */
+  middle() {
+    const at = i => this.bones[i].getWorldPosition(new this.T.Vector3());
+    return this.rig.hips < 0 || !this.bones[this.rig.hips] ? null : this.withers < 0 ? at(this.rig.hips) : at(this.rig.hips).lerp(at(this.withers), 0.5);
   }
 
   /** Where it looks over the floor in the pose it is in now. */
@@ -877,7 +888,9 @@ export class Performer {
         from: a / fps, to: b / fps, value: angle, limit: least, unit: '°', text: `${foot} ${{ heel: 'стоит на пятке: носок поднят', toe: 'не достаёт пяткой до пола: она поднята', edge: 'стоит на краю подошвы: завалена набок' }[kind]} на ${Math.round(angle)}°` }));
       slides(f => rows[f].stands && rows[f - 1].stands && [f - 1, f, Math.min(rows.length - 1, f + 1)].every(k => rows[k].lift <= near), far, 'скользит');
       slides(f => !(rows[f].stands && rows[f - 1].stands) && rows[f].lift < near / 2 && rows[f - 1].lift < near / 2, 0.08 * h, 'волочится по полу');
-      run(rows, r => Math.max(0, -r.lift - sink, -r.heel - sink), (a, b, v) => marks.push({ kind: 'sink', part, limb: id, bone: this.names[l.end], from: a / fps, to: b / fps,
+      // the heel of a beast is high over the floor and comes down to it when it crouches: under the floor it is only below its toes
+      const high = this.onFour && l.toe >= 0 ? this.restWorld[l.end].y - this.restWorld[l.toe].y : 0;
+      run(rows, r => Math.max(0, -r.lift - sink, -r.heel - high - sink), (a, b, v) => marks.push({ kind: 'sink', part, limb: id, bone: this.names[l.end], from: a / fps, to: b / fps,
         value: (v + sink) * 100, limit: sink * 100, unit: 'см', text: `${foot} уходит в пол на ${((v + sink) * 100).toFixed(1).replace('.', ',')} см` }));
     });
     // A foot that meets the ground stops at once, and one that leaves it is thrown up: that is a step, not a jump.

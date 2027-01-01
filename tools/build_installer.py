@@ -18,8 +18,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
+import zipfile
 from pathlib import Path
-from typing import Iterable, List
+from typing import Callable, Iterable, List
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "installer"
@@ -30,6 +32,11 @@ CONTENT = ("src/", "catalog/", "skills/", "tools/buildbible_entry.py", "LICENSE"
 UNUSED = ("include", "libs", "Scripts", "Lib/test", "Lib/idlelib", "Lib/lib2to3", "Lib/turtledemo", "Lib/ensurepip", "Lib/EXTERNALLY-MANAGED", "tcl/tk8.6/demos")
 # the window of the wizard at the scales 100, 125, 150, 200 and 250 % (the manual of Inno Setup, WizardBackImageFile)
 WINDOW = ((596, 432), (796, 576), (994, 720), (1272, 922), (1630, 1148))
+# the reader of video and sound: the tools of speech, video, faces and sound start nothing without it, and a new person has none.
+# A build with both programs (many tools ask ffprobe for the length) and libx264; its license is GPL-3.0 (THIRD_PARTY_NOTICES.md).
+DECODER = {"name": "ffmpeg-9.1-essentials_build", "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+           "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"}
+DECODER_FILES = ("bin/ffmpeg.exe", "bin/ffprobe.exe", "LICENSE", "README.txt")
 PATH_FILE = "..\\..\\..\\app\\src\n"  # beside the packages: the program is imported from its own folder
 
 
@@ -76,6 +83,27 @@ def packages_page(python: Path) -> str:
             "`python\\Lib\\site-packages\\*.dist-info`.\n\n| Пакет | Версия | Лицензия |\n| --- | --- | --- |\n" + rows)
 
 
+def download(url: str, file: Path) -> None:
+    with urllib.request.urlopen(url, timeout=120) as answer, file.open("wb") as out:
+        shutil.copyfileobj(answer, out)
+
+
+def decoder(target: Path, take: Callable[[str, Path], None] = download) -> None:
+    """``programs/ffmpeg``: where ``onboarding/programs.py`` looks first. Another file than the pinned one stops the build."""
+    with tempfile.TemporaryDirectory(prefix="bb-decoder-", ignore_cleanup_errors=True) as work:
+        file = Path(work) / "decoder.zip"
+        take(DECODER["url"], file)
+        found = hashlib.sha256(file.read_bytes()).hexdigest()
+        if found != DECODER["sha256"]:
+            raise SystemExit(f"{DECODER['url']}: sha256 {found}, expected {DECODER['sha256']}")
+        with zipfile.ZipFile(file) as packed:
+            for name in DECODER_FILES:
+                copy = target / name
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                with packed.open(f"{DECODER['name']}/{name}") as source, copy.open("wb") as out:
+                    shutil.copyfileobj(source, out)
+
+
 def trim(packages: Path) -> None:
     """The tests that the big packages carry with them are never imported by the program."""
     for name in ("numpy", "scipy", "skimage", "networkx"):
@@ -100,6 +128,7 @@ def stage(target: Path, python: str = "") -> Path:
         copy = target / "app" / name
         copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, copy)
+    decoder(target / "app/programs/ffmpeg")
     shutil.copy2(ROOT / "src/buildbible/web/favicon.ico", target / "BuildBible.ico")
     (target / "app/docs/PACKAGES.md").write_text(packages_page(executable), encoding="utf-8")
     run([executable, "-I", "-X", "utf8", "-c", "import buildbible.server.app, buildbible.cli, buildbible.snip.app, cv2, scipy.ndimage, skimage, tkinter"])

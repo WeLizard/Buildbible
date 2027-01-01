@@ -1,8 +1,8 @@
 // Where a movement begins: who moves, his model, and what the movement is taken from. A project without movements shows
 // this in its empty scene; everywhere else it opens as a window, from «Новое движение» or the round menu.
 import { emblem } from './emblem.mjs';
-import { ajianOff, forAjian } from './ajian.mjs';
-import { bodyOf, bodyPicture, bodyTiles, isCreature, unasked } from './who.mjs';
+import { MAKERS, forRecipes, makerOff } from './recipes.mjs';
+import { bodyOf, bodyPicture, bodyTiles, isCreature, readsBody, unasked } from './who.mjs';
 import { openWindow } from './windows.mjs';
 
 const MODEL = '.glb,.gltf,.fbx';
@@ -11,10 +11,10 @@ const MODEL = '.glb,.gltf,.fbx';
 export function waysFor(kind, now) {
   const beast = isCreature(kind), furry = kind === 'upright', way = (id, picture, title, about, off = '') => ({ id, picture, title, about, off });
   return [
-    way('film', beast ? 'creature' : 'two-view', 'С ролика', beast ? 'Закажите ролик или положите свой. Читает его отдельная программа: на нового персонажа ей нужно около 40 минут, подготовку ведёт агент' : furry ? 'Снимите человека: программа возьмёт тело, кисти и лицо и положит на зверя. Хвост и уши потом оживут одной кнопкой' : 'Закажите ролик или положите свой: программа снимет с него тело, кисти и лицо', !beast && !now.film ? 'Программы захвата не подключены' : ''),
+    way('film', beast ? 'creature' : 'two-view', 'С ролика', beast && now.film ? 'Закажите ролик или положите свой: программа снимет шаг, бег и стойку на четырёх лапах' : beast ? 'Закажите ролик или положите свой. Читает его отдельная программа: на нового персонажа ей нужно около 40 минут, подготовку ведёт агент' : furry ? 'Снимите человека: программа возьмёт тело, кисти и лицо и положит на зверя. Хвост и уши потом оживут одной кнопкой' : 'Закажите ролик или положите свой: программа снимет с него тело, кисти и лицо', !beast && !now.film ? 'Программы захвата не подключены' : ''),
     beast ? null : way('camera', 'camera', 'Записать себя', furry ? 'Сыграйте за него перед веб-камерой: запись сразу станет роликом' : 'Сыграйте движение перед веб-камерой: запись сразу станет роликом', now.camera ? '' : 'Этот браузер не умеет записывать камеру'),
     way('words', beast ? 'unimate' : 'kimodo', 'По описанию', beast ? 'Одна фраза. Движется скелет самого персонажа, с хвостом и ушами' : furry ? 'Одна фраза. Тело двигается как у человека, хвост и уши оживут одной кнопкой' : 'Одна фраза, около минуты счёта', now.words ? '' : 'Движки по описанию не подключены'),
-    forAjian(kind) ? way('ajian', 'ajian-motion', 'Ajian Motion', 'Ходьба, бег, жесты по событиям и восстановление из поз', now.ajianOff ?? 'Движок Ajian Motion не подключён') : null,
+    ...(forRecipes(kind) ? MAKERS.map(x => way(x.way, x.id, x.title, x.about, now.recipesOff?.[x.way] ?? `Движок «${x.title}» не подключён`)) : []),
     way('atlas', 'atlas', 'Из атласа', now.atlas ? `Выбрать по картинке, что нужно: ${now.atlas} движений с пояснениями` : 'Справочник движений с картинками. Его папка ещё не указана'),
     way('ready', 'file', 'Готовый клип', now.library ? `Свой файл или библиотека этого компьютера: ${now.library}` : 'Свой файл GLB, FBX или BVH'),
     way('hands', 'correct', 'Руками', 'Начать с исходной позы и поставить ключи самому'),
@@ -77,7 +77,7 @@ export function mountStart(ctx) {
       list.length ? el('div', { class: 'bn-people', role: 'radiogroup', 'aria-label': 'Персонаж' },
         list.map(x => { const kind = relay.wayOf(x).kind; return el('button', { type: 'button', role: 'radio', class: 'bn-person', 'aria-checked': String(!S.anew && x.track === S.track), on: { click: () => { Object.assign(S, { track: x.track, anew: false, own: null }); paint(); } } }, bodyPicture(el, kind, 40), el('span', {}, el('b', {}, x.title), el('small', {}, bodyOf(kind)?.word || 'тело не указано'))); }),
         el('button', { type: 'button', role: 'radio', class: 'bn-person is-new', 'aria-checked': String(S.anew), on: { click: () => { Object.assign(S, { anew: true, own: null }); paint(); } } }, el('span', { class: 'bn-body is-plus', style: '--size:40px' }, '+'), el('span', {}, el('b', {}, 'Новый персонаж'))))
-        : el('p', { class: 'bn-muted' }, 'От тела зависит, чем делать движение: человека снимают с ролика, зверя и птицу двигают на их собственном скелете.'),
+        : el('p', { class: 'bn-muted' }, 'От тела зависит, чем делать движение: человека и зверя на четырёх лапах снимают с ролика, птицу и любое существо двигают на их собственном скелете.'),
       S.anew ? [
         bodyTiles(el, S.kind, kind => { const was = bodyOf(S.kind)?.figure, own = S.character && S.character !== `figures:${was}.glb`; Object.assign(S, { kind, character: own ? S.character : bodyOf(kind).figure ? `figures:${bodyOf(kind).figure}.glb` : '' }); paint(); }),
         S.kind ? el('label', { class: 'bn-stack' }, 'Как его зовут', el('input', { type: 'text', maxlength: 60, value: S.title, 'data-focus': 'start-name', placeholder: 'Имя, под которым он будет в списке', on: { input: ev => { S.title = ev.target.value; } } })) : null]
@@ -92,7 +92,7 @@ export function mountStart(ctx) {
   }
 
   function waysStep(kind) {
-    const count = op => env.engines(op).filter(x => !x.off || x.waits), list = waysFor(kind, { film: count('video-to-motion').length, words: count('text-to-motion').filter(x => !isCreature(kind) || x.needs.includes('character')).length, camera: ctx.canRecord(), ajianOff: ajianOff(env),
+    const count = op => env.engines(op).filter(x => !x.off || x.waits), list = waysFor(kind, { film: count('video-to-motion').filter(x => readsBody(x, kind)).length, words: count('text-to-motion').filter(x => !isCreature(kind) || x.needs.includes('character')).length, camera: ctx.canRecord(), recipesOff: Object.fromEntries(MAKERS.map(x => [x.way, makerOff(env, x)])),
       atlas: (env.status()?.atlas?.books || []).reduce((n, b) => n + b.count, 0), library: (env.status()?.clip_library?.files || []).length });
     return step(3, 'Откуда взять движение',
       S.idea ? el('div', { class: 'bn-idea' }, S.idea.picture ? el('img', { src: S.idea.picture, alt: '' }) : null, el('span', {}, el('b', {}, S.idea.title), el('small', {}, S.idea.about)), press('Другое', () => { S.idea = null; paint(); }, { cls: 'is-low' })) : null,

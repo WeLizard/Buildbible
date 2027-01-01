@@ -28,14 +28,16 @@ test('a character marked as a creature long ago is asked what body he has', () =
 });
 
 test('a human may record himself, a beast is not offered it; what is not set up says so', () => {
-  const now = { film: true, camera: true, atlas: 12, library: 3, words: true, ajianOff: '' };
+  const now = { film: true, camera: true, atlas: 12, library: 3, words: true, recipesOff: { gait: '', ajian: '' } };
   const ids = kind => waysFor(kind, now).map(w => w.id);
-  assert.deepEqual(ids('human'), ['film', 'camera', 'words', 'ajian', 'atlas', 'ready', 'hands']);
+  assert.deepEqual(ids('human'), ['film', 'camera', 'words', 'gait', 'ajian', 'atlas', 'ready', 'hands']);
   assert.deepEqual(ids('upright'), ids('human'));  // a beast built like a human is moved like one
   assert.deepEqual(ids('quad'), ['film', 'words', 'atlas', 'ready', 'hands']);
   const bare = waysFor('human', {});
-  assert.deepEqual(bare.filter(w => w.off).map(w => w.id), ['film', 'camera', 'words', 'ajian']);  // the hands and a ready file need nothing
+  assert.deepEqual(bare.filter(w => w.off).map(w => w.id), ['film', 'camera', 'words', 'gait', 'ajian']);  // the hands and a ready file need nothing
   assert.deepEqual(waysFor('quad', {}).filter(w => w.off).map(w => w.id), ['words']);  // a beast's film is read by an outside program
+  assert.match(waysFor('quad', {})[0].about, /ведёт агент/);
+  assert.match(waysFor('quad', { film: true })[0].about, /программа снимет шаг, бег/);  // or by an engine that is set up here
 });
 
 test('the list of instruments goes by the body, what was not taken stands apart', () => {

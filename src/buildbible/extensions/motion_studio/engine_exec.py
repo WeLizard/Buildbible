@@ -28,8 +28,9 @@ from . import ajian, clip_convert, providers
 
 ADAPTER = "motion-adapter"
 COMMAND = "motion-command"
-ADAPTERS = ("gemx", "kimodo", "kimodo-full", "ajian-motion")  # what worker.py can convert
+ADAPTERS = ("gemx", "kimodo", "kimodo-full", "ajian-motion", "gait-motion")  # what worker.py can convert
 OUTPUTS = {"motion_glb": "motion.glb", "sheet_png": "sheet.png", "checks_json": "checks.json"}
+MORE = {"ajian-motion": ajian.ARTIFACTS, "gait-motion": {"recipe_json": "recipe.json"}}  # what an adapter leaves besides
 _PLACE = re.compile(r"\{\{([a-z][a-z0-9_.]{0,60})\}\}")
 _RESULT = re.compile(r"^[\w.-]{1,80}\.(?:glb|fbx|bvh)$")
 _PING_TIMEOUT_S = 0.4
@@ -191,8 +192,7 @@ def _finish_args(out: Path, clip: Path, params: Dict[str, Any], engine: engines.
 
 
 def _outputs(out: Path, engine: engines.Engine) -> Dict[str, Path]:
-    expected = {**OUTPUTS, **ajian.ARTIFACTS} if engine.body.get("adapter") == "ajian-motion" else OUTPUTS
-    found = {name: out / file for name, file in expected.items()}
+    found = {name: out / file for name, file in {**OUTPUTS, **MORE.get(str(engine.body.get("adapter")), {})}.items()}
     lost = [p.name for p in found.values() if not p.is_file()]
     if lost:
         raise ValueError(f"{engine.title} не оставил {', '.join(lost)}")

@@ -8,18 +8,18 @@ import { readVideo } from './views.mjs';
 import { mountFrames } from './frames.mjs';
 import { titleOf } from './things.mjs';
 import { givenOf, movementCharacter } from './character-resources.mjs';
-import { AJIAN, PROCEDURAL, ajianOff, checkRecipe, forAjian, greeting, recipeFields } from './ajian.mjs';
-import { BODIES, bodyOf, bodyPicture, bodyTiles, isCreature, surelyCreature, unasked } from './who.mjs';
+import { MAKERS, PROCEDURAL, assetOf, forRecipes, jobIn, makerBy, makerOf, makerOff, recipeOf } from './recipes.mjs';
+import { BODIES, bodyOf, bodyPicture, bodyTiles, isCreature, readsBody, surelyCreature, unasked } from './who.mjs';
 
 const CAPTURE = 'video-to-motion', VIDEO = 'image-to-video', MOTION = 'text-to-motion', STEADY = 'video-steady';
 export const TAKEN = 'motion-generate-clip';
-const DOES = { [CAPTURE]: 'Снимаю движение с ролика', [MOTION]: 'Делаю движение по описанию', [VIDEO]: 'Делаю новый ролик', [TAKEN]: 'Беру готовый клип', [STEADY]: 'Готовлю запись', [PROCEDURAL]: 'Делаю движение в Ajian Motion' };
-const MADE = { [CAPTURE]: 'Захват', [MOTION]: 'По описанию', [VIDEO]: 'Ролик', [TAKEN]: 'Готовый клип', [STEADY]: 'Запись с камеры', [PROCEDURAL]: 'Ajian Motion' };
+const DOES = { [CAPTURE]: 'Снимаю движение с ролика', [MOTION]: 'Делаю движение по описанию', [VIDEO]: 'Делаю новый ролик', [TAKEN]: 'Беру готовый клип', [STEADY]: 'Готовлю запись' };
+const MADE = { [CAPTURE]: 'Захват', [MOTION]: 'По описанию', [VIDEO]: 'Ролик', [TAKEN]: 'Готовый клип', [STEADY]: 'Запись с камеры' };
+// a movement by a recipe has several makers, and each of them says its own words
+const does = job => (job.operation === PROCEDURAL ? makerOf(job.params?.engine).doing : DOES[job.operation]);
+const made = (operation, params) => (operation === PROCEDURAL ? makerOf(params?.engine).title : MADE[operation]) || MADE[CAPTURE];
 // what of a finished job is kept and how the kept file is called
 const GIVES = { [VIDEO]: ['video', 'video'], [STEADY]: ['mp4', 'video'], [MOTION]: ['motion_glb', 'movement'] };
-const AJIAN_FILES = { recipe_json: 'Рецепт JSON', motion_json: 'Движение JSON', motion_bvh: 'Движение BVH', sheet_png: 'Кадры спереди и сбоку', checks_json: 'Проверки JSON' };
-const ajianAsset = (id, output) => 'ajian-' + id + '-' + output.replaceAll('_', '-');
-const ajianJob = item => /^Ajian Motion, задание (j-[a-z0-9]+)$/.exec(item?.note || '')?.[1];
 const BY_WORDS = /^По описанию/;
 const QUICK = /(?<![а-яё])(?:у|вы|за|по|под|про|пере|от|при|с|раз)?бе(?:г|жи|жа)|прыг|прыж|скач|скак|галоп|\brun|jump|gallop|leap/i;
 const POLL = 4000, VARIANTS = 3;
@@ -91,7 +91,7 @@ const CARRIED = 'Перенос из BuildBible';
 
 export function mountRelay(ctx) {
   const { env, el, press, section, toast, moves, bench: B } = ctx;
-  const R = { jobs: new Map(), baking: '', queue: null, form: null, order: { to: '', prompt: '', seconds: 5, engine: '', own: null, first: null }, text: { to: '', prompt: '', seconds: 4, engine: '', loop: false, count: 1 }, rigs: new Map(), timer: 0, wayOpen: false, seen: new Map(), engine: new Map(), engineOpen: false, how: null, awaited: new Set(), taking: new Set(), ajian: new Map(), ajianStarting: null };
+  const R = { jobs: new Map(), baking: '', queue: null, form: null, order: { to: '', prompt: '', seconds: 5, engine: '', own: null, first: null }, text: { to: '', prompt: '', seconds: 4, engine: '', loop: false, count: 1 }, rigs: new Map(), timer: 0, wayOpen: false, seen: new Map(), engine: new Map(), engineOpen: false, how: null, awaited: new Set(), taking: new Set(), recipes: new Map(), recipeStarting: null };
 
   const frames = mountFrames({ env, el, press, toast, rigRef: who => rigRef(who), player: () => (B.watch && ctx.player()?.videoWidth ? ctx.player() : null), repaint: () => ctx.repaint() });
   R.order.first = frames.fresh();
@@ -105,6 +105,9 @@ export function mountRelay(ctx) {
   function characterOf(m) {
     return movementCharacter(env.files(), data(), m, characterFor);
   }
+
+  /** The height of the hips of the character of this movement, 0 while he is not in the scene. */
+  const standOf = code => { const who = characterOf(meant(code)); return (who && ctx.standOf?.(who)) || 0; };
 
   /** What is begun in a project is finished in it: the owner may open another one while a file is on its way. */
   const still = pid => { if (env.pid() !== pid) throw new Error('пока это делалось, вы открыли другой проект'); };
@@ -175,7 +178,7 @@ export function mountRelay(ctx) {
       if (job.operation === PROCEDURAL) moves.open(job.at.code, job.at.stage, item);
       else moves.open(job.at.code, 0);
     }
-    if (R.how?.way === 'ajian') ctx.repaint();
+    if (makerBy(R.how?.way)) ctx.repaint();
     else ctx.repaintRight();
     if ([...R.jobs.values()].some(working)) R.timer = setTimeout(sync, POLL);
   }
@@ -186,23 +189,23 @@ export function mountRelay(ctx) {
     const m = moves.state.data.movements.find(x => x.code === job.at.code);
     if (m?.steps.some(s => s.some(i => i.note.includes(job.id)))) return false;
     const [output, called] = GIVES[job.operation] || ['motion_glb', 'capture'], words = job.params?.prompt_ru || job.params?.prompt || job.params?.library_clip, pid = env.pid();
-    const procedural = job.operation === PROCEDURAL;
+    const maker = job.operation === PROCEDURAL ? makerOf(job.params?.engine) : null;
     if (!job.outputs?.[output]) return false;
     try {
       let kept;
       // Current jobs carry this in their manifest. Older mv: jobs can supply
       // their existing movement context on the very same keep request.
       const binding = job.binding || { code: job.at.code, stage: job.at.stage, role: 'attempt', output,
-        note: MADE[job.operation] || MADE[CAPTURE], ...(!m && words ? { title: titleFrom(words).slice(0, 120) } : {}) };
-      if (procedural) {
+        note: made(job.operation, job.params), ...(!m && words ? { title: titleFrom(words).slice(0, 120) } : {}) };
+      if (maker) {
         const keep = async key => {
           still(pid);
-          const made = job.outputs[key], name = ajianAsset(job.id, key);
-          if (!made) throw new Error('В задании отсутствует файл «' + (AJIAN_FILES[key] || key) + '»');
+          const file = job.outputs[key], name = assetOf(maker, job.id, key);
+          if (!file) throw new Error(`В задании отсутствует файл «${maker.files[key] || key}»`);
           const exists = env.jobs.kept(name);
-          return exists?.sha === made.sha && exists.file ? exists : env.jobs.keep(job.id, key, name, key === output ? binding : undefined);
+          return exists?.sha === file.sha && exists.file ? exists : env.jobs.keep(job.id, key, name, key === output ? binding : undefined);
         };
-        for (const key of Object.keys(AJIAN_FILES)) await keep(key);
+        for (const key of Object.keys(maker.files)) await keep(key);
         kept = await keep(output);
       } else {
         kept = await env.jobs.keep(job.id, output, `${called}-${job.at.code}`, binding);
@@ -219,7 +222,7 @@ export function mountRelay(ctx) {
     const key = jobKey(code, stage, file, failed.length);
     const output = GIVES[operation]?.[0] || 'motion_glb';
     const words = operation === PROCEDURAL ? JSON.parse(params.recipe_json).label : params.prompt_ru || params.prompt || params.library_clip;
-    const binding = { code, stage, role: 'attempt', output, note: MADE[operation] || MADE[CAPTURE],
+    const binding = { code, stage, role: 'attempt', output, note: made(operation, params),
       ...(words ? { title: titleFrom(words).slice(0, 120) } : {}) };
     const pid = env.pid(), job = await env.jobs.start(operation, inputs, params, key, binding);
     still(pid);
@@ -240,20 +243,25 @@ export function mountRelay(ctx) {
     }
     return R.seen.get(key);
   }
+  /** The engines that know the body of this movement: a human one is of no use to a beast, and the other way round. */
+  const takers = m => env.engines(CAPTURE).filter(x => readsBody(x, wayOf(m).kind));
+  const canTake = (m, id) => takers(m).some(x => x.id === id && !x.off);
   /** A figure seen twice is measured, one seen once is guessed; what the owner chose for this movement goes first. */
-  const canTake = id => env.engines(CAPTURE).some(x => x.id === id && !x.off);
-  const fitting = it => (seenVideo(it)?.two && canTake('two-view') ? 'two-view' : env.engineOf(CAPTURE, 'rgbmocap'));
+  function fitting(m, it) {
+    if (isCreature(wayOf(m).kind)) { const list = takers(m); return (list.find(x => !x.off) || list[0])?.id || ''; }
+    return it && seenVideo(it)?.two && canTake(m, 'two-view') ? 'two-view' : env.engineOf(CAPTURE, 'rgbmocap');
+  }
   function engineFor(m, it) {
     const own = R.engine.get(m.code);
-    return own && canTake(own) ? own : fitting(it);
+    return own && canTake(m, own) ? own : fitting(m, it);
   }
   /** The calm face is remembered for a character of a project, not for a name that another project may have too. */
   const whoIs = m => `${env.pid()} ${(characterOf(m)?.path.split('/').pop() || m.track || '').replace(/\.\w+$/, '')}`.slice(0, 60);
 
   /** Every engine that takes a movement off a video, the fitting one first; those that do not work here say why. */
   function engineTiles(m, it) {
-    const best = it ? fitting(it) : env.engineOf(CAPTURE, 'rgbmocap'), own = R.engine.get(m.code), now = it ? engineFor(m, it) : own && canTake(own) ? own : best;
-    return tiles(el, 'Чем снять движение', env.engines(CAPTURE).sort((a, b) => (b.id === best) - (a.id === best) || Boolean(a.off) - Boolean(b.off)).map(x => ({ ...x, title: x.title.replace(/ \(.*\)$/, '') })), now, id => { R.engine.set(m.code, id); ctx.repaint(); });
+    const best = fitting(m, it), now = engineFor(m, it);
+    return tiles(el, 'Чем снять движение', takers(m).sort((a, b) => (b.id === best) - (a.id === best) || Boolean(a.off) - Boolean(b.off)).map(x => ({ ...x, title: x.title.replace(/ \(.*\)$/, '') })), now, id => { R.engine.set(m.code, id); ctx.repaint(); });
   }
   function engineWhy(m, it) {
     const seen = seenVideo(it);
@@ -263,6 +271,15 @@ export function mountRelay(ctx) {
     const now = engineFor(m, it), title = (env.engines(CAPTURE).find(x => x.id === now)?.title || now).replace(/ \(.*\)$/, '');
     return el('details', { class: 'bn-box', open: R.engineOpen || null, on: { toggle: ev => { R.engineOpen = ev.target.open; } } }, el('summary', {}, `Чем снимать: ${title}`), el('p', { class: 'bn-muted' }, engineWhy(m, it)), engineTiles(m, it));
   }
+
+  /** The board takes an attempt of a stage only after the ones before it are accepted: a press it would refuse waits and says for what. */
+  const waits = (m, stage) => (stageAllowed(m, stage) ? '' : (m.required || m.steps.map((_, i) => i)).includes(stage) ? `Сначала нажмите «Принять» на этапе «${data().stages[m.now.stage]}».` : 'Этот этап не входит в маршрут приёмки движения.');
+  const waitLine = why => (why ? el('p', { class: 'bn-muted' }, why) : null);
+  function takePress(m, film, word, { cls = 'is-main', off = false } = {}) {
+    const why = waits(m, 1);
+    return press(R.starting === m.code ? 'Запускаю…' : word, () => capture(m, film), { cls: why ? '' : cls, hint: why, disabled: Boolean(off || why) || !film || R.starting === m.code });
+  }
+  const takeWord = m => (m.steps[1].length ? 'Снять движение ещё раз' : 'Снять движение с ролика');
 
   async function capture(m, it, quiet = false) {
     const pid = env.pid();
@@ -275,7 +292,7 @@ export function mountRelay(ctx) {
       still(pid);
       const ref = await env.importFile(root, path, 'video');
       still(pid);
-      await startJob(CAPTURE, m.code, 1, `${it.video}@${it.modified}`, { video: ref }, { engine: engineFor(m, it), who: whoIs(m), seconds: Math.max(1, Math.min(60, Math.round(seconds * 100) / 100)), clip_start_s: 0, camera_mode: 'static', slot: m.code.slice(0, 80) });
+      await startJob(CAPTURE, m.code, 1, `${it.video}@${it.modified}`, { video: ref }, { engine: engineFor(m, it), who: whoIs(m), seconds: Math.max(1, Math.min(60, Math.round(seconds * 100) / 100)), clip_start_s: 0, camera_mode: isCreature(wayOf(m).kind) ? 'background' : 'static', slot: m.code.slice(0, 80) });
     } catch (e) { if (quiet) throw e; toast(`Захват не запущен: ${e.message}`, 'bad'); } finally { R.starting = ''; ctx.repaintRight(); }
   }
 
@@ -324,11 +341,15 @@ export function mountRelay(ctx) {
     return '';
   }
 
+  /** What was taken here is laid onto the character here; what an agent brought for a creature is on its own rig already. */
+  const layable = (m, it) => !isCreature(wayOf(m).kind) || BY_WORDS.test(it?.note) || Boolean(jobIn(it?.note));
+
+  // A beast is captured by a press only: its engine reads a gait on four legs, and what is on the video a person sees.
   function approved(m, stage, it) {
     const way = wayOf(m), tab = tabs(m)[stage];
     if (!way.auto || m.now?.need !== "make" || !stageAllowed(m, m.now.stage)) return;
     if (tab === 'video' && m.now.stage === 1 && way.kind && !isCreature(way.kind) && it.video && !m.steps[1]?.length && !working(jobOf(m.code, 1))) capture(m, it);
-    if (tab === 'capture' && m.now.stage === bodyStage(m) && (!isCreature(way.kind) || BY_WORDS.test(it.note)) && ready(m, it) && !m.steps[bodyStage(m)].length) carry(m);
+    if (tab === 'capture' && m.now.stage === bodyStage(m) && layable(m, it) && ready(m, it) && !m.steps[bodyStage(m)].length) carry(m);
   }
 
   // ---- many at once --------------------------------------------------------------------------------------------
@@ -361,7 +382,7 @@ export function mountRelay(ctx) {
   }
   /** What the last attempt was asked with, if it was asked here. */
   function recall(o, m, stage) {
-    const id = /задание (\S+)/.exec(m.steps[stage].at(-1)?.note || '')?.[1], was = id && R.jobs.get(id)?.params;
+    const id = jobIn(m.steps[stage].at(-1)?.note)?.[1], was = id && R.jobs.get(id)?.params;
     if (was?.prompt) Object.assign(o, { prompt: was.prompt_ru || was.prompt, seconds: was.seconds, engine: was.engine, ...('auto_loop' in was ? { loop: was.auto_loop } : {}) });
   }
 
@@ -457,83 +478,87 @@ export function mountRelay(ctx) {
     } catch (e) { toast(sent ? `Заказано вариантов: ${sent} из ${o.count}. Дальше не вышло: ${e.message}` : `Движение не заказано: ${e.message}`, 'bad'); } finally { R.starting = ''; ctx.repaint(); }
   }
 
-  const latestAjian = m => m.steps[1]?.findLast(it => ajianJob(it));
+  const byRecipe = (maker, item) => recipeOf(item)?.maker === maker;
+  const latestBy = (m, maker) => m.steps[1]?.findLast(it => byRecipe(maker, it));
 
-  function selectedAjian(m) {
+  function selectedBy(m, maker) {
     const { code, stage, key } = moves.state;
-    return code === m.code && stage === 1 ? m.steps[1]?.find(it => it.key === key && ajianJob(it)) : null;
+    return code === m.code && stage === 1 ? m.steps[1]?.find(it => it.key === key && byRecipe(maker, it)) : null;
   }
 
-  function ajianDraft(code, item, selected) {
-    const source = ajianJob(item), prior = R.ajian.get(code);
+  function recipeDraft(maker, code, item, selected) {
+    const source = recipeOf(item)?.job, slot = `${maker.way} ${code}`, prior = R.recipes.get(slot);
     if (prior && prior.source === source && !prior.error) { prior.selected = selected; return prior; }
-    const draft = { source, selected, recipe: greeting(), nextKind: 'shift', poseFile: '', loading: Boolean(source), error: '' };
-    R.ajian.set(code, draft);
+    const draft = { source, selected, recipe: maker.fresh(standOf(code)), nextKind: 'shift', poseFile: '', loading: Boolean(source), error: '' };
+    R.recipes.set(slot, draft);
     if (source) {
-      const asset = env.jobs.kept(ajianAsset(source, 'recipe_json'));
+      const asset = env.jobs.kept(assetOf(maker, source, 'recipe_json'));
       (async () => {
         try {
           const raw = asset ? await env.request(env.fileUrl('companion', asset.file)) : JSON.parse(R.jobs.get(source)?.params?.recipe_json || 'null');
           if (!raw) throw new Error('файл рецепта недоступен');
           draft.recipe = raw;
         } catch (e) { draft.error = `Рецепт не прочитан: ${e.message}`; }
-        finally { draft.loading = false; if (R.ajian.get(code) === draft) ctx.repaint(); }
+        finally { draft.loading = false; if (R.recipes.get(slot) === draft) ctx.repaint(); }
       })();
     }
     return draft;
   }
 
-  function goAjian(code, item) {
-    const m = meant(code), selected = selectedAjian(m);
-    ajianDraft(code, ajianJob(item) ? item : selected || latestAjian(m), selected?.key);
-    goWords(code, null, 'ajian');
+  /** The recipe of this take, of the one in sight or of the last one made so; a new recipe when there is none. */
+  function goRecipe(way, code, item) {
+    const maker = makerBy(way), m = meant(code), selected = selectedBy(m, maker);
+    recipeDraft(maker, code, byRecipe(maker, item) ? item : selected || latestBy(m, maker), selected?.key);
+    goWords(code, null, way);
   }
 
-  async function sendAjian(m, draft) {
-    if (R.ajianStarting || draft.loading || draft.error || !forAjian(wayOf(m).kind)) return;
-    const problem = ajianOff(env) || checkRecipe(draft.recipe);
+  async function sendRecipe(maker, m, draft) {
+    if (R.recipeStarting || draft.loading || draft.error || !forRecipes(wayOf(m).kind)) return;
+    const problem = makerOff(env, maker) || maker.check(draft.recipe);
     if (problem) { toast(problem, 'bad'); return; }
     const recipe = JSON.stringify(draft.recipe);
     if (recipe.length > 950_000) { toast('Рецепт слишком большой. Возьмите файл с меньшим числом исходных поз.', 'bad'); return; }
-    const starting = R.ajianStarting = {};
+    const starting = R.recipeStarting = {};
     ctx.repaint();
     try {
-      const job = await startJob(PROCEDURAL, m.code, 1, `${recipe}|${Date.now()}`, {}, { engine: AJIAN, recipe_json: recipe });
+      const job = await startJob(PROCEDURAL, m.code, 1, `${recipe}|${Date.now()}`, {}, { engine: maker.id, recipe_json: recipe });
       R.awaited.add(job.id);
     } catch (e) { toast(`Движение не заказано: ${e.message}`, 'bad'); }
-    finally { if (R.ajianStarting === starting) { R.ajianStarting = null; ctx.repaint(); } }
+    finally { if (R.recipeStarting === starting) { R.recipeStarting = null; ctx.repaint(); } }
   }
 
-  function ajianForm(m) {
-    const off = ajianOff(env);
-    const selected = selectedAjian(m), prior = R.ajian.get(m.code);
+  function recipeForm(maker, m) {
+    const off = makerOff(env, maker);
+    const selected = selectedBy(m, maker), prior = R.recipes.get(`${maker.way} ${m.code}`);
     const draft = !prior || (selected && prior.selected !== selected.key)
-      ? ajianDraft(m.code, selected || latestAjian(m), selected?.key) : prior;
-    const jobs = [...R.jobs.values()].filter(j => j.operation === PROCEDURAL && j.at.code === m.code);
+      ? recipeDraft(maker, m.code, selected || latestBy(m, maker), selected?.key) : prior;
+    const jobs = [...R.jobs.values()].filter(j => j.operation === PROCEDURAL && j.at.code === m.code && makerOf(j.params?.engine) === maker);
     const job = jobs.find(working) || jobs.sort((a, b) => String(b.created).localeCompare(String(a.created)))[0];
-    const existing = m.steps[1]?.length;
+    const existing = m.steps[1]?.length, who = maker.measured && characterOf(m), stand = standOf(m.code);
+    if (who && !stand) ctx.standIn?.(who);
+    const place = who ? ctx.whereIs?.(who) || 'away' : 'none', waits = place === 'coming' && !draft.source && !draft.ownHips;
     return [
       off ? el('p', { class: 'bn-warn' }, off) : null,
       draft.loading ? el('p', { class: 'bn-muted', role: 'status' }, 'Открываю рецепт…') : draft.error ? [
         el('p', { class: 'bn-warn' }, draft.error),
-        press('Создать новый рецепт', () => { ajianDraft(m.code, null, selected?.key); ctx.repaint(); }),
-      ] : el('form', { class: 'bn-form', on: { submit: ev => { ev.preventDefault(); sendAjian(m, draft); } } },
-        recipeFields(ctx, draft),
-        el('button', { type: 'submit', class: 'bn-btn is-main', disabled: Boolean(off || R.ajianStarting || working(job)) },
-          R.ajianStarting ? 'Отправляю…' : existing ? 'Сделать новый дубль' : 'Сделать движение')),
-      working(job) ? progress(job, DOES[PROCEDURAL]) : null,
+        press('Создать новый рецепт', () => { recipeDraft(maker, m.code, null, selected?.key); ctx.repaint(); }),
+      ] : el('form', { class: 'bn-form', on: { submit: ev => { ev.preventDefault(); sendRecipe(maker, m, draft); } } },
+        maker.fields(ctx, draft, { stand, place, bring: ctx.standIn && (() => ctx.standIn(who, true)) }),
+        el('button', { type: 'submit', class: 'bn-btn is-main', disabled: Boolean(off || waits || R.recipeStarting || working(job)) },
+          R.recipeStarting ? 'Отправляю…' : waits ? 'Жду персонажа…' : existing ? 'Сделать новый дубль' : 'Сделать движение')),
+      working(job) ? progress(job, maker.doing) : null,
       job?.problem ? [el('p', { class: 'bn-warn' }, job.problem), press('Повторить сохранение дубля', sync)] : null,
       job && ['failed', 'cancelled', 'interrupted', 'uncertain'].includes(job.status) ? el('p', { class: 'bn-warn' }, job.error || (job.status === 'cancelled' ? 'Задание остановлено.' : 'Запуск не закончился.')) : null,
     ];
   }
 
-  function ajianFiles(m, it, id) {
-    const links = Object.entries(AJIAN_FILES).flatMap(([key, title]) => {
-      const asset = env.jobs.kept(ajianAsset(id, key));
+  function recipeFiles(m, it, { maker, job }) {
+    const links = Object.entries(maker.files).flatMap(([key, title]) => {
+      const asset = env.jobs.kept(assetOf(maker, job, key));
       return asset ? [el('a', { class: 'bn-href', href: env.fileUrl('companion', asset.file), download: true }, title)] : [];
     });
-    return section('Ajian Motion',
-      press('Изменить рецепт', () => goAjian(m.code, it), { cls: 'is-low' }),
+    return section(maker.title,
+      press('Изменить рецепт', () => goRecipe(maker.way, m.code, it), { cls: 'is-low' }),
       links.length ? el('div', { class: 'bn-acts' }, links) : null);
   }
 
@@ -545,22 +570,24 @@ export function mountRelay(ctx) {
     const o = R.text;
     follow(o, 1);
     const m = meant(o.to.trim()), kind = wayOf(m).kind, film = filmOf(m);
-    const ajian = forAjian(kind), ways = ajian ? [...HERE, { id: 'ajian', picture: AJIAN, title: 'Ajian Motion' }] : HERE;
-    const wanted = R.how?.code === m.code ? R.how.way : ajian && latestAjian(m) ? 'ajian' : film && !isCreature(kind) && !m.steps[1].length ? 'film' : 'words';
-    const way = wanted === 'ajian' && !ajian ? 'words' : wanted;
+    const makers = forRecipes(kind) ? MAKERS : [], ways = [...HERE, ...makers.map(x => ({ id: x.way, picture: x.id, title: x.title }))];
+    const last = makers.length ? recipeOf(m.steps[1]?.findLast(recipeOf)) : null;
+    const wanted = R.how?.code === m.code ? R.how.way : last ? last.maker.way : film && !m.steps[1].length && (!isCreature(kind) || takers(m).some(x => !x.off)) ? 'film' : 'words';
+    const maker = makers.find(x => x.way === wanted), way = makerBy(wanted) && !maker ? 'words' : wanted;
     if (!m.code) return el('div', { class: 'bn-form' }, moveFields(o, 1), toolsLine(''));
     return el('div', { class: 'bn-form' }, moveFields(o, 1),
-      el('div', { class: `bn-hows${ajian ? ' has-ajian' : ''}`, role: 'radiogroup', 'aria-label': 'Откуда взять движение' }, ways.map(x => el('button', { type: 'button', role: 'radio', 'aria-checked': String(x.id === way), on: { click: () => { R.how = { code: m.code, way: x.id }; ctx.repaint(); } } }, emblem(x.id === 'film' && isCreature(kind) ? 'creature' : x.picture, 34), x.title))),
-      way !== 'ready' && unasked(kind) ? [kindWords(m, 'чем делать движение'), kindTiles(m)] : way === 'film' ? filmPart(m, film) : way === 'words' ? motionForm(m) : way === 'ajian' ? ajianForm(m) : ctx.readyForm(m.code),
+      el('div', { class: `bn-hows${makers.length ? ' has-recipes' : ''}`, role: 'radiogroup', 'aria-label': 'Откуда взять движение' }, ways.map(x => el('button', { type: 'button', role: 'radio', 'aria-checked': String(x.id === way), on: { click: () => { R.how = { code: m.code, way: x.id }; ctx.repaint(); } } }, emblem(x.id === 'film' && isCreature(kind) ? 'creature' : x.picture, 34), x.title))),
+      way !== 'ready' && unasked(kind) ? [kindWords(m, 'чем делать движение'), kindTiles(m)] : way === 'film' ? filmPart(m, film) : way === 'words' ? motionForm(m) : maker ? recipeForm(maker, m) : ctx.readyForm(m.code),
       toolsLine(kind));
   }
 
   function filmPart(m, film) {
-    if (isCreature(wayOf(m).kind)) return creatureBox(m);
-    const job = jobOf(m.code, 1), next = el('div', { class: 'bn-acts' }, press('Заказать или положить ролик', () => orderFor(m), { cls: film ? '' : 'is-main' }), press('Записать себя', () => ctx.record(m.code)));
+    const job = jobOf(m.code, 1);
+    if (isCreature(wayOf(m).kind)) return job && working(job) ? progress(job, does(job) || DOES[CAPTURE]) : creatureBox(m, film);
+    const next = el('div', { class: 'bn-acts' }, press('Заказать или положить ролик', () => orderFor(m), { cls: film ? '' : 'is-main' }), press('Записать себя', () => ctx.record(m.code)));
     if (!film) return [el('p', {}, 'Ролика у этого движения ещё нет.'), next, el('h3', {}, 'Чем снимется движение'), engineTiles(m, null)];
     return [el('p', { class: 'bn-muted' }, `Ролик: ${film.video.split('/').pop()}. ${engineWhy(m, film)}`), engineTiles(m, film),
-      job && working(job) ? progress(job, DOES[job.operation] || DOES[CAPTURE]) : press(R.starting === m.code ? 'Запускаю…' : m.steps[1].length ? 'Снять движение ещё раз' : 'Снять движение с ролика', () => capture(m, film), { cls: 'is-main', disabled: R.starting === m.code }), next];
+      job && working(job) ? progress(job, does(job) || DOES[CAPTURE]) : [waitLine(waits(m, 1)), takePress(m, film, takeWord(m))], next];
   }
 
   function motionForm(m) {
@@ -581,7 +608,7 @@ export function mountRelay(ctx) {
   }
 
   const toCapture = () => (data()?.movements || []).filter(m => m.now.need === 'make' && tabs(m)[m.now.stage] === 'capture' && wayOf(m).kind && !isCreature(wayOf(m).kind) && !jobOf(m.code, 1));
-  const toCarry = () => (data()?.movements || []).filter(m => m.now.need === 'make' && tabs(m)[m.now.stage] === 'body' && m.steps[1].at(-1)?.model && !isCreature(wayOf(m).kind) && characterOf(m));
+  const toCarry = () => (data()?.movements || []).filter(m => m.now.need === 'make' && tabs(m)[m.now.stage] === 'body' && m.steps[1].at(-1)?.model && layable(m, m.steps[1].at(-1)) && characterOf(m));
 
   async function captureAll() {
     const list = toCapture(), q = R.queue = { title: 'Ставлю в очередь захвата', done: 0, of: list.length, bad: [] };
@@ -674,24 +701,24 @@ export function mountRelay(ctx) {
       else if (!it || redo) main = section('Дальше', el('p', {}, it ? 'Нужен новый ролик: комментарий и замечания уже перед вами.' : 'Нужен ролик.'), press('Заказать ролик', () => orderFor(m), { cls: 'is-main' }));
       else if (m.steps[1].length) main = section('Дальше', press('Посмотреть захват', () => moves.open(m.code, 1)));
       else if (unasked(way.kind)) main = kindAsk(m);
-      else if (working(job)) main = progress(job, DOES[job.operation] || DOES[CAPTURE]);
-      else if (isCreature(way.kind)) main = creatureBox(m);
+      else if (working(job)) main = progress(job, does(job) || DOES[CAPTURE]);
+      else if (isCreature(way.kind)) main = [failed, creatureBox(m, it)];
       else main = section('Дальше', failed, liked ? null : el('p', { class: 'bn-muted' }, way.auto ? 'После «Принять» захват движения начнётся сам.' : 'После оценки можно снять движение с ролика.'),
-        press(R.starting === m.code ? 'Запускаю…' : failed ? 'Снять движение снова' : 'Снять движение с ролика', () => capture(m, it), { cls: liked ? 'is-main' : '', disabled: R.starting === m.code }), engineBox(m, it), auto(m));
+        takePress(m, it, failed ? 'Снять движение снова' : 'Снять движение с ролика'), engineBox(m, it), auto(m));
     } else if (tab === 'capture') {
       const film = m.steps[0].at(-1);
-      if (working(job)) main = [progress(job, DOES[job.operation] || DOES[CAPTURE]), film && !surelyCreature(way.kind) ? el('div', { class: 'bn-acts' }, press('Черновик на персонаже', () => draftOf(m), { hint: 'Движение ролика на персонаже сразу, пока идёт захват' })) : null];
+      if (working(job)) main = [progress(job, does(job) || DOES[CAPTURE]), film && !surelyCreature(way.kind) ? el('div', { class: 'bn-acts' }, press('Черновик на персонаже', () => draftOf(m), { hint: 'Движение ролика на персонаже сразу, пока идёт захват' })) : null];
       else if (!it) main = section('Дальше', failed || el('p', {}, 'Движения ещё нет: его снимают с ролика или делают по описанию.'), el('div', { class: 'bn-acts' }, press('К ролику', () => moves.open(m.code, 0), { cls: film ? 'is-main' : '', disabled: !film }), press('По описанию', () => describe(m), { cls: film ? '' : 'is-main' })));
-      else if (redo && ajianJob(it)) main = section('Дальше', failed, press('Править клип', () => env.goTab('edit')));
+      else if (redo && recipeOf(it)) main = section('Дальше', failed, press('Править клип', () => env.goTab('edit')));
       else if (redo && BY_WORDS.test(it.note)) main = section('Дальше', failed, el('p', {}, 'Сделать заново другими словами или другим движком, поправить руками.'), el('div', { class: 'bn-acts' }, press('Сделать заново', () => describe(m), { cls: 'is-main' }), press('Править', () => env.goTab('edit')), film ? press('К ролику', () => moves.open(m.code, 0)) : null));
       else if (redo && unasked(way.kind)) main = [failed, kindAsk(m)];
-      else if (redo && isCreature(way.kind)) main = [failed, creatureBox(m)];
-      else if (redo) main = section('Дальше', failed, el('p', {}, 'Снять заново с того же ролика, поправить руками или взять другой ролик.'), el('div', { class: 'bn-acts' }, press('Снять заново', () => capture(m, film), { disabled: !film || R.starting === m.code }), press('Править', () => env.goTab('edit')), press('По описанию', () => describe(m)), press('К ролику', () => moves.open(m.code, 0))), film ? engineBox(m, film) : null);
+      else if (redo && isCreature(way.kind)) main = [failed, creatureBox(m, film)];
+      else if (redo) main = section('Дальше', failed, el('p', {}, 'Снять заново с того же ролика, поправить руками или взять другой ролик.'), film ? waitLine(waits(m, 1)) : null, el('div', { class: 'bn-acts' }, takePress(m, film, 'Снять заново', { cls: '' }), press('Править', () => env.goTab('edit')), press('По описанию', () => describe(m)), press('К ролику', () => moves.open(m.code, 0))), film ? engineBox(m, film) : null);
       else if (m.steps[bodyStage(m)].length) main = section('Дальше', press('Посмотреть на персонаже', () => moves.open(m.code, bodyStage(m))));
       else {
-        const why = lacks(m);
-        main = [ready(m, it) ? ctx.frozen() : null, section('Дальше', why ? el('p', { class: 'bn-warn' }, why) : el('p', { class: 'bn-muted' }, way.auto && !liked ? 'В сцене движение уже на персонаже. После «Принять» оно само перейдёт на следующий этап.' : 'В сцене движение уже на персонаже.'),
-          press(R.baking === m.code ? 'Переношу…' : 'Перенести на персонажа', () => carry(m), { cls: liked ? 'is-main' : '', disabled: Boolean(R.baking) || !ready(m, it) }), auto(m))];
+        const why = lacks(m), later = waits(m, bodyStage(m)), itself = way.auto && !liked && layable(m, it) && m.now.stage === 1;
+        main = [ready(m, it) ? ctx.frozen() : null, section('Дальше', why ? el('p', { class: 'bn-warn' }, why) : el('p', { class: 'bn-muted' }, 'В сцене движение уже на персонаже.', itself ? ' После «Принять» оно само перейдёт на следующий этап.' : later && ` ${later}`),
+          press(R.baking === m.code ? 'Переношу…' : 'Перенести на персонажа', () => carry(m), { cls: liked && !later ? 'is-main' : '', hint: later, disabled: Boolean(R.baking || later) || !ready(m, it) }), auto(m))];
       }
     } else if (tab === 'body') {
       if (!it) main = section('Дальше', el('p', {}, 'На персонажа ещё не перенесено.'), m.steps[1].length ? press('К захвату', () => moves.open(m.code, 1), { cls: 'is-main' }) : null);
@@ -699,18 +726,23 @@ export function mountRelay(ctx) {
         press('Поручить агенту', () => askAgent(m, 'Переделай движение по комментарию и замечаниям владельца.'))));
       else main = section('Дальше', el('p', { class: 'bn-muted' }, 'В саму игру клип ставит агент: BuildBible файлы игры не меняет.'), press('Поручить агенту', () => askAgent(m, 'Поставь принятое движение в игру и сними короткую запись из неё для оценки.'), { cls: liked ? 'is-main' : '', disabled: !stageAllowed(m, m.steps.length - 1) }));
     } else if (tab === 'game' && (redo || !it)) main = section('Дальше', press('Поручить агенту', () => askAgent(m, it ? 'Исправь движение в игре по комментарию и замечаниям владельца.' : 'Поставь принятое движение в игру и сними короткую запись из неё для оценки.'), { cls: 'is-main' }));
-    const recipe = tab === 'capture' && ajianJob(it);
-    return [recipe ? ajianFiles(m, it, recipe) : null, main, tab === 'video' && it && !surelyCreature(way.kind) ? draftBox(working(job)) : null, wayBox(m)];
+    const recipe = tab === 'capture' && recipeOf(it);
+    return [recipe ? recipeFiles(m, it, recipe) : null, main, tab === 'video' && it && !surelyCreature(way.kind) ? draftBox(working(job)) : null, wayBox(m)];
   }
 
-  // A capture engine knows a human body only, so it is not offered for a creature at all (the owner's word of
-  // 2026-12-20: turned-out legs, a body pulled forward); what a creature has instead, and what it costs.
-  function creatureBox(m) {
-    const own = env.engines(MOTION).find(x => x.needs.includes('character'));
-    return section('Дальше', el('p', {}, 'Захват человека выворачивает животному ноги и тянет тело вперёд, поэтому для существа другие пути:'),
+  // An engine of human bodies is not offered for a creature at all (the owner's word of 2026-12-20: turned-out legs, a
+  // body pulled forward); what a creature has instead, and what it costs. `film` — the video its movement is taken from.
+  function creatureBox(m, film) {
+    const own = env.engines(MOTION).find(x => x.needs.includes('character')), beasts = takers(m), best = beasts.find(x => x.id === engineFor(m, film));
+    return section('Дальше', el('p', {}, best ? 'Захват человека зверю не подходит: у него свои пути.' : 'Захват человека выворачивает животному ноги и тянет тело вперёд, поэтому для существа другие пути:'),
       el('ul', { class: 'bn-ways' },
+        best ? el('li', {}, emblem(best.id, 40), el('strong', {}, 'Снять движение с ролика'), el('span', { class: 'bn-muted' }, best.off || best.about),
+          film && !best.off ? el('span', { class: 'bn-muted' }, 'Годится ролик, где зверь виден целиком, лучше сбоку, и стоит, идёт или бежит на четырёх лапах. Прыжок на задние лапы, сидение и лежание выйдут неверно.') : null,
+          film && !best.off ? waitLine(waits(m, 1)) : null,
+          film ? takePress(m, film, takeWord(m), best.off ? { cls: '', off: true } : {})
+            : press('Заказать или положить ролик', () => orderFor(m), { cls: 'is-main' })) : null,
         el('li', {}, emblem(own?.id || 'make', 40), el('strong', {}, 'Движение по описанию на его же риге'), el('span', { class: 'bn-muted' }, 'Прямо здесь: одна фраза, около минуты.'), press('Описать движение', () => describe(m))),
-        el('li', {}, emblem('creature', 40), el('strong', {}, 'Прочитать движение с ролика'), el('span', { class: 'bn-muted' }, 'Video2Rig сперва учится на этом персонаже, около 40 минут видеокарты на каждого. Подготовку ведёт агент.'), press('Поручить агенту', () => askAgent(m, 'Сними движение существа с принятого ролика через Video2Rig: подготовь персонажа, если он ещё не подготовлен, прочитай ролик и проверь результат на кадрах.')))));
+        el('li', {}, emblem('creature', 40), el('strong', {}, best ? 'Прочитать с ролика любое движение' : 'Прочитать движение с ролика'), el('span', { class: 'bn-muted' }, 'Video2Rig сперва учится на этом персонаже, около 40 минут видеокарты на каждого. Подготовку ведёт агент.'), press('Поручить агенту', () => askAgent(m, 'Сними движение существа с принятого ролика через Video2Rig: подготовь персонажа, если он ещё не подготовлен, прочитай ролик и проверь результат на кадрах.')))));
   }
 
   function kindSelect(m) {
@@ -752,8 +784,8 @@ export function mountRelay(ctx) {
   function editBox() {
     const m = moves.current();
     if (!m || B.at?.code !== m.code || !B.sources.base) return null;
-    const own = ready(m);  // another clip may be given to a movement too, but not by mistake
-    return el('div', { class: 'bn-give' }, press(R.baking ? 'Сохраняю…' : own ? `Отдать на оценку: ${m.code}` : `Отдать этот клип попыткой ${m.code}`, () => carry(m, 'Правка в BuildBible'), { cls: own ? 'is-main' : '', disabled: Boolean(R.baking || B.opening) || !B.file?.skinned, hint: 'Станет новой попыткой на этапе «На персонаже». Прежние попытки останутся' }));
+    const own = ready(m), later = m.fresh ? '' : waits(m, bodyStage(m));  // another clip may be given to a movement too, but not by mistake
+    return el('div', { class: 'bn-give' }, waitLine(later), press(R.baking ? 'Сохраняю…' : own ? `Отдать на оценку: ${m.code}` : `Отдать этот клип попыткой ${m.code}`, () => carry(m, 'Правка в BuildBible'), { cls: own && !later ? 'is-main' : '', disabled: Boolean(R.baking || B.opening || later) || !B.file?.skinned, hint: 'Станет новой попыткой на этапе «На персонаже». Прежние попытки останутся' }));
   }
 
   // ---- ordering a video --------------------------------------------------------------------------------------------
@@ -805,5 +837,5 @@ export function mountRelay(ctx) {
       underway(VIDEO, STEADY), toolsLine(kind));
   }
 
-  return { groups, addGroup, nextCode, setRoute, ensureRoute, checkStage, goFilm, goWords, goAjian, filmed, modelSelect, characterOf, characterSelect, rigRef, wayOf, setWay, bodyStage, meant, follow, moveFields, underway, startJob, still, approved, box, batch, editBox, videoForm, captureForm, askAgent, sync, state: R, forget() { clearTimeout(R.timer); R.jobs.clear(); R.rigs.clear(); R.queue = null; frames.forget(); Object.assign(R.order, { to: '', seen: '', first: frames.fresh() }); Object.assign(R.text, { to: '', seen: '' }); R.engine.clear(); R.how = null; R.awaited.clear(); R.ajian.clear(); R.taking.clear(); R.ajianStarting = null; } };
+  return { groups, addGroup, nextCode, setRoute, ensureRoute, checkStage, goFilm, goWords, goRecipe, filmed, modelSelect, characterOf, characterSelect, rigRef, wayOf, setWay, bodyStage, meant, follow, moveFields, underway, startJob, still, approved, box, batch, editBox, videoForm, captureForm, askAgent, sync, state: R, forget() { clearTimeout(R.timer); R.jobs.clear(); R.rigs.clear(); R.queue = null; frames.forget(); Object.assign(R.order, { to: '', seen: '', first: frames.fresh() }); Object.assign(R.text, { to: '', seen: '' }); R.engine.clear(); R.how = null; R.awaited.clear(); R.recipes.clear(); R.taking.clear(); R.recipeStarting = null; } };
 }

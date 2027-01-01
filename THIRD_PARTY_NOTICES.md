@@ -20,6 +20,7 @@ and remains under its own license.
 |---|---|---|
 | [xatlas](https://github.com/jpcy/xatlas) with parts of thekla_atlas and Fast-BVH | MIT | `editor_studio/unwrapper/`, text in `LICENSE` beside the code; `xatlas_cli.exe` is built from these sources |
 | TileForge | MIT, by the author of BuildBible | `tileforge/LICENSE` |
+| [Gait Motion](https://github.com/na-bey/gait-motion): the tables of hip, knee and foot angles of a walk and a run | MIT | `motion_studio/gait.py`, text in `gait.LICENSE.txt` beside it |
 | React, React DOM, Lucide, Motion | MIT, ISC, MIT | `face_capture/ui/assets/`, `texture_workbench/ui/forge/assets/` (built from `tools/face-capture`, `tools/pbr-forge`) |
 | three.js, React Three Fiber | MIT | the same two builds |
 | ComfyUI workflows by [PixelArtistry](https://pixel-artistry.com): [Watertight Meshes](https://github.com/pixelartistry/PixelArtistry-Watertight-Meshes), [UltraTex](https://github.com/pixelartistry/PixelArtistry-UltraTex); based on the [templates](https://github.com/Comfy-Org/workflow_templates) of Comfy Org | MIT | `comfy_workflow/pack/schemes/`, text in `LICENSE.txt`; the files are as published, commits and sha256 in `sources.json`. The extensions and models they use are not included |
@@ -56,6 +57,7 @@ text on the disk after the installation: `python/LICENSE.txt` and `python/Lib/si
 | Apache-2.0 | cryptography (or BSD-3-Clause), OpenCV (opencv-python-headless, with its own list of libraries), opentelemetry-api, packaging (or BSD-2-Clause), python-multipart, Requests |
 | MPL-2.0 | certifi, py-vapid (sources: their pages on PyPI) |
 | MIT-CMU | Pillow |
+| GPL-3.0 | [FFmpeg](https://ffmpeg.org/) 9.1 (`ffmpeg.exe`, `ffprobe.exe`) in the "essentials" build of [gyan.dev](https://www.gyan.dev/ffmpeg/builds/), unchanged, in `app/programs/ffmpeg` with its license. BuildBible starts it as a separate program. Its source: [FFmpeg 9.1](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz); the libraries inside and their versions are listed in `README.txt` beside it and on the [page of the build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) |
 
 The installer itself is built with [Inno Setup](https://jrsoftware.org/isinfo.php) (Inno Setup License).
 

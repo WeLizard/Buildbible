@@ -5,7 +5,8 @@
 // those joints in different places. An arm and a leg divide their length differently in two bodies, so equal turns bring
 // the hand elsewhere: the hand and the foot are then put where they were, by the length of the whole limb. Two hands that
 // meet stay as near to each other, a hand at the head is put by the head, one that lies on the body comes onto the skin
-// of this body, and a foot that stands lies on the floor with the sole of this one.
+// of this body, and a foot that stands lies on the floor with the sole of this one. Two beasts on four legs both stand at
+// rest as they do in life: their limbs are not compared, the stand of one becomes the stand of the other.
 // three.js comes from the caller.
 import { depthOf, headOf, plain as straight, shoulderOnChest } from './anatomy.mjs';
 import { newDoc } from './doc.mjs';
@@ -27,11 +28,20 @@ export function joints(perf) {
     if (arm) {
       out[`collar${side}`] = up(arm.upper, k => rig.partOf[k] === `arm${side}`)[0] ?? -1;
       Object.assign(out, { [`arm${side}`]: arm.upper, [`fore${side}`]: arm.lower, [`hand${side}`]: arm.end });
-      for (const f of FINGERS) out[f + side] = (rig.fingers[side][f] || []).filter(plain).slice(0, 3);
+      if (arm.stands) out[`paw${side}`] = arm.toe;
+      else for (const f of FINGERS) out[f + side] = (rig.fingers[side][f] || []).filter(plain).slice(0, 3);
     }
     if (leg) Object.assign(out, { [`thigh${side}`]: leg.upper, [`shin${side}`]: leg.lower, [`foot${side}`]: leg.end, [`toe${side}`]: leg.toe });
   }
   return out;
+}
+
+const SOLES = ['footL', 'footR', 'toeL', 'toeR'];
+/** How high the hips are over the lowest joint of the feet at rest: a clip is made as much longer or shorter as this
+    height of the new body is of the old one's. 0 — the body has no feet. */
+export function standing(perf, slots = SOLES, body = joints(perf)) {
+  const soles = slots.filter(s => (body[s] ?? -1) >= 0).map(s => perf.restWorld[body[s]].y);
+  return soles.length && body.hips >= 0 ? perf.restWorld[body.hips].y - Math.min(...soles) : 0;
 }
 
 /** Where the last phalanx of a finger points at rest: to its end bone, or to the end of its skin, or on as the one before. */
@@ -71,7 +81,7 @@ export function pairUp(a, b) {
   chain('neck', a.neck, b.neck);
   add('head', a.head ?? -1, b.head ?? -1);
   for (const s of ['L', 'R']) {
-    for (const slot of ['collar', 'arm', 'fore', 'hand', 'thigh', 'shin', 'foot', 'toe']) add(slot + s, a[slot + s] ?? -1, b[slot + s] ?? -1);
+    for (const slot of ['collar', 'arm', 'fore', 'hand', 'paw', 'thigh', 'shin', 'foot', 'toe']) add(slot + s, a[slot + s] ?? -1, b[slot + s] ?? -1);
     for (const f of FINGERS) (b[f + s] || []).forEach((k, n) => add(`${f}${s}${n}`, a[f + s]?.[n] ?? -1, k));
   }
   return out;
@@ -80,9 +90,9 @@ export function pairUp(a, b) {
 /** A clip of the skeleton `from` as a clip of the skeleton `to`; both are Performers standing in their rest poses. */
 export function carryClip(T, from, clip, to, fps = 30) {
   const V = () => new T.Vector3(), Q = () => new T.Quaternion();
-  const pairs = pairUp(joints(from), joints(to)), slotOf = new Map(pairs.map(([slot, a, b]) => [slot, { a, b }]));
+  const bodyA = joints(from), bodyB = joints(to), pairs = pairUp(bodyA, bodyB), slotOf = new Map(pairs.map(([slot, a, b]) => [slot, { a, b }]));
   if (!slotOf.has('hips') || pairs.length < 8) throw new Error('у движения и персонажа не нашлось общих суставов');
-  const restA = i => from.restWorld[i], restB = i => to.restWorld[i];
+  const restA = i => from.restWorld[i], restB = i => to.restWorld[i], beasts = from.onFour && to.onFour;
 
   // both look the same way
   const face = Q(), turnA = Math.atan2(from.front.x, from.front.z), turnB = Math.atan2(to.front.x, to.front.z);
@@ -112,7 +122,7 @@ export function carryClip(T, from, clip, to, fps = 30) {
     x.normalize(); n.normalize();
     return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x, n, x.clone().cross(n).normalize()));
   };
-  for (const s of ['L', 'R']) {
+  for (const s of beasts ? [] : ['L', 'R']) {
     swing(`arm${s}`, `fore${s}`); swing(`fore${s}`, `hand${s}`, `arm${s}`);
     swing(`thigh${s}`, `shin${s}`); swing(`shin${s}`, `foot${s}`, `thigh${s}`);
     const a = palm(from, restA, s, 'a'), b = palm(to, restB, s, 'b');
@@ -130,9 +140,8 @@ export function carryClip(T, from, clip, to, fps = 30) {
     }
   }
 
-  const soles = ['footL', 'footR', 'toeL', 'toeR'].filter(s => slotOf.has(s));
-  const stand = (key, rest) => rest(slotOf.get('hips')[key]).y - Math.min(...soles.map(s => rest(slotOf.get(s)[key]).y));
-  const scale = soles.length && stand('a', restA) > 1e-3 ? stand('b', restB) / stand('a', restA) : to.height / from.height;
+  const soles = SOLES.filter(s => slotOf.has(s)), standA = standing(from, soles, bodyA);
+  const scale = standA > 1e-3 ? standing(to, soles, bodyB) / standA : to.height / from.height;
 
   const doc = newDoc(), src = { base: from.source(clip), strips: new Map() };
   const n = Math.max(2, Math.round(clip.duration * fps) + 1), times = Float32Array.from({ length: n }, (_, f) => (f === n - 1 ? clip.duration : f / fps));
@@ -171,12 +180,17 @@ export function carryClip(T, from, clip, to, fps = 30) {
     .map(([a, b]) => ({ a, b, share: long(to, b.upper, b.lower, b.end) / long(from, a.upper, a.lower, a.end) })).filter(l => l.share > 0 && Number.isFinite(l.share));
   const keepReach = () => {
     for (const { a, b, share } of limbs) {
-      const far = from.bones[a.end].getWorldPosition(V()).sub(from.bones[a.upper].getWorldPosition(V())).applyQuaternion(face).multiplyScalar(share);
+      const far = from.bones[a.end].getWorldPosition(V()).sub(from.bones[a.upper].getWorldPosition(V()));
+      if (beasts) {  // what the leg does besides standing, on top of how it stands here
+        const body = from.turnOf(from.parentOf[a.upper]);
+        far.sub(restA(a.end).clone().sub(restA(a.upper)).applyQuaternion(body)).applyQuaternion(face).multiplyScalar(share);
+        far.add(restB(b.end).clone().sub(restB(b.upper)).applyQuaternion(body.premultiply(face).multiply(back)));
+      } else far.applyQuaternion(face).multiplyScalar(share);
       to.solveLimb(b, rig(b.upper).getWorldPosition(V()).add(far));
     }
   };
 
-  const legs = ['L', 'R'].map(s => ({ id: `leg${s}`, a: from.rig.limbs[`leg${s}`], b: to.rig.limbs[`leg${s}`], align: align.get(`foot${s}`) || Q(), share: limbs.find(l => l.b === to.rig.limbs[`leg${s}`])?.share })).filter(l => l.a && l.b && l.share);
+  const legs = [...(beasts ? ['armL', 'armR'] : []), 'legL', 'legR'].map(id => ({ id, a: from.rig.limbs[id], b: to.rig.limbs[id], align: align.get(`foot${id.slice(-1)}`) || Q(), share: limbs.find(l => l.b === to.rig.limbs[id])?.share })).filter(l => l.a && l.b && l.share);
   const feet = legs.length ? feetOnFloor(T, { from, to, pairs: legs, face, scale, n, fps, duration: clip.duration, cyclic: from.repeats(src, clip.duration) }) : null;
   const setPose = f => {
     from.pose(times[f], doc, src, false);
@@ -207,7 +221,7 @@ export function carryClip(T, from, clip, to, fps = 30) {
     }
   };
   // where the hands are is known from the shoulders; what they do to something else is told by where that is
-  const drawn = {}, arms = ['L', 'R'].filter(s => limbs.some(l => l.b === to.rig.limbs[`arm${s}`]));
+  const drawn = {}, arms = (beasts ? [] : ['L', 'R']).filter(s => limbs.some(l => l.b === to.rig.limbs[`arm${s}`]));
   arms.forEach(s => { drawn[s] = new Float32Array(n * 3); });
   const draw = (s, f, by) => { const own = drawn[s].subarray(f * 3, f * 3 + 3); own[0] += by.x; own[1] += by.y; own[2] += by.z; nudge(s, by.toArray()); };
   // Two hands that meet, clap, hold one stick or cover the face are as far from each other as in the movement: broad
@@ -228,7 +242,7 @@ export function carryClip(T, from, clip, to, fps = 30) {
     draw(s, f, goal.sub(rig(to.rig.limbs[`arm${s}`].end).getWorldPosition(V())).multiplyScalar(w[k]));
   });
   const nudge = (s, by) => to.solveLimb(to.rig.limbs[`arm${s}`], rig(to.rig.limbs[`arm${s}`].end).getWorldPosition(V()).add(at.fromArray(by)));
-  const skin = handsOnSkin(T, to, n), keep = f => order.forEach(p => rig(p.b).quaternion.toArray(p.out, f * 4));
+  const skin = beasts ? null : handsOnSkin(T, to, n), keep = f => order.forEach(p => rig(p.b).quaternion.toArray(p.out, f * 4));
   if (feet) {  // where they stand, how high the hips are over them then
     times.forEach((t, f) => { from.pose(t, doc, src, false); feet.see(f); });
     feet.read();

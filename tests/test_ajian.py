@@ -33,7 +33,7 @@ def test_recipe_slot_and_receipt(tmp_path):
         engine_exec._outputs(tmp_path, engine)
     for filename in ajian.ARTIFACTS.values():
         (tmp_path / filename).touch()
-    assert set(engine_exec._outputs(tmp_path, engine)) == set(slot.outputs)
+    assert set(engine_exec._outputs(tmp_path, engine)) == {*slot.outputs, *slot.extra_outputs}
 
 
 def test_modes():

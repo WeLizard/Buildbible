@@ -16,6 +16,8 @@ export const bodyOf = kind => BODIES.find(b => b.id === kind) || (kind === 'anim
 /** Nobody has said yet what body this is: a human marked «существо» long ago would never be offered a capture. */
 export const unasked = kind => !BODIES.some(b => b.id === kind);
 export const isCreature = kind => Boolean(kind) && kind !== 'human' && kind !== 'upright';
+/** Whether an engine reads this body off a video: one that says nothing of bodies knows the human one only. */
+export const readsBody = (engine, kind) => (engine.bodies ? engine.bodies.includes(kind || 'human') : !isCreature(kind));
 /** Surely not a body like a human one: the old «существо» says nothing of it. */
 export const surelyCreature = kind => isCreature(kind) && !unasked(kind);
 

@@ -1,4 +1,3 @@
-export const PROCEDURAL = 'procedural-motion';
 export const AJIAN = 'ajian-motion';
 
 const MODES = {
@@ -21,9 +20,6 @@ const EVENTS = {
   squat: ['Приседание', 0.42, { depth: ['Глубина, м', 0.29, 0.05, 0.4, 0.01] }],
   walk: ['Шаги', 0.84, { side: SIDE, count: ['Шагов', 2, 2, 14, 1], stride: ['Длина шага, м', 0.39, 0.15, 0.54, 0.01] }],
 };
-
-export const forAjian = kind => kind === 'human' || kind === 'upright';
-export const ajianOff = env => env.engines(PROCEDURAL).find(x => x.id === AJIAN)?.off ?? 'Движок Ajian Motion не подключён';
 
 export function greeting() {
   return { mode: 'gesture', label: 'Приветствие', seconds: 4, events: [

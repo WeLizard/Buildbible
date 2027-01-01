@@ -35,7 +35,7 @@ const innerOf = (sole, toBall, ankle) => {
  * its first frame and after its last one: a foot that stands over the seam stands once, and the end goes on as the beginning.
  */
 export function feetOnFloor(T, { from, to, pairs, face, scale, n, fps, duration, cyclic = false }) {
-  const V = () => new T.Vector3(), back = face.clone().invert(), h = to.height, own = from.height, flat = !from.onFour && !to.onFour;
+  const V = () => new T.Vector3(), back = face.clone().invert(), h = to.height, own = from.height, flat = !from.onFour && !to.onFour, beasts = from.onFour && to.onFour;
   const way = [], tall = [], hips = new Float32Array(n), asks = Array.from({ length: n }, () => []);
   const last = n - 1, lap = V(), rounds = f => (!cyclic ? 0 : f < 0 ? -1 : f > last ? 1 : 0), inClip = f => f - rounds(f) * last;  // a frame before the first or after the last one
   const around = (list, moved) => (cyclic ? [...list.slice(0, last).map(x => moved(x, -1)), ...list, ...list.slice(1).map(x => moved(x, 1))] : list), first = cyclic ? last : 0;
@@ -44,7 +44,7 @@ export function feetOnFloor(T, { from, to, pairs, face, scale, n, fps, duration,
     const A = from.restWorld[a.end], B = to.restWorld[b.end], tip = a.toe >= 0 ? from.restWorld[a.toe] : A.clone().addScaledVector(from.front, 0.1 * own);
     const heel = A.clone().addScaledVector(tip.clone().sub(A).setY(0), -0.35).setY(tip.y), span = (i, k) => to.restWorld[i].distanceTo(to.restWorld[k]);
     const sole = soleOf(T, to, b);
-    return { id, a, b, align, share, rows: [], ends: [tip.clone().sub(A), heel.sub(A)], sole, inner: innerOf(sole, b.toe >= 0 ? to.restWorld[b.toe].clone().sub(B).setY(0) : null, B), ankle: B, long: STRAIGHT * (span(b.upper, b.lower) + span(b.lower, b.end)),
+    return { id, a, b, align, share, rows: [], ends: beasts ? [tip.clone().sub(A)] : [tip.clone().sub(A), heel.sub(A)], sole, inner: innerOf(sole, b.toe >= 0 ? to.restWorld[b.toe].clone().sub(B).setY(0) : null, B), ankle: B, long: STRAIGHT * (span(b.upper, b.lower) + span(b.lower, b.end)),
       knuckle: b.toe >= 0 ? to.restWorld[b.toe].clone().sub(B) : null, plan: [], held: null, tips: [], stays: [] };
   });
 
@@ -139,7 +139,8 @@ export function feetOnFloor(T, { from, to, pairs, face, scale, n, fps, duration,
         // a leg over a planted foot is as long as in the movement: how much higher the hips would have to be. A straight one
         // tells it best, a bent one hardly shows a centimetre
         const hip = placeOf(to, b.upper), aside = Math.hypot(hip.x - goal.x, hip.z - goal.z), up = d => goal.y + Math.sqrt(Math.max(0, d * d - aside * aside)) - hip.y;
-        if (w > 0) asks[f].push({ w: w / (0.02 + 1 - leg / one.long), by: up(leg), most: w > 0.5 ? up(one.long) : Infinity });
+        // (a beast stands on bent legs, each kind in its own way: its hips only come down when a paw would not reach the floor)
+        if (w > 0) asks[f].push({ w: w / (0.02 + 1 - leg / one.long), by: beasts ? 0 : up(leg), most: w > 0.5 ? up(one.long) : Infinity });
       }
     },
     settle() {

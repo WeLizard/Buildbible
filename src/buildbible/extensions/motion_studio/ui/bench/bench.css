@@ -112,6 +112,8 @@
 .bn-legend div { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .bn-empty { position: absolute; left: var(--in-l); right: var(--in-r); top: var(--in-t); bottom: var(--in-b); display: grid; place-items: center; text-align: center; padding: 0 24px; pointer-events: none; color: var(--graphite); font-size: 15px; }
 .bn-video { position: absolute; z-index: 3; background: #0b1116; overflow: hidden; border: 1px solid var(--panel-edge); border-radius: 10px; box-shadow: 0 12px 34px rgba(4, 9, 13, .42); }
+/* a browser without a video card leaves out of the scene what an opaque film covers, and takes it from the wrong end of the height: a hole over the figure */
+.bn-video { opacity: .999; }
 .bn-video video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .bn-video span { position: absolute; left: 9px; top: 8px; max-width: calc(100% - 18px); padding: 1px 8px; border-radius: 5px; background: var(--panel); font-size: 12px; color: var(--paper-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bn-video span:empty { display: none; }
@@ -170,7 +172,7 @@
 .bn-rail .bn-sep, .bn-looks .bn-sep { width: 70%; height: 1px; margin: 3px 0; }
 .bn-rail > *, .bn-looks > * { flex: none; }
 .bn-card { position: absolute; z-index: 4; display: flex; flex-direction: column; overflow: hidden; top: 130px; max-height: calc(100% - 142px); }
-.bn-left { left: 100px; width: var(--card-w); }
+.bn-left { left: max(100px, calc(var(--rail-r, 0px) + 8px)); width: var(--card-w); }
 .bn-right { right: 12px; top: 110px; max-height: calc(100% - 122px); width: var(--props-w); overflow: auto; }
 .bn-card-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 7px 7px 7px 13px; border-bottom: 1px solid var(--line); }
 .bn-card-head h2 { font-size: 14px; }
@@ -421,7 +423,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bn-more > summary:hover { color: #fff; }
 .bn-said { border-left: 3px solid var(--amber); padding-left: 9px; }
 .bn-said small { color: var(--graphite); }
-.bn-give { display: flex; }
+.bn-give { display: flex; flex-wrap: wrap; gap: 6px; } .bn-give > p { flex: 1 0 100%; margin: 0; }
 .bench .bn-give button.bn-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 
 /* «Физика» */
@@ -674,7 +676,8 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bn-empty.is-start > * { width: 100%; max-width: 900px; margin-inline: auto; } .bench .bn-empty.is-start > h2 { font-size: 21px; text-align: left; margin-bottom: 16px; }
 .bench .bn-begin { align-self: stretch !important; min-height: 34px; }
 .bn-hows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.bn-hows.has-ajian { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* five ways: three over two, both rows full */
+.bn-hows.has-recipes { grid-template-columns: repeat(6, minmax(0, 1fr)); } .bn-hows.has-recipes > button { grid-column: span 2; } .bn-hows.has-recipes > button:nth-child(n+4) { grid-column: span 3; }
 .bn-ajian-event { display: grid; min-width: 0; gap: 6px; margin: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
 .bn-ajian-event legend { padding: 0 4px; color: var(--paper); }
 .bench .bn-hows button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px 7px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; color: var(--paper-dim); }

@@ -18,6 +18,15 @@ function sides(T, perf) {
   return { up, views: [{ name: 'front', way: front.clone().negate(), right: left.clone() }, { name: 'side', way: left.clone(), right: front.clone() }] };
 }
 
+/** The middle of the figure from its hips along the way it looks, and how far it reaches from there: one who walks on two legs is
+ *  as good as a column over his hips, a beast on four is longer than it is high. */
+function longOf(perf) {
+  if (!perf.onFour) return { ahead: 0, reach: 0 };
+  const hips = perf.restWorld[perf.rig.hips], along = perf.restWorld.map(p => p.clone().sub(hips).dot(perf.front)), low = Math.min(...along), high = Math.max(...along) + 0.25 * perf.height;  // the muzzle goes on before the last joint
+  return { ahead: (low + high) / 2, reach: (high - low) / 2 };
+}
+const middleOf = (T, perf, { ahead }) => perf.bones[perf.rig.hips].getWorldPosition(new T.Vector3()).addScaledVector(ahead ? perf.facing() : perf.front, ahead);
+
 /** How far up and down from the middle the camera must see for the things to be in the picture with the figure; `wide`: the
  *  picture is so many times wider than high. `middles(view)` — what it looks at, else the hips. */
 function reachOut(T, perf, things, views, poses, high, wide, middles = null) {
@@ -70,7 +79,7 @@ export function pictures(T, it, ask, from, to, things = [], shown = []) {
   if (only && (bare || !perf.faceSpot())) throw new Error('closeup: у персонажа нет ни форм лица, ни головы с поверхностью');
   if (ask.closeup && !only && close.length < 2) throw new Error(`closeup: у персонажа не найдены ${ask.closeup === 'hands' ? 'кисти' : 'стопы'}`);
   const row = ask.row * sharp, small = Math.round(ask.row / 2) * sharp, one = close.length ? small : only ? row : Math.round(ask.row * 0.95) * sharp, spot = bare || ask.floor ? null : perf.faceSpot();
-  const { up, views } = sides(T, perf), h = perf.height, out = [], shots = [], half = Math.max(h * 0.71, reachOut(T, perf, things, views, times.map(t => () => perf.pose(t, it.doc, it.sources)), h * 0.56, one / row));
+  const { up, views } = sides(T, perf), h = perf.height, lies = longOf(perf), out = [], shots = [], half = Math.max(h * 0.71, lies.reach * 1.06 * row / one, reachOut(T, perf, things, views, times.map(t => () => perf.pose(t, it.doc, it.sources)), h * 0.56, one / row));
   const track = it.sources.face, measureVolume = volumeOf(it.doc).some(s => s.psd === true);
   for (const t of times) {
     perf.pose(t, it.doc, it.sources);
@@ -80,7 +89,7 @@ export function pictures(T, it, ask, from, to, things = [], shown = []) {
     const cameras = only ? [0, 0.7].map(a => ({ ...ofFace(0.72), ...Object.fromEntries(['way', 'right'].map(k => [k, to(views[0][k].clone().applyAxisAngle(up, a))])) })) : close.length ? close.flatMap(({ S, bones, half }) => {
       const middle = bones.reduce((sum, i) => sum.add(at(i)), new T.Vector3()).divideScalar(bones.length), out = S === 'L' ? -1 : 1;
       return [views[0], { way: views[1].way.clone().multiplyScalar(out), right: views[1].right.clone().multiplyScalar(out) }].map(v => ({ ...v, middle, half, near: half }));
-    }) : views.map(v => ({ ...v, middle: at(perf.rig.hips).setY(h * 0.56), half }));
+    }) : views.map(v => ({ ...v, middle: middleOf(T, perf, lies).setY(h * 0.56), half }));
     const tall = close.length ? small : row;
     if (bare) {
       const w = one / sharp, high = tall / sharp;
@@ -115,9 +124,9 @@ export function reel(T, it, ask, from, to, things = [], tell = () => {}) {
   const { perf } = it, film = inVideo(it) || (t => t), look = drawn([perf.root, ...things]), { up, views } = sides(T, perf), h = perf.height, fps = rateOf(it), { long, at } = outTime(it.doc, from, to);
   if (!look.materials.some(m => !m.of)) return null;
   const sharp = 2, tall = ask.reel, wide = Math.round(tall * 0.95 / 2) * 2, count = Math.round(long * fps) + 1, times = Array.from({ length: count }, (_, k) => at(Math.min(long, k / fps))), pose = t => { perf.pose(t, it.doc, it.sources); perf.root.updateMatrixWorld(true); };
-  const hips = times.map(t => { pose(t); return perf.bones[perf.rig.hips].getWorldPosition(new T.Vector3()); }), cuts = [...new Set([0, ...(ask.cuts || []).map(t => Math.round((t - from) * fps)), count])],
+  const lies = longOf(perf), hips = times.map(t => { pose(t); return middleOf(T, perf, lies); }), cuts = [...new Set([0, ...(ask.cuts || []).map(t => Math.round((t - from) * fps)), count])],
     ways = new Map(views.map(v => [v.name, cuts.slice(1).flatMap((end, n) => wayOf(hips.slice(cuts[n], end).map(p => p.dot(v.right)), fps, h))])), high = h * 0.56;
-  const strays = Math.max(...views.flatMap(v => hips.map((p, k) => Math.abs(p.dot(v.right) - ways.get(v.name)[k])))), half = Math.max(h * 0.71 + strays, reachOut(T, perf, things, views, times.map(t => () => pose(t)), high, wide / tall, (v, k) => ways.get(v.name)[k]));
+  const strays = Math.max(...views.flatMap(v => hips.map((p, k) => Math.abs(p.dot(v.right) - ways.get(v.name)[k])))), half = Math.max(h * 0.71 + strays, (lies.reach * 1.06 + strays) * tall / wide, reachOut(T, perf, things, views, times.map(t => () => pose(t)), high, wide / tall, (v, k) => ways.get(v.name)[k]));
   const file = openSync(join(ask.out, 'reel.bin'), 'w'), shots = [];
   try {
     times.forEach((t, k) => {

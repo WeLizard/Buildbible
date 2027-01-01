@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib.util
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -79,6 +81,25 @@ def test_the_program_goes_in_and_the_kitchen_stays_out(builder):
     for file in (ROOT / "src/buildbible").rglob("*.py"):
         asked |= {"/".join(re.findall(r'"([^"]+)"', tail)) for tail in re.findall(r'parents\[[34]\]((?: / "[^"]+")+)', file.read_text(encoding="utf-8"))}
     assert asked and {name for name in asked if (ROOT / name).is_file()} <= files
+
+
+def test_the_reader_of_video_and_sound_comes_along_and_is_the_pinned_one(builder, tmp_path, monkeypatch):
+    def packed(url, file):
+        asked.append(url)
+        with zipfile.ZipFile(file, "w") as out:
+            for name in (*builder.DECODER_FILES, "bin/ffplay.exe", "doc/all.html"):
+                out.writestr(f"{builder.DECODER['name']}/{name}", name)
+        made.append(hashlib.sha256(file.read_bytes()).hexdigest())
+
+    asked, made = [], []
+    with pytest.raises(SystemExit, match="expected"):
+        builder.decoder(tmp_path / "strange", packed)
+    assert not (tmp_path / "strange").exists(), "another file than the pinned one leaves nothing"
+    builder.decoder(tmp_path / "ffmpeg", lambda url, file: packed(url, file) or monkeypatch.setitem(builder.DECODER, "sha256", made[-1]))
+    assert {p.relative_to(tmp_path / "ffmpeg").as_posix() for p in (tmp_path / "ffmpeg").rglob("*") if p.is_file()} == set(builder.DECODER_FILES)
+    assert asked[0].startswith("https://github.com/") and builder.DECODER["name"] in asked[0]
+    notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    assert "GPL-3.0" in notices and "ffmpeg-9.1.tar.xz" in notices and re.search(r"-(\d+\.\d+)-", builder.DECODER["name"])[1] == "9.1", "the source of the very version inside is named"
 
 
 def test_only_its_own_files_are_ever_deleted():

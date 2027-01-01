@@ -63,6 +63,8 @@ _FIELDS = {"id", "title", "kind", "gives", "needs", "find", "argv", "cwd", "heal
 _MODULE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$")
 KINDS = ("program", "service", "page")
 WEB = Path(__file__).resolve().parents[1] / "web"
+# programs that the installer brings along: programs/<command>/bin/<command>.exe beside src. A copy from git has none of them.
+OURS = Path(__file__).resolve().parents[3] / "programs"
 PAGE_URL = "/static/"  # where the Studio serves ``web/``
 _PAGE = re.compile(r"^tools/[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9._-]*\.html$")
 
@@ -196,6 +198,10 @@ def find(entry: Dict[str, Any], env: Optional[Dict[str, str]] = None, system: Op
 
 
 def _look(rules: Dict[str, Any], env: Dict[str, str], system: Optional[str], drives: Optional[Sequence[str]]) -> Optional[str]:
+    for command in rules.get("commands", []):   # ours first: the tools were checked with it, and it has all its parts
+        ours = OURS / command / "bin" / (command + (".exe" if (system or system_name()) == "windows" else ""))
+        if ours.is_file():
+            return str(ours)
     for command in rules.get("commands", []):
         found = shutil.which(command, path=env.get("PATH"))
         if found:

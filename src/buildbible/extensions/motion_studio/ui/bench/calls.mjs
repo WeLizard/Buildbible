@@ -1,6 +1,7 @@
 // Notes beside the figure with a thin line to the place they speak of. They stand in two columns to the sides of the
 // body, over or under it where the sides are too narrow, never on it, and there are few of them: the chosen bone, what is held, what the check found on this frame.
 const NS = 'http://www.w3.org/2000/svg';
+const NARROW = 110;  // a note may grow as narrow as this to stay beside the figure
 
 export class Calls {
   constructor(host) {
@@ -43,9 +44,17 @@ export class Calls {
       const room = { L: body.l - from - 34, R: end(c.at[1] - n.h / 2 - 14) - body.r - 34 }, other = n.side === 'L' ? 'R' : 'L';
       const on = room[n.side] >= n.full ? n.side : room[other] >= n.full ? other : 'over';
       if (on !== 'over') this.fit(n, 0);
-      sides[on].push({ c, n });
+      sides[on].push({ c, n, room, other });
     });
     this.nodes.forEach((n, id) => { if (!seen.has(id)) { n.card.remove(); n.line.remove(); n.dot.remove(); this.nodes.delete(id); } });
+    // a heap that has no place of its own would lie on the figure: what can stand beside it in a narrower card does
+    if (sides.over.reduce((s, r) => s + r.n.h + 6, 12) > Math.max(body.t - free.t, free.b - body.b)) {
+      sides.over = sides.over.filter(r => {
+        const on = [r.n.side, r.other].find(k => r.room[k] >= NARROW);
+        if (on) { this.fit(r.n, 8 * Math.floor(r.room[on] / 8)); sides[on].push(r); }
+        return !on;
+      });
+    }
     this.heap(sides.over, free, body);
     for (const side of ['L', 'R']) {
       const rows = sides[side].sort((a, b) => a.c.at[1] - b.c.at[1]);

@@ -511,10 +511,10 @@ def _cmd_engine(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     target_glb = out_dir / "motion.glb"
     adapter = request.get("adapter")
-    if adapter == "ajian-motion":
-        from buildbible.extensions.motion_studio import ajian
+    if adapter in ("ajian-motion", "gait-motion"):
+        from buildbible.extensions.motion_studio import ajian, gait
         _progress(0.08, "Построение движения по рецепту")
-        meta = ajian.generate(request, out_dir)
+        meta = (gait if adapter == "gait-motion" else ajian).generate(request, out_dir)
         _progress(0.8, "Проверка движения и лист кадров")
         _analyze_and_render_glb_clip(target_glb, out_dir, fps=round(meta["fps"]), extra=meta)
         _progress(1.0, "Движение построено")

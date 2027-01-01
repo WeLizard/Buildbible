@@ -213,6 +213,12 @@ jobs:
       - name: Browser check of a movement made by words
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
         run: python tools/e2e/motion_ajian_check.py
+      - name: Browser check of a walk and a run made by numbers
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_gait_check.py
+      - name: Browser check of an animal captured off a video
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_beast_check.py
       - name: Browser check of two movements mixed into one
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
         run: python tools/e2e/motion_blend_check.py

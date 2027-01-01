@@ -132,8 +132,9 @@ def check(bench):
                 assert min(over) <= 1, f"at {width} words lie on words: {a} {b}"
         assert mine["x"] >= 0 and mine["x"] + mine["width"] <= width + 1, (width, mine)
         assert panel.evaluate("n => n.scrollWidth <= n.clientWidth + 1"), width
-        for other in (".bn-bottom", ".bn-rail", ".bn-looks", ".bn-tabs", ".bn-set"):
+        for other in (".bn-dock", ".bn-rail", ".bn-looks", ".bn-tabs", ".bn-set"):
             node = page.locator(other).first
+            expect(node).to_be_attached()
             if node.is_visible():
                 its = node.bounding_box()
                 over = min(mine["x"] + mine["width"], its["x"] + its["width"]) - max(mine["x"], its["x"]), min(mine["y"] + mine["height"], its["y"] + its["height"]) - max(mine["y"], its["y"])
@@ -162,6 +163,7 @@ def check(bench):
     row.get_by_role("button", name="Открыть").click()
     expect(page.locator(".bn-opened", has_text="travels.glb").first).to_be_visible(timeout=30_000)
     assert page.evaluate("window.panelLeft") is True, "the panel of the floor still tells of the clip before"
+    expect(panel).to_be_visible(timeout=30_000)
     expect(exact).to_have_value(re.compile(r"1\.(29|3\d)"))
     expect(says).to_have_text("Стопы держатся за пол")
     frame(50)

@@ -147,6 +147,27 @@ def updates_itself(setup: Path, program: Path, data: Path, url: str, desktop) ->
     return checks
 
 
+DECODER = """
+import json, subprocess, sys
+from pathlib import Path
+from buildbible.extensions.workbench import media
+made, decoder, prober = Path(sys.argv[1]) / "проба.mp4", media._decoder(), media._prober()
+subprocess.run([*decoder, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10", "-f", "lavfi", "-i", "sine", "-t", "1", "-c:v", "libx264", str(made)], check=True)
+said = subprocess.run([*prober, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(made)], check=True, capture_output=True, text=True).stdout
+print(json.dumps([decoder[0], prober[0], float(said)]))
+"""
+
+
+def reads_video_and_sound(program: Path, out: Path, env: dict) -> bool:
+    """A computer of a new person has no ffmpeg: the one of the installer makes a film and tells its length."""
+    done = subprocess.run([str(program / "python/python.exe"), "-I", "-X", "utf8", "-c", DECODER, str(out)], env=env, capture_output=True, text=True, encoding="utf-8")
+    if done.returncode:
+        print(f"the decoder: {done.stderr[-800:]}")
+        return False
+    *tools, seconds = json.loads(done.stdout)
+    return all(Path(tool).is_relative_to(program / "app/programs/ffmpeg") for tool in tools) and 0.9 < seconds < 1.2
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--setup", type=Path, required=True)
@@ -185,6 +206,7 @@ def main() -> int:
         checks["listed_in_windows"] = Path(registered().get("InstallLocation", "x")) == program
         checks["the_code_comes_from_the_program"] = Path(subprocess.check_output([str(program / "python/python.exe"), "-I", "-c", "import buildbible; print(buildbible.__file__)"],
                                                                                  text=True, encoding="utf-8").strip()) == program / "app/src/buildbible/__init__.py"
+        checks["reads_video_and_sound"] = reads_video_and_sound(program, agents, env)
         started = time.monotonic()
         checks["starts_as_from_the_menu"] = desktop("--no-browser") == 0 and studio_is_running(url)
         times["first start"] = round(time.monotonic() - started, 1)

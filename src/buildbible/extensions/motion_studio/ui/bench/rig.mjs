@@ -197,7 +197,8 @@ export function describeRig(bones) {
         if (rule !== 'many') [upper, lower] = [firstPiece(info, upper), firstPiece(info, lower)];
         const toes = kind === 'leg' ? bones.map((_, i) => i).filter(i => info[i].parent === end && partOf[i] === `toes${side}`) : [];
         const toe = toes.find(i => !TOE.test(info[i].words)) ?? toes[0] ?? -1;  // all the toes at once before one of them
-        limbs[id + side] = { kind, side, upper, lower, end, toe, stands: kind === 'leg' };
+        const paw = kind === 'arm' ? bones.findIndex((_, i) => info[i].parent === end && partOf[i] === `fingers${side}`) : -1;
+        limbs[id + side] = { kind, side, upper, lower, end, toe, stands: kind === 'leg', ...(paw >= 0 ? { paw } : {}) };
         break;
       }
     }
@@ -231,7 +232,7 @@ export function standOnFour(rig, heightOf, height) {
   if (hands.length < 2 || !feet.length) return false;
   const floor = Math.min(...feet.map(l => heightOf(l.end)));
   if (hands.some(l => heightOf(l.end) - floor > 0.2 * height)) return false;
-  hands.forEach(l => { l.stands = true; });
+  hands.forEach(l => { l.stands = true; l.toe = l.paw ?? -1; });  // a front paw stands on its toes as a hind one does
   rig.parts.forEach(p => { if (FOUR[p.id]) p.title = FOUR[p.id]; });
   return true;
 }

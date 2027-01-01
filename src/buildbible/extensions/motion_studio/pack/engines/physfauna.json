@@ -1,0 +1,30 @@
+{
+ "id": "physfauna",
+ "title": "PhysFauna (зверь на четырёх лапах)",
+ "slot": "video-to-motion",
+ "executor": "motion-command",
+ "about": "Шаг, рысь, бег и стойка зверя на четырёх лапах по обычному ролику: собака, кошка, лошадь. Считает процессор, меньше минуты на пять секунд ролика. Зверь в кадре один и целиком. Прыжок на задние лапы, сидение и лежание программа читает неверно; изгиба спины, хвоста, ушей и пальцев не даёт. Веса разрешены только для некоммерческой работы (CC BY-NC-SA 4.0), код — MIT.",
+ "runtime": "physfauna",
+ "settings": [
+  {"key": "python", "label": "Python с torch, onnxruntime, torchvision и OpenCV", "placeholder": "<папка>/Scripts/python.exe"},
+  {"key": "repo", "label": "Папка кода PhysFauna", "placeholder": "<папка>/PhysFauna"},
+  {"key": "lift", "label": "Веса PhysFauna, вариант online_robust (.safetensors)", "placeholder": "<папка>/physfauna_online_robust.safetensors"},
+  {"key": "points", "label": "Модель точек тела зверя RTMPose AP-10K (.onnx)", "placeholder": "<папка>/rtmpose-m-ap10k.onnx"},
+  {"key": "finder", "label": "Модель поиска зверя SSDLite COCO (.pth), нужна для роликов с фоном", "placeholder": "<папка>/ssdlite320_mobilenet_v3_large_coco-….pth"}
+ ],
+ "body": {
+  "rank": 90,
+  "for": ["quad"],
+  "heavy": {"ram_gb": 4},
+  "idle": ["prompt", "who", "auto_loop", "loop_min_s", "loop_max_s"],
+  "required": ["python", "repo", "lift", "points"],
+  "files": ["python", "lift", "points", "finder"],
+  "dirs": ["repo"],
+  "argv": ["{{runtime.python}}", "-I", "-X", "utf8", "-u", "-B", "{{here}}/beast_capture.py", "{{video}}", "{{out}}/capture.glb",
+           "--repo", "{{runtime.repo}}", "--lift", "{{runtime.lift}}", "--points", "{{runtime.points}}",
+           "--start", "{{clip_start_s}}", "--camera", "{{camera_mode}}"],
+  "optional_args": [["--seconds", "{{seconds}}"], ["--finder", "{{runtime.finder}}"]],
+  "result": "capture.glb",
+  "timeout": 1800
+ }
+}

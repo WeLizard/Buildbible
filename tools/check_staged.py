@@ -53,6 +53,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         # their folders would write into it.
         mine = set(git("rev-parse", "--local-env-vars").decode().split())
         env = {**{k: v for k, v in os.environ.items() if k not in mine}, "PYTHONPATH": str(root / "src"), "PYTHONUTF8": "1"}
+        for command in (["init", "-q"], ["-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "-A"]):  # some tests ask git what the project holds
+            subprocess.run(["git", *command], cwd=root, env=env, check=True)
         runs = []
         for n, part in enumerate(parts_of(files, args.parts)):
             out = open(Path(tmp) / f"{n}.txt", "w+", encoding="utf-8", errors="replace")

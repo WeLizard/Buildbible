@@ -114,9 +114,12 @@ class Bench:
             return
         from PIL import Image
         box, cells = {"x": 390, "y": 100, "width": 700, "height": 660}, []
-        if turn:  # the camera goes around the figure as by hand
+        if turn:  # the camera goes around the figure as by hand, from a place where nothing lies over the scene
             stage = self.page.locator(".bn-canvas canvas").first.bounding_box()
-            x, y = stage["x"] + stage["width"] / 2, stage["y"] + stage["height"] * .85
+            x = stage["x"] + stage["width"] / 2
+            y = next((at for at in (stage["y"] + stage["height"] * part for part in (.85, .78, .18)) if self.page.evaluate(
+                "([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('.bn-canvas, .bn-views'))", [x - stage["height"] * turn / 720, at])), None)
+            assert y is not None, "сцена закрыта панелями: камеру не повернуть"
             self.page.mouse.move(x - stage["height"] * turn / 720, y)
             self.page.mouse.down()
             self.page.mouse.move(x + stage["height"] * turn / 720, y, steps=12)
@@ -165,13 +168,13 @@ class Bench:
         for _ in range(2):   # the knobs come to their width, then what is beside them
             drawn([self.page])
 
-    def fits(self, label, name):
+    def fits(self, label, name, knob="Свойства"):
         """The card in the windows the owner keeps the Studio in: nothing is wider than its place."""
         page = self.page
         for width in (1000, 820, 600, 400):
             self.resize(width, 860)
             if not label.is_visible():
-                page.get_by_role("button", name="Свойства").first.click()
+                page.get_by_role("button", name=knob).first.click()
             expect(label).to_be_visible()
             assert page.locator(".bn-right").evaluate("n => n.scrollWidth <= n.clientWidth + 1"), f"the card is wider than its place at {width}"
             self.shot(f"{name}-{width}")
@@ -191,5 +194,9 @@ def run(args, prefix, check, prepare=None, figure=None):
         try:
             check(bench)
             assert not bench.errors, bench.errors
+        except BaseException:  # what the screen said is often the very reason why the check waited in vain
+            if bench.errors:
+                print("the screen said:", *bench.errors, sep="\n  ", file=sys.stderr)
+            raise
         finally:
             bench.browser.close()

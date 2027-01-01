@@ -28,8 +28,10 @@ BuildBible не включает их в себя и ничего не став�
 | [MotionBricks](https://github.com/NVlabs/motionbricks) | переход между позами | своя лицензия автора: прочитайте на его странице | бесплатно, на своём компьютере |
 | [UniMate](https://github.com/Friedrich-M/UniMate) | движение по словам на своём скелете | MIT | бесплатно, на своём компьютере |
 | [RGB MoCap](https://github.com/toyxyz/toyxyz_RGBMocap) | движение тела, кистей и лица из ролика | своя лицензия автора; модель тела SMPL-X закрыта для коммерческой работы без договора | бесплатно, на своём компьютере |
+| [PhysFauna](https://github.com/yoharol/PhysFauna) | шаг, бег и стойка зверя на четырёх лапах из ролика | код MIT; веса CC BY-NC-SA 4.0 — только для некоммерческой работы | бесплатно, на своём компьютере |
 | [SAM 3D Body](https://github.com/facebookresearch/sam-3d-body) | поза и движение тела из ролика | SAM License | бесплатно, на своём компьютере |
 | [Newton](https://github.com/newton-physics/newton) | расчёт ткани | Apache-2.0 | бесплатно, на своём компьютере |
+| [Gait Motion](https://github.com/na-bey/gait-motion) | ходьба и бег с нужной скоростью и шагом: углы шага — его, остальное посчитано в BuildBible | MIT | бесплатно, на своём компьютере |
 | [Ajian Motion](https://github.com/Ajian-Motion/ajian-motion) | редактируемые жесты | MIT; у полного комплекта и проигрывателя свои ограничения (NOTICE.md) | бесплатно, на своём компьютере |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | текст речи со временем слов, своей моделью | Apache-2.0; модель распознавания — по её лицензии (GigaAM — MIT) | бесплатно, на своём компьютере |
 | [TinyASR](https://github.com/dkaraush/tinyasr) | текст речи со временем слов и знаками препинания, без видеокарты | Apache-2.0, вместе с моделями; Silero VAD — MIT | бесплатно, на своём компьютере |

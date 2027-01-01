@@ -19,7 +19,7 @@ import { faceInside, faceItem } from '../src/buildbible/extensions/motion_studio
 import { GLTFLoader } from '../src/buildbible/web/vendor/three/loaders/GLTFLoader.js';
 import { freeCode, mountRelay, rigEngineFor, titleFrom } from '../src/buildbible/extensions/motion_studio/ui/bench/relay.mjs';
 import { mountMoves, stateOf, stoppedAt, stageAllowed } from '../src/buildbible/extensions/motion_studio/ui/bench/moves.mjs';
-import { beside } from '../src/buildbible/extensions/motion_studio/ui/bench/calls.mjs';
+import { beside, Calls } from '../src/buildbible/extensions/motion_studio/ui/bench/calls.mjs';
 import { drawn } from '../src/buildbible/extensions/motion_studio/ui/bench/icons.mjs';
 
 const chain = (...names) => names.map((name, i) => ({ name, parent: i - 1 }));
@@ -175,6 +175,16 @@ test('one on four looks from the hips to the head, whatever way the paws hang', 
     near(p.front.z, Math.sign(z));
   }
   near(new Performer(THREE, figure()).front.z, 1);  // who stands upright looks the way his toes point
+});
+
+test('one on four is shown by the middle of his back and by his length, whoever stands upright by his hips', () => {
+  const p = new Performer(THREE, hound(0.6)), man = new Performer(THREE, figure()), hips = who => who.bones[who.rig.hips];
+  near(p.middle().z, 0.225);  // the hips are at 0, the neck begins at 0.45
+  near(p.long, 0.75);         // the head is the farther end, 0.375 from there
+  hips(p).rotation.y = Math.PI; hips(p).updateMatrixWorld(true);
+  near(p.middle().z, -0.225);  // he has turned: the camera goes with his body, not with the end of it
+  assert.equal(man.long, 0);
+  near(man.middle().distanceTo(hips(man).getWorldPosition(new THREE.Vector3())), 0);
 });
 
 const quats = (name, list) => new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, list.map(([t]) => t),
@@ -1228,4 +1238,25 @@ test('a later like settles the calendar for the next step only', () => {
   m.steps[2] = liked;
   capture.stale = true;
   assert.equal(stageAllowed(m, 3), false);
+});
+
+test('a note stays beside the figure in a narrower card when a heap would lie on it', () => {
+  const node = () => ({ style: {}, children: [], hidden: false, textContent: '', set: {}, append(...x) { this.children.push(...x); }, appendChild(x) { this.children.push(x); }, setAttribute(k, v) { this.set[k] = v; }, remove() {},
+    get wide() { return Math.min(parseFloat(this.style.maxWidth) || 230, 7 * this.children[0].textContent.length + 20); }, get offsetWidth() { return this.wide; }, get offsetHeight() { return 12 + 16 * Math.ceil(7 * this.children[0].textContent.length / (this.wide - 20)); } });
+  const was = globalThis.document;
+  globalThis.document = { createElement: node, createElementNS: node };
+  try {
+    const calls = new Calls(node()), list = [0, 1, 2].map(k => ({ id: `n${k}`, at: [700 + 20 * k, 560 + 20 * k], title: 'the left hind paw slides over the floor', tone: 'bad' }));
+    const places = (free, body) => { for (let k = 0; k < 40; k += 1) calls.show(list, free, body); return [...calls.nodes.values()].map(n => ({ l: n.x, r: n.x + n.w, t: n.y, b: n.y + n.h })); };
+    const clear = (rows, body) => rows.every(p => p.r <= body.l || p.l >= body.r || p.b <= body.t || p.t >= body.b);
+    const free = { l: 436, r: 1034, t: 372, b: 720 }, body = { l: 634, r: 840, t: 440, b: 690 };
+    const narrow = places(free, body);
+    assert.ok(clear(narrow, body), JSON.stringify(narrow));
+    assert.ok(narrow.every(p => p.l >= free.l && p.r <= free.r && p.t >= free.t - 1 && p.b <= free.b + 1), JSON.stringify(narrow));
+    assert.ok(narrow.every((p, k) => narrow.slice(k + 1).every(q => p.r <= q.l || p.l >= q.r || p.b <= q.t || p.t >= q.b)), 'notes lie on each other');
+    const wide = places({ ...free, l: 200, r: 1300 }, body);  // room again: the card is as wide as it was
+    assert.ok(wide.every(p => p.r - p.l === 230) && clear(wide, body), JSON.stringify(wide));
+    const tall = { ...free, t: 100 }, above = places(tall, body);  // a place over the head: a heap of wide cards stands there
+    assert.ok(above.every(p => p.r - p.l === 230 && p.b <= body.t), JSON.stringify(above));
+  } finally { globalThis.document = was; }
 });

@@ -21,7 +21,7 @@ BuildBible is made for a person and AI tools working together on games, films, 3
 - No account is needed. The program sends nothing about you or your projects. It goes online when you connect a service, download a model or turn on notifications. Once a day it asks GitHub whether a newer version is out, for the first time a day after the installation. To turn that off, click the version number at the foot of the menu.
 
 ## Other people's programs
-BuildBible can work with Blender, Unity, ComfyUI and other programs, models and services. They are not part of this installer. The Studio only tells what exists and where to get it. Each has its own terms, price and license, and installing it is your decision. The full list with authors and licenses is in the program folder: app\docs\PROGRAMS.md.
+BuildBible can work with Blender, Unity, ComfyUI and other programs, models and services. They are not part of this installer, except ffmpeg, which reads video and sound. The Studio only tells what exists and where to get it. Each has its own terms, price and license, and installing it is your decision. The full list with authors and licenses is in the program folder: app\docs\PROGRAMS.md.
 
 ## Updates and removal
 A new version is installed over the old one, the data stays. The uninstaller asks what to do with the data and takes the program out of the settings of your agents.

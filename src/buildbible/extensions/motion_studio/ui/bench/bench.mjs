@@ -13,6 +13,7 @@ import { Performer } from './performer.mjs';
 import { CELL, faceCards, poses, seenShapes } from './facecards.mjs';
 import { drawFace, eachPicture, faceInside, facePlace, faceTitle, frameAt, goodTrack, shapeTitle } from './faces.mjs';
 import { sameRig } from './carry.mjs';
+import { hipsOf } from './gait.mjs';
 import { canStep, stepOver } from './steps.mjs';
 import { HAND_WAYS, handWays, handle } from './hands.mjs';
 import { bake, bear, clipTitle, crooked, fileOf, holdFeet, inMetres, inVideo, inspect, lay, lengthOf, looseFeet, looseWeight, MAYBE_MEANT, pinFeet, putUpright, settleWeight, sourceOf, stillClip, stretch as stretchOut, takePart, wearFace } from './take.mjs';
@@ -28,6 +29,7 @@ import { Timeline, rowsHeight } from './timeline.mjs';
 import { mountSpots } from './spots.mjs';
 import { mountRigBench, digest } from './rig-bench.mjs';
 import { mountMoves, REVIEW_TABS, splitKey } from './moves.mjs';
+import { makerBy } from './recipes.mjs';
 import { mountRelay } from './relay.mjs';
 import { mountAnew } from './anew.mjs';
 import { mountCloth } from './cloth.mjs';
@@ -219,10 +221,12 @@ export function mountBench(host, env) {
     if (!W || !H) return;
     // a tall place (a tablet held upright, a screen on its side) keeps both cards in a row above the line of time
     const tall = W >= 760 && H > W * 1.2, narrow = W < 1080 && !tall;
+    const turned = B.open && host.classList.contains('is-narrow') !== narrow;
     host.classList.toggle('is-narrow', narrow);
     host.classList.toggle('is-tall', tall);
     host.classList.toggle('is-tight', W < 760);
     host.classList.toggle('is-low', H < 520);
+    if (turned) { paintTools(); paintLeft(); }  // which buttons and cards are there depends on it
     // the two lines at the top share the row by what they hold, not half and half
     for (const n of [D.what, D.set]) n.style.maxWidth = 'none';
     D.set.classList.remove('is-short');
@@ -232,6 +236,7 @@ export function mountBench(host, env) {
     } else { D.set.classList.add('is-short'); for (const n of [D.what, D.set]) n.style.maxWidth = ''; }
     host.classList.toggle('is-short', W >= 760 && H >= 520 && !tall && seen(D.bottom) && H - D.bottom.offsetHeight - 146 < Math.max(330, D.rail.querySelectorAll('.bn-knob').length * 53 + 24));
     const rail = seen(D.rail) ? D.rail.offsetLeft + D.rail.offsetWidth : 0;
+    host.style.setProperty('--rail-r', `${rail}px`);  // its words may be wider in the font of another computer
     const dock = seen(D.bottom) ? D.bottom.offsetHeight + 12 : 0;
     host.style.setProperty('--dock-h', `${dock}px`);
     const card = !narrow && !tall && seen(D.right) ? D.right.offsetWidth + 12 : 0;
@@ -282,6 +287,8 @@ export function mountBench(host, env) {
         if (w < 760) free.l += wide * 0.6;
       }
     }
+    // the head or the tail of one on four would go under the video in the corner: he stands below it while there is height for him
+    if (!side && !face && B.perf?.long && !D.videoBox.hidden && !B.watch && h - D.videoBox.offsetHeight > 240) free.t += D.videoBox.offsetHeight + 8;
     host.style.setProperty('--under-face', `${near && !aside ? Math.round(under) + 8 : 0}px`);
     // the windows on the left cover what is written there: the notes begin after them
     free.notes = !side && !stack ? Math.max(free.l, ...[D.videoBox, D.face].filter(n => seen(n)).map(n => n.offsetLeft + n.offsetWidth + 10)) : free.l;
@@ -355,6 +362,7 @@ export function mountBench(host, env) {
     if (B.watch) leaveWatch();
     if (!CLIP_EXT.test(path)) { toast('Станок открывает GLB, GLTF и FBX.', 'bad'); return false; }
     const mine = B.opening = ++B.load;
+    B.openingKey = `${root}:${path}`;
     note(`Открываю ${path.split('/').pop()}…`);
     try {
       const file = B.file?.key === `${root}:${path}` && !(await rewritten(B.file)) ? B.file : await readFile(root, path, expectedSha);
@@ -416,7 +424,9 @@ export function mountBench(host, env) {
     setVideo(null);
     settle();
     note('');
-    moves.opened(B.sources.base ? file.key : B.file.key);
+    // a character who came only to be measured for a recipe is not judged: the clip he came with is nobody's result
+    B.guest = Boolean(B.bringing) && B.bringing === file.key;
+    moves.opened(B.guest ? '' : B.sources.base ? file.key : B.file.key);
     keptSpeed();
     B.draftWaits = clean; B.waiting = clean ? readDraft() : null;
     if (!clean) restoreDraft();
@@ -593,13 +603,16 @@ export function mountBench(host, env) {
     const h = Math.max(B.perf.height, box.getSize(new THREE.Vector3()).length() * 0.6), mid = box.getCenter(new THREE.Vector3());
     const H = Math.max(1, D.main.clientHeight), room = Math.max(120, Math.min(B.free.b - B.free.t, (B.free.r - B.free.l) * 1.25));
     const far = h * 0.6 / Math.tan(B.main.camera.fov * Math.PI / 360) * (B.four ? 1 : Math.min(2.6, H / room));
+    // one on four may turn any side to the camera on his way: there is room for his whole length
+    const back = B.perf.long ? B.perf.middle() : null, across = back ? B.perf.long * 1.15 * H / (2 * Math.tan(B.main.camera.fov * Math.PI / 360) * Math.max(120, B.free.r - B.free.l)) : 0;
+    if (back) mid.set(back.x, mid.y, back.z);
     // Files disagree which way a figure looks; its toes do not.
     // In a clip it may also have turned: a captured figure often walks another way than it stands at rest.
     const front = B.perf.facing();
     stage().figureFront = Math.atan2(front.x, front.z);
     const face = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), front);
     B.main.orbit.target.copy(mid);
-    B.main.camera.position.copy(mid).add(new THREE.Vector3(0.55, 0.28, 1).normalize().applyQuaternion(face).multiplyScalar(far * (B.watch?.fit ? 1.3 : 1.15)));  // a draft leaps and has a hat on: more room for him
+    B.main.camera.position.copy(mid).add(new THREE.Vector3(0.55, 0.28, 1).normalize().applyQuaternion(face).multiplyScalar(Math.max(far * (B.watch?.fit ? 1.3 : 1.15), B.four ? 0 : across)));  // a draft leaps and has a hat on: more room for him
     B.main.camera.near = h / 200; B.main.camera.far = h * 60; B.main.camera.updateProjectionMatrix();
     B.views.filter(v => v.flat).forEach(v => {
       v.half = h * 0.66; v.camera.zoom = 1; v.camera.near = h / 100; v.camera.far = h * 40;
@@ -620,10 +633,10 @@ export function mountBench(host, env) {
     B.hipsAt = figureAt(); B.hipsBy = Boolean(ground.place());
   }
 
-  /** Where the camera takes the figure to be: its hips, or its way without their sway while the floor goes under it. */
+  /** Where the camera takes the figure to be: its middle, or its way without their sway while the floor goes under it. */
   function figureAt() {
-    const at = ground.place(), hips = B.perf.bones[B.perf.rig.hips];
-    return at ? new THREE.Vector3(at[0], 0, at[1]) : hips ? hips.getWorldPosition(new THREE.Vector3()) : null;
+    const at = ground.place();
+    return at ? new THREE.Vector3(at[0], 0, at[1]) : B.perf.middle();
   }
 
   function handCentre(side) {
@@ -981,9 +994,11 @@ export function mountBench(host, env) {
     foundMarks();
   }
 
+  /** The movement first, then the skin: a stretched armpit is the figure's, not the clip's. */
+  const marksNow = () => (reviewing() && B.guest ? [] : [...B.filmMarks, ...B.bodyMarks, ...look.marks]);
+
   function foundMarks() {
-    // the movement first, then the skin: a stretched armpit is the figure's, not the clip's
-    B.marks = [...B.filmMarks, ...B.bodyMarks, ...look.marks];
+    B.marks = marksNow();
     paintTime(); paintTools();
     if (B.ws === 'edit' && !['library', 'face'].includes(B.side.edit)) paintLeft(); else if (reviewing()) paintRight();
   }
@@ -1894,6 +1909,7 @@ export function mountBench(host, env) {
       bringDraft();
       note(B.perf ? '' : '');
     } else if (id === 'edit') bringDraft();
+    B.marks = marksNow();
     paintTrail();
     host.classList.remove('show-left', 'show-right');
     hold();
@@ -2588,6 +2604,7 @@ export function mountBench(host, env) {
     repaint: () => {
       if (B.ws === 'rig' && !moves.state.loading && moves.state.error) rig.files();
       set.known(); paintTabs(); paintLeft(); paintRight(); paintTime(); paintWord();
+      if (!inSet()) paintChips();  // a verdict and a new result show in the row of stages at once
     }, repaintLeft: () => paintLeft(), repaintRight: () => paintRight(), repaintTime: () => paintTime() });
   /** The character of the movement whose video is watched comes into the scene, and the video stays where it was. */
   async function hero() {
@@ -2601,9 +2618,22 @@ export function mountBench(host, env) {
     watch(film); B.t = back;
     return true;
   }
+  /** A recipe is made to the size of the character, so he comes into the scene. By himself only into an empty one, and once:
+   *  a video or another movement on it is put away by the person (`asked`). */
+  function standIn(who, asked = false) {
+    const key = `${who.root}:${who.path}`;
+    if (B.opening || B.bringing || B.file?.key === key || (!asked && (B.watch?.path || B.perf || B.stoodIn === key))) return;
+    B.stoodIn = B.bringing = key;
+    setTimeout(async () => { try { await load({ ...who, clean: true }); } finally { if (B.bringing === key) { B.bringing = ''; paintLeft(); } } }, 0);  // the form is being drawn right now
+  }
+  /** Where the character of a recipe is: `here` in the scene, `coming` to it, or `away`. */
+  function whereIs(who) {
+    const key = `${who.root}:${who.path}`;
+    return B.bringing === key || (B.opening && B.openingKey === key) ? 'coming' : B.perf && B.file?.key === key ? 'here' : 'away';
+  }
   const draft = mountDraft({ ...common, player: () => D.player, box: () => D.videoBox, url: () => env.fileUrl(B.watch.root, B.watch.path), note, hero, views: () => { applyViews(); if (B.watch?.fit) { frame(); play(true); } }, repaint: () => { paintTools(); paintRight(); } });
   const paintWord = () => keepFocus(spots.card, () => setChildren(spots.card, moves.word()));
-  const relay = mountRelay({ ...common, draft: { on: () => draft.on(), busy: () => draft.busy, strange: () => draft.strange(), flip: () => draft.flip(), start: () => draft.start() }, frozen: () => physics.frozenBox(), env: { ...env, goTab, makeIn: ws => { B.side[ws] = 'make'; B.shut[ws] = false; setWorkspace(ws); if (host.classList.contains('is-narrow')) { host.classList.add('show-left'); host.classList.remove('show-right'); layout(); } } }, moves, load, bake: bakeFile, player: () => D.player, begin: from => start.open(from), toolbox: kind => toolbox.open(kind), record: code => record.open(code), readyForm: code => ready.form('capture', code), repaint: () => { paintTabs(); paintLeft(); paintRight(); }, repaintRight: () => paintRight() });
+  const relay = mountRelay({ ...common, standOf: who => (B.perf && B.file?.key === `${who.root}:${who.path}` ? hipsOf(B.perf) : 0), standIn, whereIs, draft: { on: () => draft.on(), busy: () => draft.busy, strange: () => draft.strange(), flip: () => draft.flip(), start: () => draft.start() }, frozen: () => physics.frozenBox(), env: { ...env, goTab, makeIn: ws => { B.side[ws] = 'make'; B.shut[ws] = false; setWorkspace(ws); if (host.classList.contains('is-narrow')) { host.classList.add('show-left'); host.classList.remove('show-right'); layout(); } } }, moves, load, bake: bakeFile, player: () => D.player, begin: from => start.open(from), toolbox: kind => toolbox.open(kind), record: code => record.open(code), readyForm: code => ready.form('capture', code), repaint: () => { paintTabs(); paintLeft(); paintRight(); }, repaintRight: () => paintRight() });
   const making = { ...common, moves, relay, load, repaint: () => { paintTabs(); paintLeft(); paintRight(); } };
   const ready = mountReady(making), rigs = mountRigs(making), runs = mountRuns(making);
   const windows = { ...common, moves, relay };
@@ -2615,11 +2645,11 @@ export function mountBench(host, env) {
 
   /** The way chosen at the start, with the code the new movement got. */
   async function beginBy(way, code, idea) {
-    const m = relay.meant(code), first = way === 'hands' ? relay.bodyStage(m) : ['words', 'ready', 'ajian'].includes(way) ? 1 : 0;
-    await relay.setRoute(code, first, ({ film: 'С ролика', camera: 'Запись с камеры', words: 'По описанию', ajian: 'Процедурная анимация', ready: 'Готовый клип', hands: 'Ручная анимация на персонаже' })[way] || 'Видео');
+    const m = relay.meant(code), maker = makerBy(way), first = way === 'hands' ? relay.bodyStage(m) : maker || ['words', 'ready'].includes(way) ? 1 : 0;
+    await relay.setRoute(code, first, ({ film: 'С ролика', camera: 'Запись с камеры', words: 'По описанию', ready: 'Готовый клип', hands: 'Ручная анимация на персонаже' })[way] || (maker ? 'Процедурная анимация' : 'Видео'));
     if (way === 'film') relay.goFilm(code, idea);
     else if (way === 'camera') { relay.goFilm(code, idea); record.open(code, idea?.title); } else if (way === 'hands') await byHand(code, idea);
-    else if (way === 'ajian') relay.goAjian(code);
+    else if (maker) relay.goRecipe(way, code);
     else relay.goWords(code, idea, way);
   }
 
@@ -2655,7 +2685,7 @@ export function mountBench(host, env) {
   function lacksFor(t) {
     if ((['edit', 'physics', 'piece', 'check'].includes(t.open) || t.open.startsWith('face')) && !B.perf) return 'Сначала откройте движение или персонажа';
     if (['piece', 'check'].includes(t.open) && !B.sources.base) return 'Сначала откройте движение';
-    if (['order', 'film', 'words', 'ajian', 'camera', 'library', 'file', 'body', 'rig', 'set'].includes(t.open) && !env.pid()) return 'Сначала выберите проект';
+    if ((makerBy(t.open) || ['order', 'film', 'words', 'camera', 'library', 'file', 'body', 'rig', 'set'].includes(t.open)) && !env.pid()) return 'Сначала выберите проект';
     return '';
   }
   /** «Открыть» in the list of instruments: the place where this one works, with it already chosen. */
@@ -2668,7 +2698,7 @@ export function mountBench(host, env) {
     else if (t.open === 'piece') { side('edit', 'parts'); const at = Math.min(Math.max(0, B.t - 0.5), Math.max(0, duration() - 1)); B.range = [snap(at), snap(at + 1)]; B.tracks = true; paintAll(); host.classList.remove('show-left'); host.classList.add('show-right'); layout(); } else if (t.open === 'set') { B.side.game = 'pack'; side('game', 'pack'); }
     else if (t.open === 'body') side('body', 'make'); else if (t.open === 'rig') { rigs.unfold(); side('body', 'make'); }
     else if (!fits) start.open(m ? { track: m.track } : {});
-    else if (t.open === 'ajian') relay.goAjian(m.code, m.steps[1]?.find(it => it.key === moves.state.key));
+    else if (makerBy(t.open)) relay.goRecipe(t.open, m.code, m.steps[1]?.find(it => it.key === moves.state.key));
     else if (t.open === 'order') { if (t.engine.startsWith('image-to-video/')) relay.state.order.engine = engine; relay.goFilm(m.code); }
     else if (t.open === 'camera') record.open(relay.nextCode(m.track) || m.code);
     else { if (engine && t.open === 'film') relay.state.engine.set(m.code, engine); if (engine && t.open === 'words') relay.state.text.engine = engine; if (['library', 'file'].includes(t.open)) ready.from(t.open); relay.goWords(m.code, { words: relay.state.text.to === m.code ? relay.state.text.prompt : '' }, { library: 'ready', file: 'ready' }[t.open] || t.open); }
@@ -2836,7 +2866,7 @@ export function mountBench(host, env) {
       B.load += 1; B.showing += 1; B.turn += 1; B.era += 1; Object.assign(B, { opening: 0, first: null, waiting: null, draftWaits: false });
       Object.assign(B, { file: null, baseFile: null, perf: null, clipName: '', sources: { base: null, strips: new Map(), face: null }, doc: newDoc(), sel: -1, part: '', marks: [], t: 0, playing: false, resourceProp: null });
       B.history.reset(B.doc); B.gizmo?.detach(); paintTrail(); setVideo(null); note('');
-      B.watch = null; B.at = null; [moves, relay, anew, cloth, face, ready, rigs, runs, start, toolbox, atlas].forEach(x => x.forget()); paintAll();
+      B.watch = null; B.at = null; B.stoodIn = B.bringing = ''; [moves, relay, anew, cloth, face, ready, rigs, runs, start, toolbox, atlas].forEach(x => x.forget()); paintAll();
       if (B.open) begin();
     },
     dispose() { rig.close(true); film.close(); disposeVolume(B.perf); host.querySelector('.bn-points[open], .bn-mix[open]')?.close(); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onLost); window.removeEventListener('focus', onBack); document.removeEventListener('visibilitychange', onBack); B.path?.dispose(); B.glow?.dispose(); B.timeline.dispose(); B.gizmo?.detach(); B.gizmo?.disconnect?.(); },

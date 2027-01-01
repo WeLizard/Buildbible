@@ -51,6 +51,8 @@ Compression=lzma2/fast
 #else
 Compression=lzma2/max
 #endif
+; ffmpeg.exe and ffprobe.exe are large and alike inside: a dictionary that holds the first one packs the second for almost nothing
+LZMADictionarySize=131072
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
 ; the byte code beside the modules is tied to the exact time of their files

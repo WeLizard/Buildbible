@@ -313,11 +313,13 @@ const environment = {
     const told = new Map([...(S.status?.pipelines || []).flatMap(p => p.steps || []).flatMap(s => s.engines || []), ...(S.status?.pieces || [])].map(e => [e.id, e]));
     const own = new Map((S.status?.stages?.motion || []).filter(p => p.engine && p.operation === operation).map(p => [p.engine, p]));
     // one short text of an engine for the tiles and for the list of instruments; its own long one is for whoever set it up
-    const short = new Map((S.status?.toolbox || []).flatMap(g => g.tools).map(t => [t.id, t.gives]));
+    const tools = (S.status?.toolbox || []).flatMap(g => g.tools), short = new Map(tools.map(t => [t.id, t.gives]));
+    // what an engine lacks is said there in the words of the screen; the server's own answer ends with a command for a terminal
+    const lacks = new Map(tools.filter(t => t.state === 'off' && t.says).map(t => [t.id, t.says])), plain = (id, said) => said && (lacks.get(id) || said.replace(/\s*\(buildbible runtime set [^)]*\)/, ''));
     // till the answer comes nobody knows whether an engine is ready and what it needs: it is shown, but not offered
     const unknown = S.status ? '' : S.trouble ? 'Не знаю, готов ли он: нажмите «Перечитать файлы проекта»' : 'Узнаю, готов ли он на этом компьютере…';
-    return problem ? [] : (field?.enum || []).map(id => ({ id, title: field.enum_titles?.[id] || id, about: short.get(id) || field.enum_about?.[id] || told.get(id)?.about || (own.get(id)?.ready ? own.get(id).detail : '') || '',
-      waits: !S.status && !S.trouble, off: unknown || told.get(id)?.problem || (own.get(id) && !own.get(id).ready ? own.get(id).detail : '') || '', needs: own.get(id)?.inputs || [], kind: told.get(id)?.kind || '', seconds: told.get(id)?.seconds || null }));
+    return problem ? [] : (field?.enum || []).map(id => ({ id, title: field.enum_titles?.[id] || id, about: short.get(id) || field.enum_about?.[id] || told.get(id)?.about || (own.get(id)?.ready ? own.get(id).detail : '') || '', bodies: field.enum_for?.[id] || null,
+      waits: !S.status && !S.trouble, off: unknown || plain(id, told.get(id)?.problem || (own.get(id) && !own.get(id).ready ? own.get(id).detail : '') || ''), needs: own.get(id)?.inputs || [], kind: told.get(id)?.kind || '', seconds: told.get(id)?.seconds || null }));
   },
   engineOf: (operation, wanted) => { const field = engineField(operation); return field?.enum?.includes(wanted) ? wanted : field?.default; },
   /** The file of an asset by its reference, also of one that has only just appeared. */

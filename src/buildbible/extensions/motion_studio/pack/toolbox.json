@@ -19,7 +19,8 @@
    {"id": "mannequin-master", "picture": "rgbmocap", "title": "mannequin-master", "gives": "Двое людей из одного ролика сразу: драка, танец, рукопожатие. Отдаёт FBX и BVH", "bodies": ["human", "upright"], "wait": "Новая программа. Захват внутри только для некоммерческой работы", "link": "https://github.com/DASungta/mannequin-master"},
    {"id": "motion2mixamo", "title": "Motion2MixamoRig", "bodies": ["human"], "no": "Нужны GVHMR и модель тела SMPL-X; тот же путь закрывают «Два вида» и RGB MoCap"}
   ]},
-  {"id": "creature", "title": "С ролика: зверь и любое существо", "about": "Программа сначала учится на этом персонаже, потом читает его движение с ролика", "tools": [
+  {"id": "creature", "title": "С ролика: зверь и любое существо", "about": "Зверя на четырёх лапах снимает сразу PhysFauna. Остальные программы сначала учатся на этом персонаже, потом читают его движение с ролика", "tools": [
+   {"id": "physfauna", "engine": "video-to-motion/physfauna", "title": "PhysFauna", "gives": "Шаг, рысь, бег и стойка зверя на четырёх лапах, меньше минуты счёта. Хвост и уши потом оживут физикой. Только для некоммерческого: лицензия весов CC BY-NC-SA 4.0", "bodies": ["quad"], "open": "film"},
    {"id": "video2rig", "runtime": "video2rig", "picture": "creature", "title": "Video2Rig", "gives": "Ролик со своим персонажем → движение на его же скелете. Подготовка около 40 минут видеокарты на персонажа", "bodies": ["upright", "quad", "bird", "dragon", "other"], "open": "agent", "ask": "Сними движение с ролика существа программой Video2Rig: проверь вход, при нужде обучи распознаватель на персонаже, прогони ролик и положи движение попыткой в «Захват»."},
    {"id": "anymove", "runtime": "anymove", "picture": "creature", "title": "Anymove", "gives": "Ролик с двух сторон сразу → движение на скелете персонажа: крылья, хвост, восемь ног", "bodies": ["upright", "quad", "bird", "dragon", "other"], "open": "agent", "ask": "Сними движение существа программой Anymove по ролику с двумя видами в кадре и положи движение попыткой в «Захват»."},
    {"id": "quadmocap", "picture": "creature", "title": "QuadMocap", "gives": "Тот же путь под Windows, проверен автором на видеокарте 16 ГБ, отдаёт FBX", "bodies": ["upright", "quad"], "wait": "Новая программа: поставить и сравнить с Video2Rig", "link": "https://github.com/sparklecatta-lang/XSXB-Mocap"},
@@ -33,6 +34,7 @@
    {"id": "ardy", "picture": "kimodo", "title": "ARDY", "later": "Движение на ходу, пока персонаж уже идёт. Понадобится для живого управления", "bodies": ["human", "upright"]}
   ]},
   {"id": "procedural", "title": "По рецепту", "about": "Движение человека по параметрам и событиям", "tools": [
+   {"id": "gait-motion", "engine": "procedural-motion/gait-motion", "title": "Ходьба и бег", "gives": "Скорость и длина шага — числами, рост — с вашего персонажа. Клип повторяется без шва, счёта секунды", "bodies": ["human", "upright"], "open": "gait"},
    {"id": "ajian-motion", "engine": "procedural-motion/ajian-motion", "title": "Ajian Motion", "gives": "Ходьба, бег, жесты по событиям и восстановление из поз", "bodies": ["human", "upright"], "open": "ajian"}
   ]},
   {"id": "piece", "title": "Переделать кусок", "about": "Плохой отрезок делается заново, остальное не меняется", "tools": [

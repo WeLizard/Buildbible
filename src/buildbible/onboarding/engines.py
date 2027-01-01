@@ -173,6 +173,7 @@ def parse_engine(data: Dict[str, Any], folder: Optional[Path] = None, source: st
     if "heavy" in body:
         heavy.Needs.read(body["heavy"], where)
     _names(body.get("idle", []), "body.idle", where)
+    _names(body.get("for", []), "body.for", where)
     fields = data.get("settings") or []
     if not isinstance(fields, list) or not all(isinstance(f, dict) and isinstance(f.get("key"), str)
                                                and FIELD.match(f["key"]) for f in fields):
@@ -329,7 +330,8 @@ def in_order(engines: List[Engine]) -> List[Engine]:
 def params_model(slot: Slot, engines: List[Engine]) -> type:
     """The form of a slot. Besides the names of the engines it tells what a page needs to show only what matters:
     ``enum_idle`` — fields this engine does not read (its body's ``idle``; its inputs — ``unread``), ``enum_english`` — engines that get a Russian
-    description translated (their body's ``translate``)."""
+    description translated (their body's ``translate``), ``enum_for`` — kinds of things an engine is made for, when it is not made for all
+    (its body's ``for``: words of the pack, the page of the pack reads them)."""
     engines = in_order(engines)
     ids = tuple(e.id for e in engines) or ("—",)
     idle = {e.id: [name for name in e.body.get("idle", []) if name in slot.params] for e in engines}
@@ -341,6 +343,7 @@ def params_model(slot: Slot, engines: List[Engine]) -> type:
                                                           "enum_about": {e.id: e.about for e in engines if e.about},
                                                           "enum_paid": {e.id: paid(e) for e in engines if paid(e)},
                                                           "enum_idle": {k: v for k, v in idle.items() if v},
+                                                          "enum_for": {e.id: list(e.body["for"]) for e in engines if e.body.get("for")},
                                                           "enum_english": [e.id for e in engines if e.body.get("translate")]}))}
     for name, spec in slot.params.items():
         fields[name] = _field(spec)

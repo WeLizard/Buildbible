@@ -94,7 +94,7 @@ where = ["src"]
 "buildbible.extensions.media_workbench" = ["*.ps1"]
 "buildbible.tracks" = ["catalog/*.json"]
 "buildbible.extensions.comfy_workflow" = ["pack/*/*.json", "pack/schemes/LICENSE.txt"]
-"buildbible.extensions.motion_studio" = ["pack/*.json", "pack/*/*.json", "ui/figures/fox.glb", "ui/bench/*.mjs", "ui/bench/*.css", "ui/*.mjs", "ui/*.js", "ui/*.css", "ui/*.html"]
+"buildbible.extensions.motion_studio" = ["*.LICENSE.txt", "pack/*.json", "pack/*/*.json", "ui/figures/fox.glb", "ui/bench/*.mjs", "ui/bench/*.css", "ui/*.mjs", "ui/*.js", "ui/*.css", "ui/*.html"]
 "buildbible" = [
     "web/*.css", "web/*.js", "web/*.html", "web/*.svg", "web/*.png", "web/*.ico", "web/*.json", "web/kit/*", "web/tools/*.css", "web/tools/*.webp", "web/stubs/*.webp", "web/stubs/small/*.webp", "web/tools/font-viewer/*",
     "web/vendor/*.js", "web/vendor/*.txt", "web/vendor/three/*.js", "web/vendor/three/*/*.js", "web/vendor/three/THREE_LICENSE.txt",

@@ -1,0 +1,17 @@
+{
+ "id": "gait-motion",
+ "title": "Ходьба и бег",
+ "slot": "procedural-motion",
+ "executor": "motion-adapter",
+ "about": "Ходьба и бег человека со своей скоростью, длиной шага и ростом. Опорная стопа стоит на месте, клип повторяется без шва. Считается за секунды, устанавливать ничего не нужно. Углы шага взяты из Gait Motion (MIT).",
+ "body": {
+  "adapter": "gait-motion",
+  "needs": [
+   "numpy",
+   "scipy",
+   "PIL"
+  ],
+  "timeout": 120,
+  "rank": 20
+ }
+}
