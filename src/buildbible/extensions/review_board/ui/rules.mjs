@@ -50,7 +50,8 @@ const NOTHING = { verdict: '', comment: '', updated_at: '' };
 export function markOf(file, board) {
   const key = keyOf(file), status = board.attention?.get(key);
   const said = board.verdicts.get(key) || NOTHING, at = seconds(said.updated_at);
-  const stale = Boolean(status?.stale || ((said.verdict || said.remarks?.length) && at > 0 && (file.modified || 0) > at + 2));
+  // ``same_at``: the file was written anew with the same contents, so it is the version he has seen.
+  const stale = Boolean(status?.stale || ((said.verdict || said.remarks?.length) && at > 0 && (file.modified || 0) > at + 2 && Math.abs(file.modified - (said.same_at || 0)) > .05));
   const replies = said.verdict ? notesOf(file, board).filter(n => seconds(n.created_at) > at) : [];
   const answered = replies.length > 0, unread = replies.some(n => !board.readIds?.has(n.id));
   const changed = status?.modified && file.modified && Math.abs(status.modified - file.modified) > .01;

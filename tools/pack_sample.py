@@ -18,11 +18,10 @@ if __name__ == "__main__":
     parser.add_argument("id")
     parser.add_argument("--title", required=True, help="how the project is called in the list")
     parser.add_argument("--about", required=True, help="one sentence for the page where it is offered")
-    parser.add_argument("--state", type=Path, help="data folder of the Studio the project lives in: marks and ratings are kept there")
     parser.add_argument("--days", type=int, default=0, help="spread the work over so many days")
     args = parser.parse_args()
     target = sample_projects.SAMPLES / args.id
-    told = sample_projects.pack(args.product, args.companion, target, title=args.title, about=args.about, state_dir=args.state, days=args.days)
+    told = sample_projects.pack(args.product, args.companion, target, title=args.title, about=args.about, days=args.days)
     print({k: v for k, v in told.items() if k != "files"})
     sizes = sorted(((f.stat().st_size, f.relative_to(target).as_posix()) for f in target.rglob("*") if f.is_file()), reverse=True)
     print(f"{len(sizes)} files, {sum(s for s, _ in sizes) / 1e6:.1f} MB; the largest:", *[f"{s / 1e6:6.2f}  {n}" for s, n in sizes[:12]], sep="\n")

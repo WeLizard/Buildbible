@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from ...onboarding import jobs, owner_bin
 from ...onboarding import viewer_files as vf
 from ...storage.safe_io import atomic_write_file_cas, plain_path, read_settled, update_json_file
-from . import review_files
+from . import review_files, review_store
 from .folders import GUIDES, sent_jpeg
 
 TOOL_ID = "review-board"
@@ -361,16 +361,17 @@ def spot_text(spot: Dict[str, Any]) -> str:
 
 
 def _shots_dir(state_dir: Path, project_id: str) -> Path:
-    return Path(state_dir) / "workbench" / "review_shots" / project_id
+    return review_store.pictures_of(state_dir, _validate_project_id(project_id))
 
 
 def told(state_dir: Optional[Path], project_id: str, remarks: Any) -> List[Dict[str, Any]]:
     """Remarks with ``says``: each in one line for an agent, with the full path of its picture."""
-    out = []
+    out, folder = [], None
     for r in _clean_remarks(remarks):
         says = remark_text(r)
         if r["shot"] and state_dir is not None:
-            says += f" · картинка: {_shots_dir(state_dir, project_id) / r['shot']}"
+            folder = folder or _shots_dir(state_dir, project_id)
+            says += f" · картинка: {folder / r['shot']}"
         out.append({**r, "says": says})
     return out
 
@@ -414,14 +415,8 @@ VERDICTS = ("like", "rework", "dislike", "")
 
 
 def _store_file(state_dir: Path, folder: str, project_id: str, what: str) -> Path:
-    """A project's file in one of the board's stores; a link that leads elsewhere is refused. While the file is being
-    created Windows may give its path in the extended form: compared as it is, it would look like another place."""
-    state = plain_path(Path(state_dir).resolve())
-    root = state / "workbench" / folder
-    target = root / f"{_validate_project_id(project_id)}.json"
-    if plain_path(root.resolve()) != root or plain_path(target.resolve()) != target:
-        raise ValueError(f"Путь к {what} выходит за пределы хранилища Студии")
-    return target
+    """A project's file in one of the board's stores."""
+    return review_store.file_of(state_dir, folder, _validate_project_id(project_id), what)
 
 
 def _verdicts_file(state_dir: Path, project_id: str) -> Path:
@@ -453,14 +448,27 @@ def _load_verdicts(state_dir: Optional[Path], project_id: str) -> Dict[str, Dict
             "verdict": verdict,
             "comment": str(v.get("comment") or ""),
             "updated_at": str(v.get("updated_at") or ""),
-            **({"sha256": v["sha256"]} if isinstance(v.get("sha256"), str) else {}),
+            **_version_of(v),
             "root": str(v.get("root") or ""),
             "path": str(v.get("path") or ""),
             "kind": str(v.get("kind") or ""),
             "previous": _clean_history(v.get("previous")),
             "remarks": _clean_remarks(v.get("remarks")),
         }
+    from . import review_same  # late: it reads the files by the rules of the movements, which read the marks
+    if not review_store.held() and (found := review_same.recognize(state_dir, project_id, out)):
+        def keep(held: Dict[str, Any]) -> None:
+            for key, modified in found.items():
+                if isinstance(held.get(key), dict) and held[key].get("sha256") == out[key]["sha256"]:
+                    held[key]["same_at"] = out[key]["same_at"] = modified
+        update_json_file(_verdicts_file(state_dir, project_id), _verdicts_of, keep)
     return out
+
+
+def _version_of(said: Dict[str, Any]) -> Dict[str, Any]:
+    """Which version of the file it was said of: its contents, and the time of the file that has been found to have them."""
+    return {**({"sha256": said["sha256"]} if isinstance(said.get("sha256"), str) else {}),
+            **({"same_at": float(said["same_at"])} if isinstance(said.get("same_at"), (int, float)) else {})}
 
 
 # Marks the owner gave to earlier versions of a file overwritten in place under the same name, newest first.
@@ -507,7 +515,7 @@ def _save_verdict(
 
     # Missing and older reviews remain usable on the board, but cannot authorize a transfer.
     sha = ""
-    if (expected_sha256 is not None or verdict in ("like", "dislike")) and ":" in item_key:
+    if (expected_sha256 is not None or verdict or str(comment or "").strip()) and ":" in item_key:
         from ...storage.safe_io import calc_file_sha256
         from . import review_guide
         from .bin_preflight import _identity
@@ -523,7 +531,7 @@ def _save_verdict(
         raise jobs.Conflict("Архивная ревизия изменилась. Загрузи историю заново")
 
     def mark(entry: Dict[str, Any]) -> None:
-        entry.pop("sha256", None)
+        entry.pop("sha256", None), entry.pop("same_at", None)
         if sha:
             entry["sha256"] = sha
         entry.update(verdict=verdict, comment=str(comment or "").strip(), updated_at=_now_iso())
@@ -568,7 +576,7 @@ def _change_entry(
             "verdict": verdict,
             "comment": str(prev.get("comment") or ""),
             "updated_at": str(prev.get("updated_at") or ""),
-            **({"sha256": prev["sha256"]} if isinstance(prev.get("sha256"), str) else {}),
+            **_version_of(prev),
             "root": root_id or str(prev.get("root") or ""),
             "path": rel_path or str(prev.get("path") or ""),
             "kind": kind or str(prev.get("kind") or ""),
@@ -585,7 +593,7 @@ def _change_entry(
                                                + entry["previous"])
             if new_version:
                 entry.update(verdict="", comment="", updated_at="", remarks=[])
-                entry.pop("sha256", None)
+                entry.pop("sha256", None), entry.pop("same_at", None)
         change(entry)
         if not entry["remarks"]:
             del entry["remarks"]
@@ -612,6 +620,8 @@ def _save_remark(state_dir: Path, project_id: str, item_key: str, remark: Remark
         raise ValueError("Напишите замечание или укажите кадр")
     if remark.until is not None and (remark.at is None or remark.until < remark.at):
         raise ValueError("Конец отрезка раньше начала")
+    from .review_same import contents
+    seen = contents(state_dir, project_id, item_key)
 
     def put(entry: Dict[str, Any]) -> None:
         one = remark.model_dump()
@@ -639,8 +649,7 @@ def _save_remark(state_dir: Path, project_id: str, item_key: str, remark: Remark
         if data:
             one["shot"] = f"{one['id']}.jpg"
             folder = _shots_dir(state_dir, project_id)
-            target = plain_path(Path(state_dir).resolve()) / "workbench" / "review_shots" / project_id / one["shot"]
-            if plain_path(target.resolve()) != target:
+            if plain_path((folder / one["shot"]).resolve()) != folder / one["shot"]:
                 raise ValueError("Путь к снимку проходит через ссылку")
             atomic_write_file_cas(folder / one["shot"], data)
         if old:
@@ -651,7 +660,10 @@ def _save_remark(state_dir: Path, project_id: str, item_key: str, remark: Remark
             entry["remarks"].append(one)
         entry["remarks"].sort(key=lambda r: (r["at"] is not None, r["at"] or 0))
         # A remark on a new version is written after the file: the board must not take it for an old one.
-        entry["updated_at"] = entry["updated_at"] or _now_iso()
+        if not entry["updated_at"]:
+            entry["updated_at"] = _now_iso()
+            if seen:
+                entry["sha256"] = seen
 
     if picture_mode == "attach":
         return _change_entry(state_dir, project_id, item_key, put)
@@ -924,7 +936,7 @@ def _status(state_dir: Optional[Path]) -> Dict[str, Any]:
             if has_state
             else "Папка состояния Студии не задана"
         ),
-        "storage": "workbench/review_verdicts",
+        "storage": "review — в папке истории проекта",
         "actions": {
             **{name: model.model_json_schema() for name, model in REQUESTS.items()},
             "set_media_info": SetMediaInfoParams.model_json_schema(),

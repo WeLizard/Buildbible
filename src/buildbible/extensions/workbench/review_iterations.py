@@ -407,7 +407,7 @@ def _mark(state: Path, pid: str, companion: Path, revision: dict, marks: dict, p
         prior_file = old["spot"]["file"] if old and old.get("spot") else None
         spot.file = prior_file or revision.get("picture_key") or revision["artifact_key"]
     if params.picture:
-        _path(Path(state), f"workbench/review_shots/{pid}")
+        board._shots_dir(state, pid)  # refused before anything is written, if a link leads elsewhere
         if remark.spot:
             data = sent_jpeg(params.picture, board.SHOT_BYTES, "Кадр к замечанию")
             remark.spot.file = _frame(companion, params.iteration_id, data)["picture_key"]

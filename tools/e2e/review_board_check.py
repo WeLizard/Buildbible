@@ -193,7 +193,7 @@ def test_files_sent_to_buildbible_are_on_the_board(board_page):
     """An agent gives a file for review with ``import_asset``: it lies in the companion, which the project's own
     sources do not list. The board showed only those, so the owner never saw what was sent (23.12.2026)."""
     page, studio = board_page
-    assert ("companion", ["assets"], []) in studio.walked, "of the companion only what was sent is shown"
+    assert ("companion", ["assets"], ["review"]) in studio.walked, "of the companion only what was sent is shown, and never the folder of his own marks"
     studio.sent = [{"path": SENT, "name": "take_02.mp4", "size": 4096, "modified": 2000}]
     studio.media_info["companion:" + SENT] = {"title": "Меч — второй дубль", "generator": ""}
     refresh(page)
@@ -244,7 +244,7 @@ def test_owner_changes_what_is_shown_of_sent_files(board_page):
     about(page, page.locator(f'.rb-card[data-key="companion:{SENT}"]')).get_by_role("button", name="Не показывать эту папку").click()
     page.wait_for_timeout(300)
     assert studio.roots == {"companion": {"under": ["assets"], "skip": ["assets/take-02/revs/abc"]}}
-    assert studio.walked[-1] == ("companion", ["assets"], ["assets/take-02/revs/abc"])
+    assert studio.walked[-1] == ("companion", ["assets"], ["assets/take-02/revs/abc", "review"])
 
     def change(label, text):
         page.get_by_role("button", name="Что показывать").click()
@@ -259,7 +259,7 @@ def test_owner_changes_what_is_shown_of_sent_files(board_page):
     # The whole companion, when the owner asks for it: the choice is kept.
     change("Только папки: Присланное в BuildBible", "")
     assert studio.roots == {"companion": {"under": [], "skip": [], "hidden": False}}
-    assert studio.walked[-1] == ("companion", [], [])
+    assert studio.walked[-1] == ("companion", [], ["review"])
 
 
 def test_title_and_generator_are_searchable(board_page):

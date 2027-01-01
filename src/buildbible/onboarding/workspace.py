@@ -78,9 +78,9 @@ INDEXED_EXTS = frozenset({
 # Notes and data about a file usually lie beside it: they belong where it belongs.
 BESIDE_EXTS = frozenset({".json", ".txt", ".md", ".csv", ".log"})
 
-# What BuildBible keeps in the companion for itself: the copies a job was given, the earlier versions of the documents
+# What BuildBible keeps in the companion for itself: the copies a job was given, the earlier versions of the documents, the marks
 # and the records beside the work. A person looks for the work, and these are written last, so they would open every list.
-OWN_FOLDERS = re.compile(r"assets|events|documents|jobs/[^/]+/in")
+OWN_FOLDERS = re.compile(r"assets|events|documents|review|jobs/[^/]+/in")
 OWN_RECORDS = frozenset({".json", ".log"})
 JOB_RESULT = re.compile(r"(jobs/[^/]+)/out(?:/|$)")
 COMMON_NAME = 8             # a name that more files have says what they are («sheet», «front»), not that they belong together

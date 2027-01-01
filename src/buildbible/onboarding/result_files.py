@@ -9,7 +9,8 @@ from pathlib import Path
 from ..storage.safe_io import is_inside, plain_path
 from . import viewer_files
 
-INNER = frozenset({".buildbible", ".bin", "events", "studio", "onboarding"})   # folders of a companion that are the owner's alone
+MARKS = "review"   # the folder of a companion with what the owner has said about the files, and its pictures
+INNER = frozenset({".buildbible", ".bin", "events", "studio", "onboarding", MARKS})   # folders of a companion that are the owner's alone
 
 
 @lru_cache(maxsize=1)
@@ -50,7 +51,7 @@ def resolve_attachment(roots: dict[str, Path], private_roots: list[Path], root: 
     target = viewer_files.resolve(roots[root], path, want="any" if allow_directory else "file")
     first = plain_path(target).relative_to(plain_path(roots[root].resolve())).parts[:1]
     if root == "companion" and first and first[0].lower() in INNER:
-        raise ValueError("Внутренние настройки, журнал и корзина не прикладываются к результату")
+        raise ValueError("Внутренние настройки, журнал, оценки и корзина не прикладываются к результату")
     if any(is_inside(target, hidden) for hidden in private_roots):
         raise ValueError("Файл находится в приватной папке проекта")
     if not allow_directory and target.stat().st_size > viewer_files.MAX_SERVE_BYTES:

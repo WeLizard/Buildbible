@@ -13,7 +13,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool
 
 from ...onboarding import bin_dependencies, duty, jobs, owner_bin as storage
 from ...storage.safe_io import calc_file_sha256, exclusive_lock, reentrant_lock
-from . import bin_history, bin_stages, bin_temporary, review_board, review_files, review_guide, review_movements
+from . import bin_history, bin_stages, bin_temporary, review_board, review_files, review_guide, review_movements, review_store
 
 
 class Selection(BaseModel):
@@ -240,14 +240,15 @@ def _guard(state, pid, roots):
     # Journal our own actions only after releasing the journal lock.
     companion = roots["companion"]
     journal = []
-    with storage._alone(companion):
+    files = [path(state, pid) for path in (review_board._verdicts_file, review_board._media_info_file, review_board._agent_comments_file,
+                                           review_board._board_settings_file, review_movements._file)]
+    with storage._alone(companion), review_store.as_they_lie():
         try:
             with ExitStack() as stack:
                 stack.enter_context(jobs.input_lock(companion))
                 stack.enter_context(duty._lock(companion))
-                for path in (review_board._verdicts_file, review_board._media_info_file, review_board._agent_comments_file,
-                             review_board._board_settings_file, review_movements._file):
-                    stack.enter_context(exclusive_lock(path(state, pid), storage.TURN))
+                for file in files:
+                    stack.enter_context(exclusive_lock(file, storage.TURN))
                 stack.enter_context(storage.ch._journal_lock(companion))
                 # Same order as relink: journal then registry, including a failed relink's rollback.
                 stack.enter_context(reentrant_lock(Path(state) / "buildbible.db", storage.TURN))

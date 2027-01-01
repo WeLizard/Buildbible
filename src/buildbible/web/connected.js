@@ -633,7 +633,7 @@
       el('h3', {}, 'Где лежат ваши проекты'),
       el('ul', { class: 'pl-places' }, data.places.map(placeRow)),
       pick, path);
-    host.replaceChildren(list, foundBlock(data, added ? data.places[data.places.length - 1] : null), ready());
+    host.replaceChildren(list, ready(), foundBlock(data, added ? data.places[data.places.length - 1] : null)); // the long list goes last: nothing is lost under it
   }
 
   // Found projects of every place in one list: a section per folder of projects, single

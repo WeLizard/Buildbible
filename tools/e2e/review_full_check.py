@@ -130,7 +130,7 @@ class Full(Board):
         mouse.up()
 
     def shot_of(self, state, remark):
-        file = Path(state) / "workbench/review_shots" / self.project / remark["shot"]
+        file = Path(state) / "companion/review/shots" / remark["shot"]
         return Image.open(io.BytesIO(file.read_bytes())).convert("RGB")
 
     def look(self, name):
@@ -326,7 +326,7 @@ def test_a_place_is_pointed_at_on_the_very_frame(board):
     large.get_by_role("button", name="Удалить", exact=True).click()
     large.locator(".rb-say").get_by_role("button", name="Точно удалить?").click()
     assert board.remarks(WALK, 0) == []
-    assert not list(board.state.glob("workbench/review_shots/*/*.jpg")), "the picture goes with the remark"
+    assert not list(board.state.glob("companion/review/shots/*.jpg")), "the picture goes with the remark"
 
 
 def test_review_time_chip_keeps_its_width_and_duration_input_is_compact(board):

@@ -42,6 +42,11 @@ class Guide(BaseModel):
     tracks: list[Track] = Field(min_length=1, max_length=32)
 
 
+class Unreachable(OSError, ValueError):
+    """A project is on the list, but its history does not open. Both kinds: who passes over a folder that is not there, and who
+    answers a wrong request in words, are asked in one way."""
+
+
 def _registered(state, pid, companion=None):
     """The companion of a registered project and its manifest; both registration coordinates have to match."""
     if not state or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}", pid):
@@ -62,10 +67,12 @@ def _registered(state, pid, companion=None):
     manifest = (root / ".buildbible/project.json").resolve()
     if not is_inside(manifest, root):
         return None
-    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
-    if data["id"] != pid or Path(data["root_path"]).resolve() != root:
-        return None
-    return root, data
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+        same = data["id"] == pid and Path(data["root_path"]).resolve() == root
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise Unreachable("История проекта не открывается: папка, где она лежит, недоступна или описание проекта повреждено") from exc
+    return (root, data) if same else None
 
 
 def _sources(pid, data, private=False):
@@ -202,10 +209,10 @@ def decision_time(record, modified):
 
 
 def _said_after(record, modified):
-    """When it was said, if that was after the file had been written."""
+    """When it was said, if that was after the file had been written, or the file has been found to be the same (``review_same``)."""
     try:
         stamp = datetime.fromisoformat(record["updated_at"])
-        if stamp.tzinfo is not None and stamp.timestamp() >= modified:
+        if stamp.tzinfo is not None and (stamp.timestamp() >= modified or abs(record.get("same_at", 0) - modified) <= 2 * CLOCK_TICK):
             return stamp
     except (ValueError, KeyError, TypeError, OSError, OverflowError):
         pass

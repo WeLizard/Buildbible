@@ -51,6 +51,7 @@ from ..onboarding import questions as owner_questions
 from ..onboarding.registers import answer_question, registers_view
 from ..onboarding import reopen
 from ..onboarding.relink import relink
+from ..onboarding.result_files import MARKS
 from ..onboarding.brief import build_brief, route_view
 from ..onboarding.route import (accept_said_stages, check_evidence_type, decide_said_stage, place_tasks, request_verify_said,
                                 set_route, stage_of, submit_stage)
@@ -2230,7 +2231,7 @@ def register_connected_routes(app: FastAPI, proj_service: ProjectService, db_pat
             raise HTTPException(status_code=422, detail="Слишком длинный путь папки")
         try:
             access = _device_file_access(project_id, request, root)
-            rows = vf.find_kind(base, kind, under=under, skip=skip)
+            rows = vf.find_kind(base, kind, under=under, skip=[*skip, *([MARKS] if root == "companion" else [])])
             if access:
                 rows["files"] = _device_visible_rows(rows["files"], access)
             elif root == "companion":

@@ -1,9 +1,8 @@
 """Projects that come with BuildBible to look at: one press puts a copy of one among the owner's projects.
 
 ``samples/<id>`` holds ``sample.json`` (the words for the page, when each file was made), ``product`` (the folder of the
-project), ``companion`` (its route, tasks and journal) and ``marks`` (what the review board keeps about it in the Studio's own
-folder). They name the two folders as ``{{product}}`` and ``{{companion}}``; a copy gets its own paths, and its days move so that
-the work has just been done. ``pack`` makes such a folder out of a live project; a project built in one evening is spread over
+project) and ``companion`` (its route, tasks, journal and what the review board keeps about it). They name the two folders as
+``{{product}}`` and ``{{companion}}``; a copy gets its own paths, and its days move so that the work has just been done. ``pack`` makes such a folder out of a live project; a project built in one evening is spread over
 the days it would have taken. A copy belongs to its owner: it is changed, taken off the list and thrown away like any other.
 """
 from __future__ import annotations
@@ -25,7 +24,6 @@ SCHEMA = "bb.sample/1"
 WORDS = {".json", ".jsonl", ".md", ".txt", ".csv", ".yaml", ".yml"}  # files of a companion that may name folders and times
 LEFT_OUT = {".lock", ".tmp", ".pyc"}
 TIME = re.compile(r"\b20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})")
-MARKS = "review_*"  # the stores of the review board in <state>/workbench: <store>/<project>.json and pictures in <store>/<project>/
 PAUSE = 90.0  # seconds: what was done closer together belongs to one piece of work
 WORKDAY = (7, 9)  # hours of UTC: the first one and how many follow
 
@@ -105,7 +103,6 @@ def install(state_dir: Path, db_path: Path, sample_id: str, projects: List[Dict[
     product = _free(state_dir, home(), told["folder"])
     companion = depot.companion_for(state_dir, product)
     shift = (datetime.now(timezone.utc) - datetime.fromisoformat(told["made_at"])).days * 86400  # whole days, down: working hours stay so, nothing is of tomorrow
-    marks: List[Path] = []
 
     def own(folder: Path) -> None:
         for file, text in _each_text(folder) if folder.is_dir() else ():
@@ -119,22 +116,10 @@ def install(state_dir: Path, db_path: Path, sample_id: str, projects: List[Dict[
             os.utime(product / rel, (made + shift, made + shift))
         shutil.copytree(source / "companion", companion, copy_function=shutil.copyfile)
         own(companion)
-        for thing in sorted((source / "marks").glob("*/*")):
-            place = Path(state_dir) / "workbench" / thing.parent.name / thing.name
-            if place.exists():
-                continue  # his own marks, from an earlier copy
-            place.parent.mkdir(parents=True, exist_ok=True)
-            marks.append(place)
-            if thing.is_dir():
-                shutil.copytree(thing, place, copy_function=shutil.copyfile)
-            else:
-                text = thing.read_text(encoding="utf-8")
-                place.write_text(_retimed(text, lambda t: t + shift).replace("{{product}}", product.as_posix()).replace("{{companion}}", companion.as_posix()),
-                                 encoding="utf-8", newline="")
         return adopt_project(product, companion, name=told["title"], db_path=db_path)["project_id"]
     except (OSError, AdoptError, ValueError, KeyError) as exc:
-        for made_now in (product, companion, *marks):  # all were made a moment ago by this very call
-            shutil.rmtree(made_now, ignore_errors=True) if made_now.is_dir() else made_now.unlink(missing_ok=True)
+        for made_now in (product, companion):  # both were made a moment ago by this very call
+            shutil.rmtree(made_now, ignore_errors=True)
         raise ValueError(f"Поставить пример не получилось: {exc}") from exc
 
 
@@ -150,9 +135,8 @@ def _leave_out(companion: Path) -> None:
             setup.write_text(json.dumps(said, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
-def pack(product: Path, companion: Path, target: Path, *, title: str, about: str, state_dir: Optional[Path] = None, days: int = 0) -> Dict[str, Any]:
-    """Make ``target`` (``samples/<id>``) out of a live project. ``state_dir``: the Studio it lives in, for the marks of the board.
-    ``days``: over how many days to spread the work. Refuses when a path of this computer would leave with it."""
+def pack(product: Path, companion: Path, target: Path, *, title: str, about: str, days: int = 0) -> Dict[str, Any]:
+    """Make ``target`` (``samples/<id>``) out of a live project. ``days``: over how many days to spread the work. Refuses when a path of this computer would leave with it."""
     product, companion = Path(product).resolve(), Path(companion).resolve()
     project = json.loads((companion / ".buildbible/project.json").read_text(encoding="utf-8"))["id"]
     if target.exists():
@@ -161,16 +145,10 @@ def pack(product: Path, companion: Path, target: Path, *, title: str, about: str
     shutil.copytree(product, target / "product", ignore=unwanted, copy_function=shutil.copyfile)
     shutil.copytree(companion, target / "companion", ignore=unwanted, copy_function=shutil.copyfile)
     _leave_out(target / "companion")
-    for thing in sorted((Path(state_dir) / "workbench").glob(f"{MARKS}/{project}*")) if state_dir else ():
-        if thing.is_dir():
-            shutil.copytree(thing, target / "marks" / thing.parent.name / thing.name, copy_function=shutil.copyfile)
-        elif thing.stem == project:
-            (target / "marks" / thing.parent.name).mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(thing, target / "marks" / thing.parent.name / thing.name)
     made = {p.relative_to(target / "product").as_posix(): (product / p.relative_to(target / "product")).stat().st_mtime
             for p in sorted((target / "product").rglob("*")) if p.is_file()}
     names = sorted(((product, "{{product}}"), (companion, "{{companion}}")), key=lambda p: -len(str(p[0])))
-    texts = {file: text for part in ("companion", "marks") if (target / part).is_dir() for file, text in _each_text(target / part)}
+    texts = dict(_each_text(target / "companion"))
     times = [_instant(m) for text in texts.values() for m in TIME.findall(text)]
     if not times:
         raise ValueError("В спутнике нет ни одного времени: это не проект, в котором работали")

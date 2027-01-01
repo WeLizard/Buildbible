@@ -111,4 +111,20 @@ def test_what_was_carried_over_opens_with_its_history(tmp_path):
             assert Path(known["bakery"]["product"]) == tmp_path / "bakery far away" and Path(known["lighthouse"]["product"]) == shelf / "lighthouse"
             view = page.evaluate("fetch('/api/connected/bakery').then(r => r.json())")
             assert re.search(r"Сделано на старом компьютере", json.dumps(view, ensure_ascii=False))
+
+            many = tmp_path / "many"
+            for n in range(40):
+                (many / f"project-{n}" / ".git").mkdir(parents=True)
+            page.evaluate("f => fetch('/api/places', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: f }) })", str(many))
+            page.reload()
+            open_places(page)
+            expect(page.locator(".pl-found .cx-depot-row").first).to_be_visible()
+            for width in (1440, 1000, 400):  # forty projects are found: the block stays right under the list of his places
+                page.set_viewport_size({"width": width, "height": 960})
+                page.wait_for_timeout(300)
+                page.locator(".pl-list").evaluate("n => n.scrollIntoView({ block: 'start' })")
+                shot(f"4-many-{width}")
+                gap = page.evaluate("() => document.querySelector('.pl-ready').getBoundingClientRect().top - document.querySelector('.pl-list').getBoundingClientRect().bottom")
+                assert 0 <= gap <= 40, (width, gap)
+                assert not edge_flaws(page), width
         browser.close()

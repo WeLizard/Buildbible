@@ -112,7 +112,7 @@ def test_review_board_verdicts_roundtrip_security_and_mobile_guard(review_board_
     )
     assert r1.status_code == 200, r1.text
     assert r1.json()["entry"]["verdict"] == "like"
-    assert (state / "workbench" / "review_verdicts" / f"{pid}.json").is_file()
+    assert (state.parent / "comp" / "review" / "marks.json").is_file()
 
     r2 = owner.post(
         "/api/workbench/tools/review-board/action",
@@ -204,7 +204,7 @@ def test_agent_comments_append_without_changing_owner_or_media(review_board_env)
         "path": "videos/take_01.mp4", "kind": "video",
     }
     assert _review_action(owner, "save_verdict", owner_payload).status_code == 200
-    verdict_path = state / "workbench" / "review_verdicts" / f"{pid}.json"
+    verdict_path = state.parent / "comp" / "review" / "marks.json"
     owner_bytes = verdict_path.read_bytes()
     media = state.parent / "prod" / "videos" / "take_01.mp4"
     media_bytes = media.read_bytes()
@@ -226,7 +226,7 @@ def test_agent_comments_append_without_changing_owner_or_media(review_board_env)
         entries.append(entry)
         assert verdict_path.read_bytes() == owner_bytes
     assert len({entry["id"] for entry in entries}) == 3
-    comment_path = state / "workbench" / "review_agent_comments" / f"{pid}.json"
+    comment_path = state.parent / "comp" / "review" / "notes.json"
     assert json.loads(comment_path.read_text(encoding="utf-8")) == {key: entries}
     comment_bytes = comment_path.read_bytes()
     assert "read_replies" not in review_board.AGENT_ACTIONS
@@ -398,8 +398,7 @@ def test_corrupt_agent_notes_keep_owner_board_available(review_board_env):
     state, owner, _phone, pid = review_board_env
     payload = {"project_id": pid, "item_key": "product:videos/take_01.mp4", "verdict": "like", "comment": "Keep complete"}
     assert _review_action(owner, "save_verdict", payload).status_code == 200
-    notes = state / "workbench" / "review_agent_comments" / f"{pid}.json"
-    notes.parent.mkdir(parents=True)
+    notes = state.parent / "comp" / "review" / "notes.json"
     notes.write_bytes(b"{broken json")
     response = _review_action(owner, "list_verdicts", {"project_id": pid})
     assert response.status_code == 200, response.text
@@ -431,7 +430,7 @@ def test_agent_comments_existing_authorization_and_no_edit_actions(review_board_
             assert response.status_code == denied_status, response.text
     assert not (state / "workbench" / "review_agent_comments").exists()
     assert _review_action(owner, "add_agent_comment", _agent_payload(pid)).status_code == 200
-    path = state / "workbench" / "review_agent_comments" / f"{pid}.json"
+    path = state.parent / "comp" / "review" / "notes.json"
     before = path.read_bytes()
     for action in ("update_agent_comment", "delete_agent_comment"):
         assert _review_action(owner, action, _agent_payload(pid)).status_code == 422
@@ -456,8 +455,8 @@ def test_media_info_roundtrip_persistence_leaves_media_owner_and_notes_unchanged
     }).status_code == 200
     assert _review_action(owner, "add_agent_comment", _agent_payload(pid)).status_code == 200
     media = state.parent / "prod" / "videos" / "take_01.mp4"
-    protected = [media, *(state / "workbench" / folder / f"{pid}.json"
-                          for folder in ("review_verdicts", "review_agent_comments"))]
+    protected = [media, *(state.parent / "comp" / "review" / f"{name}.json"
+                          for name in ("marks", "notes"))]
     before = {path: path.read_bytes() for path in protected}
     response = _review_action(owner, "set_media_info", payload)
     assert response.status_code == 200, response.text
@@ -468,9 +467,9 @@ def test_media_info_roundtrip_persistence_leaves_media_owner_and_notes_unchanged
     assert entry["title"] == "A quiet turn"
     assert entry["generator"] == "Experimental renderer"
     assert datetime.fromisoformat(entry["updated_at"]).tzinfo is not None
-    path = state / "workbench" / "review_media_info" / f"{pid}.json"
+    path = state.parent / "comp" / "review" / "titles.json"
     assert json.loads(path.read_text(encoding="utf-8")) == {key: entry}
-    assert list(path.parent.iterdir()) == [path]
+    assert {p.name for p in path.parent.iterdir()} == {"marks.json", "notes.json", "titles.json"}
     fresh_owner = owner_client(create_app(db_path=state / "bb.db", mobile_origin=ORIGIN))
     listed = _review_action(fresh_owner, "list_media_info", {"project_id": pid})
     assert listed.status_code == 200, listed.text
@@ -685,8 +684,8 @@ def test_media_info_corruption_and_note_corruption_are_isolated_from_owner_board
     response = _review_action(owner, "set_media_info", _media_payload(pid))
     assert response.status_code == 200, response.text
     info = {payload["item_key"]: response.json()["entry"]}
-    metadata = state / "workbench" / "review_media_info" / f"{pid}.json"
-    notes = state / "workbench" / "review_agent_comments" / f"{pid}.json"
+    metadata = state.parent / "comp" / "review" / "titles.json"
+    notes = state.parent / "comp" / "review" / "notes.json"
     notes_before = notes.read_bytes()
     metadata_before = metadata.read_bytes()
     metadata.write_bytes(b"{broken json")

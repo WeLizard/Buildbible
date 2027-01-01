@@ -196,7 +196,7 @@ def test_incompatible_bind_cannot_pass_even_with_same_claimed_fingerprint(connec
 
 
 def test_picture_uses_same_history_and_conflicting_publications_are_serialized(connected):
-    product, _companion, app, act, agent, stream = connected
+    product, companion, app, act, agent, stream = connected
     original_bytes, original_picture = picture("blue")
     (product / "still.jpg").write_bytes(original_bytes)
     (product / "red.jpg").write_bytes(picture("red")[0])
@@ -229,7 +229,7 @@ def test_picture_uses_same_history_and_conflicting_publications_are_serialized(c
     act("mark_iteration", status=409, **context(history), remark={**remark, "id": old_remark["id"]},
         picture=picture("red")[1])
     assert stream(old_remark["spot"]["file"]) == original_bytes
-    kept = next((product.parent / "state" / "workbench" / "review_shots").glob(f"*/{old_remark['shot']}"))
+    kept = companion / "review" / "shots" / old_remark["shot"]
     assert kept.read_bytes() == original_bytes
     assert stream(older["remarks"][0]["spot"]["file"]) == original_bytes
     assert current["snapshot"] == snapshot
@@ -321,7 +321,7 @@ def test_owner_can_close_and_reopen_current_remark_without_rewriting_evidence(co
     for field in ("text", "shot", "created_at", "spot"):
         assert opened[field] == marked[field]
     assert stream(opened["spot"]["file"]) == jpeg
-    old_shot = next((product.parent / "state" / "workbench" / "review_shots").glob(f"*/{opened['shot']}"))
+    old_shot = companion / "review" / "shots" / opened["shot"]
     assert old_shot.read_bytes() == jpeg
     changes_ = [e for e in changes.read_events(companion) if e["kind"] == "review_iteration_remark_status"]
     assert [(e["by"], e["closed"]) for e in changes_] == [("owner", True), ("owner", False)]

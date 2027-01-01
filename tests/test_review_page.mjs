@@ -20,6 +20,8 @@ test('discovery, changes to unassigned materials and answers never request a ver
   assert.deepEqual([anew.verdict, anew.stale, anew.waits], ['', true, false]);
   assert.deepEqual(R.marksBefore(anew), [said]);
   assert.equal(R.markOf({ ...f, modified: T(DAY) + 1 }, board({ verdicts: { [key]: said } })).stale, false, 'the clocks of a disk and of the Studio differ a little');
+  assert.equal(R.markOf({ ...f, modified: T(DAY) + 60 }, board({ verdicts: { [key]: { ...said, same_at: T(DAY) + 60 } } })).stale, false, 'written anew with the same contents');
+  assert.equal(R.markOf({ ...f, modified: T(DAY) + 90 }, board({ verdicts: { [key]: { ...said, same_at: T(DAY) + 60 } } })).stale, true, 'and changed after that');
   const notes = at => ({ verdicts: { [key]: said }, notes: { [key]: [{ agent: 'x', observation: 'y', created_at: at }] } });
   assert.equal(R.markOf(f, board(notes('2026-01-02T12:05:00Z'))).answered, true);
   assert.equal(R.markOf(f, board(notes('2026-01-02T11:00:00Z'))).waits, false);

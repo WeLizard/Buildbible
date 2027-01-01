@@ -20,6 +20,7 @@ from typing import Any, Callable, Container, Dict, Iterable, List, Mapping, Opti
 
 from ...onboarding import file_names, jobs
 from ...onboarding import viewer_files as vf
+from ...onboarding.result_files import MARKS
 from .folders import stale
 
 ALONE = "alone"      # ``made_from``: a cell of its own, whatever the name says
@@ -424,9 +425,9 @@ SECONDS = 15.0
 
 def folders_of(root: str, settings: Mapping[str, Mapping[str, Any]]) -> Tuple[List[str], List[str]]:
     """Which folders of a source are shown and which are not. Of the companion, only what was sent to be looked at, unless
-    he chose otherwise: the rest (runs, journals) is the kitchen."""
-    chosen = settings.get(root)
-    return (list(chosen.get("under") or ()), list(chosen.get("skip") or ())) if chosen else (["assets"] if root == "companion" else [], [])
+    he chose otherwise: the rest (runs, journals) is the kitchen. The pictures of his own remarks are never files to look at."""
+    chosen, own = settings.get(root), [MARKS] if root == "companion" else []
+    return (list(chosen.get("under") or ()), [*(chosen.get("skip") or ()), *own]) if chosen else (["assets"] if own else [], own)
 
 
 def listing(roots: Mapping[str, Path], settings: Mapping[str, Mapping[str, Any]], seen: Mapping[str, str], info: Mapping[str, Any], verdicts: Mapping[str, Any], gone: Container[str] = (),

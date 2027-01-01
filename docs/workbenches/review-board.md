@@ -95,4 +95,4 @@
 
 ## Где это лежит
 
-Экран — `extensions/review_board/ui/`, действия — `extensions/workbench/review_board.py`. Плеер с участком (`web/kit/film.mjs`) и рисование места (`web/spots.js`) общие с «Анимацией персонажа». Пометки и картинки к ним хранятся в папке Студии, проект не меняется.
+Экран — `extensions/review_board/ui/`, действия — `extensions/workbench/review_board.py`. Плеер с участком (`web/kit/film.mjs`) и рисование места (`web/spots.js`) общие с «Анимацией персонажа». Оценки, пометки и картинки к ним лежат в папке истории проекта, в `review/`, и переезжают вместе с ней. Сам проект не меняется. Где они лежат и как туда переходит старое, знает `extensions/workbench/review_store.py`.

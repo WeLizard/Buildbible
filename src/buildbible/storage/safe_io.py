@@ -280,15 +280,20 @@ def remove_file_checked(file_path: Path, check: Callable[[bytes], None], timeout
         if held is None:
             return
         check(held)
-        deadline = time.monotonic() + timeout_seconds
-        while True:
-            try:
-                target.unlink()
-                return
-            except PermissionError:
-                if os.name != "nt" or time.monotonic() >= deadline:
-                    raise
-                time.sleep(0.01)
+        remove_file(target, timeout_seconds)
+
+
+def remove_file(target: Path, timeout_seconds: float = 5.0) -> None:
+    """For who holds its lock already. On Windows a file that somebody is reading goes a moment later."""
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        try:
+            target.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            if os.name != "nt" or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.01)
 
 
 def atomic_update_file_cas(

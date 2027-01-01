@@ -118,19 +118,19 @@ def test_an_evening_of_work_becomes_days_of_work():
 
 def test_the_marks_of_the_board_travel_with_the_project(shelf, client, tmp_path):
     sample, told = shelf
-    maker, state = tmp_path / "maker", tmp_path / "maker/state"
+    maker = tmp_path / "maker"
     marks = {"art/lamp.bin": {"verdict": "like", "comment": "ярко", "updated_at": LONG_AGO, "root": "product", "path": (maker / "Little light/art/lamp.bin").as_posix()}}
-    for name, body in ((f"review_verdicts/{told['project']}.json", json.dumps(marks).encode()), (f"review_shots/{told['project']}/a.png", b"png"), ("review_verdicts/other.json", b"{}")):
-        (state / "workbench" / name).parent.mkdir(parents=True, exist_ok=True)
-        (state / "workbench" / name).write_bytes(body)
-    sample_projects.pack(maker / "Little light", maker / "_buildbible/Little light", sample, title="Little light", about="x", state_dir=state)
-    assert not list(sample.rglob("other.json"))
+    review = maker / "_buildbible/Little light/review"
+    (review / "shots").mkdir(parents=True)
+    (review / "marks.json").write_text(json.dumps(marks), encoding="utf-8"), (review / "shots/a.png").write_bytes(b"png")
+    sample_projects.pack(maker / "Little light", maker / "_buildbible/Little light", sample, title="Little light", about="x")
     home = tmp_path / "Projects"
     client.post("/api/start/folder", json={"folder": str(home)})
     assert client.post("/api/start/sample", json={"id": "tiny"}).status_code == 201
-    put = tmp_path / "state/workbench"
-    got = json.loads((put / f"review_verdicts/{told['project']}.json").read_text(encoding="utf-8"))["art/lamp.bin"]
-    assert got["comment"] == "ярко" and Path(got["path"]) == home / "Little light/art/lamp.bin" and (put / f"review_shots/{told['project']}/a.png").read_bytes() == b"png"
+    row = next(r for r in client.get("/api/connected").json() if r["id"] == told["project"])
+    put = Path(row["companion"]) / "review"
+    got = client.post("/api/workbench/tools/review-board/action", json={"action": "list_verdicts", "payload": {"project_id": told["project"]}}).json()["verdicts"]["art/lamp.bin"]
+    assert got["comment"] == "ярко" and Path(got["path"]) == home / "Little light/art/lamp.bin" and (put / "shots/a.png").read_bytes() == b"png"
     assert datetime.fromisoformat(got["updated_at"]) > datetime.now(timezone.utc) - timedelta(days=370)
 
 

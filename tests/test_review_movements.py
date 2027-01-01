@@ -14,10 +14,10 @@ from buildbible.onboarding import owner_bin
 from buildbible.extensions.workbench import review_board as board, review_guide as guide, review_movements as moves
 
 
-def _put(root: Path, rel: str, at: float) -> str:
+def _put(root: Path, rel: str, at: float, contents: bytes = b"x") -> str:
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"x")
+    path.write_bytes(contents)
     os.utime(path, (at, at))
     return f"product:{rel}"
 
@@ -203,7 +203,7 @@ def test_a_verdict_on_a_replaced_file_no_longer_counts(place):
     state, root, _ = place
     key = _put(root, "shots/actor/a02_run.mp4", 1000)
     _say(state, key, "like")
-    _put(root, "shots/actor/a02_run.mp4", 4_000_000_000)
+    _put(root, "shots/actor/a02_run.mp4", 4_000_000_000, b"another take")
     now = _one(state, "a02")
     assert now["now"] == {"stage": 0, "need": "review"} and now["steps"][0][0]["stale"]
 
