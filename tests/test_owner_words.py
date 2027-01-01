@@ -65,7 +65,7 @@ def test_every_reason_a_check_is_not_tied_to_the_files_has_words_too():
     ("Evidence input is not a regular file: docs", "«docs» — не файл"),
     ("ЗАД-1: already held by agent:Клод; explicit handoff is required.", "уже делает агент Клод"),
     ("Linked or reparse evidence input refused: модель.blend", "«модель.blend» — ссылка"),
-    ("Invalid agent: 'Клод'", "Имя исполнителя «Клод» не подходит"),
+    ("Invalid agent: 'Старший художник'", "Имя исполнителя «Старший художник» не подходит"),
     ("successor: expected nonempty text up to 64 characters", "«Кто продолжит», не длиннее 64"),
     ("Invalid track manifest 'broken.json': Track 'custom' has no terminal stage", "«broken.json» не подходит: Track 'custom' has no terminal stage"),
     ("BB-A-B: alternate queue identity for BB-A-B; inspect task_status for T-9, do not create a replacement.", "под кодом T-9"),

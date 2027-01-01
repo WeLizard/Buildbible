@@ -66,7 +66,7 @@ class ProfileWorkbench:
     """Resolve project ids from one profile DB and expose only the selected companion projects."""
 
     def __init__(self, agent: str, project_ids: Optional[Sequence[str]] = None):
-        ch._check_name("agent", agent)
+        ch.check_agent(agent)
         self.agent = agent
         self.by = f"agent:{agent}"
         self.db_path = get_default_db_path()

@@ -130,6 +130,9 @@ ACK_STATUSES = ("applied", "acknowledged", "deferred")
 # the next run takes a fresh snapshot instead of reporting every item as removed and added.
 SNAPSHOT_IDS = 4  # 4: a title written on two lines is read to its end; 3: a key at the start of a title is the id and is no longer part of the title
 SAFE_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+# An agent signs with a name the person reads: «аниматор» as well as «animator». One alphabet in a name: with two of them
+# one name could be written to look like another.
+AGENT_NAME = re.compile(r"(?:[A-Za-z0-9_.-]{1,80}|[А-Яа-яЁё0-9_.-]{1,80})\Z")
 
 
 def _now() -> str:
@@ -186,7 +189,7 @@ def _check_name(kind: str, value: str, pattern: "re.Pattern[str]" = SAFE_NAME) -
 
 def check_agent(name: str) -> str:
     """The name an agent signs with: the same rule for its MCP server and for the command line."""
-    return _check_name("agent", name)
+    return _check_name("agent", name, AGENT_NAME)
 
 
 def _events_file(companion: Path) -> Path:
@@ -374,7 +377,7 @@ def record_agent_event(companion: Path, agent: str, kind: str, target: str, text
                        **fields: Any) -> Dict[str, Any]:
     if kind not in AGENT_KINDS:
         raise ValueError(f"Unknown agent event kind: {kind}")
-    by = f"agent:{_check_name('agent', agent)}"
+    by = f"agent:{check_agent(agent)}"
     from .claims import append_work_event, claim_task
     if kind == "take":
         return claim_task(companion, by, target, text, **fields)
@@ -543,7 +546,7 @@ def detect_queue_changes(companion: Path) -> List[Dict[str, Any]]:
 
 
 def _acks_file(companion: Path, agent: str) -> Path:
-    return companion / "events" / "acks" / f"{_check_name('agent', agent)}.json"
+    return companion / "events" / "acks" / f"{check_agent(agent)}.json"
 
 
 def ack(companion: Path, agent: str, event_ids: List[str], status: str) -> Dict[str, str]:
@@ -711,7 +714,7 @@ def hook(companion: Path, agent: str, payload: Dict[str, Any]) -> Dict[str, Any]
         return {}  # loop prevention: the turn was already continued by a Stop hook
     session = payload.get("session_id")
     session = session if isinstance(session, str) and SAFE_NAME.match(session) else "default"
-    state_path = companion / "events" / "sessions" / f"{_check_name('agent', agent)}-{session}.json"
+    state_path = companion / "events" / "sessions" / f"{check_agent(agent)}-{session}.json"
     state = _read_json(state_path, {})
     sig = _signature(companion)
     if event_name in ("PostToolUse",) and state.get("signature") == sig:
@@ -835,7 +838,7 @@ def hook_config(projects_file: Path, agent: str, python: str = "python") -> Dict
     owner items that arrived during a turn, before the turn ends (``Stop``).
     """
     # The agent name ends up in a command line the owner pastes into client settings.
-    _check_name("agent", agent)
+    check_agent(agent)
     entry_script = Path(__file__).resolve().parents[3] / "tools" / "buildbible_entry.py"
     runner = f'"{python}" "{entry_script}"' if entry_script.is_file() else f'"{python}" -m buildbible.cli'
     command = f'{runner} hook --agent {agent} --projects "{Path(projects_file).resolve()}"'

@@ -49,7 +49,7 @@ except ModuleNotFoundError:  # Python 3.10
 
 from . import agent_clients
 from .proctree import Tree
-from .changes import (HOOK_PROJECTS_SCHEMA, _check_name, _read_json, connected_companions, hook_config,
+from .changes import (HOOK_PROJECTS_SCHEMA, _read_json, check_agent, connected_companions, hook_config,
                       source_path)
 
 CLIENTS = ("claude", "codex")
@@ -467,7 +467,7 @@ def plan(companion: Path, agent: str, client: str, home: Optional[Path] = None,
     entry = next((e for e in mcp_clients() if e["id"] == client), None) if client not in CLIENTS else None
     if client not in CLIENTS and entry is None:
         raise ValueError(f"Unknown client: {client}; supported: {', '.join(known_clients())}")
-    _check_name("agent", agent)
+    check_agent(agent)
     companion = Path(companion).resolve()
     project = json.loads((companion / ".buildbible" / "project.json").read_text(encoding="utf-8"))
     if entry is not None:

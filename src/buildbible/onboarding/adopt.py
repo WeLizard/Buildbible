@@ -191,7 +191,9 @@ def apply_owner_queue(mapping: Dict[str, Any], onboarding: Path, roots: Dict[str
     choice = _owner_queue(onboarding)
     if not choice:
         return mapping
-    sid = next((sid for sid, root in roots.items() if Path(root).resolve() == Path(choice["root"]).resolve()), None)
+    # There is one product, wherever it lies now.
+    sid = "product" if choice["source_id"] == "product" else next(
+        (sid for sid, root in roots.items() if Path(root).resolve() == Path(choice["root"]).resolve()), None)
     found = queue_items(roots[sid], choice["path"]) if sid is not None else {"unreadable": True}
     if found.get("unreadable"):
         return mapping
@@ -300,27 +302,28 @@ def adopt_project(
     *,
     project_id: Optional[str] = None,
     name: Optional[str] = None,
-    private_paths: Iterable[str | Path] = (),
+    private_paths: Iterable[str | Path] | Dict[str, str] = (),
     db_path: Optional[Path] = None,
     replace_private: bool = False,
 ) -> Dict[str, Any]:
     """Connect (or look again at) a product. ``replace_private``: ``private_paths`` is the
-    owner's whole list of extra private folders, earlier ones not in it are forgotten."""
+    owner's whole list of extra private folders, earlier ones not in it are forgotten; given by their
+    ids, they keep them."""
     product = _checked_path(product)
     companion = _checked_path(companion, must_exist=False)
     if not product.is_dir():
-        raise AdoptError(f"Product directory not found: {product}")
+        raise AdoptError(f"Папка проекта не найдена: {product}")
     if companion == product or product in companion.parents:
-        raise AdoptError("The companion must be outside the product: the product stays clean")
+        raise AdoptError("Папка с историей не может лежать внутри проекта: в самом проекте BuildBible ничего не пишет")
     if companion in product.parents:
-        raise AdoptError("The companion must not contain the product")
+        raise AdoptError("Проект не может лежать внутри папки со своей историей")
     explicit_id = project_id
     name = name or product.name
 
     meta = companion / ".buildbible" / "project.json"
     _checked_path(meta, must_exist=False)
     if companion.exists() and any(companion.iterdir()) and not meta.exists():
-        raise AdoptError(f"{companion} is not empty and is not a BuildBible companion")
+        raise AdoptError(f"Папка {companion} не пуста, и истории BuildBible в ней нет. Выберите для истории другую папку")
     expected_sha = ""
     stale: list = []
     if meta.exists():
@@ -330,7 +333,7 @@ def adopt_project(
         if not explicit_id and existing.get("id"):
             project_id = existing["id"]  # a repeated connection keeps the id the companion already has
         if existing.get("id") != project_id:
-            raise AdoptError(f"{companion} is the companion of project '{existing.get('id')}'")
+            raise AdoptError(f"В папке {companion} лежит история другого проекта: «{existing.get('name') or existing.get('id')}»")
         previous = next((s.get("uri_or_path") for s in existing.get("sources", [])
                          if s.get("source_id") == "product"), None)
         if replace_private:
@@ -343,7 +346,7 @@ def adopt_project(
     before = _snapshot(_walk(product))
     report = observe_project(product)
     if not report["read_only"]["unchanged"]:
-        raise AdoptError("The product changed during observation; retry when it is idle")
+        raise AdoptError("Проект менялся, пока BuildBible его читала. Повторите, когда в нём никто не работает")
 
     kind = "git_repo" if identity["is_repository"] else "local_dir"
     sources = [_source("product", name, product, private=False, kind=kind)]
@@ -351,16 +354,16 @@ def adopt_project(
         sources.append(_source(f"private_{i}", f"{name}: {rel}", product / rel, private=True, kind="doc_dir"))
     reports: Dict[str, Any] = {"product": report}
     roots: Dict[str, Path] = {"product": product}
-    for i, extra in enumerate(private_paths, 1):
+    named = private_paths if isinstance(private_paths, dict) else {f"private_extra_{i}": p for i, p in enumerate(private_paths, 1)}
+    for sid, extra in named.items():
         extra = Path(extra).resolve()
         if not extra.is_dir():
-            raise AdoptError(f"Private source not found: {extra}")
+            raise AdoptError(f"Личная папка не найдена: {extra}")
         if extra == companion or extra in companion.parents or companion in extra.parents:
-            raise AdoptError("The companion must not overlap a private source")
-        sid = f"private_extra_{i}"
+            raise AdoptError("Личная папка и папка с историей не должны лежать одна в другой")
         extra_report = observe_project(extra)
         if not extra_report["read_only"]["unchanged"]:
-            raise AdoptError(f"{extra} changed during observation; retry when it is idle")
+            raise AdoptError(f"Папка {extra} менялась, пока BuildBible её читала. Повторите, когда в ней никто не работает")
         reports[sid], roots[sid] = extra_report, extra
         sources.append(_source(sid, extra.name, extra, private=True, kind="doc_dir"))
 

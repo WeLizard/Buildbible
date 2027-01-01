@@ -20,7 +20,7 @@ from typing import Any, Iterable, Optional, Sequence
 from ..storage.safe_io import atomic_update_file_cas, is_inside
 from ..tracks.service import ProductionTracks, TrackLink
 from .changes import (
-    SAFE_NAME, TASK_ID, _append_locked, _journal_lock, _now, _record, canonical_queue, read_events, record_checked,
+    AGENT_NAME, TASK_ID, _append_locked, _journal_lock, _now, _record, canonical_queue, read_events, record_checked,
     task_event_target,
 )
 from .work import kinds_of, record_manual_work, report, work_state
@@ -267,7 +267,7 @@ def place_tasks(companion: Path, by: str, tasks: Optional[dict[str, Optional[str
     The task file itself is not touched. An agent does not move what the owner placed: such items are
     left where they are and named in ``kept``. Adapters authenticate ``by``.
     """
-    if by != "owner" and not (isinstance(by, str) and by.startswith("agent:") and SAFE_NAME.fullmatch(by[6:])):
+    if by != "owner" and not (isinstance(by, str) and by.startswith("agent:") and AGENT_NAME.fullmatch(by[6:])):
         raise ValueError("Expected owner or agent:<name> as the author")
     tasks, sections = dict(tasks or {}), dict(sections or {})
     if not tasks and not sections:
@@ -581,7 +581,7 @@ def submit_stage(companion: Path, by: str, stage: str, text: str,
     """
     target = stage_target(stage)
     if by != "owner" and not (isinstance(by, str) and by.startswith("agent:")
-                              and SAFE_NAME.fullmatch(by[6:])):
+                              and AGENT_NAME.fullmatch(by[6:])):
         raise ValueError("Expected owner or agent:<name> as the stage author")
     if not isinstance(text, str) or not text.strip() or len(text) > 20000:
         raise ValueError("Нужно описание от 1 до 20000 символов")
@@ -787,7 +787,7 @@ def report_said_stage(companion: Path, agent: str, stage: str, verdict: str, tex
     hands the stage in through ``submit_stage`` like any agent result, with the files attached; the
     owner then accepts it through the ordinary accept. ``missing`` / ``contradicts`` are only a
     report event with no status change. An agent cannot accept."""
-    if not (isinstance(agent, str) and SAFE_NAME.fullmatch(agent)):
+    if not (isinstance(agent, str) and AGENT_NAME.fullmatch(agent)):
         raise ValueError("Некорректное имя агента")
     if verdict not in VERDICTS:
         raise ValueError("verdict: confirmed, missing или contradicts")

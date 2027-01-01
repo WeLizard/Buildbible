@@ -2,7 +2,7 @@
   "product:work/scarf_now.jpg": [
     {
       "id": "3f3ea8a5ee404a2b8de722fd870044fc",
-      "agent": "artist",
+      "agent": "художник",
       "observation": "Исправлено: повязала жёлтый шарф с кистями. Его видно с другого конца причала.",
       "suggested_uses": [],
       "issues": "",
@@ -12,7 +12,7 @@
   "product:video/groza_wings.mp4": [
     {
       "id": "a86cf039dfc44d55abf2df2e1ec74266",
-      "agent": "animator",
+      "agent": "аниматор",
       "observation": "Второй проход. Взмах тяжелее, на молнии видно перепонку крыла.",
       "suggested_uses": [
         "Ночь грозы"
@@ -24,7 +24,7 @@
   "product:art/room/cover.jpg": [
     {
       "id": "8b7b95e6c4904a25ad35ecaaf820d2ce",
-      "agent": "artist",
+      "agent": "художник",
       "observation": "Свет идёт от печки и лампы, окна оставила холодными: за ними вечер, а внутри дом.",
       "suggested_uses": [],
       "issues": "",

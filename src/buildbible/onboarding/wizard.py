@@ -28,7 +28,7 @@ from ..tracks.service import FULL, ProductionTracks
 from . import conveyor, depot, kit_install, needs as needs_book, resources as resource_catalog, wizard_page as page
 from .adopt import adopt_project
 from .catalog import STARTER
-from .changes import _check_name, _record, read_events, record_checked
+from .changes import _record, check_agent, read_events, record_checked
 from .detect import catalog_digest, match_signals
 from .observe import _components, _walk
 from .relink import _checked_path
@@ -918,7 +918,7 @@ def validate_agent_question(agent: str, raw: Any, others: Iterable[Dict[str, Any
 
 def propose_question(companion: Path, agent: str, raw: Any) -> Dict[str, Any]:
     """An agent offers the owner a question. Nothing is applied: only the owner's answer does that."""
-    agent = _check_name("agent", agent)
+    agent = check_agent(agent)
     companion = Path(companion).resolve()
     others = [s["question"] for s in agent_questions(companion).values() if s["status"] == "open"]
     question = validate_agent_question(agent, raw, others)
@@ -941,7 +941,7 @@ def propose_question(companion: Path, agent: str, raw: Any) -> Dict[str, Any]:
 
 def withdraw_question(companion: Path, agent: str, question_id: str) -> Dict[str, Any]:
     """The author takes its own open question back."""
-    agent = _check_name("agent", agent)
+    agent = check_agent(agent)
 
     def check(events: List[Dict[str, Any]]) -> None:
         cur = _fold(events).get(question_id)

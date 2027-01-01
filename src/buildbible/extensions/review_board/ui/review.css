@@ -273,6 +273,7 @@ html:has(.rb-card.is-full) { overflow: hidden; }
 html:has(.rb-card.is-full) .rb-undo { top: 62px; bottom: auto; z-index: 50; }
 
 .rb-bin-button { min-width: 62px; }                 /* the first file in it does not move the row */
+.rb-bin-button > span { display: contents; }          /* without its word the sign stands in the middle */
 .rb-bin-button b { color: var(--link); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rb-bin-button b:empty, .rb-bin-word { display: none; }
 .k-dialog.rb-bin { width: min(860px, calc(100vw - 24px)); }

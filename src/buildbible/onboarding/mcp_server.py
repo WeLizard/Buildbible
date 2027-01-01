@@ -105,7 +105,7 @@ def _explained(fn):
 def opened(companion: Path, agent: str) -> Path:
     """The companion as a full path, once it is one and the agent's name is a name."""
     companion = Path(companion).resolve()
-    ch._check_name("agent", agent)
+    ch.check_agent(agent)
     if not (companion / ".buildbible" / "project.json").is_file():
         raise ValueError(f"{companion} is not a BuildBible companion (run adopt first)")
     return companion

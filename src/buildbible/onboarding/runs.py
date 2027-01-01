@@ -149,7 +149,7 @@ def _validate_runner(r: Any) -> Dict[str, Any]:
     if not isinstance(r, dict):
         raise ValueError("Описание агента должно быть объектом")
     rid = ch._check_name("runner", r.get("id", ""))
-    ch._check_name("agent", r.get("agent", ""))
+    ch.check_agent(r.get("agent", ""))
     if not isinstance(r.get("program"), str) or not r["program"].strip():
         raise ValueError(f"Агент {rid}: не указана программа")
     if r.get("format") not in FORMATS:

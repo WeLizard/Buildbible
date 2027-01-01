@@ -54,6 +54,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+input:placeholder-shown { text-overflow: ellipsis; }
 
 html { font-size: 17px; }
 
@@ -2247,7 +2248,7 @@ button.small, .tl-run-open.small { padding: 4px 10px; font-size: 0.85rem; }
 .cx-task > .cx-actions { opacity: 0.7; transition: opacity .15s; }
 .cx-task:hover > .cx-actions, .cx-task:focus-within > .cx-actions { opacity: 1; }
 @media (hover: none) { .cx-task > .cx-actions { opacity: 1; } }
-.cx-warn { color: #ffd9d1; background: rgba(240, 112, 92, .14); border-left: 3px solid var(--stop); border-radius: 0 4px 4px 0; padding: 12px 14px; }
+.cx-warn { color: #ffd9d1; background: rgba(240, 112, 92, .14); border-left: 3px solid var(--stop); border-radius: 0 4px 4px 0; padding: 12px 14px; overflow-wrap: anywhere; }
 .cx-warn button.link { padding: 0; }
 .cx-workspace-status { flex: none; margin: 8px; overflow-wrap: anywhere; }
 .cx-workspace-status button { margin-inline-start: 8px; }
@@ -2416,6 +2417,19 @@ button.pl-add:hover { background: var(--sheet-up); border-style: solid; }
 .pl-empty button.pl-pick { padding: 12px 24px; font-size: 1.05rem; }
 .pl-empty .pl-path { max-width: 520px; margin-top: 18px; }
 .pl-empty .pl-note { margin-top: 22px; color: var(--graphite); }
+
+/* A project carried over from another computer: its history is there already (ready-projects.js). */
+.pl > .pl-ready { grid-column: 1; }
+.pl > .pl-found { grid-row: 1 / span 2; }
+.pl > .pl-empty + .pl-ready { grid-column: 1 / -1; max-width: 760px; }
+@media (min-width: 1101px) { .pl > .pl-found { grid-column: 2; } }
+@media (max-width: 1100px) { .pl > .pl-found { grid-row: auto; } }
+.pl-ready-said { margin: 0 0 14px; color: var(--paper-dim); font-size: 0.95rem; max-width: 60ch; }
+.pl-ready-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.pl-ready-row > .pl-place-text { flex: 1 1 auto; }
+.pl-ready-row > button { flex: none; }
+.pl-ready-row .cx-warn { font-size: 0.9rem; }
+.pl-ready-all { margin-bottom: 12px; }
 
 /* Found projects: a section per folder of projects, single projects together. */
 .pl-sec { margin-top: 14px; }

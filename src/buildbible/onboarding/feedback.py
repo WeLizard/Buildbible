@@ -186,7 +186,7 @@ def _guard_path(root: Path, path: Path):
 
 class FeedbackStore:
     def __init__(self, path, root, scope, actor, owner=False, companion=None):
-        if owner and actor != "owner" or not owner and not re.fullmatch(r"agent:[A-Za-z0-9_.:-]{1,100}", actor):
+        if owner and actor != "owner" or not owner and not re.fullmatch(r"agent:(?:[A-Za-z0-9_.:-]{1,100}|[А-Яа-яЁё0-9_.:-]{1,100})", actor):
             raise ValueError("Invalid bound feedback actor")
         self.path, self.root, self.scope = Path(path), Path(root), scope
         self.actor, self.owner, self.companion = actor, owner, companion

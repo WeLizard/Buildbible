@@ -14,6 +14,7 @@ test('files of packages stand among the models with the words of the card', () =
   assert.equal(titleOf(rig), 'Сторож · Модель со скелетом, посылка 3');
   assert.equal(wordsOf(row({ role: 'clip', title: 'Движение', label: 'бег', state: 'waiting' })), 'Движение «бег», посылка 3, ждёт решения');
   assert.equal(titleOf({ name: 'cat.glb', path: 'art/cat/cat.glb' }), 'cat.glb (art/cat)');
+  assert.equal(titleOf({ name: 'cat.glb', path: `assets/cat-mesh/revs/0cfe76${'a1'.repeat(29)}/cat.glb` }), 'cat.glb (assets/cat-mesh, версия 0cfe76)');
   assert.deepEqual(packModels(undefined), []);
 });
 

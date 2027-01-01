@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from buildbible.onboarding import changes, work
+from buildbible.onboarding import changes, claims, work
 from buildbible.onboarding.claims import claim_state
 
 
@@ -27,6 +27,27 @@ def test_claim_idempotent_and_refuses_other_actor(tmp_path):
         work.record_manual_work(tmp_path, "T1", "take", "start")
     assert changes.read_events(tmp_path) == [a]
     assert claim_state([a], "T1")["holder"] == "agent:alpha"
+
+
+def test_an_agent_may_sign_in_russian(tmp_path):
+    """The name is what the person reads on the screen: it goes the whole way, from the task to the changes the agent has read."""
+    taken = work.take(tmp_path, "аниматор", "T1")
+    assert taken["by"] == "agent:аниматор"
+    stop = _checkpoint(tmp_path, "аниматор", "T1", taken)
+    claims.transition_claim(tmp_path, "owner", "T1", taken["id"], stop["id"], successor="agent:звуковик", reason="дальше звук")
+    assert claim_state(changes.read_events(tmp_path), "T1")["holder"] == "agent:звуковик"
+    asked = changes.record_owner_event(tmp_path, "note", "T1", "Шаг короче")
+    assert asked["id"] in [e["id"] for e in changes.pending(tmp_path, "аниматор")]
+    changes.ack(tmp_path, "аниматор", [asked["id"]], "applied")
+    assert asked["id"] not in [e["id"] for e in changes.pending(tmp_path, "аниматор")]
+    assert (tmp_path / "events" / "acks" / "аниматор.json").is_file()
+
+
+def test_a_name_keeps_to_one_alphabet(tmp_path):
+    for name in ("alphа", "клоd", "Старший художник", "../аниматор", "аниматор\n", "", "ж" * 81):  # the first two look like a name of one alphabet
+        with pytest.raises(ValueError, match="Invalid agent"):
+            work.take(tmp_path, name, "T1")
+    assert changes.check_agent("звуковик-2.Ё") == "звуковик-2.Ё"
 
 
 def test_competing_processes_one_claim(tmp_path):

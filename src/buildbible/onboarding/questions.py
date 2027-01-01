@@ -80,7 +80,7 @@ def ask_owner(companion: Path, agent: str, question: str, about: Optional[str] =
     """An agent asks the owner. Nothing is decided: the owner answers in the Studio («Ждут меня», «Вопросы»)."""
     from . import runs  # lazy: the runs show the questions asked in them
     companion = Path(companion)
-    ch._check_name("agent", agent)
+    ch.check_agent(agent)
     if not isinstance(question, str) or not question.strip() or len(question) > QUESTION_LIMIT:
         raise ValueError(f"Вопрос — от 1 до {QUESTION_LIMIT} символов")
     if about is not None and (not isinstance(about, str) or len(about) > 400 or any(ord(c) < 32 for c in about)):
@@ -438,7 +438,7 @@ def render_to_carry_out(companion: Path) -> str:
 def report_applied(companion: Path, agent: str, question_id: str, what: str, files: Any = None, checked: Any = None) -> Dict[str, Any]:
     """An agent did what the owner answered: what changed, in which files, how it was checked."""
     companion = Path(companion)
-    ch._check_name("agent", agent)
+    ch.check_agent(agent)
     text, checked = _line(what, "Что сделано", 2000), _line(checked, "Чем проверено", 600)
     if not text:
         raise ValueError("Напиши, что сделано по этому ответу")

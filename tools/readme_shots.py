@@ -106,7 +106,7 @@ def shoot(folder: Path, box: Path, only) -> None:
                 shutil.copyfile(picture, product / "cover.jpg")
             made = post("/api/connected", product=str(product), companion=str(box / f"c{n}"))
             assert context.request.get(f"{base}/api/connected/{made['project_id']}").ok
-        work.report(box / "c0", "artist", "T2", "Восемь кадров причала разложены по порядку.", claim_id=work.take(box / "c0", "artist", "T2")["id"])
+        work.report(box / "c0", "художник", "T2", "Восемь кадров причала разложены по порядку.", claim_id=work.take(box / "c0", "художник", "T2")["id"])
         post("/api/start", action="close")
         quiet = context.request.get(base + "/api/machine/status").json()
         for asked in ("attention", "checks"):

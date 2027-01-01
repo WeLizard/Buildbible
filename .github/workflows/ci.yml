@@ -70,6 +70,9 @@ jobs:
       - name: Browser check of project discovery and relocation
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
         run: python tools/e2e/studio_depot_check.py
+      - name: Browser check of projects carried over from another computer
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
+        run: python -m pytest tools/e2e/ready_projects_check.py -q -p no:cacheprovider
       - name: Browser check of an answer to a task and the decision on it
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
         run: python -m pytest tools/e2e/task_answer_check.py -q -p no:cacheprovider

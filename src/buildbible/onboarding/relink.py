@@ -25,6 +25,10 @@ from ..storage.safe_io import atomic_update_file_cas, is_inside, plain_path, ree
 from . import changes as ch
 from .observe import _safe_git_remote
 
+class NeedsWord(ValueError):
+    """Only the owner can tell whether this is the same project; the text asks him, his yes is ``same`` or ``confirm_no_git``."""
+
+
 GIT_WAIT = 30  # seconds; reading an address takes a moment, but not on a computer busy with a build
 COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 
@@ -86,7 +90,9 @@ def _git(root: Path, *args: str) -> Optional[str]:
     env.update(GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1", GIT_TERMINAL_PROMPT="0",
                GIT_ALLOW_PROTOCOL="")
     try:
-        result = subprocess.run(["git", "--no-optional-locks", "-c", "protocol.allow=never",
+        # A disk from another computer belongs to another user, and git refuses such a folder: read as no answer, that
+        # would make «another project» of it. Only what runs nothing of the folder is asked here, so this folder is let in.
+        result = subprocess.run(["git", "--no-optional-locks", "-c", "protocol.allow=never", "-c", f"safe.directory={root.as_posix()}",
                                  "-C", str(root), *args], env=env, capture_output=True,
                                 stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
                                 errors="replace", timeout=GIT_WAIT)
@@ -134,7 +140,52 @@ def _previous_identity(project: Project, old: Path, *, old_linked: bool = False)
     return {"is_repository": False}
 
 
-def _journal_valid(companion: Path) -> None:
+def _common_commit(previous: dict, current: dict, new: Path) -> bool:
+    head = previous.get("head")
+    return bool(isinstance(head, str) and COMMIT.fullmatch(head) and current["head"] and _git(new, "merge-base", head, current["head"]))
+
+
+def compare(previous: Optional[dict], current: dict, new: Path) -> tuple[str, str]:
+    """Whether ``new`` holds the product whose identity was ``previous``: ``same`` and ``other`` are what git shows, ``unknown`` is
+    for the owner to tell; and why, in words."""
+    if previous is None:
+        return "unknown", "В старых данных нет отпечатка проекта, сверить не с чем."
+    was, now = bool(previous.get("is_repository")), current["is_repository"]
+    if not was or not now:
+        return "unknown", ("По git этого не видно: в папке его нет." if not was and not now
+                           else "Раньше проект был под git, а в этой папке git нет." if was else "Когда проект подключали, git в нём не было.")
+    before, address = previous.get("origin"), current["origin"]
+    if _common_commit(previous, current, new):
+        if before == address:
+            return "same", "тот же origin и общий коммит" if address else "общий коммит, адреса у репозитория нет"
+        return "unknown", f"История git общая, но адрес репозитория другой: был {before or 'не указан'}, теперь {address or 'не указан'}."
+    if before and before == address:
+        return "unknown", "Адрес репозитория тот же, но записи, с которой проект подключали, в его истории здесь нет."
+    if not previous.get("head") or not current["head"]:
+        return "unknown", "В истории git нечего сверить: в ней нет записей."
+    return "other", "нет общего коммита"
+
+
+def same_product(project: Project, old: Path, old_linked: bool, new: Path, confirm_no_git: bool) -> tuple[str, str, dict]:
+    """How it is known that ``new`` holds the same product: in words, in short, and its identity there. Raises when it is another
+    one, or when only the owner can tell and has not."""
+    previous, current = _previous_identity(project, old, old_linked=old_linked), git_identity(new)
+    if previous.get("is_repository") or current["is_repository"]:
+        # a repository that never had an address is known by its history alone
+        if previous.get("origin") != current["origin"] or not previous.get("is_repository") or not current["is_repository"]:
+            raise ValueError("другой origin или адрес репозитория не подтверждён; переезд отклонён")
+        answer, why = compare(previous, current, new)
+        if answer != "same":
+            raise ValueError("нет общего коммита в локальной истории: это другой проект или другая история")
+        return (why + ("" if not old_linked and old.is_dir() else " (по записи при подключении)"),
+                "git_origin_common_commit" if current["origin"] else "git_common_commit", current)
+    if not confirm_no_git:
+        raise NeedsWord("Папка без git — подтвердите, что это тот же проект")
+    return "по подтверждению владельца, без git", "owner_confirmed_non_git", current
+
+
+def _journal_place(companion: Path) -> None:
+    """The journal is the companion's own file and is not reached through a link."""
     for name in ("events", "events/.lock", "events/events.jsonl"):
         path = companion / name
         if path.exists() or path.is_symlink():
@@ -142,10 +193,38 @@ def _journal_valid(companion: Path) -> None:
                 raise ValueError("Журнал должен находиться в служебной папке BuildBible, без ссылок")
             if (name == "events" and not path.is_dir()) or (name != "events" and not path.is_file()):
                 raise ValueError("Повреждён путь журнала событий")
+
+
+def _journal_valid(companion: Path) -> None:
+    _journal_place(companion)
     errors = []
     events = ch.read_events(companion, errors)
     if errors or any(not all(key in event for key in ("id", "kind", "by", "at", "text")) for event in events):
         raise ValueError("Журнал событий повреждён; переезд не записан")
+
+
+def moved_event(old: str, new: str, verified: str, basis: str) -> dict:
+    return {"id": "e-" + uuid.uuid4().hex, "at": ch._now(), "by": "owner", "kind": "product_moved", "target": None,
+            "text": f"{old} → {new}", "old": old, "new": new, "verified": verified, "identity_basis": basis}
+
+
+def append_event(companion: Path, event: dict) -> None:
+    """One line more in the journal, or the journal as it was. The writer may have put some bytes down before the disk refused."""
+    journal = companion / "events/events.jsonl"
+    with ch._journal_lock(companion):
+        size = journal.stat().st_size if journal.exists() else None
+        try:
+            ch._append_locked(companion, event)
+        except OSError:
+            if journal.exists():
+                if size is None:
+                    journal.unlink()
+                else:
+                    with journal.open("r+b") as stream:
+                        stream.truncate(size)
+                        stream.flush()
+                        os.fsync(stream.fileno())
+            raise
 
 
 def _rollback_metadata(meta: Path, before: bytes, published: bytes) -> None:
@@ -226,26 +305,10 @@ def relink(project_id: str, new_folder: str | Path, *, confirm_no_git: bool = Fa
                                           plain_path(Path(s.uri_or_path).resolve()) == new for s in other.sources):
             raise ValueError("Эта папка уже подключена к другому проекту: " + other.id)
 
-    previous, current = _previous_identity(project, old, old_linked=old_linked), git_identity(new)
-    if previous.get("is_repository") or current["is_repository"]:
-        if not previous.get("origin") or previous["origin"] != current["origin"]:
-            raise ValueError("другой origin или адрес репозитория не подтверждён; переезд отклонён")
-        head = previous.get("head")
-        if (not isinstance(head, str) or not COMMIT.fullmatch(head) or not current["head"]
-                or not _git(new, "merge-base", head, current["head"])):
-            raise ValueError("нет общего коммита в локальной истории: это другой проект или другая история")
-        verified = "тот же origin и общий коммит" + ("" if not old_linked and old.is_dir()
-                                                       else " (по записи при подключении)")
-        basis = "git_origin_common_commit"
-    elif not confirm_no_git:
-        raise ValueError("Папка без git — подтвердите, что это тот же проект")
-    else:
-        verified, basis = "по подтверждению владельца, без git", "owner_confirmed_non_git"
+    verified, basis, current = same_product(project, old, old_linked, new, confirm_no_git)
 
     old_path, new_path = str(old).replace("\\", "/"), str(new).replace("\\", "/")
-    event = {"id": "e-" + uuid.uuid4().hex, "at": ch._now(), "by": "owner", "kind": "product_moved",
-             "target": None, "text": f"{old_path} → {new_path}", "old": old_path, "new": new_path,
-             "verified": verified, "identity_basis": basis}
+    event = moved_event(old_path, new_path, verified, basis)
     _journal_valid(companion)
     with ch._journal_lock(companion), reentrant_lock(service.project_store.db_manager.db_path):
         _journal_valid(companion)
@@ -255,24 +318,10 @@ def relink(project_id: str, new_folder: str | Path, *, confirm_no_git: bool = Fa
         # Match ProjectStore's serialization, not an unguarded reread that could
         # mistake another writer's update for the bytes this operation published.
         published = json.dumps(updated.model_dump(mode="json"), ensure_ascii=False, indent=2).encode("utf-8")
-        journal = companion / "events/events.jsonl"
-        journal_size = journal.stat().st_size if journal.exists() else None
         try:
-            ch._append_locked(companion, event)
+            append_event(companion, event)
         except OSError:
-            # The writer may have appended bytes before flush/fsync failed. Keep
-            # the old journal too; the lock excludes cooperating appenders here.
-            try:
-                if journal.exists():
-                    if journal_size is None:
-                        journal.unlink()
-                    else:
-                        with journal.open("r+b") as stream:
-                            stream.truncate(journal_size)
-                            stream.flush()
-                            os.fsync(stream.fileno())
-            finally:
-                _rollback_metadata(meta, before, published)
+            _rollback_metadata(meta, before, published)
             raise
     return {"project_id": project_id, "old": old_path, "new": new_path, "verified": verified,
             "identity_basis": basis, "event_id": event["id"]}

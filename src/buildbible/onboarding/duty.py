@@ -114,7 +114,7 @@ def _source(value: str) -> str:
     if value in ("owner", "timer"):
         return value
     if isinstance(value, str) and value.startswith("agent:"):
-        ch._check_name("agent", value[len("agent:"):])
+        ch.check_agent(value[len("agent:"):])
         return value
     raise ValueError(f"Неизвестный источник события: {value!r}")
 
@@ -691,7 +691,7 @@ def reports(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def report(companion: Path, agent: str, text: str, run_id: Optional[str] = None,
            now: Optional[datetime] = None) -> Dict[str, Any]:
     """A message to the owner. Limited per day: an agent that says too much is noise."""
-    ch._check_name("agent", agent)
+    ch.check_agent(agent)
     text = _text(text, 4000, "Сообщение")
     limit = settings(companion)["max_reports_per_day"]
     day = _local_day(_utc(now))
@@ -963,7 +963,7 @@ def tick(companion: Path, *, now: Optional[datetime] = None,
 # ---- An agent in its own window -------------------------------------------------------------------------
 
 def take_for_window(companion: Path, agent: str, now: Optional[datetime] = None) -> Dict[str, Any]:
-    ch._check_name("agent", agent)
+    ch.check_agent(agent)
     s = settings(companion)
     if not s["enabled"] or s["worker"] != "window":
         why = "дежурство выключено" if not s["enabled"] else "события разбирает Студия, не окно агента"

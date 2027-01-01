@@ -49,6 +49,7 @@ from ..core import helper_token
 from ..onboarding.adopt import AdoptError, adopt_project
 from ..onboarding import questions as owner_questions
 from ..onboarding.registers import answer_question, registers_view
+from ..onboarding import reopen
 from ..onboarding.relink import relink
 from ..onboarding.brief import build_brief, route_view
 from ..onboarding.route import (accept_said_stages, check_evidence_type, decide_said_stage, place_tasks, request_verify_said,
@@ -67,6 +68,17 @@ class ConnectRequest(BaseModel):
     companion: Optional[str] = None
     private: List[str] = Field(default_factory=list)
     name: Optional[str] = None
+    same: bool = False  # his word that it is the product the history found beside it is about
+
+
+class ReadyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    folder: str = Field(min_length=1, max_length=1000)
+
+
+class OpenReadyRequest(ReadyRequest):
+    product: Optional[str] = Field(default=None, min_length=1, max_length=1000)
+    same: bool = False
 
 
 class DepotRequest(BaseModel):
@@ -874,8 +886,30 @@ def register_connected_routes(app: FastAPI, proj_service: ProjectService, db_pat
         product = Path(req.product).expanduser()
         companion = Path(req.companion).expanduser() if req.companion else depot.companion_for(state_dir, product)
         try:
+            if reopen.waits(companion, product, db_path=db_path):  # its history is here already
+                return reopen.open_ready(companion, product, same=req.same, name=req.name, private=req.private, db_path=db_path)
             return adopt_project(product, companion, name=req.name, private_paths=req.private, db_path=db_path)
-        except (AdoptError, ValueError) as exc:
+        except reopen.NeedsWord as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @app.post("/api/connected/ready")
+    def ready_projects(req: ReadyRequest):
+        """Read-only: the projects whose history lies in this folder, and where their products are now."""
+        try:
+            return reopen.look(req.folder, db_path=db_path)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @app.post("/api/connected/open")
+    def open_ready_project(req: OpenReadyRequest):
+        """Owner: a project carried over with its history goes into the list. 409: the text asks him, ``same`` is his yes."""
+        try:
+            return reopen.open_ready(req.folder, req.product, same=req.same, db_path=db_path)
+        except reopen.NeedsWord as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
 
     @app.get("/api/connected/{project_id}")

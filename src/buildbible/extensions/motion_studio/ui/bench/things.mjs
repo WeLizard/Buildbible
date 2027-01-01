@@ -4,8 +4,9 @@
 /** Models of packages as the lists of the bench hold files; `rows` come from /conveyor/packages. */
 export const packModels = rows => (rows || []).filter(f => f.kind === 'model').map(f => ({ source: 'companion', path: f.path.replace(/^companion:/, ''), name: f.file, pack: f }));
 
-/** «Сторож · Модель со скелетом, посылка 3» for a file of a package, its own name and folder for any other. */
-export const titleOf = f => (f.pack ? `${f.pack.name} · ${wordsOf(f.pack)}` : `${f.name} (${f.path.slice(0, -f.name.length - 1)})`);
+/** «Сторож · Модель со скелетом, посылка 3» for a file of a package, its own name and folder for any other; the sum that names the
+ *  folder of a kept version is cut to what tells it from its neighbours. */
+export const titleOf = f => (f.pack ? `${f.pack.name} · ${wordsOf(f.pack)}` : `${f.name} (${f.path.slice(0, -f.name.length - 1).replace(/\/revs\/([0-9a-f]{6})[0-9a-f]{58}$/, ', версия $1')})`);
 export const wordsOf = p => `${p.title}${p.label ? ` «${p.label}»` : ''}, посылка ${p.version}${p.state === 'waiting' ? ', ждёт решения' : ''}`;
 
 /** A name inside the key of a job, as short as the key wants it: cut between letters, so that it is read back. */

@@ -194,6 +194,11 @@ def main(argv=None) -> int:
     relink.add_argument("folder", help="New product directory; it is only read")
     relink.add_argument("--confirm-no-git", action="store_true",
                         help="Confirm it is the same project when git cannot show it")
+    ready = sub.add_parser("open", help="Open projects BuildBible already keeps, carried over from another computer or disk")
+    ready.add_argument("folder", help="The companion of a project, or the folder where the companions lie")
+    ready.add_argument("--product", help="Where the product lies now, when it is not found by itself")
+    ready.add_argument("--same", action="store_true", help="Confirm it is the same project when git cannot show it")
+    ready.add_argument("--list", action="store_true", help="Only say what is kept in the folder")
     feedback = sub.add_parser("feedback", help="Project feedback inbox; does not change task order")
     feedback_actions = feedback.add_subparsers(dest="feedback_action", required=True)
     for action in ("add", "list", "recurrences", "show", "clarify", "propose", "take-batch", "batch-status", "release-batch"):
@@ -551,7 +556,7 @@ def main(argv=None) -> int:
             from .onboarding import changes
             if os.environ.get("BUILDBIBLE_MCP_PROFILE") == "discovery":
                 raise ValueError("Discovery scope has no access to project feedback")
-            changes._check_name("agent",args.agent)
+            changes.check_agent(args.agent)
             store=FeedbackStore.project(Path(args.companion),"agent:"+args.agent)
             if args.feedback_action=="add":
                 params={k:getattr(args,k) for k in ("category","title","actual","expected","component_id") if getattr(args,k) is not None}
@@ -732,6 +737,16 @@ def main(argv=None) -> int:
             parser.error(str(exc))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
+    if args.command == "open":
+        from .onboarding import reopen
+        try:
+            result = reopen.look(args.folder) if args.list else reopen.open_ready(args.folder, args.product, same=args.same)
+        except reopen.NeedsWord as exc:
+            parser.error(f"{exc}\n\nДа — повторите с --same")
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     if args.command == "tidy":
         from .onboarding.tidy import tidy_companion
         print(json.dumps(tidy_companion(Path(args.companion)), ensure_ascii=False, indent=2))
@@ -791,7 +806,7 @@ def _work_command(args, parser) -> int:
         return 0
     if args.command == "task-status":
         from .onboarding import changes
-        changes._check_name("agent", args.agent)
+        changes.check_agent(args.agent)
         print(json.dumps(work.read_task_status(companion, args.task), ensure_ascii=False))
         return 0
     if args.command == "check":

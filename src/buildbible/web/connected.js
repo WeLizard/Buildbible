@@ -501,7 +501,14 @@
   window.BBConnected = { current: () => current, row: id => rowsById[id] || null, icon: projectIcon, onPage, choose, home, known, follow, usual, openThing, openTask, moreMenu };
 
   async function connectFolder(product, companion) {
-    const r = await api('/api/connected', { method: 'POST', body: JSON.stringify({ product, companion, private: [] }) });
+    const send = same => api('/api/connected', { method: 'POST', body: JSON.stringify({ product, companion, private: [], same }) });
+    // Its history may lie at the usual place already. Where git cannot show that it is of this project, the server asks him.
+    const r = await send(false).catch(e => {
+      if (e.status !== 409) throw e;
+      if (!window.confirm(e.message)) throw new Error('не подключён: рядом лежит история другого проекта. Чтобы начать новую, выберите «Хранить в другой папке…»');
+      return send(true);
+    });
+    if (r.lost?.length) toast(`Эти папки проекта не нашлись: ${r.lost.join(', ')}. Их можно указать заново в настройках проекта.`, true);
     if (!r.product_unchanged) toast('Проект менялся во время чтения — проверьте его позже.', true);
     return r;
   }
@@ -619,13 +626,14 @@
       if (host.querySelector('.pl-path input')?.value) return;
       if (refused) { host.replaceChildren(el('p', { class: 'cx-muted' }, refused.message)); return; }
     }
-    if (!data.places.length) { placesEmpty(host); return; }
+    const ready = () => window.BBReady.block({ api, toast, show: showProject, refresh: refreshNav });
+    if (!data.places.length) { placesEmpty(host); host.append(ready()); return; }
     const { pick, path } = addPlaceControls(false);
     const list = el('section', { class: 'cx-block pl-list' },
       el('h3', {}, 'Где лежат ваши проекты'),
       el('ul', { class: 'pl-places' }, data.places.map(placeRow)),
       pick, path);
-    host.replaceChildren(list, foundBlock(data, added ? data.places[data.places.length - 1] : null));
+    host.replaceChildren(list, foundBlock(data, added ? data.places[data.places.length - 1] : null), ready());
   }
 
   // Found projects of every place in one list: a section per folder of projects, single

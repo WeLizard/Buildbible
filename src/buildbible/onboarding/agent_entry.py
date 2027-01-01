@@ -86,7 +86,7 @@ def _tool_guide(scope: str) -> dict[str, Any]:
 
 
 def _base(scope: str, agent: str) -> dict[str, Any]:
-    ch._check_name("agent", agent)
+    ch.check_agent(agent)
     return {"schema": SCHEMA, "purpose": PURPOSE, "scope": scope, "agent": agent,
             "read_only_entry": True, "owner_acceptance": True, "tool_guide": _tool_guide(scope),
             "rules": list(RULES)}

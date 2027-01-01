@@ -98,7 +98,7 @@ def claim_state(events: list[dict[str, Any]], task: str) -> dict[str, Any]:
             successor = event.get("successor")
             valid_successor = successor is None or successor == "owner" or (
                 isinstance(successor, str) and successor.startswith("agent:")
-                and ch.SAFE_NAME.fullmatch(successor[6:]))
+                and ch.AGENT_NAME.fullmatch(successor[6:]))
             if (actor != "owner" or event.get("confirm_stopped") is not True
                     or not valid_successor or event.get("expected_version") != previous_version
                     or not (state["status"] == "conflict" or (
@@ -122,7 +122,7 @@ def claim_state(events: list[dict[str, Any]], task: str) -> dict[str, Any]:
             authorized = (kind == "claim_release" and actor == state["holder"]) or (
                 kind == "claim_handoff" and actor == "owner" and isinstance(successor, str)
                 and successor != state["holder"] and (successor == "owner" or
-                    (successor.startswith("agent:") and ch.SAFE_NAME.fullmatch(successor[6:]))))
+                    (successor.startswith("agent:") and ch.AGENT_NAME.fullmatch(successor[6:]))))
             if (not authorized or state["status"] not in ("active", "returned")
                     or event.get("ref") != state["claim_id"] or not state["claim_id"]
                     or not state["checkpoint"] or event.get("checkpoint_ref") != state["checkpoint"]["id"]):
@@ -188,7 +188,7 @@ def claim_task(companion: Path, actor: str, task: str, text: str,
     if actor != "owner":
         if not actor.startswith("agent:"):
             raise ValueError("Invalid task actor")
-        ch._check_name("agent", actor.removeprefix("agent:"))
+        ch.check_agent(actor.removeprefix("agent:"))
     companion = Path(companion)
     with ch._journal_lock(companion):
         errors: list[int] = []
@@ -261,7 +261,7 @@ def save_checkpoint(companion: Path, actor: str, task: str, claim_id: str,
     if actor != "owner":
         if not actor.startswith("agent:"):
             raise ValueError("Invalid task actor")
-        ch._check_name("agent", actor.removeprefix("agent:"))
+        ch.check_agent(actor.removeprefix("agent:"))
     claim_id = _bounded(claim_id, "claim_id", 128)
     next_step = _bounded(next_step, "next_step", 4000)
     summary = _bounded(summary, "summary", 12000)
@@ -298,7 +298,7 @@ def _valid_actor(actor: str) -> str:
         return actor
     if not isinstance(actor, str) or not actor.startswith("agent:"):
         raise ValueError("Invalid task actor")
-    ch._check_name("agent", actor.removeprefix("agent:"))
+    ch.check_agent(actor.removeprefix("agent:"))
     return actor
 
 

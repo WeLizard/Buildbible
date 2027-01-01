@@ -141,7 +141,7 @@ RULES: List[Tuple[re.Pattern, Said]] = [(re.compile(p), said) for p, said in [
     (r"is not registered in", "Такой папки у проекта нет."),
     # what a file or a name is wrong in: the word of the service about it stays
     (r"^Invalid track manifest '([^']+)': (.+)", lambda m: f"Файл направления «{m[1]}» не подходит: {m[2]}"),
-    (r"^Invalid agent: '(.*)'$", lambda m: f"Имя исполнителя «{m[1]}» не подходит: нужны латинские буквы, цифры, точка, дефис или подчёркивание, без пробелов."),
+    (r"^Invalid agent: '(.*)'$", lambda m: f"Имя исполнителя «{m[1]}» не подходит: нужны буквы одного алфавита, русского или латинского, цифры, точка, дефис или подчёркивание, без пробелов."),
     (r"^Invalid [\w ]+(: .{0,90})?$", NO_ACTION),
     (r"^(Unknown|Invalid) (or |work|task|queue|feedback|confidence|impact|filter|owner|agent event|event|evaluation|comparison|proposal|decision|detail|recurrence|pagination|observation|bound|project|issue|run)", NO_ACTION),
     (r"(must be an object|dedicated task operation|Status must be|does not need an agent)", NO_ACTION),
@@ -149,8 +149,8 @@ RULES: List[Tuple[re.Pattern, Said]] = [(re.compile(p), said) for p, said in [
 
 
 def _russian(text: str) -> bool:
-    """Whether the sentence itself is Russian: a name or a file in it may be written in the other letters."""
-    words = [w.strip(".,:;!?()«»\"'") for w in text.split()]
+    """Whether the sentence itself is Russian: a name or a file in it may be written in the other letters, and what stands in quotes is not counted."""
+    words = [w.strip(".,:;!?()«»\"'") for w in re.sub(r"(?<!\w)'[^']*'(?!\w)", "", text).split()]
     own = sum(bool(re.fullmatch("[А-Яа-яЁё-]+", w)) for w in words)
     return own > 0 and own >= sum(bool(re.fullmatch("[A-Za-z]+", w)) for w in words)
 

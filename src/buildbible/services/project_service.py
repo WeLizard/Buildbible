@@ -16,6 +16,32 @@ from ..storage.safe_io import validate_safe_id, atomic_write_file_cas, is_inside
 import json
 
 
+def point_product(project: Project, new_path: str, product_identity: Optional[dict] = None) -> None:
+    """The product of ``project`` and every source inside its folder, at the new place. Nothing is saved here."""
+    product = next((s for s in project.sources if s.source_id == "product"), None)
+    if product is None:
+        raise ValueError(f"Project '{project.id}' has no product source")
+    old = product.uri_or_path.replace("\\", "/").rstrip("/")
+    new = new_path.replace("\\", "/").rstrip("/")
+
+    def moved(path: str) -> str:
+        norm = path.replace("\\", "/")
+        if norm.rstrip("/") == old:
+            return new
+        if norm.startswith(old + "/"):
+            return new + norm[len(old):]
+        return path
+
+    for source in project.sources:
+        source.uri_or_path = moved(source.uri_or_path)
+        for checkout in source.checkouts:
+            checkout.local_path = moved(checkout.local_path)
+    if project.description.replace("\\", "/") == f"Companion of {old}":
+        project.description = f"Companion of {new_path}"
+    if product_identity is not None:
+        project.metadata["product_identity"] = product_identity
+
+
 class ProjectService:
     def __init__(self, project_store: ProjectStore):
         self.project_store = project_store
@@ -234,26 +260,7 @@ class ProjectService:
         found there) follow it. The companion, its journal and the other sources stay.
         """
         project = self.project_store.get_project(project_id)
-        product = next((s for s in project.sources if s.source_id == "product"), None)
-        if product is None:
-            raise ValueError(f"Project '{project_id}' has no product source")
-        old = product.uri_or_path.replace("\\", "/").rstrip("/")
-        new = new_path.replace("\\", "/").rstrip("/")
-
-        def moved(path: str) -> str:
-            norm = path.replace("\\", "/")
-            if norm.rstrip("/") == old:
-                return new
-            if norm.startswith(old + "/"):
-                return new + norm[len(old):]
-            return path
-
-        for source in project.sources:
-            source.uri_or_path = moved(source.uri_or_path)
-            for checkout in source.checkouts:
-                checkout.local_path = moved(checkout.local_path)
-        if product_identity is not None:
-            project.metadata["product_identity"] = product_identity
+        point_product(project, new_path, product_identity)
         self.project_store.save_project(project, expected_sha256=expected_sha256, write_index=False)
         return project
 
