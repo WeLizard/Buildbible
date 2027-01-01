@@ -71,7 +71,7 @@ export class Performer {
     this._p = new THREE.Vector3();
     this._s = new THREE.Quaternion();
     this._s2 = new THREE.Quaternion();
-    this._met = new Map();  // how pieces made anew meet the movement around them
+    this._met = new WeakMap();  // clip → how pieces made anew meet the movement around them
     this.setCorrectives(null);
     this.setJoints(null);
   }
@@ -323,8 +323,14 @@ export class Performer {
     const part = this.rig.partOf[i], under = [];
     for (const s of doc.strips) { if (s === strip) break; if (s.part === part && sources.strips?.get(s.id)) under.push(s); }
     const key = `${[...under, strip].map(s => [s.id, s.on, s.at, s.len, s.from, s.rate, s.loop, s.fadeIn, s.fadeOut].join()).join(';')}|${doc.seam && (doc.range || true)}|${doc.fps}`;
-    let kept = this._met.get(strip.id);
-    if (!kept || kept.key !== key || kept.base !== sources.base || kept.src !== src) this._met.set(strip.id, kept = { key, base: sources.base, src, bones: new Map() });
+    const base = sources.base || this, all = this._met.get(base) || new Map();  // a clip put upright and the same clip as it came are asked by turns
+    const mine = all.get(strip.id) || new Map();  // and with all that lies under it or only with a part of that: both are kept, the old ones go
+    let kept = mine.get(key);
+    if (!kept || kept.src !== src) {
+      if (mine.size > 3) mine.delete(mine.keys().next().value);
+      mine.set(key, kept = { src, bones: new Map() });
+      this._met.set(base, all.set(strip.id, mine));
+    }
     if (kept.bones.has(i)) return kept.bones.get(i);
     const T = this.T, end = sources.base?.duration ?? 0, from = strip.at, to = strip.at + strip.len, step = 1 / (doc.fps || 30), below = { ...doc, strips: under, layers: [] };
     const lack = t => {
@@ -472,6 +478,11 @@ export class Performer {
     if (lively && this.springs) {
       for (const i of this.springs.byBone.keys()) this.bones[i].quaternion.multiply(swingAt(this.springs, i, t, this._s, this._s2)).normalize();
       this.root.updateMatrixWorld(true);
+    }
+    if (sources.helpers) {  // a joint the bench has turned takes the helper bones of the clip with it: from the clip as it came, before it was put upright
+      const { before } = sources.base || {}, clip = before ? { ...sources, base: before } : sources, bare = { ...doc, layers: [] }, q = new this.T.Quaternion(), p = new this.T.Vector3();
+      const of = i => (i === undefined || !doc.strips.length ? bare : { ...bare, strips: doc.strips.filter(s => s.part === this.rig.partOf[i] && sources.strips?.get(s.id)?.tracks.has(i)) });
+      sources.helpers.follow((i, helper) => this.local(i, t, of(helper), clip, null, q, p).q.clone(), doc.strips.length > 0);
     }
     this._shapes(t, doc, sources);
     if (whole) this.settle(volumeOf(doc));
@@ -723,7 +734,9 @@ export class Performer {
     for (const l of all.slice(all.findIndex(l => l.id === layer.id) + 1)) this._offset(l, i, t, over, new this.T.Vector3());
     const own = this._alone(i, t);
     if (own) over.multiply(own);
-    const d = under.q.clone().invert().multiply(this.bones[i].quaternion).multiply(over.invert()).normalize();
+    const d = under.q.clone().invert(), led = sources.helpers?.led.get(i);
+    if (led) d.multiply(led);  // a helper bone has come this far after its joint: that is no correction of its own
+    d.multiply(this.bones[i].quaternion).multiply(over.invert()).normalize();
     if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
     const e = new this.T.Euler().setFromQuaternion(d);
     const near = evalCurve(layer.bones[this.names[i]]?.r, t, 3);

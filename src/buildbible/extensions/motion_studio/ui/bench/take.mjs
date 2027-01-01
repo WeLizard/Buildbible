@@ -8,6 +8,7 @@ import { volumeBlocked, volumeOf } from './volume.mjs';
 import { newDoc, newId, touchedBones } from './doc.mjs';
 import { Performer, stripTime } from './performer.mjs';
 import { faceInside, faceItem } from './faces.mjs';
+import { CLIPS, Helpers } from './helpers.mjs';
 import { carryClip, sameRig } from './carry.mjs';
 import { compare, differences, filmedInside, leaveOut, likeness, speedInside, timesInside, videoStart } from './match.mjs';
 import { drivenBones, livelyParts, physicsOn, wornCloth } from './springs.mjs';
@@ -52,6 +53,18 @@ export function sourceOf(T, it, file, clip) {
   return { ...it.perf.source(file.carried.get(key)), carried: true };
 }
 
+/** How the helper bones of this clip go with the joints: told by itself and by some others from all over its file. */
+function helpersOf(T, it, file, base) {
+  const { perf } = it;
+  if (file.helpers?.perf !== perf) file.helpers = { perf, of: new Map() };
+  const { of } = file.helpers;
+  if (!of.has(base.clip)) of.set(base.clip, new Helpers(T, perf, () => {
+    const others = (file.clips || []).filter(c => c !== base.clip), step = Math.max(1, others.length / (CLIPS - 1));
+    return [base, ...Array.from({ length: Math.min(others.length, CLIPS - 1) }, (_, k) => sourceOf(T, { file: it.file, perf }, file, others[Math.floor(k * step)]))];
+  }));
+  return of.get(base.clip);
+}
+
 /** Lay a clip on the figure and begin an assembly of it; without a clip — the figure alone. Throws when the movement
  *  does not fit. A capture that crouches from the first frame to the last is put upright at once: how much is the
  *  owner's word. A video that was read whole brings the face together with the body. */
@@ -60,7 +73,7 @@ export function lay(T, it, file, clip, physics = null) {
   standBy(perf, null);
   const base = clip ? sourceOf(T, it, file, clip) : null, rate = clip ? guessRate(clip) : 30, times = clip ? timesInside(file.root) : null;
   Object.assign(perf, { springs: null, autos: null });
-  const alone = { base, strips: new Map(), face: null };
+  const alone = { base, strips: new Map(), face: null, helpers: base && !base.carried ? helpersOf(T, it, file, base) : null };
   if (base && !base.carried) standBy(perf, base);
   perf.cyclic = clip ? perf.repeats(alone, base.duration) : false;
   Object.assign(it, { baseFile: file, clipName: clip?.name || '', sources: alone, raw: base, stanceDone: '',
@@ -121,7 +134,7 @@ export function bear(T, it) {
   it.stanceDone = key;
   if (!wants(it.stance, want)) { it.sources.base = drawnOut(it, it.raw); return; }
   const clip = straighten(T, it.perf, it.raw, it.raw.clip, it.stance, want, rateOf(it)), own = new Set(clip.userData.own);
-  it.sources.base = drawnOut(it, { ...it.perf.source(clip), carried: it.raw.carried, over: new Map([...it.raw.over].filter(([i]) => !own.has(i))) });
+  it.sources.base = drawnOut(it, { ...it.perf.source(clip), before: it.raw, carried: it.raw.carried, over: new Map([...it.raw.over].filter(([i]) => !own.has(i))) });
 }
 
 /** A clip under a speech that is longer than it (`doc.long`, seconds): one that repeats goes round, another one stays in
@@ -131,7 +144,8 @@ function drawnOut(it, base) {
   if (long <= base.duration + 1e-3) return base;
   const round = it.perf.repeats({ base }, base.duration);
   it.perf.gap = gap;
-  return { ...base, seams: undefined, lap: base.duration, round, duration: round ? Math.ceil(long / base.duration - 1e-3) * base.duration : long };
+  const on = { seams: undefined, lap: base.duration, round, duration: round ? Math.ceil(long / base.duration - 1e-3) * base.duration : long };
+  return { ...base, ...on, ...(base.before ? { before: { ...base.before, ...on } } : {}) };
 }
 
 /** The movement goes on under a speech longer than it. By itself — only one that repeats or stands still: another one
@@ -325,7 +339,9 @@ export function bake(it, title = '') {
   const blocked = volumeOf(doc).length && volumeBlocked(it);
   if (blocked) throw new Error(blocked);
   const feet = doc.floor ? Object.entries(perf.rig.limbs).filter(([, l]) => l.stands).flatMap(([k]) => perf.limbBones[k] || []) : [];
-  const touched = touchedBones(doc, perf.partBones, perf.limbBones, [...aliveBones(it), ...(doc.seam ? perf.sewn(sources.base, doc.range) : []), ...feet]), swing = perf.springs;
+  const upright = sources.base.before ? sources.base.clip.userData.own.map(i => perf.names[i]) : [];
+  const touched = touchedBones(doc, perf.partBones, perf.limbBones, [...aliveBones(it), ...(doc.seam ? perf.sewn(sources.base, doc.range) : []), ...feet, ...upright]), swing = perf.springs;
+  sources.helpers?.of([...touched].map(n => perf.byName.get(n))).forEach(i => touched.add(perf.names[i]));
   if (doc.physics?.out === 'engine') perf.springs = null;  // the game works the swing out itself: the clip goes without it
   let baked;
   try { baked = perf.bake(doc, sources, from, to, rateOf(it)); }
