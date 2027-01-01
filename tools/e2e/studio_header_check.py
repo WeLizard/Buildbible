@@ -414,6 +414,19 @@ def test_a_list_that_did_not_come_is_told_on_the_page_and_read_again():
         expect(page.locator("#workspace-status")).to_be_hidden()
 
 
+def test_a_studio_that_went_away_is_told_in_plain_words():
+    """The Studio is restarted or the computer sleeps: the page is open and nobody answers it. The browser says «Failed to fetch»; he does not see that."""
+    studio = Studio()
+    with opened(studio) as page:
+        expect(name(page)).to_be_visible()
+        page.route("**/api/**", lambda route: route.abort())
+        assert page.evaluate("() => fetch('/api/duty').then(() => '', e => e.message)") == "Нет связи со Студией"
+        page.reload()
+        expect(page.locator("#btn-duty")).to_have_attribute("title", "Дежурство: Нет связи со Студией")
+        expect(page.locator("body")).to_contain_text("Нет связи со Студией")
+        assert "failed to fetch" not in page.content().lower()
+
+
 def test_on_a_phone_the_menu_and_the_list_are_not_open_together():
     with opened(Studio(), width=390, height=780) as page:
         choose(page, "Cat")

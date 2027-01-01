@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { el, setChildren } from '../src/buildbible/web/kit/kit.mjs';
 import * as motion from '../src/buildbible/extensions/motion_studio/ui/dom.mjs';
 
@@ -24,6 +25,22 @@ test('Studio loads the renderer before any classic consumer', () => {
   assert.ok(controls >= 0 && controls < dossier.indexOf('/static/packages.js'));
   assert.equal(motion.el, el);
   assert.equal(motion.setChildren, setChildren);
+});
+
+test('a request nobody answered is told in Russian, and everything else as it was', async () => {
+  let answer;
+  const context = vm.createContext({ location: { href: 'http://127.0.0.1:8790/', origin: 'http://127.0.0.1:8790' }, URL, TypeError, fetch: async () => answer() });
+  vm.runInContext(readFileSync(new URL('../src/buildbible/web/kit/controls.js', import.meta.url), 'utf8'), context);
+  const wrong = error => { answer = () => { throw error; }; return where => context.fetch(where).then(() => null, e => e); };
+  for (const words of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']) {
+    const said = new TypeError(words), got = await wrong(said)('/api/duty');
+    assert.deepEqual([got.name, got.message, got.cause], ['TypeError', 'Нет связи со Студией', said]);
+  }
+  assert.equal((await wrong(new TypeError('Failed to fetch'))({ url: 'https://example.net/a' })).message, 'Нет связи с сайтом');
+  for (const other of [Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' }), new TypeError("Failed to execute 'fetch': bad header")])
+    assert.equal(await wrong(other)('/api/duty'), other, 'what was stopped or asked wrongly is not a lost connection');
+  answer = () => 'ответ';
+  assert.equal(await context.fetch('/api/duty'), 'ответ');
 });
 
 test('shell defaults stay attributes and workshop values stay properties', () => {

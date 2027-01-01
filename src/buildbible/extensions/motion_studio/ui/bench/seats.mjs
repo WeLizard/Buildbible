@@ -1,7 +1,7 @@
 // «Посадить на эталон» under the name of the model on the stand of the rig: a model of the project gives its skeleton to the one that is
 // open (`seat.mjs`, run by the operation `rig-seat`). The model stays as it is, what comes out is another file.
 import { mayHaveSkeleton } from './glb.mjs';
-import { rigChecks } from './rig-models.mjs';
+import { rigCatalog, rigChecks } from './rig-models.mjs';
 import { keyPart, titleOf } from './things.mjs';
 
 const SEAT = 'rig-seat', KEY = /^seat:(.*):[^:]+$/, POLL = 2500, LAST = 'bb-motion-standard:';
@@ -15,8 +15,25 @@ export function saysSeat(report) {
   return [done, look];
 }
 
-/** ctx: { env, B, press, report(text), openModel(key) } */
-export function rigSeats({ env, B, press, report, openModel }) {
+/** Who can be a standard, in the order he looks for them: [the characters of the project, every other file], rows { f, key, title }. A project keeps
+ *  hundreds of taken movements beside a handful of characters, and by its name a file does not say which it is. */
+export function standardsOf(index, data, own) {
+  const { all, main, others } = rigCatalog(index.models, data, null, index), there = new Set(index.models.map(f => `${f.source}:${f.path}`)), people = [], taken = new Set([own]);
+  for (const { title, files, alternatives } of [...main, ...others]) for (const f of [...files, ...alternatives]) {
+    if (taken.has(f.key) || !there.has(f.key)) continue;
+    taken.add(f.key); people.push({ f, key: f.key, title: `${title} · ${f.name}`, long: `${title} · ${titleOf(f)}` });
+  }
+  const rest = [...all.values()].filter(f => there.has(f.key) && !taken.has(f.key)).map(f => ({ f, key: f.key, title: titleOf(f) })).sort((a, b) => a.title.localeCompare(b.title));
+  for (const way of ['long', 'key']) {  // two that are called alike tell where they lie, and if that is alike too, the whole path
+    const count = new Map();
+    for (const { title } of [...people, ...rest]) count.set(title, (count.get(title) || 0) + 1);
+    for (const r of [...people, ...rest]) if (count.get(r.title) > 1) r.title = r[way] || r.title;
+  }
+  return [people, rest];
+}
+
+/** ctx: { env, B, press, report(text), openModel(key), moves } */
+export function rigSeats({ env, B, press, report, openModel, moves }) {
   const { el, setChildren } = env, jobs = new Map(), said = new Map(), checks = rigChecks(env, mayHaveSkeleton);
   const box = el('details', { class: 'rb-resource' }), body = el('div', { class: 'rb-picker' });
   let busy = false, timer = 0, standard = '', empty = '';  // the title of a model he has chosen that turned out to have no skeleton
@@ -74,27 +91,31 @@ export function rigSeats({ env, B, press, report, openModel }) {
   }
 
   /** A chair or a tree has no skeleton to give. What could not be looked into stays: that is no proof. */
-  async function sift(files, keys, options, first) {
-    await Promise.all(files.map(async (f, i) => {
+  async function sift(rows, options, first) {
+    await Promise.all(rows.map(async ({ f, key }, i) => {
       if (await checks.check(f) !== false || !options[i].isConnected) return;
-      if (last() === keys[i]) keep('');
-      if (standard === keys[i]) { standard = ''; empty = titleOf(f); paint(); } else options[i].remove();
+      if (last() === key) keep('');
+      if (standard === key) { standard = ''; empty = titleOf(f); paint(); return; }
+      const group = options[i].parentElement;
+      options[i].remove();
+      if (group.tagName === 'OPTGROUP' && !group.children.length) group.remove();
     }));
-    if (files.length && first.isConnected && options.every(o => !o.isConnected) && !env.files().searching) first.textContent = 'Других моделей со скелетом в проекте нет';
+    if (rows.length && first.isConnected && options.every(o => !o.isConnected) && !env.files().searching) first.textContent = 'Других моделей со скелетом в проекте нет';
   }
 
   function paint() {
     if (!box.open) return;
-    const all = env.files().models.filter(f => /\.glb$/i.test(f.path) && `${f.source}:${f.path}` !== B.file?.key).sort((a, b) => titleOf(a).localeCompare(titleOf(b))), keys = all.map(f => `${f.source}:${f.path}`);
-    if (!keys.includes(standard)) standard = keys.includes(last()) ? last() : '';
-    const titles = all.map(titleOf), first = el('option', { value: '', selected: !standard }, env.files().searching ? 'Ищу модели…' : all.length ? 'Выберите модель' : 'Других моделей в проекте нет');
-    const options = all.map((f, i) => el('option', { value: keys[i], selected: keys[i] === standard, title: keys[i] }, titles.indexOf(titles[i]) === titles.lastIndexOf(titles[i]) ? titles[i] : keys[i]));
+    const [people, rest] = standardsOf(env.files(), moves.state.data, B.file?.key), all = [...people, ...rest], known = key => all.some(r => r.key === key);
+    if (!known(standard)) standard = known(last()) ? last() : '';
+    const first = el('option', { value: '', selected: !standard }, env.files().searching ? 'Ищу модели…' : all.length ? 'Выберите модель' : 'Других моделей в проекте нет');
+    const options = all.map(r => el('option', { value: r.key, selected: r.key === standard, title: r.key }, r.title)), cast = options.slice(0, people.length), files = options.slice(people.length);
+    const lists = cast.length ? [el('optgroup', { label: 'Персонажи' }, cast), files.length ? el('optgroup', { label: 'Другие файлы' }, files) : null] : files;
     setChildren(body, el('p', { class: 'rb-muted' }, 'Скелет эталона встанет в эту модель. Движения эталона будут играть на ней сразу, без переноса. Сама модель не изменится, получится новый файл.'),
-      el('label', { class: 'rb-field' }, 'Эталон', el('select', { on: { change: ev => { standard = ev.target.value; empty = ''; paint(); } } }, first, options)),
+      el('label', { class: 'rb-field' }, 'Эталон', el('select', { on: { change: ev => { standard = ev.target.value; empty = ''; paint(); } } }, first, lists)),
       empty ? el('p', { class: 'rb-warn' }, `В модели «${empty}» нет скелета. Выберите другую.`) : null,
       press(busy ? 'Отправляю…' : 'Посадить', send, { cls: 'is-main', disabled: busy || !standard || !B.file }),
       [...jobs.values()].sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 3).map(row));
-    sift(all, keys, options, first);
+    sift(all, options, first);
   }
 
   return { box, release: checks.reset, refresh() { box.hidden = !/\.glb$/i.test(B.file?.path || B.file?.name || ''); paint(); }, forget() { clearTimeout(timer); jobs.clear(); said.clear(); checks.reset(); standard = empty = ''; } };

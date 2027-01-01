@@ -3,6 +3,17 @@
   'use strict';
   if (globalThis.BBControls) return;
 
+  // A request nobody answered: every browser says it in English words of its own («Failed to fetch»), and a screen that shows what went wrong showed
+  // them. It is said in one place for all screens; the words of the browser stay in ``cause``.
+  const UNANSWERED = /^(failed to fetch|load failed|networkerror)/i;
+  if (globalThis.location && typeof globalThis.fetch === 'function') {
+    const ask = globalThis.fetch.bind(globalThis), home = input => new URL(input?.url || input, location.href).origin === location.origin;
+    globalThis.fetch = (input, init) => ask(input, init).catch(e => {
+      if (e?.name !== 'TypeError' || !UNANSWERED.test(e.message)) throw e;
+      throw new TypeError(home(input) ? 'Нет связи со Студией' : 'Нет связи с сайтом', { cause: e });
+    });
+  }
+
   const nodes = items => items.flat(Infinity).filter(x => x !== null && x !== undefined && x !== false)
     .map(x => typeof x === 'string' || typeof x === 'number' ? document.createTextNode(String(x)) : x);
   const setChildren = (parent, ...items) => parent?.replaceChildren(...nodes(items));

@@ -74,6 +74,9 @@ def check(bench):
     expect(standard.locator("option", has_text="hero.glb")).to_have_count(0)
     expect(standard.locator("option", has_text="chair.glb")).to_have_count(0, timeout=15_000)
     expect(standard.locator("option", has_text="fox-moves.glb")).to_have_count(1)  # no body, but there are bones
+    # the characters are under their own heading, before everything else
+    assert standard.locator("optgroup").first.get_attribute("label") == "Персонажи"
+    expect(standard.locator("optgroup[label='Персонажи'] option", has_text="fox.glb")).to_have_text("fox · fox.glb")
     bench.shot("1-block")
 
     # chosen once, before it was known to have no skeleton: it is said why it cannot be taken

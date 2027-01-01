@@ -58,7 +58,7 @@ export function mountRigBench(ctx) {
   const summary = el('summary', { title: 'Выбрать другую модель' }, modelName);
   const picker = rigPicker(ctx, openModel);
   const details = el('details', {}, summary, modelHash, picker.node);
-  const resource = rigCard(ctx, picker, openModel, report), seats = rigSeats({ env, B, press, report, openModel });
+  const resource = rigCard(ctx, picker, openModel, report), seats = rigSeats({ env, B, press, report, openModel, moves: ctx.moves });
   const automatic = el('details', { class: 'rb-block rb-native', hidden: true });
   let check = null;
   source.append(details);

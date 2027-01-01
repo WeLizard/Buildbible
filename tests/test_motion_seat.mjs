@@ -7,7 +7,7 @@ import { readGlb, writeGlb } from '../src/buildbible/extensions/motion_studio/ui
 import { Performer } from '../src/buildbible/extensions/motion_studio/ui/bench/performer.mjs';
 import { lookOver, numbered, seatRig } from '../src/buildbible/extensions/motion_studio/ui/bench/seat.mjs';
 import { deal, pairPieces, spotOn, twistsOf } from '../src/buildbible/extensions/motion_studio/ui/bench/twists.mjs';
-import { saysSeat } from '../src/buildbible/extensions/motion_studio/ui/bench/seats.mjs';
+import { saysSeat, standardsOf } from '../src/buildbible/extensions/motion_studio/ui/bench/seats.mjs';
 import { keyPart } from '../src/buildbible/extensions/motion_studio/ui/bench/things.mjs';
 import { loadModel } from '../src/buildbible/web/viewer3d.js';
 
@@ -38,6 +38,24 @@ test('a model on the skeleton of another one looks and moves as it did, and take
     assert.deepEqual([report.clips, made.clips.map(c => c.name)], [it.own.clips.length, it.own.clips.map(c => c.name)], what);
     assert.equal(new Set(made.perf.names).size, made.perf.names.length, `${what}: two bones are called alike`);
   }
+});
+
+test('the characters of the project stand first among the standards, and every other file is under them', () => {
+  const file = (path, source = 'product') => ({ source, path, name: path.split('/').pop() });
+  const take = n => file(`assets/take-${n}/revs/${String(n).repeat(64)}/clip.glb`, 'companion');
+  const models = [take(1), take(2), file('art/npc/actor/models/actor.glb'), file('art/props/cup.glb'), file('art/characters/lynx/models/lynx.glb'), file('art/characters/bear/models/bear.glb'), file('art/characters/bear/bear.fbx')];
+  const data = { groups: [{ track: 'a', title: 'Актёр' }, { track: 'b', title: 'Барс' }], movements: [{ track: 'a', names: ['actor'], steps: [] }, { track: 'b', names: ['lynx'], steps: [] }] };
+  const shown = (...args) => standardsOf(...args).map(rows => rows.map(r => r.title));
+  const rest = ['clip.glb (assets/take-1, версия 111111)', 'clip.glb (assets/take-2, версия 222222)', 'cup.glb (art/props)'];
+  assert.deepEqual(shown({ models }, data, ''), [['Актёр · actor.glb', 'Барс · lynx.glb', 'bear · bear.glb'], rest]);
+  assert.deepEqual(shown({ models }, data, 'product:art/characters/lynx/models/lynx.glb')[0], ['Актёр · actor.glb', 'bear · bear.glb'], 'the open model is not its own standard');
+  assert.deepEqual(shown({ models: [take(1), file('b/cup.glb'), file('a/cup.glb')] }, undefined, ''), [[], [rest[0], 'cup.glb (a)', 'cup.glb (b)']]);
+  const other = file(`assets/kept/revs/${'a'.repeat(64)}/actor.glb`, 'companion'), twins = [1, 2].map(n => file(`assets/twin/revs/${'b'.repeat(6)}${String(n).repeat(58)}/clip.glb`, 'companion'));
+  assert.deepEqual(shown({ models: [...models, other] }, data, '')[0].slice(0, 2), ['Актёр · actor.glb (art/npc/actor/models)', 'Актёр · actor.glb (assets/kept, версия aaaaaa)'], 'two files of one character');
+  assert.deepEqual(shown({ models: twins }, data, '')[1], twins.map(f => `companion:${f.path}`));
+  // a version the movements are bound to, whose copy has gone: it cannot be given to a job
+  const gone = { ...data, ways: { a: { character: 'companion:assets/rig/revs/01/upload.glb' } } };
+  for (const { key } of standardsOf({ models }, gone, '').flat()) assert.ok(models.some(m => `${m.source}:${m.path}` === key), key);
 });
 
 test('a clip of the standard plays on the seated model as it is, and its hands stay on their way', async () => {
