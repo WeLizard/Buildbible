@@ -27,6 +27,12 @@ test('the filters count what is met, and the pressed one never disappears', () =
   assert.deepEqual(R.statesOf(DATA, 'packs', 'game').map(s => [s[0], s[2]]), [['game', 0], ['pack', 1]]);
 });
 
+test('a list read before the cards of things does not take the place of one that knows them', () => {
+  const full = { things: true }, early = { later: true, things: false };
+  assert.equal(R.poorer(early, full), true);
+  assert.deepEqual([[early, null], [early, { things: false }], [{ later: true, things: true }, full], [{ later: false, things: false }, full]].map(p => R.poorer(...p)), [false, false, false, false]);
+});
+
 test('a card says the two most important things and whose the model is', () => {
   assert.deepEqual(R.badgesOf(cat).map(b => b[0]), ['в игре старее', 'в игре']);
   assert.equal(R.numberOf(cat.versions[0]), 'v2');

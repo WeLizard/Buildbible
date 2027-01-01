@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -202,7 +203,7 @@ def test_the_window_plays_the_movements_and_shows_versions_side_by_side(stand):
     expect(look.locator(".k-model-said")).to_contain_text("Модель не открылась")
 
 
-def test_a_list_read_anew_changes_nothing_under_his_hand(stand):
+def test_a_list_read_anew_changes_nothing_under_his_hand(stand, monkeypatch):
     asked = []
     stand.page.on("request", lambda r: asked.append(r.url) if "/file?" in r.url and ".glb" in r.url else None)
     stand.open(open="art/cat/models/cat_v1.glb")
@@ -229,14 +230,24 @@ def test_a_list_read_anew_changes_nothing_under_his_hand(stand):
     assert not asked, asked
     versions.first.click()
     expect(look.locator("h2")).to_have_text("cat_v3.glb")
-    # a group and a card chosen earlier are there again after the Studio has forgotten what it had read
+    # a group and a card chosen earlier stay where they were while the Studio, which has forgotten everything, reads the cards again
     stand.frame.get_by_label("Найти модель").fill("")
     stand.tiles.filter(has_text="Персонаж").click()
     stand.card("girl.glb").click()
-    shelf._KNOWN.clear()
-    stand.open()
-    expect(stand.frame.locator('.ml-tile[aria-pressed="true"]')).to_contain_text("Персонаж")
-    expect(look.locator("h2")).to_have_text("girl.glb")
+    chosen, said, goes_on, owners = stand.frame.locator('.ml-tile[aria-pressed="true"]'), stand.frame.locator(".ml-said"), threading.Event(), shelf._owners
+    monkeypatch.setattr(shelf, "_owners", lambda companion: goes_on.wait(60) and owners(companion))
+    for again in (stand.open, lambda: stand.page.locator('[data-act="refresh"]').first.click()):     # opened anew; asked anew on the open page
+        goes_on.clear()
+        shelf._KNOWN.clear()
+        again()
+        expect(said).to_contain_text("Читаю файлы", timeout=30000)
+        stand.page.wait_for_timeout(2000)       # it has asked once more meanwhile
+        expect(chosen).to_contain_text("Персонаж")
+        expect(look.locator("h2")).to_have_text("girl.glb")
+        goes_on.set()
+        expect(said).to_be_hidden(timeout=30000)
+        expect(chosen).to_contain_text("Персонаж")
+        expect(look.locator("h2")).to_have_text("girl.glb")
 
 
 def pictures_made(stand):

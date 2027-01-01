@@ -33,6 +33,8 @@ export function shownOf(data, { group = '', state = '', query = '' }) {
 /** The tiles of groups: [id, words, count, icon]; the first one is everything. */
 export const groupsOf = data => [['', 'Все', data.cards.length, 'shelf'], ...data.groups.map(g => [g.id, g.title, g.count, signOf(g.id)])];
 const signOf = id => (id === 'clips' ? 'walk' : id === 'packs' ? 'layers' : id === 'engine' ? 'play' : id.startsWith('in:') || id === 'free' || id === 'rest' ? 'folder' : id === 'jobs' ? 'tools' : 'cube');
+/** An answer given before the cards of things have been read says less than a list that knows them. */
+export const poorer = (data, shown) => Boolean(data.later && shown?.things && !data.things);
 /** The states that are met in the group, with their counts; the chosen one stays while it is chosen. */
 export const statesOf = (data, group = '', chosen = '') => STATES.map(([id, title, , , , hint]) => [id, title, data.cards.filter(c => inGroup(c, group) && c.states.includes(id)).length, hint]).filter(([id, , n]) => n || id === chosen);
 

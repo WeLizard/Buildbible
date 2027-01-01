@@ -44,7 +44,7 @@ function paintSaid() {
     told.done && ['k-note', told.done, button('Понятно', { class: 'is-small', on: () => { told.done = null; paintSaid(); search.focus(); } })],
     d?.problem && ['k-note', `Чьи это модели и что в них лежит, узнать не вышло: ${d.problem}`],
     d?.truncated && ['k-note', 'Проект очень большой: показана часть моделей.'],
-    d?.later && !d.last && ['k-note', 'Читаю файлы: вещи, версии и движения ещё уточняются…'],
+    (d?.reading || d?.later && !d.last) && ['k-note', 'Читаю файлы: вещи, версии и движения ещё уточняются…'],
   ].filter(Boolean);
   said.hidden = !all.length;
   redraw(said, () => setChildren(said, all.map(([look_, words, act]) => el('p', { class: look_, role: look_ === 'k-bad' ? 'alert' : 'status' }, words, ' ', act || null))));
@@ -52,9 +52,10 @@ function paintSaid() {
 
 // ---- the filters ----
 function paintFilters() {
-  const tile = ([ident, words, n, sign]) => el.action({ class: 'ml-tile', 'data-id': ident || 'all', title: words, 'aria-pressed': String(ident === S.group), on: () => { S.group = ident; if (S.state && !R.statesOf(S.data, S.group).some(s => s[0] === S.state)) S.state = ''; keep(); paintFilters(); paintList(); } }, icon(sign, 15), el('span', {}, words), el('b', {}, n.toLocaleString('ru-RU')));
+  const { group } = asking();
+  const tile = ([ident, words, n, sign]) => el.action({ class: 'ml-tile', 'data-id': ident || 'all', title: words, 'aria-pressed': String(ident === group), on: () => { S.group = ident; if (S.state && !R.statesOf(S.data, S.group).some(s => s[0] === S.state)) S.state = ''; keep(); paintFilters(); paintList(); } }, icon(sign, 15), el('span', {}, words), el('b', {}, n.toLocaleString('ru-RU')));
   redraw(tiles, () => setChildren(tiles, R.groupsOf(S.data).map(tile)));
-  const all = R.statesOf(S.data, S.group, S.state);
+  const all = R.statesOf(S.data, group, S.state);
   states.hidden = !all.length; tiles.hidden = S.data.groups.length < 2;
   redraw(states, () => setChildren(states, all.map(([ident, words, n, hint]) => el.action({ class: 'ml-state', 'data-id': ident, title: hint, 'aria-pressed': String(ident === S.state), on: () => { S.state = ident === S.state ? '' : ident; keep(); paintFilters(); paintList(); } }, words, ' ', el('b', {}, n.toLocaleString('ru-RU'))))));
 }
@@ -171,6 +172,8 @@ if (inside()) {
 // ---- reading ----
 /** ``data.last``: the shelf as it was last time, shown until it is read. ``same``: it has been read, and the cards on the screen are right. */
 function take(data, same = false) {
+  // Whose the files are is not known yet, and the list on the screen knows it: his group and his card would go away and come back.
+  if (R.poorer(data, S.data) && !R.whereIs(data, S.wanted)) { S.data.reading = true; paintSaid(); return; }
   const first = !S.data;
   if (packageRequest) {
     const card = R.whereIs(data, S.wanted)?.card;
