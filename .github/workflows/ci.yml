@@ -196,7 +196,9 @@ jobs:
         run: python -m pytest tools/e2e/sound_portrait_check.py -q -p no:cacheprovider
       - name: Browser check of speech turned into text
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'editors' }}
-        run: python -m pytest tools/e2e/speech_text_check.py -q -p no:cacheprovider
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg  # it reads the recording; without it the tool says so and does not start
+          python -m pytest tools/e2e/speech_text_check.py -q -p no:cacheprovider
       - name: Browser check of the plan of a movement
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
         run: python tools/e2e/motion_action_plan_check.py

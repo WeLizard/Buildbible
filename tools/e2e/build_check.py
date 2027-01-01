@@ -35,7 +35,7 @@ from studio_stand import SIZES, edge_flaws, owner_page, running  # noqa: E402
 SHOTS = os.environ.get("BUILDBIBLE_SHOTS")
 SIDEWAYS = "n => n.scrollWidth - n.clientWidth"
 LONG = 60_000
-FILM = 240_000          # a film is taken without a graphics card: on a busy machine it is a matter of minutes
+FILM = 240_000          # the scene of a film is staged in earnest, and on a busy machine that is a matter of minutes
 
 # How long the machine takes is not what is checked here: another program may hold the processor.
 pytestmark = pytest.mark.timeout(900)

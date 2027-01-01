@@ -71,14 +71,16 @@
   }
 
   // A tool of the Studio has its emblem in tools/<id>.webp; any other gets its icon or the drawing of its kind.
+  // Those whose emblem is not drawn yet are named here: it is not asked for, and the card stays the same when it is painted anew. One that turns out to be missing joins them.
+  const bare = new Set();
   function picture(tool) {
     if (tool.icon) return window.BBIcons.icon(tool.icon, 72);
-    if (!known(tool)) return window.BBStubs.glyph(drawing(tool));
+    if (!known(tool) || bare.has(tool.id)) return window.BBStubs.glyph(drawing(tool));
     const img = new Image(112, 112);
     img.className = 'tc-emblem';
     img.alt = '';
     img.decoding = 'async';
-    img.addEventListener('error', () => img.replaceWith(window.BBStubs.glyph(drawing(tool))), { once: true });
+    img.addEventListener('error', () => { bare.add(tool.id); img.replaceWith(window.BBStubs.glyph(drawing(tool))); }, { once: true });
     img.src = `/static/tools/${encodeURIComponent(tool.id)}.webp`;
     return img;
   }
@@ -108,5 +110,5 @@
     return box;
   }
 
-  window.BBToolCards = { card, grid, line, place, allows, sections, groups: GROUPS };
+  window.BBToolCards = { card, grid, line, place, allows, sections, groups: GROUPS, emblems: () => Object.keys(KNOWN).filter(id => !bare.has(id)), bare: () => [...bare] };
 })();

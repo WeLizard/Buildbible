@@ -513,7 +513,7 @@ def sheet(rows: int, columns: int, flip: bool = False) -> np.ndarray:
     return out[:, ::-1] if flip else out
 
 
-TILE = 64
+TILE = 128
 # the little picture: a row of tiles — the upper and the lower eyelids, the cavity, the teeth, the tongue
 TILES = ("lid_l", "lid_r", "low_l", "low_r", "mouth", "teeth", "tongue")
 
@@ -527,7 +527,7 @@ def tile(name: str, u: np.ndarray, v: np.ndarray) -> np.ndarray:
 
 def lids(face: Face, extra: Extra, columns: int = 17, rows: int = 9) -> Dict[str, np.ndarray]:
     """An upper and a lower eyelid for each eye. At rest an eyelid is folded into a line, so nobody sees it; shut, it lies on the eye. The colours
-    of the eyelids come back: rows of a tile for each eye, and of the lashes on the edge of the upper one with the share of it they take."""
+    of the eyelids come back: a tile of skin for each, and of the lashes on the edge of the upper one with the share of it they take."""
     skins = {}
     eps = 0.014 * face.e
     for k, side, sign in (("l", "Left", 1), ("r", "Right", -1)):
@@ -568,10 +568,10 @@ def lids(face: Face, extra: Extra, columns: int = 17, rows: int = 9) -> Dict[str
             goes[f"eyeWide{side}"] = np.broadcast_to(moves(face, fold, np.ones(columns), np.ones(columns))[f"eyeWide{side}"], shut.shape).reshape(-1, 3).copy()
             # which way round the net lies depends on which way the columns go
             extra.put(rest.reshape(-1, 3).copy(), sheet(rows, columns, flip=(sign > 0) != upper), uv, normal, goes)
-        # the colour of an eyelid: of the skin over the eye, up to the brow, or of the skin under it, column by column
+        # an eyelid is of the colour of the skin over the eye, up to the brow, or of the skin under it, column by column, and with the drawing of the skin
         over = max(0.35 * b, min(0.8 * abs(face.p[f"brow_{k}_mid"][1] - top[1]), 0.9 * b))
-        skins[f"lid_{k}"] = _skin(face, middle, sign * a, x, roof, over)
-        skins[f"low_{k}"] = _skin(face, middle, sign * a, x, floor, -0.7 * b)
+        skins[f"lid_{k}"] = _skin(face, middle, sign * a, x, roof, over) * _drawn(face, middle, sign * a, x, floor, 1.1 * b, roof - meet)
+        skins[f"low_{k}"] = _skin(face, middle, sign * a, x, floor, -0.7 * b) * _drawn(face, middle, sign * a, x, floor, 1.1 * b, 0.46 * (roof - floor))
         skins[f"lash_{k}"] = _lash(face, x, roof, float(np.median((roof - meet)[2:-2])), skins[f"lid_{k}"])
     return skins
 
@@ -582,7 +582,7 @@ def _lash(face: Face, x: np.ndarray, rim: np.ndarray, down: float, skin: np.ndar
     rx, up = np.meshgrid(np.linspace(x.min(), x.max(), 33)[6:-6], np.linspace(-0.15, 0.6, 61) * down)
     order = np.argsort(x)
     row, column = (np.clip(np.rint(v).astype(int), 0, face.view.n - 1) for v in face.view.pixel(rx, np.interp(rx, x[order], rim[order]) + up))
-    colour, usual = face.view.colour[row, column], float(np.median(skin))
+    colour, usual, skin = face.view.colour[row, column], float(np.median(skin)), skin.reshape(-1, 3)
     dark = (face.view.part[row, column] >= 0) & (colour.mean(2) < 0.38 * usual)
     thick = float(np.median(dark.sum(0))) * 0.75 / 60
     if thick < 0.04:
@@ -608,20 +608,49 @@ def _tight(q: np.ndarray, z: np.ndarray) -> np.ndarray:
 
 def _skin(face: Face, middle: float, reach: float, x: np.ndarray, rim: np.ndarray, tall: float) -> np.ndarray:
     """The colours of the skin beside a rim of an eye, ``TILE`` columns of them; ``tall`` — how far from the rim it is looked at, down when negative."""
-    order = np.argsort(x)
-    rx, ry = np.meshgrid(middle + (2 * np.linspace(0, 1, TILE) - 1) * reach * 0.92, np.linspace(0.12, 0.75, 12))
-    row, column = face.view.pixel(rx, np.interp(rx, x[order], rim[order]) + ry * tall)
-    row, column = (np.clip(np.rint(v).astype(int), 0, face.view.n - 1) for v in (row, column))
-    seen, got = face.view.part[row, column] >= 0, face.view.colour[row, column]
+    seen, got = _beside(face, middle, reach, x, rim, np.linspace(0.12, 0.75, 12)[:, None] * tall)
     if not seen.any():
         return np.full((TILE, 3), 0.6)
     grey = got.mean(2)
     keep = seen & (grey >= np.quantile(grey[seen], 0.35) - 1e-6)        # lashes and the shade under a brow are not the skin
     whole = np.median(got[keep], 0)
     own = np.array([np.median(got[keep[:, i], i], 0) if keep[:, i].any() else whole for i in range(TILE)])
-    wide = np.concatenate([own[:1].repeat(12, 0), own, own[-1:].repeat(12, 0)])
-    kernel = bell(np.arange(-12, 13) / 7.0)
+    edge = 3 * TILE // 16
+    wide = np.concatenate([own[:1].repeat(edge, 0), own, own[-1:].repeat(edge, 0)])
+    kernel = bell(np.arange(-edge, edge + 1) / (7 * TILE / 64))
     return 0.55 * np.stack([np.convolve(wide[:, i], kernel / kernel.sum(), "valid") for i in range(3)], 1) + 0.45 * whole
+
+
+def _beside(face: Face, middle: float, reach: float, x: np.ndarray, rim: np.ndarray, away: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """``TILE`` columns of what is seen so far ``away`` from a rim of an eye: whether there is anything, and its colour."""
+    order, across = np.argsort(x), middle + (2 * np.linspace(0, 1, TILE) - 1) * reach * 0.92
+    away = np.broadcast_to(away, (len(away), TILE))
+    row, column = face.view.pixel(np.broadcast_to(across, away.shape), np.interp(across, x[order], rim[order]) + away)
+    row, column = (np.clip(np.rint(v).astype(int), 0, face.view.n - 1) for v in (row, column))
+    return face.view.part[row, column] >= 0, face.view.colour[row, column].astype(float)
+
+
+def _drawn(face: Face, middle: float, reach: float, x: np.ndarray, rim: np.ndarray, far: float, long: np.ndarray) -> np.ndarray:
+    """What is drawn on the skin under an eye — the strokes of a fur, freckles — as a tile to multiply the colour of a lid by: a lid of one colour lies
+    on a fur like a patch. The skin is turned over the rim, so the strokes go on from it. Over the eye there are lashes and folds, and those are no
+    drawing of a skin. ``far`` — how far down it is looked at, ``long`` — how long the lid is over every ``x``."""
+    import cv2
+
+    order, first, room = np.argsort(x), 0.12 * far, 0.88 * far
+    s = np.linspace(0, 1, TILE)[:, None] * np.interp(np.linspace(x.min(), x.max(), TILE), x[order], long[order])[:: 1 if x[-1] > x[0] else -1]
+    seen, got = _beside(face, middle, reach, x, rim, np.abs((s % (2 * room)) - room) - room - first)
+    if not seen.any():
+        return np.ones((TILE, TILE, 3))
+    soft = lambda q: cv2.GaussianBlur(q, (0, 0), 0.05 * TILE, borderType=cv2.BORDER_REPLICATE)
+    usual = np.median(got[seen], 0)
+    mine = (seen & (np.abs(np.log((got + 0.03) / (usual + 0.03))).max(2) < 0.5)).astype(float)                # not the rim, the nose or a lock of hair
+    share = soft(mine)[..., None]
+    calm = (soft(got * mine[..., None]) + 0.05 * usual) / (share + 0.05)
+    lines = np.clip(np.where(mine[..., None] > 0, got / np.maximum(calm, 0.03) - 1, 0), -0.12, 0.12) * step(share, 0.5, 0.95)
+    # what stands out of the rest is no drawing of the skin either: a plaster or a scar on the cheek does not go over to the lid
+    busy = soft(np.abs(lines).mean(2))
+    most = max(2.2 * float(np.median(busy)), 0.016)
+    return 1 + lines * (1 - soft(cv2.dilate(step(busy, 0.8 * most, 1.2 * most), np.ones((TILE // 5,) * 2))))[..., None]
 
 
 def mouth(face: Face, extra: Extra, rim: np.ndarray, up: Dict[str, np.ndarray], low: Dict[str, np.ndarray], deep: float, teeth: bool) -> None:
@@ -697,9 +726,9 @@ def painted(skins: Dict[str, np.ndarray], dim: float = 1.0) -> bytes:
             lash, u_edge = skins[f"lash_{name[-1]}"], 0.35 + 0.65 * np.sqrt(np.clip(1 - (2 * u - 1) ** 2, 0, 1))      # thinner to the corners
             there = step(v, 1 - lash[3] * u_edge - 0.03, 1 - lash[3] * u_edge + 0.02)[..., None]
             shade = 1 - 0.10 * v - 0.16 * bell((v - 0.07) / 0.06)          # the fold above, the lashes below
-            picture = skins[name][None] * shade[..., None] * (1 - there) + lash[:3] * there
+            picture = skins[name] * shade[..., None] * (1 - there) + lash[:3] * there
         elif name.startswith("low"):
-            picture = skins[name][None] * (1 - 0.06 * v - 0.4 * step(v, 0.93, 0.98))[..., None]
+            picture = skins[name] * (1 - 0.06 * v - 0.4 * step(v, 0.93, 0.98))[..., None]
         elif name == "mouth":
             deep = (1 - v)[..., None] ** 1.2
             picture = deep * np.array([0.50, 0.17, 0.17]) + (1 - deep) * np.array([0.10, 0.02, 0.03])

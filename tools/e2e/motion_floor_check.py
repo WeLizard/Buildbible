@@ -154,8 +154,14 @@ def check(bench):
 
     # the walk that travels: the floor rests under it, it is far away in the end and still before the camera
     row = page.locator(".bn-file", has_text="travels.glb").first
+    # the panel leaves with the clip it spoke of: on a slow machine it stayed for a while, and a speed typed into it was lost
+    page.evaluate("""() => { const gone = new MutationObserver(() => {
+        if (!document.querySelector('.bn-opened')?.textContent.includes('travels')) return;
+        gone.disconnect(); window.panelLeft = document.querySelector('.bn-floor').hidden; });
+      gone.observe(document.querySelector('.bench'), { childList: true, subtree: true, characterData: true }); }""")
     row.get_by_role("button", name="Открыть").click()
     expect(page.locator(".bn-opened", has_text="travels.glb").first).to_be_visible(timeout=30_000)
+    assert page.evaluate("window.panelLeft") is True, "the panel of the floor still tells of the clip before"
     expect(exact).to_have_value(re.compile(r"1\.(29|3\d)"))
     expect(says).to_have_text("Стопы держатся за пол")
     frame(50)

@@ -69,6 +69,16 @@ def test_tinyasr_says_what_it_lacks_before_it_runs(state, tmp_path, monkeypatch)
     assert "нет пакета wasmtime" in engines.engine_problem(engine, state)
 
 
+def test_what_the_computer_lacks_is_said_apart_from_the_model(state, monkeypatch):
+    """Whoever downloads the model first and only then hears of a missing program has waited for nothing."""
+    services.set_runtime(state, "speech-tiny", {"python": sys.executable})
+    monkeypatch.setattr(media.programs, "find", lambda entry: "decoder")
+    assert speech.model_status(state)["needs"] is None
+    monkeypatch.setattr(media.programs, "find", lambda entry: None)
+    found = speech.model_status(state)
+    assert "ffmpeg" in found["needs"] and found["ready"] is False and "broken" not in found
+
+
 def _pinned(engine, folder, commit=None):
     folder.mkdir(parents=True, exist_ok=True)
     for spec in engine.body["download"]["files"]:

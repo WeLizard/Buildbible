@@ -412,6 +412,7 @@ export function mountBench(host, env) {
     B.layer = B.doc.layers[0].id;
     B.history.reset(B.doc);
     Object.assign(B, { t: 0, keys: new Set(), item: '', range: null, marks: [], bodyMarks: [], filmMarks: [], like: null, weight: null, looked: false, route: null, grounds: [], pace: 0, dirty: false, kept: '' });
+    ground.tell();  // the panel of the floor leaves together with the clip it spoke of: a speed typed into it now would be lost
     setVideo(null);
     settle();
     note('');

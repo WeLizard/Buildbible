@@ -2,7 +2,7 @@
 // place to a better one of his is kept aside and not lost.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const read = name => readFileSync(new URL(`../src/buildbible/web/${name}`, import.meta.url), 'utf8');
@@ -62,4 +62,12 @@ test('only available shipped editors share a menu row, project workbenches stay 
   assert.deepEqual(await list([ui('textures'), { ...ui('tileforge'), project: 'game' }]), ['textures', 'tileforge']);
   assert.deepEqual(await list([ui('tileforge'), shop('textures')]), ['textures', 'tileforge']);
   assert.deepEqual(await list([ui('texturelab')]), ['texturelab']);
+});
+
+test('an emblem is asked for only where one is drawn: a missing one is an error in every page that shows the tools', async () => {
+  const { BBToolCards } = await studio({ '/api/connected': [], '/api/workbench/tools': { tools: [] }, '/api/services': { services: [] } });
+  const drawn = id => existsSync(new URL(`../src/buildbible/web/tools/${id}.webp`, import.meta.url)), emblems = Array.from(BBToolCards.emblems());
+  assert.ok(emblems.length > 10);
+  assert.deepEqual(emblems.filter(id => !drawn(id)), [], 'draw it, or say in tool-cards.js that there is none yet');
+  assert.deepEqual(Array.from(BBToolCards.bare()).filter(drawn), [], 'it is drawn now: take it out of the list of those without one');
 });

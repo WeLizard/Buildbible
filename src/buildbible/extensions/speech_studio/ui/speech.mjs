@@ -260,7 +260,7 @@ const desk = orders(project, {
   of: () => {
     const sound = S.sound, params = { engine: S.engine, words_per_line: S.perLine, ...(enginesOf(S.op).find(e => e.id === S.engine)?.idle.includes('language') ? {} : { language: S.language }) };
     return { words: S.words.length ? 'Распознать заново' : 'Распознать', sign: 'words', quiet: Boolean(S.words.length),
-      problem: S.op ? (modelMissing() ? 'Сначала скачайте модель: кнопка выше' : engineProblem(S.engine)) : S.problem || 'Распознавание не загружено', refusal: sound ? '' : 'Выберите запись',
+      problem: S.op ? (modelMissing() ? S.status.model.needs || 'Сначала скачайте модель: кнопка выше' : engineProblem(S.engine)) : S.problem || 'Распознавание не загружено', refusal: sound ? '' : 'Выберите запись',
       order: async () => ({ operation: SLOT, params, inputs: { media: await project.ref(sound) } }) };
   },
   done: async (_mode, job, opened) => {

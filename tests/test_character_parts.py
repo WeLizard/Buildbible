@@ -842,7 +842,7 @@ def test_a_shut_lid_carries_the_lashes_of_the_open_eye(living):
     import copy
 
     made = living[2]
-    skin = tuple(float(v) for v in face.lids(made.face, face.Extra())["lid_l"].mean(0))
+    skin = tuple(float(v) for v in face.lids(made.face, face.Extra())["lid_l"].mean((0, 1)))
 
     def with_rim(*lines):
         def draw(cv2, colour, place, scale):
@@ -859,6 +859,35 @@ def test_a_shut_lid_carries_the_lashes_of_the_open_eye(living):
         thin, thick = bare[f"lash_{side}"], own[f"lash_{side}"]
         assert thick[3] > max(1.5 * thin[3], .12) and thick[:3] == pytest.approx([.12, .02, .02], abs=.03), "of their colour and as thick as they are"
         assert np.median(own[f"lid_{side}"]) == pytest.approx(np.median(bare[f"lid_{side}"]), abs=.05), "and the lid is still of the colour of the skin"
+
+
+def test_a_lid_is_drawn_as_the_skin_under_the_eye_and_a_plaster_stays_on_the_cheek(living):
+    """A lid of one colour lay on the fur of a squirrel like a patch of paper."""
+    import copy
+
+    made = living[2]
+    f, usual = made.face, np.array([.8, .6, .45])
+
+    def with_cheek(strokes, plaster=False):
+        def draw(cv2, colour, place, scale):
+            for k in "lr":
+                (x, y), a, b = f.eye[k], f.a[k], f.b[k]
+                cv2.rectangle(colour, place(x - 1.4 * a, y), place(x + 1.4 * a, y - 2.6 * b), tuple(map(float, usual)), -1)
+                for i, q in enumerate(np.linspace(x - 1.2 * a, x + 1.2 * a, 24) if strokes else ()):
+                    cv2.line(colour, place(q, y), place(q, y - 2.6 * b), tuple(map(float, usual * (.93 if i % 2 else 1.05))), 1)
+                if plaster and k == "l":
+                    cv2.rectangle(colour, place(x + .2 * a, y - 1.35 * b), place(x + .7 * a, y - 1.9 * b), (.7, .48, .34), 2)
+        one = copy.copy(f)
+        one.view = _drawn_over(f.view, draw)
+        return face.lids(one, face.Extra())
+
+    drawn = lambda skin: float(np.abs(np.diff(skin.mean(2), axis=1)).mean())  # noqa: E731
+    plain, fur, hurt = with_cheek(False), with_cheek(True), with_cheek(False, plaster=True)
+    for name in ("lid_l", "lid_r", "low_l", "low_r"):
+        assert plain[name].shape == (face.TILE, face.TILE, 3)
+        assert drawn(fur[name]) > 4 * drawn(plain[name]), (name, drawn(fur[name]), drawn(plain[name]))
+        assert np.abs(fur[name].mean((0, 1)) - plain[name].mean((0, 1))).max() < .03, "and of the same colour on the whole"
+        assert np.abs(hurt[name] - plain[name]).max() < .05, (name, "a plaster is not a drawing of the skin")
 
 
 def _at_once(f, x, y):

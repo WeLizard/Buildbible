@@ -19,6 +19,7 @@ import sys
 import time
 
 from playwright.sync_api import expect
+import pytest
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[2] / part) for part in ("src", "tests")]
 from sound_portrait_check import browser  # noqa: E402,F401
@@ -84,6 +85,26 @@ def _shots(page, name):
     page.set_viewport_size({"width": 1440, "height": 900})
 
 
+def test_a_missing_program_is_named_before_the_model_is_downloaded(tmp_path, browser, monkeypatch):
+    if REAL:
+        pytest.skip(reason="the owner's computer has the program")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "test-home"))
+    monkeypatch.setenv("BUILDBIBLE_AGENT_HOME", str(tmp_path / "agent-home"))
+    monkeypatch.setattr(speech.media.programs, "find", lambda entry: None)
+    monkeypatch.setattr(speech, "_tiny_python", lambda settings: sys.executable)
+    services.set_runtime(tmp_path, "speech-tiny", {"folder": str(tmp_path / "tinyasr")})
+    with running(tmp_path) as studio, owner_page(browser, studio, tmp_path / "source", tmp_path / "comp",
+                                                 {"audio/take.wav": wav_bytes(seconds=1)}) as (page, project):
+        open_project(page, project)
+        page.wait_for_function("() => window.BBTools?.shops?.().some(t => t.id === 'speech-text')")
+        page.evaluate("p => window.BBTools.openShop(window.BBTools.shops().find(t => t.id === 'speech-text'), {project:p})", project)
+        side = page.frame_locator(".tv-shop-frame:visible").locator(".st-side")
+        expect(side.get_by_role("button", name="Распознать")).to_be_disabled(timeout=15000)
+        expect(side).to_contain_text("не найдена программа ffmpeg")
+        expect(side.get_by_role("button", name="Скачать модель")).to_be_visible()
+        _shots(page, "0-no-program")
+
+
 def test_speech_to_text_screen(tmp_path, browser, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "test-home"))
     monkeypatch.setenv("BUILDBIBLE_AGENT_HOME", str(tmp_path / "agent-home"))
@@ -126,7 +147,12 @@ def test_speech_to_text_screen(tmp_path, browser, monkeypatch):
         dialog.get_by_text(name, exact=True).first.click(timeout=15000)
         expect(shop.locator(".st-record h2")).to_contain_text(name)
         expect(shop.get_by_role("button", name="Слушать")).to_be_visible()
-        shop.get_by_role("button", name="Распознать").click()
+        go = shop.get_by_role("button", name="Распознать")
+        try:   # a computer that lacks something says what: that, not a silent wait, is the answer of a failed check
+            expect(go).to_be_enabled(timeout=10000)
+        except AssertionError as exc:
+            raise AssertionError(f"«Распознать» is off; the side says: {shop.locator('.st-side').inner_text()}") from exc
+        go.click()
         try:
             expect(shop.locator(".st-word").first).to_be_visible(timeout=600000 if REAL else 30000)
         except AssertionError as exc:   # what the page says instead of the words

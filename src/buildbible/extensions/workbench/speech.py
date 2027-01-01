@@ -202,10 +202,21 @@ def _tiny_python(settings: Dict[str, Any]) -> str:
                                                "buildbible runtime set speech-tiny python=<Python с пакетом wasmtime>")
 
 
-def _tiny_problem(engine: engines.Engine, settings: Dict[str, Any]) -> Optional[str]:
+def _tiny_needs(settings: Dict[str, Any]) -> Optional[str]:
+    """What this computer lacks to run TinyASR besides its model: the button of the model does not help with that."""
     try:
         media._decoder()
         _tiny_python(settings)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
+def _tiny_problem(engine: engines.Engine, settings: Dict[str, Any]) -> Optional[str]:
+    needs = _tiny_needs(settings)
+    if needs:
+        return needs
+    try:
         folder = tiny_folder(settings)
     except ValueError as exc:
         return str(exc)
@@ -290,10 +301,11 @@ def model_status(state_dir: Optional[Path]) -> Dict[str, Any]:
     found: Dict[str, Any] = {"engine": engine.id, "ready": False, "folder": "", "totalBytes": total,
                              "license": _pins(engine).get("license"), "project": _pins(engine).get("project")}
     try:
-        folder = tiny_folder(engines.settings(engine, state_dir), state_dir)
+        settings = engines.settings(engine, state_dir)
+        folder = tiny_folder(settings, state_dir)
     except ValueError as exc:   # a wrong setting: said, and the other engine still answers
         return {**found, "error": str(exc), "broken": True}
-    found.update(ready=tiny_ready(engine, folder), folder=str(folder))
+    found.update(ready=tiny_ready(engine, folder), folder=str(folder), needs=_tiny_needs(settings))
     job = _DOWNLOADS.get(str(folder))
     if job and not found["ready"]:
         found.update(downloading=job["running"], loadedBytes=job["loaded"], error=job.get("error"))
