@@ -598,7 +598,8 @@ export function mountBench(host, env) {
   function frame() {
     if (!B.perf) return;
     const box = new THREE.Box3();
-    if (!set.draw(0)) B.perf.pose(B.t, B.doc, B.sources);
+    // a draft stands as it was put: the clip under it may look another way
+    if (!set.draw(0) && !B.watch?.fit) B.perf.pose(B.t, B.doc, B.sources);
     B.perf.bones.forEach(b => box.expandByPoint(b.getWorldPosition(new THREE.Vector3())));
     const h = Math.max(B.perf.height, box.getSize(new THREE.Vector3()).length() * 0.6), mid = box.getCenter(new THREE.Vector3());
     const H = Math.max(1, D.main.clientHeight), room = Math.max(120, Math.min(B.free.b - B.free.t, (B.free.r - B.free.l) * 1.25));
@@ -1183,7 +1184,7 @@ export function mountBench(host, env) {
     const at = new THREE.Vector3(), { perf } = B, spot = perf.faceSpot();
     try {
       const page = await compareSheet(THREE, { video: env.fileUrl(v.root, v.path), moment: inVideo(B), duration: duration(), fps: fps(), times: moments(duration(), count),
-        figure: { root: B.file.root, height: perf.height, front: perf.front, pose: t => perf.pose(t, B.doc, B.sources, false), middle: () => (perf.bones[perf.rig.hips] || perf.bones[0] || B.file.root).getWorldPosition(at),
+        figure: { root: B.file.root, height: perf.height, front: perf.front, ahead: times => perf.frontIn(t => perf.pose(t, B.doc, B.sources, false), times), pose: t => perf.pose(t, B.doc, B.sources, false), middle: () => (perf.bones[perf.rig.hips] || perf.bones[0] || B.file.root).getWorldPosition(at),
           face: spot && { track: B.sources.face, size: spot.size, at: () => perf.bones[spot.bone].localToWorld(spot.at.clone()), turn: () => perf.lookTurn(spot.bone) } } });
       if (perf !== B.perf) return;
       showPage(page, count);

@@ -1,6 +1,7 @@
 // «Было» and «Стало» side by side, going by one time: the second of the source. A film plays by itself and leads; pictures of a GIF,
 // or the ticked ones of the frames, are drawn on a canvas at the moments they stand. What comes of a stretch begins where the stretch does.
 import { endOf } from '/static/kit/film.mjs';
+import { frameAt } from '/static/kit/frame-at.mjs';
 import { button, el, relabel, setChildren } from '/static/kit/kit.mjs';
 
 const SPEEDS = [1, .5, .25, 2], FAR = .12;   // seconds two films may go apart before one is moved
@@ -28,7 +29,7 @@ export function filmView(url, label, { failed = () => {}, ready = () => {} } = {
       try {
         await until('loadeddata');
         if (own.duration === Infinity) { const known = until('seeked'); own.currentTime = 1e7; await known; }   // recorded by a browser: it learns its length at the end
-        for (const [i, t] of moments.entries()) { if (!on()) break; const there = until('seeked'); own.currentTime = t; await there; if (on()) draw(i, own, own.videoWidth, own.videoHeight); }
+        for (const [i, t] of moments.entries()) { if (!on() || !await frameAt(own, t, { longest: 20000 })) break; if (on()) draw(i, own, own.videoWidth, own.videoHeight); }
       } catch (e) { /* the strip stays without pictures */ }
       own.removeAttribute('src'); own.load();
     },

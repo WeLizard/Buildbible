@@ -17,11 +17,10 @@ export async function framesOf(url, times, height, also = null) {
   const video = document.createElement('video');
   video.muted = true; video.preload = 'auto'; video.src = url;
   await heard(video, 'loadeddata');
-  const out = [];
+  const out = [], { frameAt } = await import('/static/kit/frame-at.mjs');
   try {
     for (const t of times) {
-      const at = Math.min(Math.max(0, t), Math.max(0, video.duration - 0.02));
-      if (Math.abs(video.currentTime - at) > 1e-3) { const wait = heard(video, 'seeked'); video.currentTime = at; await wait; }
+      if (!await frameAt(video, Math.min(Math.max(0, t), Math.max(0, video.duration - 0.02)), { longest: 20000 })) throw new Error('ролик не читается');
       const c = document.createElement('canvas');
       c.height = height; c.width = Math.round(height * video.videoWidth / video.videoHeight);
       c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
@@ -62,7 +61,8 @@ export function atFace(T, camera, key, at, size, front, height, share = 1.05, tu
 
 /**
  * @param figure {root, height, front, pose(t), middle()} the character of the stage; `pose` puts it at a moment,
- *               `middle` tells where its hips are
+ *               `middle` tells where its hips are,
+ *               `ahead(times)` the way it looks in this movement, when it is not `front`, the way the model does
  *               `face` (when it has one): {track, size, at(), turn()} — the size of the face, where it is now and how
  *               the camera before it is turned
  * @param video  url of the source video, or ''; `moment(t)` — its second at second `t` of the clip
@@ -89,7 +89,7 @@ export async function compareSheet(T, { figure, video = '', moment = t => t, dur
   const near = new T.PerspectiveCamera(24, 1, h * 0.01, h * 20);
   const line = new T.Mesh(new T.PlaneGeometry(h * 8, h * 0.006), new T.MeshBasicMaterial({ color: '#8c969e' }));
   scene.add(line);
-  const front = figure.front.clone().setY(0).normalize(), right = front.clone().cross(new T.Vector3(0, 1, 0)).normalize();
+  const front = figure.front.clone().setY(0).normalize(), ahead = figure.ahead?.(times) || front, right = ahead.clone().cross(new T.Vector3(0, 1, 0)).normalize();
   try {
     for (const [n, t] of times.entries()) {
       const x = (n % columns) * (cell + gap), y = Math.floor(n / columns) * (row + gap);
@@ -97,7 +97,7 @@ export async function compareSheet(T, { figure, video = '', moment = t => t, dur
       figure.pose(t);
       root.updateMatrixWorld(true);
       const middle = figure.middle();
-      for (const [k, way] of [front, right].entries()) {
+      for (const [k, way] of [ahead, right].entries()) {
         cam.position.set(middle.x, eye, middle.z).addScaledVector(way, h * 8);
         cam.lookAt(middle.x, eye, middle.z);
         key.position.copy(cam.position).add(new T.Vector3(0, h * 5, 0)); key.target.position.set(middle.x, eye, middle.z);

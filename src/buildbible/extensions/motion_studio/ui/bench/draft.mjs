@@ -82,15 +82,14 @@ export function known(runs) {
 
 /** Looks at a video at several places without showing it. */
 async function tryOn(body, url, room) {
-  const v = document.createElement('video');
+  const v = document.createElement('video'), { frameAt } = await import('/static/kit/frame-at.mjs'), lost = () => new Error('ролик не читается');
   v.muted = true; v.preload = 'auto';
-  const come = (name, go) => new Promise((done, fail) => { v[`on${name}`] = done; v.onerror = () => fail(new Error('ролик не читается')); go(); });
   try {
-    await come('loadeddata', () => { v.src = url; });
+    await new Promise((done, fail) => { v.onloadeddata = done; v.onerror = () => fail(lost()); v.src = url; });
     const runs = [], whole = await lengthOf(v);
     for (const place of BURSTS) {
       const run = [], from = Math.max(0, Math.min(whole * place, whole - RUN * BEAT));
-      for (let k = 0; k < RUN; k += 1) { await come('seeked', () => { v.currentTime = from + k * BEAT + 0.001; }); run.push(body.look(v, performance.now(), room)); }
+      for (let k = 0; k < RUN; k += 1) { if (!await frameAt(v, from + k * BEAT + 0.001, { longest: 20000 })) throw lost(); run.push(body.look(v, performance.now(), room)); }
       runs.push(run);
     }
     return runs;

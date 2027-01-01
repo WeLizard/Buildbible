@@ -4,6 +4,7 @@
 import { button, el, relabel, segmented } from '/static/kit/kit.mjs';
 import { moment, restOf, stretchOf } from '/static/kit/film.mjs';
 import { TONES, WHOLE, closed, frameShot, inside, isWhole, linesOf, pathOf, pictureRect, pinAt, shotOf, stretchShot, strokeOf } from '/static/spots.js';
+import { settled } from '/static/kit/frame-at.mjs';
 import * as R from './rules.mjs';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -103,7 +104,7 @@ export function talkOf(host) {
     d.fresh = true;
     d.picture = !node ? null : (async () => {
       if (m ? m.readyState < 2 : !node.naturalWidth) await told(node, m ? 'loadeddata' : 'load', 6000);
-      if (m?.seeking) await told(m, 'seeked', 1500);
+      if (m) await settled(m, { longest: 1500 });
       const w = node.videoWidth || node.naturalWidth, h = node.videoHeight || node.naturalHeight;
       return !w ? null : spot ? shotOf(node, { x: 0, y: 0, w, h }, spot.line, colour, spot.extra_lines) : m ? frameShot(node, w, h) : null;
     })().catch(() => null);

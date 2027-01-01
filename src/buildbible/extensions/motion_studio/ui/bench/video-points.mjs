@@ -90,7 +90,7 @@ export function openPoints({ host, bench: B, el, press, fps, duration, videoAt, 
     el('div', { class: 'vp-stage' }, figure(beforeTitle, before), figure(afterTitle, after)), panel);
   host.append(dialog);
   dialog.addEventListener('close', () => {
-    player.onloadedmetadata = player.onseeked = player.onloadeddata = player.onerror = null;
+    player.onloadedmetadata = player.onerror = null;
     player.removeAttribute('src'); player.load(); dialog.remove();
   }, { once: true });
   dialog.addEventListener('keydown', e => {
@@ -103,7 +103,7 @@ export function openPoints({ host, bench: B, el, press, fps, duration, videoAt, 
     return new Map([...ids].map(i => [i, perf.bones[i].getWorldPosition(new perf.T.Vector3())]));
   }
   function load() {
-    if (!(time >= 0 && time < player.duration) || !dialog.open || ready || player.seeking || player.readyState < 2 || Math.abs(player.currentTime - time) > 0.001) return;
+    if (!(time >= 0 && time < player.duration) || !dialog.open || ready || player.readyState < 2) return;
     for (const c of [still, before, after]) { c.width = player.videoWidth; c.height = player.videoHeight; }
     still.getContext('2d').drawImage(player, 0, 0);
     original = pose(doc);
@@ -124,15 +124,15 @@ export function openPoints({ host, bench: B, el, press, fps, duration, videoAt, 
     }
     x.max = width(); y.max = height();
     ready = true; panel.disabled = false;
-    caption.textContent = 'Кадр клипа ' + (frame + 1) + ' · видео ' + time.toFixed(3).replace('.', ',') + ' с · ' + width() + ' × ' + height();
+    caption.textContent = 'Кадр клипа ' + frame + ' · видео ' + time.toFixed(3).replace('.', ',') + ' с · ' + width() + ' × ' + height();
     calibrate();
   }
-  player.onloadedmetadata = () => {
+  player.onloadedmetadata = async () => {
     if (!(time >= 0 && time < player.duration)) { status.textContent = 'Кадр за пределами видео. Проверь сдвиг.'; return; }
-    player.currentTime = time;
+    const { frameAt } = await import('/static/kit/frame-at.mjs');
+    if (dialog.open && await frameAt(player, time, { longest: 20000 })) load(); else lost();
   };
-  player.onloadeddata = player.onseeked = load;
-  player.onerror = () => { status.textContent = 'Не удалось прочитать видео проекта.'; };
+  const lost = player.onerror = () => { status.textContent = 'Не удалось прочитать видео проекта.'; };
   dialog.showModal();
   player.src = url;
 

@@ -12,9 +12,9 @@ import { volumeOf, volumeReport } from './ui/bench/volume.mjs';
 const WIDEST = 1.8;      // the view opens no wider than this many heights of the figure up and down: farther away it would be a dot
 const round = (v, n = 3) => Number(v.toFixed(n));
 
-/** The two sides a figure is looked at from. */
-function sides(T, perf) {
-  const up = new T.Vector3(0, 1, 0), front = perf.front.clone().setY(0).normalize(), left = up.clone().cross(front);
+/** The two sides a figure is looked at from: those of the model itself, or of the movement when `front` tells where it looks there. */
+function sides(T, perf, ahead = perf.front) {
+  const up = new T.Vector3(0, 1, 0), front = ahead.clone().setY(0).normalize(), left = up.clone().cross(front);
   return { up, views: [{ name: 'front', way: front.clone().negate(), right: left.clone() }, { name: 'side', way: left.clone(), right: front.clone() }] };
 }
 
@@ -79,14 +79,14 @@ export function pictures(T, it, ask, from, to, things = [], shown = []) {
   if (only && (bare || !perf.faceSpot())) throw new Error('closeup: у персонажа нет ни форм лица, ни головы с поверхностью');
   if (ask.closeup && !only && close.length < 2) throw new Error(`closeup: у персонажа не найдены ${ask.closeup === 'hands' ? 'кисти' : 'стопы'}`);
   const row = ask.row * sharp, small = Math.round(ask.row / 2) * sharp, one = close.length ? small : only ? row : Math.round(ask.row * 0.95) * sharp, spot = bare || ask.floor ? null : perf.faceSpot();
-  const { up, views } = sides(T, perf), h = perf.height, lies = longOf(perf), out = [], shots = [], half = Math.max(h * 0.71, lies.reach * 1.06 * row / one, reachOut(T, perf, things, views, times.map(t => () => perf.pose(t, it.doc, it.sources)), h * 0.56, one / row));
+  const pose = t => perf.pose(t, it.doc, it.sources), { up, views } = sides(T, perf, perf.frontIn(pose, times)), own = sides(T, perf).views, h = perf.height, lies = longOf(perf), out = [], shots = [], half = Math.max(h * 0.71, lies.reach * 1.06 * row / one, reachOut(T, perf, things, views, times.map(t => () => pose(t)), h * 0.56, one / row));
   const track = it.sources.face, measureVolume = volumeOf(it.doc).some(s => s.psd === true);
   for (const t of times) {
-    perf.pose(t, it.doc, it.sources);
+    pose(t);
     perf.root.updateMatrixWorld(true);
     const at = i => perf.bones[i].getWorldPosition(new T.Vector3()), shot = { frame: Math.round(t * rateOf(it)), time: round(t, 4), film_s: round(film(t), 4), lines: [] };
     const turn = spot && perf.lookTurn(spot.bone), to = v => v.clone().applyQuaternion(turn), ofFace = k => ({ middle: perf.bones[spot.bone].localToWorld(spot.at.clone()), up: to(up), half: spot.size * k });
-    const cameras = only ? [0, 0.7].map(a => ({ ...ofFace(0.72), ...Object.fromEntries(['way', 'right'].map(k => [k, to(views[0][k].clone().applyAxisAngle(up, a))])) })) : close.length ? close.flatMap(({ S, bones, half }) => {
+    const cameras = only ? [0, 0.7].map(a => ({ ...ofFace(0.72), ...Object.fromEntries(['way', 'right'].map(k => [k, to(own[0][k].clone().applyAxisAngle(up, a))])) })) : close.length ? close.flatMap(({ S, bones, half }) => {
       const middle = bones.reduce((sum, i) => sum.add(at(i)), new T.Vector3()).divideScalar(bones.length), out = S === 'L' ? -1 : 1;
       return [views[0], { way: views[1].way.clone().multiplyScalar(out), right: views[1].right.clone().multiplyScalar(out) }].map(v => ({ ...v, middle, half, near: half }));
     }) : views.map(v => ({ ...v, middle: middleOf(T, perf, lies).setY(h * 0.56), half }));
@@ -97,7 +97,7 @@ export function pictures(T, it, ask, from, to, things = [], shown = []) {
     } else {
       shape(T, look);
       for (const v of cameras) out.push(picture(look, { up, ...v }, one, tall));
-      if (spot && !only) out.push(picture(look, { ...ofFace(0.62), way: to(views[0].way), right: to(views[0].right) }, small, small));
+      if (spot && !only) out.push(picture(look, { ...ofFace(0.62), way: to(own[0].way), right: to(own[0].right) }, small, small));
     }
     if (track?.at) shot.face = facePlace(track, Math.round(t * track.fps));
     if (measureVolume) shot.volume = volumeReport(perf).map(joint => ({ ...joint }));
@@ -121,10 +121,10 @@ function wayOf(row, fps, h) {
 /** Every frame of the clip from the front and from the side, for the film: `reel.bin` and what take_sheet.py has to know of it.
  *  `ask.cuts` — the seconds other movements begin at: the camera goes over to them at once. */
 export function reel(T, it, ask, from, to, things = [], tell = () => {}) {
-  const { perf } = it, film = inVideo(it) || (t => t), look = drawn([perf.root, ...things]), { up, views } = sides(T, perf), h = perf.height, fps = rateOf(it), { long, at } = outTime(it.doc, from, to);
+  const { perf } = it, film = inVideo(it) || (t => t), look = drawn([perf.root, ...things]), h = perf.height, fps = rateOf(it), { long, at } = outTime(it.doc, from, to);
   if (!look.materials.some(m => !m.of)) return null;
   const sharp = 2, tall = ask.reel, wide = Math.round(tall * 0.95 / 2) * 2, count = Math.round(long * fps) + 1, times = Array.from({ length: count }, (_, k) => at(Math.min(long, k / fps))), pose = t => { perf.pose(t, it.doc, it.sources); perf.root.updateMatrixWorld(true); };
-  const lies = longOf(perf), hips = times.map(t => { pose(t); return middleOf(T, perf, lies); }), cuts = [...new Set([0, ...(ask.cuts || []).map(t => Math.round((t - from) * fps)), count])],
+  const { up, views } = sides(T, perf, perf.frontIn(pose, times)), lies = longOf(perf), hips = times.map(t => { pose(t); return middleOf(T, perf, lies); }), cuts = [...new Set([0, ...(ask.cuts || []).map(t => Math.round((t - from) * fps)), count])],
     ways = new Map(views.map(v => [v.name, cuts.slice(1).flatMap((end, n) => wayOf(hips.slice(cuts[n], end).map(p => p.dot(v.right)), fps, h))])), high = h * 0.56;
   const strays = Math.max(...views.flatMap(v => hips.map((p, k) => Math.abs(p.dot(v.right) - ways.get(v.name)[k])))), half = Math.max(h * 0.71 + strays, (lies.reach * 1.06 + strays) * tall / wide, reachOut(T, perf, things, views, times.map(t => () => pose(t)), high, wide / tall, (v, k) => ways.get(v.name)[k]));
   const file = openSync(join(ask.out, 'reel.bin'), 'w'), shots = [];

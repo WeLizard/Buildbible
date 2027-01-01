@@ -125,6 +125,21 @@ export class Performer {
     return v.length() > 0.2 ? v.normalize() : this.front.clone();
   }
 
+  /** The side a movement is looked at «from the front»: a clip may be made for another way than the model rests. It is where the figure
+   *  looks at the first moment it stands upright, or the most upright one; a little turn of the hips is no other side. `pose(t)` puts it at a moment. */
+  frontIn(pose, times) {
+    const up = new this.T.Vector3(0, 1, 0), quarter = Math.PI / 2;
+    let most = -2, yaw = 0;
+    if (this.rig.hips >= 0) for (const t of times) {
+      pose(t);
+      const tall = up.clone().applyQuaternion(this.turnOf(this.rig.hips)).y, now = this.facing();
+      if (tall > most) { most = tall; yaw = Math.atan2(this.front.clone().cross(now).y, this.front.dot(now)); }
+      if (tall > 0.85) break;
+    }
+    const side = Math.round(yaw / quarter) * quarter;
+    return this.front.clone().applyAxisAngle(up, Math.abs(yaw - side) < 0.44 ? side : yaw);
+  }
+
   /** The outermost points of the skin on every bone, [bone, place in it]: how much room the figure takes on a screen. */
   outline() {
     if (this._outline) return this._outline;

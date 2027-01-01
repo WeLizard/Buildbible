@@ -2,6 +2,7 @@
 // a word beside it. A mark on the body hangs on its bone and goes along with it; a mark on the video stays on its frame.
 // The agent gets the bone, the point and a picture, so it has nothing to look for (review_board.py, Spot).
 import { TONES, closed, inside, linesOf, pathOf, pictureRect, pinAt, shotOf, strokeOf } from '/static/spots.js';
+import { settled } from '/static/kit/frame-at.mjs';
 import { beside } from './calls.mjs';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -86,7 +87,7 @@ export function mountSpots(ctx) {
 
   async function videoShot(line) {
     const v = ctx.player;
-    if (v.seeking) await new Promise(r => { v.addEventListener('seeked', r, { once: true }); setTimeout(r, 800); });
+    await settled(v, { longest: 800 });
     return shotOf(v, { x: 0, y: 0, w: v.videoWidth, h: v.videoHeight }, line);
   }
   function figureShot(line, { rect }) {

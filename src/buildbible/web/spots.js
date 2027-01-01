@@ -2,6 +2,8 @@
 // gets — the whole view with the place outlined and the place itself close up. Shared by the review board and the bench.
 // A stretch of a video is told by several of its frames with their seconds.
 
+import { frameAt } from './kit/frame-at.mjs';
+
 export const TONES = { fix: '#f0b24a', drop: '#f0705c', keep: '#57d490' };
 
 /** Where the picture of a <video> or an <img> lies inside its box (object-fit: contain), in the pixels of the window. */
@@ -145,7 +147,7 @@ export async function stretchShot(url, stretch, { line = null, extraLines = [], 
     g.fillStyle = '#10181e'; g.fillRect(0, 0, canvas.width, canvas.height); g.imageSmoothingQuality = 'high'; g.font = '600 15px sans-serif'; g.textBaseline = 'middle';
     for (const [i, t] of momentsOf(stretch, 6, line ? moment : null).entries()) {
       const at = Math.min(t, Math.max(0, video.duration - 0.03)), x = i % across * (w + gap), y = Math.floor(i / across) * (h + gap);
-      if (Math.abs(video.currentTime - at) > 1e-3) { const there = come(video, 'seeked', longest); video.currentTime = at; await there; }
+      if (!await frameAt(video, at, { longest })) throw new Error('no answer');
       g.drawImage(video, x, y, w, h);
       if (line && t === moment) {
         for (const stroke of [line, ...extraLines]) outline(g, stroke, p => [x + p[0] * w, y + p[1] * h], 2.5, colour);
