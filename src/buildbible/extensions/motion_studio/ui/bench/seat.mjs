@@ -69,16 +69,23 @@ function carried(T, standard, order, now, face) {
   const limbs = Object.entries(LIMB_SLOTS).map(([slot, [id, what]]) => ({ slot, what, limb: S.rig.limbs[id] })).filter(({ limb, what }) => limb && now.has(limb[what]));
   const lengths = limbs.flatMap(({ slot, what, limb }) => { const next = { upper: limb.lower, lower: limb.end }[what]; return next >= 0 && now.has(next) ? [[slot, +at(limb[what]).distanceTo(at(next)).toFixed(5)]] : []; }).filter(([, long]) => long > 0);
   const hinges = limbs.flatMap(({ slot, what, limb }) => (what === 'lower' && told?.hinges.has(limb) ? [[slot, blender(told.hinges.get(limb).clone().applyQuaternion(turn(limb.upper)), 5)]] : []));
+  const spin = q => { if (q.normalize().w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const axis = new T.Vector3(q.x, q.y, q.z), sin = axis.length(); return blender(sin > 1e-7 ? axis.multiplyScalar(2 * Math.atan2(sin, q.w) * 180 / Math.PI / sin) : axis, 4); };  // an axis by degrees
   const zero = limbs.flatMap(({ slot, what, limb }) => {
     const own = what === 'end' ? told?.zero.get(limb.end) : null;
     if (!own) return [];
-    const q = face.clone().multiply(own).multiply(S.restTurn[limb.end]).multiply(turn(limb.end).invert()).normalize(); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
-    const axis = new T.Vector3(q.x, q.y, q.z), sin = axis.length();
-    return [[slot, blender(sin > 1e-7 ? axis.multiplyScalar(2 * Math.atan2(sin, q.w) * 180 / Math.PI / sin) : axis, 4)]];
+    return [[slot, spin(face.clone().multiply(own).multiply(S.restTurn[limb.end]).multiply(turn(limb.end).invert()))]];
+  });
+  const rolls = limbs.flatMap(({ slot, what, limb }) => {
+    const over = S.parentOf[limb.upper], known = what === 'upper' && now.has(over) ? told?.rolls.get(limb.upper) : null;
+    if (!known) return [];
+    const point = k => blender(new T.Vector3().fromArray(known.law.aim, k).multiplyScalar(at(limb.upper).distanceTo(at(limb.lower))).applyQuaternion(turn(over)), 5);
+    // the clips turn the bone as in the standard, and the law goes on counting from the rest it has there, not from that of the model
+    const stands = turn(over).multiply(known.from ?? new T.Quaternion()).multiply(S.rest[limb.upper].q), rest = spin(stands.multiply(turn(limb.upper).invert())), same = Math.hypot(...rest) < 0.01;
+    return [[slot, known.law ? { round: point(0), to: point(3), ...(same ? {} : { rest }) } : same ? 0 : { rest }]];
   });
   const limits = standard.rules?.limits;
   return { joints: Boolean(hinges.length || zero.length || limits), rig: {
-    reference: { format: 'rig-reference/1', title: ((told?.hinges.size || told?.zero.size) && told.title) || standard.title || 'эталон', bones: Object.fromEntries(order.flatMap(i => { const slot = slotOf(S, i); return slot ? [[slot, S.names[i]]] : []; })), ...part(lengths, 'lengths'), ...part(hinges, 'hinges'), ...part(zero, 'zero') },
+    reference: { format: 'rig-reference/1', title: ((told?.hinges.size || told?.zero.size || told?.rolls.size) && told.title) || standard.title || 'эталон', bones: Object.fromEntries(order.flatMap(i => { const slot = slotOf(S, i); return slot ? [[slot, S.names[i]]] : []; })), ...part(lengths, 'lengths'), ...part(hinges, 'hinges'), ...part(zero, 'zero'), ...part(rolls, 'rolls') },
     ...(limits ? { limits: { joints: limits } } : {}) } };
 }
 

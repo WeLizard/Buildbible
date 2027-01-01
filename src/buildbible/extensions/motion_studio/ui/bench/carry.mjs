@@ -296,7 +296,7 @@ function carried(T, from, clip, to, fps, told) {
   const tracks = [...order, ...led].map(p => new T.QuaternionKeyframeTrack(`${rig(p.b).name}.quaternion`, times, p.out));
   tracks.push(new T.VectorKeyframeTrack(`${rig(hips.b).name}.position`, times, place), ...led.filter(p => p.at).map(p => new T.VectorKeyframeTrack(`${rig(p.b).name}.position`, times, p.at)));
   const done = new T.AnimationClip(clip.name, clip.duration, tracks);
-  done.helpers = { rules: rolls.rules, slides: rolls.slides, bones: rolls.bones };
+  done.helpers = { rules: rolls.rules, slides: rolls.slides, owns: rolls.owns, bones: rolls.bones };
   done.userData = { carried: true, joints: pairs.length, moved: { fps, ...Object.fromEntries(moved) } };
   return done;
 }

@@ -120,6 +120,14 @@ export const shareAt = s => Math.min(1, Math.max(0, s / 0.85));
 /** The turn `q` round the line, radians within half a round. */
 export function twistOf(q, line) { const a = 2 * Math.atan2(line.x * q.x + line.y * q.y + line.z * q.z, q.w); return a - 2 * Math.PI * Math.round(a / (2 * Math.PI)); }
 
+const FAR = [0.17, 0.34];  // a limb swung nearly right round has no roll to tell, nor a foot whose cross line looks along the shin: it fades out between them
+/** How far the roll of the turn `d` round `line` can be told at all: 1 wholly, 0 not at all. `side` — a line across it, when the roll is where that one
+ *  has gone, null for the shortest turn. */
+export function clearOf(d, line, side = null) {
+  const x = side ? side.clone().projectOnPlane(line).normalize().applyQuaternion(d).projectOnPlane(line).length() : Math.hypot(d.w, line.x * d.x + line.y * d.y + line.z * d.z), k = Math.min(1, Math.max(0, (x - FAR[0]) / (FAR[1] - FAR[0])));
+  return k * k * (3 - 2 * k);
+}
+
 /** One vertex: `joints` and `weights` of four, in place. What `from` holds of it is dealt among `parts` ([joint, share], `from` is one of them);
  *  where there are more parts than free places, the least ones go to the rest: the whole weight stays as it was. */
 export function deal(joints, weights, at, from, parts) {

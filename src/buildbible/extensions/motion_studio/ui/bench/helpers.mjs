@@ -10,6 +10,7 @@
 //           a hip D is how the limb leans and not its roll: who has that one, the bone or the pieces, is another matter in every movement
 //
 // three.js comes from the caller.
+import { loose, ownRolls, rollLack, shared } from './ownroll.mjs';
 import { livelyParts } from './springs.mjs';
 
 const RAD = Math.PI / 180, ROUND = 2 * Math.PI;
@@ -203,14 +204,15 @@ function read(T, perf, list, sources) {
 }
 
 /** The helper bones of the clip on the figure. Their rules are read off it and off some others of its file, and only when they are asked for:
- *  a clip nobody corrects costs nothing. `clips()` — those clips as sources, this one first; `told` — { rules, slides, bones }: a clip from another skeleton has been given its helper bones
+ *  a clip nobody corrects costs nothing. `clips()` — those clips as sources, this one first; `told` — { rules, slides, owns, bones }: a clip from another skeleton has been given its helper bones
  *  here (`rolls.mjs`), by these rules. */
 export class Helpers {
-  constructor(T, perf, clips, told = null) { Object.assign(this, { T, perf, clips, told: told && { rig: perf.rig, rules: told.rules, slides: told.slides || [] }, laid: told?.bones || [], led: new Map(), _of: null, _list: [], _rules: null, _slides: null }); }
+  constructor(T, perf, clips, told = null) { Object.assign(this, { T, perf, clips, told: told && { rig: perf.rig, rules: told.rules, slides: told.slides || [], owns: told.owns || [] }, laid: told?.bones || [], led: new Map(), eased: new Map(), _of: null, _list: [], _rules: null, _slides: null, _owns: null }); }
 
   /** What may be a helper here. A skeleton whose joints have been told anew is looked at again. */
   get list() {
-    if (this._of !== this.perf.rig) { this._of = this.perf.rig; this._list = pairs(this.perf); this._heads = [...new Set(this._list.map(x => x.by))]; this._rules = this._slides = null; }
+    const { rig, reference, laws } = this.perf, by = [rig, reference, laws];
+    if (!this._of?.every((x, k) => x === by[k])) { this._of = by; this._list = pairs(this.perf); this._heads = [...new Set(this._list.map(x => x.by))]; this._loose = this._list.length ? loose(this.T, this.perf) : []; this._rules = this._slides = this._owns = null; }
     return this._list;
   }
   get rules() {
@@ -225,21 +227,46 @@ export class Helpers {
     return this._slides;
   }
 
+  /** The upper bones that stand by a law of their own (`ownroll.mjs`): what they give up goes into the next bone, so all the skin between has to be held by
+   *  pieces that share it out. */
+  get owns() {
+    const { list, T, perf } = this;
+    if (!this._owns) this._owns = this.told?.rig === perf.rig ? this.told.owns : list.length && this._loose.length ? shared(T, perf, ownRolls(T, perf, this.clips()), this.rules) : [];
+    return this._owns;
+  }
+
   /** The helpers that go with these bones, by number. The ones the laws of the rig count are theirs. `turn` — only those that turn with them: one that
-   *  only goes aside has a turn of its own. */
+   *  only goes aside has a turn of its own, and so has the bone next to an upper one that stands by its law. */
   of(bones, turn = false) {
-    const all = new Set(bones), ours = list => list.filter(r => all.has(r.by) && !this.perf.laws?.names.has(this.perf.names[r.i])).map(r => r.i);
-    return this.list.some(x => all.has(x.by)) ? [...new Set([...ours(this.rules), ...(turn ? [] : ours(this.slides))])] : [];
+    const { list } = this, all = new Set(bones), next = this._loose.some(o => all.has(o.i)) ? this.owns.filter(o => all.has(o.i)).map(o => o.by) : [];
+    next.forEach(i => all.add(i));
+    const ours = list => list.filter(r => all.has(r.by) && !this.perf.laws?.names.has(this.perf.names[r.i])).map(r => r.i);
+    return list.some(x => all.has(x.by)) ? [...new Set([...ours(this.rules), ...(turn ? [] : [...next, ...ours(this.slides)])])] : [];
   }
 
   /** Lay the helpers by the pose the figure is in. `was(i, helper)` — the turn bone `i` has in the clip as far as it knows of this helper: a piece
    *  from elsewhere that turns the joint and holds nothing for the helper is like a correction (`pieces` — there are pieces). Where the bench has
    *  turned nothing the helpers stay as the clip has them; a correction a person has put on a helper itself stays on it. `led` keeps what has
-   *  been added to each, before its own correction: it is taken away when that one is read off the pose. */
+   *  been added to each, before its own correction, and `eased` what an upper bone has to be rolled back by, after it: both are taken away when a correction is
+   *  read off the pose. */
   follow(was, pieces = false) {
-    const { T, perf, led } = this, from = (i, q) => q.clone().multiply(perf.rest[i].q.clone().invert());
+    const { T, perf, led, eased } = this, from = (i, q) => q.clone().multiply(perf.rest[i].q.clone().invert());
     led.clear();
+    eased.clear();
     if (!this.list.length) return;
+    for (const { i: by } of this._loose) {  // an upper bone first: the pieces are counted from its roll
+      const bone = perf.bones[by], now = bone.quaternion, before = was(by, by).normalize(), apart = now.angleTo(before) / RAD, own = apart < STILL ? null : this.owns.find(o => o.i === by);
+      if (!own) continue;
+      const stood = from(by, before), lack = rollLack(own, from(by, now), stood, 1 - Math.min(1, apart / Math.max(GIVEN, Math.abs(rollLack(own, stood)) / RAD)));
+      if (Math.abs(lack) < 1e-6) continue;
+      const turn = new T.Quaternion().setFromAxisAngle(own.line, lack), next = perf.bones[own.by], back = turn.clone().invert();
+      bone.quaternion.multiply(turn).normalize();
+      next.quaternion.premultiply(back).normalize();
+      next.position.applyQuaternion(back);
+      bone.updateMatrixWorld(true);
+      eased.set(by, back);
+      led.set(own.by, turn);
+    }
     for (const by of this._heads) {
       const now = perf.bones[by].quaternion, d = from(by, now);
       if (!pieces && now.angleTo(was(by).normalize()) < STILL * RAD) continue;

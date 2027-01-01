@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { T } from './motion_man.mjs';
 import { readGlb, writeGlb } from '../src/buildbible/extensions/motion_studio/ui/bench/glb.mjs';
 import { Performer } from '../src/buildbible/extensions/motion_studio/ui/bench/performer.mjs';
+import { rollLack, withLaw } from '../src/buildbible/extensions/motion_studio/ui/bench/ownroll.mjs';
 import { lookOver, numbered, seatRig } from '../src/buildbible/extensions/motion_studio/ui/bench/seat.mjs';
 import { deal, pairPieces, spotOn, twistsOf } from '../src/buildbible/extensions/motion_studio/ui/bench/twists.mjs';
 import { saysSeat, standardsOf } from '../src/buildbible/extensions/motion_studio/ui/bench/seats.mjs';
@@ -77,7 +78,7 @@ test('a skeleton whose names tell nothing is a standard too, and gives its names
 });
 
 test('the joints of the seated model bend as the standard has told, and it carries that inside', async () => {
-  const rules = { limits: { elbow: { bend: 120 } }, reference: { title: 'Fox', hinges: { leftLowerArm: [0.1, 0.2, -1], rightLowerLeg: [1, 0.1, 0] }, zero: { leftFoot: [-20, 5, 0], rightHand: [0, 12, 3] } } };
+  const rules = { limits: { elbow: { bend: 120 } }, reference: { title: 'Fox', hinges: { leftLowerArm: [0.1, 0.2, -1], rightLowerLeg: [1, 0.1, 0] }, zero: { leftFoot: [-20, 5, 0], rightHand: [0, 12, 3] }, rolls: { leftUpperArm: { round: [0.05, 0.01, 0.03], to: [-0.02, 0.06, -0.08] }, rightUpperLeg: 0 } } };
   const standard = await model(bytesOf('fox')), own = await model(bytesOf('man'));
   standard.perf.setJoints(rules);
   const { buffer, report } = seatRig(T, { ...standard, title: 'fox', rules }, own), made = await model(buffer), inside = readGlb(buffer).json.asset.extras.buildbible_rig;
@@ -91,6 +92,18 @@ test('the joints of the seated model bend as the standard has told, and it carri
   for (const id of ['legL', 'armR']) {  // the level of a foot and the straight of a hand are the same turns of the same bones
     const level = p => p.reference.zero.get(p.rig.limbs[id].end).clone().multiply(p.restTurn[p.rig.limbs[id].end]);
     assert.ok(near(level(S), level(N)) < 0.05, `${id}: ${near(level(S), level(N))}°`);
+  }
+  // the clips of the standard turn the same bones the same way, so its upper bones have to be rolled as in the standard, however the model rests
+  const law = (p, id) => p.reference.rolls.get(p.rig.limbs[id].upper), of = (p, id) => { const l = p.rig.limbs[id], line = p.rest[l.lower].p.clone().normalize(); return withLaw({ i: l.upper, line, axis: line.clone().applyQuaternion(p.rest[l.upper].q) }, law(p, id)); };
+  law(S, 'armL').law.aim.forEach((v, k) => assert.ok(Math.abs(v - law(N, 'armL').law.aim[k]) < 1e-3, `the roll of the arm: ${law(N, 'armL').law.aim}`));
+  assert.deepEqual([law(N, 'legR').law, law(N, 'armR')], [null, undefined]);
+  for (const id of ['armL', 'legR']) {
+    const [rest, other] = [S, N].map(p => p.rest[p.rig.limbs[id].upper].q);
+    assert.ok(near(rest, other) > 5, `${id}: both rest alike, this tells nothing`);
+    for (const v of [[0, 0, 0], [40, 0, 0], [0, 35, -50], [-60, 20, 10], [15, -80, 30]]) {
+      const now = new T.Quaternion().setFromEuler(new T.Euler(...v.map(x => x * Math.PI / 180))).multiply(rest), [a, b] = [[S, rest], [N, other]].map(([p, q]) => rollLack(of(p, id), now.clone().multiply(q.clone().invert())) * 180 / Math.PI);
+      assert.ok(Math.abs(a - b) < 0.1, `${id}, ${v}: ${a.toFixed(2)}° in the standard, ${b.toFixed(2)}° here`);
+    }
   }
   const plain = seatRig(T, { ...(await model(bytesOf('fox'))), title: 'fox' }, own), said = readGlb(plain.buffer).json.asset.extras.buildbible_rig;
   assert.deepEqual([plain.report.joints, said.limits, said.reference.hinges, said.reference.title], [false, undefined, undefined, 'fox']);

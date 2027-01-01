@@ -118,10 +118,10 @@ def _numbers(told: Any, size: int) -> Optional[List[float]]:
 
 def check_reference(told: Any) -> Dict[str, Any]:
     """The rig a figure follows, as the bench needs it (motion_studio/ui/bench/reference.mjs): what its bones are, how long, round
-    what they bend and where a hand and a foot have their zero. Every part may be absent. Raises when the file is of another kind."""
+    what they bend, where a hand and a foot have their zero and how an upper bone is turned round itself. Every part may be absent. Raises when the file is of another kind."""
     if not isinstance(told, dict) or told.get("format") != REFERENCE:
         raise ValueError(f"это не файл эталона: нужно \"format\": \"{REFERENCE}\"")
-    parts = {part: told.get(part, {}) for part in ("bones", "lengths", "hinges", "zero")}
+    parts = {part: told.get(part, {}) for part in ("bones", "lengths", "hinges", "zero", "rolls")}
     for part, rows in parts.items():
         if not isinstance(rows, dict):
             raise ValueError(f"{part}: нужен список \"имя\": значение")
@@ -132,6 +132,12 @@ def check_reference(told: Any) -> Dict[str, Any]:
                 raise ValueError(f"lengths, {slot}: нужна длина в метрах, больше нуля")
             if part in ("hinges", "zero") and (_numbers(value, 3) is None or part == "hinges" and not any(value)):
                 raise ValueError(f"{part}, {slot}: нужны три числа, {'ось' if part == 'hinges' else 'поворот'}")
+            if part == "rolls" and value != 0:
+                points = [k for k in ("round", "to", "rest") if isinstance(value, dict) and k in value]
+                if points not in (["round", "to"], ["round", "to", "rest"], ["rest"]) or not all(_numbers(value[k], 3) for k in points):
+                    raise ValueError(f"rolls, {slot}: нужен 0 или две точки, round и to, по три числа; покой, от которого записан закон, — в rest")
+                if "to" in points and slot not in parts["lengths"]:
+                    raise ValueError(f"rolls, {slot}: точки заданы в метрах, поэтому назови длину этой кости в lengths")
     return {"title": str(told.get("title") or "").strip(), **{part: dict(rows) for part, rows in parts.items() if rows}}
 
 

@@ -4,20 +4,20 @@
 // figure itself, and where it has none, by the place along the limb where a piece holds the skin. three.js comes from the caller.
 import { depthOf, hingeOf } from './anatomy.mjs';
 import { byRule, SAMPLES, slideAt, swing, twistIn } from './helpers.mjs';
-import { looseOf, middles, piecesOf, shareAt, spotOn, twistOf } from './twists.mjs';
+import { loose, NO_ROLL, ownRolls, rollBy, shared, stood } from './ownroll.mjs';
+import { clearOf, looseOf, middles, piecesOf, shareAt, spotOn, twistOf } from './twists.mjs';
 
 const ROUND = 2 * Math.PI, OVER = 225 * Math.PI / 180;
-const FAR = [0.17, 0.34];    // a limb swung nearly right round has no roll to tell, nor a foot whose cross line looks along the shin: it fades out between them (`clear`)
 const ROLLS = 8;             // degrees to and fro: less of a roll tells nothing of who has it
 const AT_JOINT = 0.15;       // along the bone: what holds the skin so near its joint and hangs on the bone before it keeps the joint full, and goes as its rig has it
 const ASIDE = 1e-4;          // shares of the height: what stands off the line of the limb goes round it, not only turns
 
 /** What shares out the roll here. `told` — what the clips of the figure itself say, if it has any: { rules, slides: how its helper bones go (`helpers.mjs`),
- *  rolled: the upper bones that have the roll themselves }.
- *  → { bones: those it moves besides the joints, moved: those of them whose place changes too, touched: all it writes to, rules and slides: the same as those of
+ *  owns: the upper bones that stand by a law of their own (`ownroll.mjs`), rolled: those that have the roll themselves }.
+ *  → { bones: those it moves besides the joints, moved: those of them whose place changes too, touched: all it writes to, rules, slides and owns: the same as those of
  *  helpers, for who turns a joint afterwards, apply(f, arms): by the pose the figure is in now; `f` — the frame, so that a roll over half a round goes
  *  on from the frame before it; `arms` — true for the arms only, false for all the rest, both when it is left out }. */
-export function rollsOf(T, perf, { rules: told = [], slides: aside0 = [], rolled = new Set() } = {}) {
+export function rollsOf(T, perf, { rules: told = [], slides: aside0 = [], owns: lawful = ownRolls(T, perf), rolled = new Set() } = {}) {
   const { parentOf, rest, restTurn, restWorld } = perf, counted = i => perf.laws?.names.has(perf.names[i]), done = new Set(), back = restTurn.map(q => q.clone().invert());
   const line = (g, i) => g.way.clone().applyQuaternion(back[i]);
   const under = (i, bone) => { const way = []; for (let k = i; k >= 0; k = parentOf[k]) { if (k === bone) return way; way.push(k); } return null; };
@@ -55,7 +55,7 @@ export function rollsOf(T, perf, { rules: told = [], slides: aside0 = [], rolled
     if (!part.size || (g.upper && parentOf[bone] < 0)) continue;
     g.pieces = [...part].filter(([i]) => !counted(i)).map(([i, s]) => ({ i, s, off: restWorld[i].clone().sub(restWorld[bone]), moves: !under(i, bone) || aside(i) || (part.has(parentOf[i]) && aside(parentOf[i])) })).sort((a, b) => depthOf(perf, a.i) - depthOf(perf, b.i));
     g.pieces.forEach(p => done.add(p.i));
-    Object.assign(g, { line: line(g, bone), axis: g.upper ? line(g, parentOf[bone]) : null, side: (plain && by.find(r => r.by === next && parentOf[r.i] === bone && r.side && r.lean < 0.05)?.side) || sideIn(next, bone), whole: plain && g.upper && !g.own && rolled.has(bone), back: back[bone].clone().multiply(restTurn[next]).invert() });
+    Object.assign(g, { line: line(g, bone), axis: g.upper ? line(g, parentOf[bone]) : null, side: (plain && by.find(r => r.by === next && parentOf[r.i] === bone && r.side && r.lean < 0.05)?.side) || sideIn(next, bone), whole: plain && g.upper && !g.own && rolled.has(bone), law: g.upper && !g.own ? lawful.find(o => o.i === bone) : null, back: back[bone].clone().multiply(restTurn[next]).invert() });
     rolls.push(g);
   }
   // A bone that goes a part of the bend, read where the shoulder had its roll: that roll is in the bend now, and the bone has all of it as before
@@ -71,11 +71,6 @@ export function rollsOf(T, perf, { rules: told = [], slides: aside0 = [], rolled
     const from = was[f] ?? was[f - 1] ?? turn, goes = turn + ROUND * Math.round((from - turn) / ROUND);
     return (was[f] = Math.abs(goes) > OVER ? turn : goes);
   };
-  /** How far the roll of a turn can be told at all: 1 wholly, 0 not at all. */
-  const clear = (d, a, side) => {
-    const x = side ? side.clone().projectOnPlane(a).normalize().applyQuaternion(d).projectOnPlane(a).length() : Math.hypot(d.w, a.x * d.x + a.y * d.y + a.z * d.z), k = Math.min(1, Math.max(0, (x - FAR[0]) / (FAR[1] - FAR[0])));
-    return k * k * (3 - 2 * k);
-  };
   const turned = i => perf.bones[i].quaternion.clone().multiply(rest[i].q.clone().invert()), world = i => perf.bones[i].getWorldQuaternion(new T.Quaternion()), about = (axis, a) => new T.Quaternion().setFromAxisAngle(axis, a);
   // a volume at a joint goes aside as it bends, but what hangs beside a bone has its place from that bone
   const carried = new Set(rolls.flatMap(g => g.pieces.filter(p => p.moves).map(p => p.i))), slides = aside0.filter(s => !counted(s.i) && !carried.has(s.i));
@@ -86,17 +81,19 @@ export function rollsOf(T, perf, { rules: told = [], slides: aside0 = [], rolled
     for (const { r } of rest0) if (r.by === g.next && !slides.some(s => s.i === r.i) && place(restWorld[r.i]).off.length() > ASIDE * perf.height) slides.push({ i: r.i, by: r.by, leans: null, k: [still, still, still], low: Array(12).fill(0), high: Array(12).fill(0), roll: its(r.i) });
   }
   const bones = [...new Set([...done, ...rest0.map(x => x.r.i), ...slides.map(s => s.i)])], moved = new Set([...carried, ...slides.map(s => s.i)]);
-  return { bones, moved, touched: [...new Set([...rolls.flatMap(g => [g.bone, g.next]), ...bones])], rules, slides, apply(f, arms) {
+  // a bone this has left without a roll stands by that from now on
+  const owns = shared(T, perf, loose(T, perf).flatMap(o => { const g = rolls.find(x => x.bone === o.i && x.upper && !x.own); return g ? [g.law || { ...o, law: NO_ROLL }] : []; }), rules);
+  return { bones, moved, touched: [...new Set([...rolls.flatMap(g => [g.bone, g.next]), ...bones])], rules, slides, owns, apply(f, arms) {
     for (const g of rolls) {
       if (arms !== undefined && g.arm !== arms) continue;
       const bone = perf.bones[g.bone], next = perf.bones[g.next], stays = world(g.next), beside = () => world(g.bone).invert().multiply(stays).multiply(g.back);
       let roll = 0;
       if (g.upper) {
-        const d = turned(g.bone);
-        roll = on(g.was, f, twistOf(d, g.axis)) * clear(d, g.axis, null);
-        if (!g.own) { bone.quaternion.multiply(about(g.line, -roll)).normalize(); bone.updateMatrixWorld(true); }
+        const d = stood(g.law, turned(g.bone)), own = g.law?.axis ?? g.axis, clear = clearOf(d, own);
+        roll = on(g.was, f, twistOf(d, own)) * clear;
+        if (!g.own) { bone.quaternion.multiply(about(g.line, (g.law ? rollBy(g.law, d) * clear : 0) - roll)).normalize(); bone.updateMatrixWorld(true); }
       }
-      if (!g.own) { const d = beside(); roll = on(g.past, f, twistIn(T, d, g.line, g.side)) * clear(d, g.line, g.side); }  // what the bone has given up is in the next one now
+      if (!g.own) { const d = beside(); roll = on(g.past, f, twistIn(T, d, g.line, g.side)) * clearOf(d, g.line, g.side); }  // what the bone has given up is in the next one now
       const gone = world(g.bone).multiply(back[g.bone]), from = bone.getWorldPosition(new T.Vector3()), axis = g.way.clone().applyQuaternion(gone);
       for (const p of g.pieces) {  // as the bone has carried it, and round the line of the limb by its share
         const b = perf.bones[p.i], turn = about(axis, (p.s - g.own) * roll).multiply(gone);

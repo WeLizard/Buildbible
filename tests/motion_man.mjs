@@ -38,6 +38,37 @@ export async function figure({ tiptoe = 0, hang = false, one = false, who = 'man
   return new Performer(T, root);
 }
 
+/** The man with pieces on his left arm: `where` — [name, 'upper' | 'lower', place along it, what it hangs on, how far off the line it lies]. The skin of the
+ *  bone is dealt among them by place. `limb` — another limb; `far` — the bone itself holds the skin at its far end; `on` — { upper | lower: the piece the next joint hangs on }. */
+export async function pieced(where, { limb = 'armL', far = false, on: hung = {} } = {}) {
+  const { root, rig, bones } = await figure(), l = rig.limbs[limb], own = [], at = i => bones[i].getWorldPosition(new T.Vector3());
+  root.updateMatrixWorld(true);
+  for (const [name, what, s, on, off = 0] of where) {
+    const [a, b] = what === 'upper' ? [l.upper, l.lower] : [l.lower, l.end], over = on === 'beside' ? bones[a].parent : on === 'above' ? bones[l.upper] : on ? own.find(x => x.name === on) : bones[a], bone = new T.Bone(), side = at(b).sub(at(a)).cross(new T.Vector3(1, 1, 1)).normalize();
+    bone.name = name; over.add(bone); bone.position.copy(over.worldToLocal(at(a).lerp(at(b), s).addScaledVector(side, off))); bone.updateMatrixWorld(true); own.push(Object.assign(bone, { place: [a, b, s] }));
+  }
+  for (const [what, name] of Object.entries(hung)) own.find(x => x.name === name).attach(bones[what === 'upper' ? l.lower : l.end]);
+  const mesh = []; root.traverse(o => { if (o.isSkinnedMesh) mesh.push(o); });
+  for (const m of mesh) {
+    const all = [...m.skeleton.bones, ...own], { skinIndex: J, skinWeight: W } = m.geometry.attributes, joints = new Uint16Array(4 * J.count), weights = new Float32Array(4 * J.count);
+    for (let k = 0; k < J.count; k += 1) for (let c = 0; c < 4; c += 1) { joints[4 * k + c] = J.getComponent(k, c); weights[4 * k + c] = W.getComponent(k, c); }
+    for (const from of [l.upper, l.lower]) {
+      const mine = m.skeleton.bones.indexOf(bones[from]), list = [[mine, far ? 1 : 0], ...own.filter(b => b.place[0] === from).map(b => [all.indexOf(b), b.place[2]])].sort((x, y) => x[1] - y[1]), a = at(from), line = at(from === l.upper ? l.lower : l.end).sub(a);
+      if (mine < 0 || list.length < 2) continue;
+      for (let k = 0; k < J.count; k += 1) {
+        const slots = [0, 1, 2, 3].map(c => 4 * k + c), held = slots.find(c => joints[c] === mine && weights[c] > 0), free = slots.find(c => !(weights[c] > 0));
+        if (held === undefined) continue;
+        const s = Math.min(list.at(-1)[1], Math.max(list[0][1], m.getVertexPosition(k, new T.Vector3()).applyMatrix4(m.matrixWorld).sub(a).dot(line) / line.lengthSq())), n = Math.max(1, list.findIndex(x => x[1] >= s)), part = (s - list[n - 1][1]) / (list[n][1] - list[n - 1][1]), w = weights[held];
+        if (free === undefined) { joints[held] = list[part > 0.5 ? n : n - 1][0]; continue; }
+        joints[held] = list[n - 1][0]; weights[held] = w * (1 - part); joints[free] = list[n][0]; weights[free] = w * part;
+      }
+    }
+    Object.assign(m.geometry.attributes, { skinIndex: new T.BufferAttribute(joints, 4), skinWeight: new T.BufferAttribute(weights, 4) });
+    m.bind(new T.Skeleton(all, [...m.skeleton.boneInverses, ...own.map(b => b.matrixWorld.clone().invert().multiply(bones[b.place[0]].matrixWorld).multiply(m.skeleton.boneInverses[m.skeleton.bones.indexOf(bones[b.place[0]])]))]), m.bindMatrix);
+  }
+  return new Performer(T, root);
+}
+
 /** The clip on its figure, as the bench opens it. */
 export function laid(perf, long, tracks) {
   const file = { key: 'man', place: 'file', path: 'man.glb', name: 'man.glb', stamp: '', root: perf.root, clips: [] }, it = { file, perf };

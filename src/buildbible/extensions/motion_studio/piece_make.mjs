@@ -9,6 +9,7 @@ import { easeArms, easeHinges } from './ui/bench/anatomy.mjs';
 import { carryClip } from './ui/bench/carry.mjs';
 import { newDoc, newId } from './ui/bench/doc.mjs';
 import { putClip, skeletonGlb } from './ui/bench/glb.mjs';
+import { Helpers } from './ui/bench/helpers.mjs';
 import { Performer } from './ui/bench/performer.mjs';
 import { putPiece } from './ui/bench/piece.mjs';
 import { standOf } from './ui/bench/stand.mjs';
@@ -85,9 +86,23 @@ function asked(perf, parts) {
   return { moves: of(parts), hold: parts.some(p => /^(leg|toes)/.test(p)) && !parts.includes('root') ? of(['root']) : [] };
 }
 
+/** How the helper bones go in what the engine made: the clip carried onto this skeleton says so itself, else as in the movement on the stage. */
+const helpersIn = (T, it, clip) => (clip.helpers ? new Helpers(T, it.perf, () => [it.perf.source(clip)], clip.helpers) : it.sources.helpers);
+
+/** The frame `f` the figure stands in with its joints put right by `mend`, written back into `tracks`; the helper bones go with the joints, as under a person's hand. */
+function putRight(perf, helpers, tracks, f, mend) {
+  const was = perf.bones.map(b => b.quaternion.clone());
+  mend();
+  helpers?.follow(i => was[i].clone());
+  for (const t of tracks) {
+    const dot = t.name.lastIndexOf('.');
+    perf.bones[perf.byNode.get(t.name.slice(0, dot))][t.name.slice(dot + 1)].toArray(t.values, f * t.getValueSize());
+  }
+}
+
 /** Hands that went through the floor lie on it: a body of other proportions reaches lower. */
-function handsOnFloor(T, perf, clip, frames) {
-  const src = { base: perf.source(clip), strips: new Map() }, doc = newDoc(), rim = 0.015 * perf.height, turns = new Map(clip.tracks.filter(t => t.name.endsWith('.quaternion')).map(t => [perf.byNode.get(t.name.slice(0, -11)), t]));
+export function handsOnFloor(T, perf, clip, frames, helpers = null) {
+  const src = { base: perf.source(clip), strips: new Map() }, doc = newDoc(), rim = 0.015 * perf.height, turns = new Set(clip.tracks.filter(t => t.name.endsWith('.quaternion')).map(t => perf.byNode.get(t.name.slice(0, -11))));
   const y = i => perf.bones[i].getWorldPosition(new T.Vector3()).y;
   for (const [id, l] of Object.entries(perf.rig.limbs)) {
     const own = [l.upper, l.lower, l.end], tips = [l.end, ...(perf.partBones[id.replace('arm', 'fingers')] || []).map(n => perf.byName.get(n))];
@@ -96,8 +111,7 @@ function handsOnFloor(T, perf, clip, frames) {
       perf.pose(f / FPS, doc, src, false);
       const low = Math.min(...tips.map(y));
       if (low >= rim) continue;
-      perf.solveLimb(l, perf.bones[l.end].getWorldPosition(new T.Vector3()).add(new T.Vector3(0, rim - low, 0)));
-      own.forEach(i => perf.bones[i].quaternion.toArray(turns.get(i).values, f * 4));
+      putRight(perf, helpers, clip.tracks, f, () => perf.solveLimb(l, perf.bones[l.end].getWorldPosition(new T.Vector3()).add(new T.Vector3(0, rim - low, 0))));
     }
   }
 }
@@ -158,7 +172,7 @@ export function takeIn(T, it, w, kind, spec, dir, parts) {
     clip = clipFrom([...known.map(i => new T.QuaternionKeyframeTrack(`${perf.bones[i].name}.quaternion`, times, out.get(i))), new T.VectorKeyframeTrack(`${perf.bones[hips].name}.position`, times, at)]);
     mendArms(T, perf, clip, w.count);
   }
-  handsOnFloor(T, perf, clip, w.count);
+  handsOnFloor(T, perf, clip, w.count, helpersIn(T, it, clip));
   clip.tracks = clip.tracks.filter(t => only.has(perf.names[perf.byNode.get(t.name.slice(0, t.name.lastIndexOf('.')))]));
   if (!clip.tracks.length) throw new Error('движок не сдвинул ни одной кости выбранных частей тела');
   return clip;
@@ -188,13 +202,11 @@ function holdFeet(T, it, w) {
 /** Knees and elbows bend the way they can. The piece lies over the movement by now and has met it at both ends: what is
  *  given out there is a turn too and may bend a joint back as well as the engine may. Returns the clip as it stands. */
 function mendJoints(T, it, w, clip) {
-  const { perf } = it, moved = new Set(clip.tracks.map(t => t.name)), whole = clipOf(T, it, w), doc = newDoc(), src = { base: perf.source(whole), strips: new Map() };
+  const { perf } = it, moved = new Set(clip.tracks.map(t => t.name)), whole = clipOf(T, it, w), doc = newDoc(), src = { base: perf.source(whole), strips: new Map() }, helpers = helpersIn(T, it, clip);
   whole.tracks = whole.tracks.filter(t => moved.has(t.name));
-  const turns = whole.tracks.filter(t => t.name.endsWith('.quaternion')).map(t => [perf.byNode.get(t.name.slice(0, -11)), t]);
   for (let f = w.first + 1; f < w.last; f += 1) {
     perf.pose(f / FPS, doc, src, false);
-    easeHinges(T, perf);
-    turns.forEach(([i, t]) => perf.bones[i].quaternion.toArray(t.values, f * 4));
+    putRight(perf, helpers, whole.tracks, f, () => easeHinges(T, perf));
   }
   return whole;
 }

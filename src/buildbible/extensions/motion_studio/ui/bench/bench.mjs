@@ -931,7 +931,7 @@ export function mountBench(host, env) {
     B.perf.pose(B.t, B.doc, B.sources);
     placeProxy();
     const turnOf = i => B.perf.bones[i].getWorldQuaternion(new THREE.Quaternion()), placeOf = i => B.perf.bones[i].getWorldPosition(new THREE.Vector3());
-    B.grab = { at: placeOf(B.sel), turn: turnOf(B.sel), limb: limbOf(B.sel)?.[1] || null,
+    B.grab = { at: placeOf(B.sel), turn: turnOf(B.sel), eased: B.sources.helpers?.eased.get(B.sel)?.clone(), limb: limbOf(B.sel)?.[1] || null,
       feet: Object.values(B.perf.rig.limbs).filter(l => l.kind === 'leg').map(l => ({ l, at: placeOf(l.end), turn: turnOf(l.end) })),
       shift: B.sel === B.perf.rig.hips ? evalCurve(layer().bones[boneName(B.sel)]?.p, B.t, 3) : null };
   }
@@ -940,10 +940,7 @@ export function mountBench(host, env) {
     const { perf, doc, sources, grab } = B, L = layer(), dur = duration();
     perf.pose(B.t, doc, sources);
     if (B.tool === 'turn') {
-      const bone = perf.bones[B.sel];
-      bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(B.proxy.quaternion)).normalize();
-      bone.updateMatrixWorld(true);
-      perf.keep([B.sel], B.t, doc, sources, L, B.spread, dur);
+      perf.turnTo(B.sel, B.proxy.quaternion, grab.eased, B.t, doc, sources, L, B.spread, dur);
     } else if (grab.limb) {
       B.short = perf.solveLimb(grab.limb, B.proxy.position, grab.turn);
       perf.keep([grab.limb.upper, grab.limb.lower, grab.limb.end], B.t, doc, sources, L, B.spread, dur);

@@ -252,7 +252,8 @@ def test_a_model_tells_the_rig_it_follows(tmp_path):
     state, fox, file = tmp_path / "state", tmp_path / "game" / "fox_red_v2.glb", tmp_path / "game" / "rig_reference_fox.json"
     fox.parent.mkdir()
     fox.write_bytes(face_of())
-    told = {"title": "Fox", "bones": {"leftFoot": "foot.l"}, "lengths": {"leftUpperArm": 0.3}, "hinges": {"leftLowerArm": [0, 0, 1]}, "zero": {"leftFoot": [34.4, 0, 0]}}
+    told = {"title": "Fox", "bones": {"leftFoot": "foot.l"}, "lengths": {"leftUpperArm": 0.3}, "hinges": {"leftLowerArm": [0, 0, 1]}, "zero": {"leftFoot": [34.4, 0, 0]},
+            "rolls": {"leftUpperArm": {"round": [0.1, 0, 0], "to": [0, 0.1, -0.1]}, "leftUpperLeg": 0, "rightUpperLeg": {"rest": [0, 3, 0]}}}
     file.write_text(json.dumps({"format": character_rules.REFERENCE, "about": "x", **told}), encoding="utf-8")
     assert character_rules.joints_of(state, fox) == {"limits": None, "reference": told}
     lone = tmp_path / "clip_of_it.glb"
@@ -263,7 +264,9 @@ def test_a_model_tells_the_rig_it_follows(tmp_path):
     file.unlink()
     assert character_rules.joints_of(state, lone)["reference"] is None, "a file taken away is forgotten"
     for wrong, why in (({}, "нужно \"format\""), ({"bones": []}, "bones: нужен список"), ({"bones": {"head": 3}}, "bones, head"), ({"lengths": {"leftUpperArm": 0}}, "больше нуля"),
-                       ({"hinges": {"leftLowerArm": [0, 0, 0]}}, "hinges, leftLowerArm"), ({"zero": {"leftFoot": [1, 2]}}, "zero, leftFoot"), ({"zero": {"leftFoot": [1, 2, float("nan")]}}, "zero, leftFoot")):
+                       ({"hinges": {"leftLowerArm": [0, 0, 0]}}, "hinges, leftLowerArm"), ({"zero": {"leftFoot": [1, 2]}}, "zero, leftFoot"), ({"zero": {"leftFoot": [1, 2, float("nan")]}}, "zero, leftFoot"),
+                       ({"rolls": {"leftUpperArm": 1}}, "rolls, leftUpperArm"), ({"rolls": {"leftUpperArm": {"round": [0, 0, 1]}}}, "rolls, leftUpperArm"),
+                       ({"rolls": {"leftUpperArm": {"round": [0, 0, 1], "to": [0, 1, 0]}}}, "длину этой кости"), ({"rolls": {"leftUpperLeg": {"rest": [0, 1]}}}, "rolls, leftUpperLeg")):
         with pytest.raises(ValueError, match=why):
             character_rules.check_reference({"format": character_rules.REFERENCE, **wrong} if wrong else {"title": "x"})
 

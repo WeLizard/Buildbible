@@ -744,12 +744,27 @@ export class Performer {
     if (own) over.multiply(own);
     const d = under.q.clone().invert(), led = sources.helpers?.led.get(i);
     if (led) d.multiply(led);  // a helper bone has come this far after its joint: that is no correction of its own
-    d.multiply(this.bones[i].quaternion).multiply(over.invert()).normalize();
+    d.multiply(this.bones[i].quaternion);
+    const eased = sources.helpers?.eased.get(i);
+    if (eased) d.multiply(eased);  // nor is the roll its law has given an upper bone
+    d.multiply(over.invert()).normalize();
     if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
     const e = new this.T.Euler().setFromQuaternion(d);
     const near = evalCurve(layer.bones[this.names[i]]?.r, t, 3);
     const v = [e.x, e.y, e.z].map(x => x * DEG / Math.max(0.05, layer.weight));
     return v.map((x, k) => x - 360 * Math.round((x - near[k]) / 360));
+  }
+
+  /** A bone is turned to where a hand has it in the scene, and the layer keeps that at `t`. The turn a person gives is that of the limb: `eased` is what the law of the bone
+   *  had rolled it by when the hand took it (`Helpers.eased`) — by what it is now, every move of the hand would count the roll of the one before once more. */
+  turnTo(i, turn, eased, t, doc, sources, layer, spread, duration) {
+    const bone = this.bones[i];
+    bone.quaternion.copy(bone.parent.getWorldQuaternion(new this.T.Quaternion()).invert().multiply(turn));
+    if (eased) bone.quaternion.multiply(eased);
+    bone.quaternion.normalize();
+    bone.updateMatrixWorld(true);
+    sources.helpers?.eased.delete(i);
+    this.keep([i], t, doc, sources, layer, spread, duration);
   }
 
   /** Write the present turns of these bones into the layer as keys at `t`. */

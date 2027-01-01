@@ -10,6 +10,7 @@ import { Performer, stripTime } from './performer.mjs';
 import { faceInside, faceItem } from './faces.mjs';
 import { CLIPS, Helpers } from './helpers.mjs';
 import { carryClip, sameRig } from './carry.mjs';
+import { ownRolls } from './ownroll.mjs';
 import { rolledIn } from './rolls.mjs';
 import { compare, differences, filmedInside, leaveOut, likeness, speedInside, timesInside, videoStart } from './match.mjs';
 import { drivenBones, livelyParts, physicsOn, wornCloth } from './springs.mjs';
@@ -48,7 +49,7 @@ export function sourceOf(T, it, file, clip) {
   if (file === it.file) return it.perf.source(clip);
   file.perf = file.perf || new Performer(T, file.root);
   if (sameRig(T, file.perf, it.perf)) return it.perf.source(clip, file.root, Boolean(file.root.userData?.piece));
-  const key = `${it.file.key}@${it.file.stamp}#${clip.name}`, told = ownRules(T, it), now = [it.perf.rig, it.perf.laws, file.perf.rig, told];  // joints told anew, a file of laws or clips of its own make another movement of it
+  const key = `${it.file.key}@${it.file.stamp}#${clip.name}`, told = ownRules(T, it), now = [it.perf.rig, it.perf.laws, it.perf.reference, file.perf.rig, told];  // joints told anew, a file of laws or of the rig, or clips of its own make another movement of it
   file.carried = file.carried || new Map();
   if (!file.carried.get(key)?.by.every((x, k) => x === now[k])) file.carried.set(key, { by: now, clip: carryClip(T, file.perf, clip, it.perf, guessRate(clip), told) });
   return { ...it.perf.source(file.carried.get(key).clip), carried: true, offAxes: 0 };
@@ -57,16 +58,18 @@ export function sourceOf(T, it, file, clip) {
 const some = (clips, n) => { const step = Math.max(1, clips.length / n); return Array.from({ length: Math.min(clips.length, n) }, (_, k) => clips[Math.floor(k * step)]); };
 
 /** How the helper bones of the character go in its own clips: a movement from another skeleton tells nothing of them. The clips are in its own file
- *  or in the one the movement on the stage is from, when that is of the same skeleton. → { rules, slides, rolled } (`rolls.mjs`) */
+ *  or in the one the movement on the stage is from, when that is of the same skeleton. → { rules, slides, owns, rolled } (`rolls.mjs`) */
 const NONE = {};
 export function ownRules(T, { file, baseFile, perf }) {
   const from = file.clips?.length ? file : baseFile?.clips?.length && baseFile.perf && sameRig(T, baseFile.perf, perf) ? baseFile : null;
   if (!from) return NONE;
   file.ruled = file.ruled || new Map();
-  if (file.ruled.get(from)?.rig !== perf.rig) {
+  const was = file.ruled.get(from), { rig, reference, laws } = perf;
+  if (was?.rig !== rig || was.reference !== reference || was.laws !== laws) {
     const list = some(from.clips, CLIPS).map(c => (from === file ? perf.source(c) : perf.source(c, from.root, Boolean(from.root.userData?.piece))));
-    const { rules, slides } = new Helpers(T, perf, () => list);
-    file.ruled.set(from, { rig: perf.rig, rules, slides, rolled: rolledIn(T, perf, list) });
+    const { rules, slides } = new Helpers(T, perf, () => list), owns = ownRolls(T, perf, list), rolled = rolledIn(T, perf, list);
+    owns.forEach(o => rolled.delete(o.i));  // the roll its law gives a bone is not that of the limb
+    file.ruled.set(from, { rig, reference, laws, rules, slides, owns, rolled });
   }
   return file.ruled.get(from);
 }
