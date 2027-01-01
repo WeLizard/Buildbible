@@ -18,7 +18,7 @@ from playwright.sync_api import expect, sync_playwright
 sys.path[:0] = [str(Path(__file__).resolve().parents[2] / part) for part in ("src", "tests")]
 from buildbible.onboarding import questions, work  # noqa: E402
 from dossier_project import describe, project_files  # noqa: E402
-from studio_stand import WIDTHS, flaws_at_every_width, open_tool, owner_page, running, tools_of_the_menu  # noqa: E402
+from studio_stand import WIDTHS, cut_off, flaws_at_every_width, open_tool, owner_page, running, tools_of_the_menu  # noqa: E402
 from synthetic_media import png_bytes  # noqa: E402
 
 TASKS = "# Очередь\n\n- [ ] **T1 Мост через ручей.** Доски скрипят.\n- [ ] **T2 Фонари на опушке.** Светят вечером.\n- [ ] **T3 Лодка.** Не тонет.\n"
@@ -83,6 +83,42 @@ def studio(tmp_path_factory):
 def stand(studio):
     studio.spoiled = {}
     return studio
+
+
+CUT = {   # how a button «Да» lies in a page → what is said of it, or None when he sees it whole or scrolls to it
+    '<div style="height:60px;overflow:hidden"><button style="margin-top:-12px">Да</button></div>': "above",
+    '<div style="height:60px;overflow:hidden"><button style="margin-top:50px">Да</button></div>': "below",
+    '<div style="height:60px;overflow:clip"><p><button style="position:relative;top:70px">Да</button></p></div>': "below",
+    '<div style="height:60px;overflow:auto"><button style="margin-top:300px">Да</button></div>': None,
+    '<div style="height:60px;overflow:auto;display:flex;flex-direction:column;justify-content:center"><button style="flex:none;height:200px">Да</button></div>': "above",
+    '<div style="height:60px;overflow:hidden"><button style="position:absolute;top:200px">Да</button></div>': None,   # the box does not hold it
+    '<div style="position:relative;height:60px;overflow:hidden"><button style="position:absolute;top:200px">Да</button></div>': "below",
+    '<button style="position:fixed;bottom:-20px">Да</button>': "window",
+    '<button style="margin-top:3000px">Да</button>': None,
+    '<style>body { height: 100vh; overflow: hidden }</style><button style="margin-top:3000px">Да</button>': "window",
+    '<div style="width:60px;overflow:hidden"><button style="margin-left:50px">Да</button></div>': "right of",
+    '<div style="width:60px;overflow:hidden"><button style="margin-left:-9px">Да</button></div>': "left of",
+    '<div style="width:60px;overflow:auto"><button style="margin-left:300px">Да</button></div>': None,
+    '<div style="width:300px;height:60px;overflow:hidden"><button>Да</button></div>': None,
+    '<div style="position:relative;height:60px;overflow:hidden;pointer-events:none"><button style="position:absolute;top:0;transform:translate(9px,200px)">Да</button></div>': None,   # a point of a picture
+    # A list that scrolls and is cut off itself: its first line is seen, its last one never comes into sight.
+    '<div style="height:90px;overflow:hidden"><div style="height:120px;overflow:auto"><button>Да</button><p style="height:500px"></p></div></div>': None,
+    '<div style="height:90px;overflow:hidden"><div style="height:120px;overflow:auto"><p style="height:500px"></p><button>Да</button></div></div>': "below",
+    '<div style="height:60px;overflow:hidden"><div style="margin-top:70px;height:60px;overflow:auto"><button>Да</button></div></div>': "below",
+    '<div style="height:9px;overflow:auto"><button>Да</button></div>': "below",
+    '<div style="height:200px;overflow:auto"><textarea style="height:600px" aria-label="Да"></textarea></div>': None,   # read in parts
+}
+
+
+def test_the_measure_sees_a_button_cut_at_any_side(stand):
+    page = stand.page.context.new_page()
+    try:
+        for laid, said in CUT.items():
+            page.set_content(laid)
+            found = cut_off(page)
+            assert bool(found) == bool(said) and all(said in one for one in found), (laid, found)
+    finally:
+        page.close()
 
 
 def test_the_screens(stand):

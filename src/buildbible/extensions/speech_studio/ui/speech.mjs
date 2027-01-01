@@ -12,7 +12,7 @@ const S = {
   words: [], history: [], from: null,   // from: where the words came from — {job, engine, model, title, text, subtitles, name?}
   clean: null, saved: null,             // clean: the words as opened or last kept (the same array); saved: the files they were kept in
   engine: '', language: 'ru', perLine: 7,
-  jobs: [], assets: [], op: null, problem: '', status: null,
+  jobs: [], assets: [], op: null, problem: '', status: null, read: false,
 };
 S.clean = S.words;
 const kept = (() => { try { return JSON.parse(localStorage.getItem(`bb-speech:${project.scope}`) || '{}'); } catch (e) { return {}; } })();
@@ -260,7 +260,7 @@ const desk = orders(project, {
   of: () => {
     const sound = S.sound, params = { engine: S.engine, words_per_line: S.perLine, ...(enginesOf(S.op).find(e => e.id === S.engine)?.idle.includes('language') ? {} : { language: S.language }) };
     return { words: S.words.length ? 'Распознать заново' : 'Распознать', sign: 'words', quiet: Boolean(S.words.length),
-      problem: S.op ? (modelMissing() ? S.status.model.needs || 'Сначала скачайте модель: кнопка выше' : engineProblem(S.engine)) : S.problem || 'Распознавание не загружено', refusal: sound ? '' : 'Выберите запись',
+      problem: !S.read ? '' : S.op ? (modelMissing() ? S.status.model.needs || 'Сначала скачайте модель: кнопка выше' : engineProblem(S.engine)) : S.problem || 'Распознавание не загружено', refusal: !S.read ? 'Смотрю, чем распознавать…' : sound ? '' : 'Выберите запись',
       order: async () => ({ operation: SLOT, params, inputs: { media: await project.ref(sound) } }) };
   },
   done: async (_mode, job, opened) => {
@@ -369,6 +369,7 @@ async function read() {
   S.jobs = project.jobs(jobs.jobs || []); S.assets = bench.assets || [];
   S.op = (bench.operations || []).find(o => o.id === SLOT) || null;
   S.problem = S.op?.problem || '';
+  S.read = true;   // until then nothing is wrong yet, it is only being read
 }
 
 const app = document.getElementById('app');

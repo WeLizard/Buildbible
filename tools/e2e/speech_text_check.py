@@ -126,9 +126,16 @@ def test_speech_to_text_screen(tmp_path, browser, monkeypatch):
     with running(tmp_path) as studio, owner_page(browser, studio, tmp_path / "source", comp, files) as (page, project):
         open_project(page, project)
         page.wait_for_function("() => window.BBTools?.shops?.().some(t => t.id === 'speech-text')")
+        held = []   # a large project is read for seconds: meanwhile the page does not say that something is broken
+        page.route("**/workbench", lambda route: held.append(route))
         page.evaluate("p => window.BBTools.openShop(window.BBTools.shops().find(t => t.id === 'speech-text'), {project:p})", project)
         shop = page.frame_locator(".tv-shop-frame:visible")
         expect(shop.get_by_text("Запись не выбрана")).to_be_visible(timeout=15000)
+        expect(shop.locator(".st-run")).to_contain_text("Смотрю, чем распознавать")
+        expect(shop.get_by_role("button", name="Распознать")).to_be_disabled()
+        for route in held:
+            route.continue_()
+        page.unroute("**/workbench")
         expect(shop.get_by_role("group", name="Движок")).to_be_visible(timeout=15000)
         if not REAL:   # nothing is ready yet: the engine set up with a button is chosen, not the one installed by hand
             expect(shop.get_by_role("group", name="Движок").locator('[aria-pressed="true"]')).to_contain_text("TinyASR")

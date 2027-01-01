@@ -67,9 +67,12 @@ button, select, input:not([type="range"]):not([type="checkbox"]):not([type="radi
 }
 button:not(:disabled):hover { border-color: var(--link); }
 @media (max-width: 850px) {
-  #app { grid-template-rows: minmax(0, 62dvh) minmax(0, 1fr); overflow: auto; }
+  #app { grid-template-rows: minmax(min-content, 62dvh) minmax(180px, 1fr); overflow: auto; }  /* a low window: all the buttons of the stage stay, the page scrolls */
   #stage { min-height: 0; }
-  #vw { height: auto; min-height: 140px; flex: 1 1 auto; }
+  #vw { height: auto; min-height: 140px; flex: 1 1 140px; }
+  #emptyState .esBox { padding: 10px 14px; }
+  #emptyState .esTitle { margin-bottom: 4px; }
+  #emptyState .esHint { margin-bottom: 8px; }
   #quick { max-height: 104px; overflow: auto; flex: 0 0 auto; }
   #modes { flex-wrap: wrap; max-height: 120px; overflow-y: auto; }
   #modes button { flex: 0 0 auto; min-height: 32px; }

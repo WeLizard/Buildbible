@@ -14,6 +14,7 @@ from urllib.parse import urljoin
 
 from bench_stage import run
 from playwright.sync_api import expect
+from studio_stand import edge_flaws
 
 OPERATION = "procedural-motion"
 OUTPUTS = {"motion_glb", "sheet_png", "checks_json", "recipe_json"}
@@ -42,6 +43,7 @@ def check(bench):
         return started.value.json()["id"], json.loads(posted["params"]["recipe_json"])
 
     def narrow(name):
+        lost = {}
         for width in (1000, 820, 600, 400):
             page.set_viewport_size({"width": width, "height": 860})
             page.wait_for_timeout(300)
@@ -52,7 +54,11 @@ def check(bench):
             assert page.locator(".bn-left").evaluate("n => n.scrollWidth <= n.clientWidth + 1"), f"форма шире своего места при {width}"
             side = page.locator(".bn-rail").bounding_box()
             assert side["x"] + side["width"] <= page.locator(".bn-left").bounding_box()["x"], f"форма закрывает колонку кнопок при {width}"
+            for height in (640, 860):   # в низком окне видно, что потеряно сверху и снизу
+                bench.resize(width, height)
+                lost.update({f"{width}x{height}": flaws} if (flaws := edge_flaws(page)) else {})
             bench.shot(f"{name}-{width}")
+        assert not lost, f"{name}: {json.dumps(lost, ensure_ascii=False, indent=1)}"
         page.set_viewport_size({"width": 1440, "height": 900})
 
     page.goto(f"{bench.base}/api/workbench/ui/motion-studio/index.html?project={bench.pid}")

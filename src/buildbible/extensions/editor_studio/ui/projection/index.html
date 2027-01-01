@@ -20,9 +20,10 @@
   #frame.aim { box-shadow:0 0 0 9999px rgba(0,0,0,.3); }
   #frame.off { background:none; }
   #emptyState { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:5; pointer-events:none; }
-  #emptyState .esBox { pointer-events:auto; text-align:center; padding:28px 36px; border:1px solid var(--ln); border-radius:14px; background:rgba(31,31,36,.88); box-shadow:0 8px 32px rgba(0,0,0,.45); max-width:520px; }
+  #emptyState .esBox { display:flex; flex-direction:column; align-items:center; max-height:100%; pointer-events:auto; text-align:center; padding:28px 36px; border:1px solid var(--ln); border-radius:14px; background:rgba(31,31,36,.88); box-shadow:0 8px 32px rgba(0,0,0,.45); max-width:520px; }
   #emptyState .esTitle { font-size:19px; font-weight:700; color:var(--tx); margin-bottom:10px; }
-  #emptyState .esHint { font-size:13px; line-height:1.55; color:var(--mu); margin-bottom:16px; }
+  #emptyState .esHint { min-height:0; overflow:auto; font-size:13px; line-height:1.55; color:var(--mu); margin-bottom:16px; }
+  #emptyState .esTitle, #emptyState button { flex:none; }  /* where the stage is low it is the hint that gives way and scrolls */
   #emptyState button { font-size:15px; padding:10px 22px; }
   #alOv { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
   #alOv canvas { position:absolute; inset:0; width:100%; height:100%; transform-origin:50% 50%; }

@@ -96,7 +96,7 @@
 .k-page .bd-marks .bd-dot-grip.is-held { z-index: 3; --size: 32px; box-shadow: 0 0 0 2px var(--mark-dark), 0 0 0 9px color-mix(in srgb, var(--dot) 75%, transparent), 0 0 26px 12px color-mix(in srgb, var(--dot) 60%, transparent); }
 .k-page .bd-dot-grip:focus-visible { outline: 3px solid var(--paper); outline-offset: 5px; }
 .bd-mark-tag { position: absolute; z-index: 4; left: 0; top: 0; padding: 4px 11px; border-radius: 8px; background: rgba(8, 14, 18, .92); color: var(--paper); font-family: var(--font-ui); font-size: .92rem; white-space: nowrap; }
-.bd-mark-bar { position: absolute; z-index: 2; left: 50%; bottom: 12px; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100% - 16px); translate: -50% 0; }
+.bd-mark-bar { position: absolute; z-index: 2; left: 50%; bottom: 12px; display: grid; grid-template-columns: minmax(0, max-content); justify-content: center; justify-items: center; gap: 8px; width: max-content; max-width: calc(100% - 16px); translate: -50% 0; }
 .bd-mark-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px 12px 6px 6px; border: 1px solid var(--line); border-radius: 14px; background: rgba(17, 26, 33, .93); box-shadow: 0 6px 22px rgba(0, 0, 0, .4); } .bd-mark-row .k-seg > button { min-height: 36px; } .bd-mark-row .k-check { min-height: 40px; } .bd-mark-row > .k-btn { min-height: 38px; }
 .bd-mark-said { margin: 0; padding: 7px 14px; border-radius: 9px; background: rgba(8, 14, 18, .92); color: var(--signal); font-size: .92rem; text-align: center; }
 /* the card that shows how a part of the face is run round, and the parts */
@@ -193,7 +193,7 @@
 @container build (max-width: 620px) {
   .bd-body { grid-template-columns: minmax(0, 1fr); } .bd-title h1 { font-size: 1.25rem; } .bd-ends { justify-content: flex-start; }
   .bd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; } .bd-grid > span:first-child, .bd-column { display: none; } .bd-row { grid-column: 1 / -1; padding-top: 4px; } .bd-tile::after { content: attr(data-side); position: absolute; left: 7px; bottom: 6px; padding: 1px 7px; border-radius: 5px; background: rgba(13, 21, 27, .8); color: var(--paper-dim); font-size: .8rem; }
-  .bd-mark-row { flex-wrap: nowrap; gap: 6px 9px; padding: 5px 9px 5px 5px; } .bd-mark-row .k-seg svg { display: none; } .bd-mark-row .k-check { gap: 6px; } .bd-mark-row > .k-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bd-mark-row { gap: 6px 9px; padding: 5px 9px 5px 5px; } .bd-mark-row .k-seg svg { display: none; } .bd-mark-row .k-check { gap: 6px; } .bd-mark-row > .k-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bd-mark-parts { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
   .bd-join-half { overflow: visible; } .bd-level b { right: auto; left: 0; transform: translateX(-50%); white-space: nowrap; }      /* between the two figures: at the edge it would lie on the head */
   .bd-scene .k-model-tools { padding: 8px; gap: 6px; } .bd-scene .k-model-facts { margin-left: 0; }
