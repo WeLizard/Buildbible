@@ -6,7 +6,7 @@ import pytest
 from buildbible import desktop
 from buildbible.onboarding import depot, first_steps
 from buildbible.server.app import create_app
-from buildbible.storage import db
+from buildbible.storage import db, studio_settings
 from conftest import owner_client
 
 
@@ -53,9 +53,9 @@ def test_the_steps_stay_until_closed_even_when_a_project_appears(tmp_path):
 
 
 def test_other_settings_are_not_lost(tmp_path):
-    (tmp_path / depot.SETTINGS).write_text(json.dumps({"other": 1}), encoding="utf-8")
+    (tmp_path / studio_settings.NAME).write_text(json.dumps({"other": 1}), encoding="utf-8")
     first_steps.mark(tmp_path, "open")
-    assert depot._settings(tmp_path)["other"] == 1
+    assert studio_settings.read(tmp_path)["other"] == 1
 
 
 def test_the_folder_of_projects_is_made_and_remembered(tmp_path):

@@ -191,8 +191,8 @@ def motion(camera: Camera) -> None:
     frame.get_by_role("button", name=re.compile("^Бег")).last.click()
     camera.page.wait_for_timeout(2500)
     panel.click()
-    for _ in range(5):
-        frame.get_by_role("button", name=re.compile("Следующий кадр|Кадр вперёд")).first.click()
+    frame.get_by_label("Кадр", exact=True).first.fill("1")   # a leg and an arm are thrown forward: it is seen that she runs
+    camera.page.keyboard.press("Enter")
     frame.locator("body").evaluate("() => document.activeElement?.blur()")
     camera.take("motion", 1500)
 

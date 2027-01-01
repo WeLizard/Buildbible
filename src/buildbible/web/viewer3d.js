@@ -11,6 +11,7 @@ import { FBXLoader } from './vendor/three/loaders/FBXLoader.js';
 import { unzlibSync } from './vendor/three/libs/fflate.module.js';
 import { readAxes, readBindPose, upright } from './fbx-rest.js';
 import { Backdrop, FloorLines, LIGHTS, StudioLight, lightOf } from './studio-light.js';
+import { Looks } from './kit/looks.mjs';
 
 export { THREE, OrbitControls, TransformControls, LIGHTS }; // tools that build clips or cameras of their own use the same copy
 
@@ -351,6 +352,9 @@ export function wheelForThePage(host) {
   return () => { off.abort(); hush(); };
 }
 
+// Milliseconds: how long a window draws every frame after a move of the hand and after a movement of its own, and how seldom at the least.
+const LIVELY = 400, MOVING = 150, SLOW = 250;
+
 // ---- the stage ----------------------------------------------------------------------------------
 export class Stage3D {
   constructor(host) {
@@ -394,9 +398,25 @@ export class Stage3D {
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(host);
     this.fit();
+    // The picture stays on the canvas, so a window where nothing moves does not draw it sixty times a second: that only heats the computer. What changes
+    // it is seen by `Looks`, a hand on the mouse or the keys means that something is about to change, and what neither tells comes with the next slow frame.
+    const wiped = this.renderer.setSize.bind(this.renderer), hand = new AbortController(), busy = () => { this.stir(LIVELY); };
+    this.renderer.setSize = (...size) => { this.seen.forget(); wiped(...size); };  // a new size wipes the picture
+    for (const what of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'input', 'change', 'click']) window.addEventListener(what, busy, { capture: true, passive: true, signal: hand.signal });
+    this.still = () => hand.abort();
+    this.seen = new Looks(); this.lively = 0; this.painted = 0;
     const loop = () => {
       this.frame = requestAnimationFrame(loop);
-      if (!this.paused) this.draw();
+      if (this.paused) { this.seen.forget(); return; }
+      this.step();
+      const now = performance.now();
+      if (now < this.lively) { this.seen.forget(); this.paint(); }   // what moves is not looked over: that costs time in a large scene
+      else {
+        const other = this.changed();
+        if (other) this.stir(MOVING);
+        if (other !== false || now - this.painted > SLOW) this.paint();
+      }
+      if (this.onFrame) this.onFrame();
     };
     this.paused = false;  // a window that is not on the screen may rest
     loop();
@@ -777,11 +797,36 @@ export class Stage3D {
     }
   }
 
+  /** The picture at once, for who takes it off the canvas. */
   draw() {
+    this.step();
+    this.paint();
+    this.seen.forget();  // it may have been drawn for a moment only, with another camera or size
+    if (this.onFrame) this.onFrame();
+  }
+
+  step() {
     const delta = Math.min(this.clock.getDelta(), 0.1);
     if (this.beforeDraw) this.beforeDraw(delta);
     else if (this.playing) this.slots.forEach(s => s.mixer && s.mixer.update(delta));
     this.controls.update();
+    this.slots.forEach(s => this.aimLamps(s));
+  }
+
+  /** Every frame is drawn for so many milliseconds from now. */
+  stir(ms) { this.lively = Math.max(this.lively, performance.now() + ms); }
+
+  /** Whether the picture would be another one than that on the canvas; null — it is not known. */
+  changed() {
+    const canvas = this.renderer.domElement, at = this.views && canvas.getBoundingClientRect();
+    const places = (this.views || []).flatMap(v => { const b = v.el.getBoundingClientRect(); return [b.left - at.left, b.top - at.top, b.width, b.height]; });
+    const roots = (this.compare && !this.views ? this.slots : [this.slots[0]]).flatMap(s => [s.scene, s.helpers]);
+    return this.seen.changed(roots, this.views ? this.views.map(v => v.camera) : [this.camera],
+      [canvas.width, canvas.height, this.renderer.toneMappingExposure, Number(this.overlay), Number(this.skeleton), [...this.shading].reduce((n, c) => n * 31 + c.charCodeAt(0), 0), ...places]);
+  }
+
+  paint() {
+    this.painted = performance.now();
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const pr = this.renderer.getPixelRatio();
     const w = size.x / pr, h = size.y / pr;
@@ -790,7 +835,6 @@ export class Stage3D {
     r.setViewport(0, 0, w, h);
     r.autoClear = false;
     r.clear();
-    this.slots.forEach(s => this.aimLamps(s));
     r.shadowMap.needsUpdate = true;
     if (this.views) {
       this.drawViews(h);
@@ -802,11 +846,11 @@ export class Stage3D {
     } else {
       this.drawSlot(this.slots[0], 0, 0, w, h);
     }
-    if (this.onFrame) this.onFrame();
   }
 
   dispose() {
     cancelAnimationFrame(this.frame);
+    this.still();
     this.resize.disconnect();
     this.clear(0);
     this.clear(1);

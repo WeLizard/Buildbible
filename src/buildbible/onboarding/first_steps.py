@@ -6,14 +6,13 @@ folder of projects and tells whether the data folder can move. The move itself n
 """
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ..storage import db
+from ..storage import db, studio_settings
 from ..storage.safe_io import atomic_write_file_cas, is_inside
 from . import agent_clients, agent_setup, changes, depot, programs
 
@@ -23,16 +22,21 @@ FOLDER_NAME = "BuildBible Projects"
 
 
 def _kept(state_dir: Path) -> Dict[str, Any]:
-    kept = depot._settings(state_dir).get(KEY)
+    return _kept_in(studio_settings.read(state_dir))
+
+
+def _kept_in(settings: Dict[str, Any]) -> Dict[str, Any]:
+    kept = settings.get(KEY)
     kept = kept if isinstance(kept, dict) else {}
     return {"passed": [s for s in kept.get("passed") or [] if s in STEPS], "closed": kept.get("closed") is True, "known": bool(kept)}
 
 
 def _put(state_dir: Path, **values: Any) -> None:
     """Into ``settings.json`` of the data folder; None takes a value away."""
-    settings = {**depot._settings(state_dir), **values}
-    atomic_write_file_cas(depot._settings_path(state_dir),
-                          json.dumps({k: v for k, v in settings.items() if v is not None}, ensure_ascii=False, indent=2))
+    def put(settings: Dict[str, Any]) -> None:
+        for name, value in values.items():
+            settings.pop(name, None) if value is None else settings.update({name: value})
+    studio_settings.change(state_dir, put)
 
 
 def free_space(path: Path) -> Optional[int]:
@@ -168,7 +172,8 @@ def _agents(projects: List[Dict[str, Any]]) -> Dict[str, Any]:
 def overview(state_dir: Path, projects: List[Dict[str, Any]], *, movable: bool) -> Dict[str, Any]:
     """``projects``: connected ones, ``{"id", "name", "root"}``. ``movable``: this Studio can close and open itself again."""
     state_dir = Path(state_dir)
-    kept, settings = _kept(state_dir), depot._settings(state_dir)
+    settings = studio_settings.read(state_dir)
+    kept = _kept_in(settings)
     homes = [str(p) for p in depot._folders(state_dir) if p.is_dir()]
     known = programs.load()
     have = [{"id": i, "title": e.get("title") or i} for i, e in known.items() if e.get("kind") != "page" and programs.find(e)]
@@ -202,7 +207,10 @@ def mark(state_dir: Path, action: str, step: str = "") -> None:
     """``open``: the page was shown; ``pass`` / ``return``: a step is skipped or taken back; ``close``: no more of it."""
     if action in ("pass", "return") and step not in STEPS:
         raise ValueError(f"Нет такого шага: {step}")
-    kept = _kept(state_dir)
-    passed = {s for s in kept["passed"] if s != step} | ({step} if action == "pass" else set())
-    closed = action == "close" or (kept["closed"] and action != "open")
-    _put(state_dir, **{KEY: {"passed": [s for s in STEPS if s in passed], "closed": closed}})
+
+    def put(settings: Dict[str, Any]) -> None:
+        kept = _kept_in(settings)
+        passed = {s for s in kept["passed"] if s != step} | ({step} if action == "pass" else set())
+        closed = action == "close" or (kept["closed"] and action != "open")
+        settings[KEY] = {"passed": [s for s in STEPS if s in passed], "closed": closed}
+    studio_settings.change(state_dir, put)

@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FPS, G, man, T } from './motion_man.mjs';
+import { WeightShow } from '../src/buildbible/extensions/motion_studio/ui/bench/weight-show.mjs';
 const { Performer } = await import('../src/buildbible/extensions/motion_studio/ui/bench/performer.mjs');
 const { inspect, looseWeight, settleWeight } = await import('../src/buildbible/extensions/motion_studio/ui/bench/take.mjs');
 const { beyond, readWeight } = await import('../src/buildbible/extensions/motion_studio/ui/bench/weight.mjs');
@@ -117,4 +118,16 @@ test('a skeleton without a skin weighs as people do, and one that has no legs is
   assert.deepEqual(beyond(feet, [mass[0], mass[2]]), [0, 0]);
   const snake = new T.Group(); make('Tail_02', make('Tail_01', make('Hips', snake, 0, 0.1, 0), 0, 0, -0.2), 0, 0, -0.2); snake.updateMatrixWorld(true);
   assert.equal(new Performer(T, snake).scales, null);
+});
+
+test('the weight of a figure that stands still is drawn once', () => {
+  const scales = { mass: [0, 1, 0], feet: [[-.1, 0, 0], [.1, 0, 0], [.1, 0, .2], [-.1, 0, .2]] }, show = new WeightShow(T, { height: 1.7, scales: { now: () => scales } });
+  const shapes = () => show.parts.map(o => o.geometry);
+  show.draw(null, 0);
+  const stood = shapes();
+  show.draw(null, 0);
+  assert.deepEqual(shapes().map((g, k) => g === stood[k]), stood.map(() => true));
+  scales.mass = [.05, 1, 0]; show.draw(null, 1);
+  assert.notEqual(show.drop.geometry, stood[show.parts.indexOf(show.drop)]);
+  assert.ok(Math.abs(show.drop.geometry.attributes.position.getX(0) - .05) < 1e-6);
 });

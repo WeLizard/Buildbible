@@ -19,7 +19,12 @@ export class WeightShow {
   /** The figure stands in its pose already; `weight` is what the check has told, `f` — the frame on the screen. */
   draw(weight, f) {
     if (!this.scales) return;
-    const { T } = this, { mass, feet } = this.scales.now(), y = 0.003 * this.perf.height, row = weight?.rows[f], set = (o, list) => { o.geometry.dispose(); o.geometry = new T.BufferGeometry().setFromPoints(list.map(p => new T.Vector3(...p))); };
+    const { T } = this, { mass, feet } = this.scales.now(), y = 0.003 * this.perf.height, row = weight?.rows[f];
+    const set = (o, list) => {
+      const said = list.flat();
+      if (o.userData.said?.length === said.length && said.every((x, k) => x === o.userData.said[k])) return;   // a figure that stands still gives the window nothing to draw anew
+      o.userData.said = said; o.geometry.dispose(); o.geometry = new T.BufferGeometry().setFromPoints(list.map(p => new T.Vector3(...p)));
+    };
     const press = row?.press || (row?.flies ? null : [mass[0], mass[2]]), bad = row ? Math.hypot(...row.out) > 0.06 * this.perf.height : false;
     this.ball.position.set(...mass);
     this.spot.visible = Boolean(press) && !row?.flies;

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import secrets
 import threading
 import time
@@ -11,6 +10,7 @@ from typing import Optional
 from buildbible.core import owner_token as owner_token_store
 from buildbible.core.models import Actor, ActorRole
 from buildbible.core.exceptions import UnauthorizedOwnerActionError
+from buildbible.storage import studio_settings
 
 
 class LocalSessionManager:
@@ -58,29 +58,14 @@ class LocalSessionManager:
         if self._state_dir is None:
             return False
         try:
-            data = json.loads((self._state_dir / "settings.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            return studio_settings.read(self._state_dir).get("local_signin") is True
+        except OSError:
             return False
-        return isinstance(data, dict) and data.get("local_signin") is True
 
     def set_local_signin(self, enabled: bool) -> bool:
         if self._state_dir is None:
             raise ValueError("No state directory: nothing to remember the setting in")
-        path = self._state_dir / "settings.json"
-        try:
-            data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-        except (OSError, ValueError):
-            raise ValueError("The settings file cannot be read") from None
-        if not isinstance(data, dict):
-            raise ValueError("The settings file is not an object")
-        if enabled:
-            data["local_signin"] = True
-        else:
-            data.pop("local_signin", None)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        tmp.replace(path)
+        studio_settings.change(self._state_dir, lambda data: data.update(local_signin=True) if enabled else data.pop("local_signin", None))
         return enabled
 
     def rotate_owner_token(self) -> str:

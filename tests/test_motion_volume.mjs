@@ -102,6 +102,16 @@ for (const [who, key] of [['man', 'legL'], ['woman', 'armR']]) {
   });
 }
 
+test('a pose that stands still is laid on the skin once', async () => {
+  const { it, pose, meshes: [mesh] } = await bend('man', 'legR');
+  addVolume(it); pose(0.4);
+  const { position } = mesh.geometry.attributes, stood = position.version, at = position.array.slice();
+  for (let k = 0; k < 3; k += 1) pose(0.4);
+  assert.equal(mesh.geometry.attributes.position, position); assert.equal(position.version, stood);
+  pose(0.3); assert.ok(position.version > stood && error(position.array, at) > 0);
+  pose(0.4); assert.equal(error(position.array, at), 0);
+});
+
 test('strain overlay and offline renderer follow the actual deformed surface and restore it', async () => {
   const { perf, it, pose, meshes: [mesh] } = await bend('man', 'legR');
   const pic = drawn([perf.root]), part = pic.meshes[0], layer = addVolume(it);

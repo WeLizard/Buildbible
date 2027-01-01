@@ -615,14 +615,15 @@ def test_a_trial_goes_to_the_card_and_the_work_to_an_agent(stand):
 
 
 class Gate:
-    """The page's requests of one kind, held back or refused while it is shut: ``name`` — an action of the tool, or a part of the address of a file."""
+    """The page's requests of one kind, held back or refused while it is shut: ``name`` — an action of the tool, or a file by its name with
+    the ending: a word alone would also shut out the code of the page itself."""
     def __init__(self, page, name):
         self.page, self.name, self.shut, self.held = page, name, "", []
         page.route("**/api/**", self._come)
 
     def _come(self, route):
         ask = route.request
-        mine = self.name in ask.url if ask.method == "GET" else "/tools/mesh-check/action" in ask.url and json.loads(ask.post_data or "{}").get("action") == self.name
+        mine = "." in self.name and self.name in ask.url if ask.method == "GET" else "/tools/mesh-check/action" in ask.url and json.loads(ask.post_data or "{}").get("action") == self.name
         if not mine or not self.shut:
             route.fallback()
         elif self.shut == "hold":

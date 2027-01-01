@@ -185,6 +185,9 @@ export function applyVolume(perf, settings) {
   for (const p of pieces) {
     const on = [...p.targets.values()].filter(t => t.z.values[t.k] > 0);
     if (!on.length) continue;
+    const told = on.map(t => `${t.z.key} ${t.k} ${t.z.values[t.k]}`).join();
+    if (told === p.told) { swap(p.mesh, p.work); continue; }   // the same pose: the skin stands right already
+    p.told = told;
     const { position, normal } = p.work.attributes;
     position.array.set(p.pos);
     if (normal) normal.array.set(p.norm);

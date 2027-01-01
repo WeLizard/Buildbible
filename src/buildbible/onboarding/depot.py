@@ -20,13 +20,13 @@ import stat
 import struct
 import sys
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from ..storage.safe_io import atomic_write_file_cas, is_inside
+from ..storage import studio_settings
+from ..storage.safe_io import atomic_write_file_cas, is_inside, read_settled
 from .detect import load_detectors
 from .observe import SKIP_DIRS as _NEVER_READ, _safe_git_remote
 
-SETTINGS = "settings.json"
 COMPANIONS = "_buildbible"
 SKIP_DIRS = _NEVER_READ | {"env"}  # among projects such a folder is a Python environment
 # A place is a folder that holds projects, or the folder of one project.
@@ -47,25 +47,16 @@ COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 # --------------------------------------------------------------------------- settings
 
-def _settings_path(state_dir: Path) -> Path:
-    return Path(state_dir) / SETTINGS
-
-
-def _settings(state_dir: Path) -> Dict[str, Any]:
-    try:
-        data = json.loads(_settings_path(state_dir).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def places(state_dir: Path) -> List[Dict[str, Any]]:
     """The owner's places in his order, each ``{"path", "as"}``.
 
     An earlier version kept one ``depot`` folder; it is read as the first folder of
     projects, so the companions under it stay where they are.
     """
-    settings = _settings(state_dir)
+    return _places_of(studio_settings.read(state_dir))
+
+
+def _places_of(settings: Dict[str, Any]) -> List[Dict[str, Any]]:
     raw = settings.get("places")
     if isinstance(raw, list):
         out = []
@@ -79,11 +70,13 @@ def places(state_dir: Path) -> List[Dict[str, Any]]:
     return [{"path": old, "as": "projects"}] if isinstance(old, str) and old else []
 
 
-def _save_places(state_dir: Path, entries: List[Dict[str, Any]]) -> None:
-    settings = _settings(state_dir)
-    settings.pop("depot", None)  # migrated into ``places``
-    settings["places"] = [{"path": e["path"], "as": e["as"]} for e in entries]
-    atomic_write_file_cas(_settings_path(state_dir), json.dumps(settings, ensure_ascii=False, indent=2))
+def _change_places(state_dir: Path, edit: Callable[[List[Dict[str, Any]]], List[Dict[str, Any]]]) -> None:
+    """``edit`` gives the new list out of the one that is kept now."""
+    def change(settings: Dict[str, Any]) -> None:
+        entries = edit(_places_of(settings))
+        settings.pop("depot", None)  # migrated into ``places``
+        settings["places"] = [{"path": e["path"], "as": e["as"]} for e in entries]
+    studio_settings.change(state_dir, change)
 
 
 def _checked_folder(folder: str) -> Path:
@@ -135,33 +128,38 @@ def _same(entry: Dict[str, Any], folder: str) -> bool:
 def add_place(state_dir: Path, folder: str) -> Dict[str, Any]:
     """Remember one more place; what it is (a folder of projects or a project) is seen from its files."""
     path = _checked_folder(folder)
-    entries = places(state_dir)
-    if any(_same(e, str(path)) for e in entries):
-        raise ValueError(f"Это место уже в списке: {path}")
     entry = {"path": str(path), "as": _kind_of(path, _file_globs())}
-    _save_places(state_dir, entries + [entry])
+
+    def add(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        if any(_same(e, str(path)) for e in entries):
+            raise ValueError(f"Это место уже в списке: {path}")
+        return entries + [entry]
+    _change_places(state_dir, add)
     return entry
 
 
 def remove_place(state_dir: Path, folder: str) -> None:
     """Forget a place. Projects connected from it stay connected: they live in the database."""
-    entries = places(state_dir)
-    left = [e for e in entries if not _same(e, folder)]
-    if len(left) == len(entries):
-        raise ValueError("Такого места нет в списке")
-    _save_places(state_dir, left)
+    def leave(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        left = [e for e in entries if not _same(e, folder)]
+        if len(left) == len(entries):
+            raise ValueError("Такого места нет в списке")
+        return left
+    _change_places(state_dir, leave)
 
 
 def set_place_kind(state_dir: Path, folder: str, kind: str) -> None:
     """The owner's word on what a place is, when its files allow both readings."""
     if kind not in PLACE_KINDS:
         raise ValueError("Место — это папка с проектами (projects) или один проект (project)")
-    entries = places(state_dir)
-    entry = next((e for e in entries if _same(e, folder)), None)
-    if entry is None:
-        raise ValueError("Такого места нет в списке")
-    entry["as"] = kind
-    _save_places(state_dir, entries)
+
+    def call(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        entry = next((e for e in entries if _same(e, folder)), None)
+        if entry is None:
+            raise ValueError("Такого места нет в списке")
+        entry["as"] = kind
+        return entries
+    _change_places(state_dir, call)
 
 
 def _kinds(entries: List[Dict[str, Any]], globs: Optional[List[Any]] = None) -> List[str]:
@@ -184,28 +182,25 @@ def get_depot(state_dir: Path) -> Optional[Path]:
 
 def set_depot(state_dir: Path, folder: Optional[str]) -> Optional[Path]:
     """The earlier one-folder API: set, or with ``None`` forget, the first folder of projects."""
-    entries = places(state_dir)
+    path = _checked_folder(folder) if folder else None
     first = lambda items: next((i for i, k in enumerate(_kinds(items)) if k == "projects"), None)  # noqa: E731
-    if not folder:
+
+    def put(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         at = first(entries)
-        if at is not None:
-            del entries[at]
-        _save_places(state_dir, entries)
-        return None
-    path = _checked_folder(folder)
-    at = first(entries)
-    if at is not None and _same(entries[at], str(path)):
-        entries[at]["as"] = "projects"
-        _save_places(state_dir, entries)
-        return path
-    rest = [e for e in entries if not _same(e, str(path))]
-    at = first(rest)
-    entry = {"path": str(path), "as": "projects"}
-    if at is None:
-        rest.insert(0, entry)
-    else:
-        rest[at] = entry
-    _save_places(state_dir, rest)
+        if path is None:
+            return [e for i, e in enumerate(entries) if i != at]
+        if at is not None and _same(entries[at], str(path)):
+            entries[at]["as"] = "projects"
+            return entries
+        rest = [e for e in entries if not _same(e, str(path))]
+        at = first(rest)
+        entry = {"path": str(path), "as": "projects"}
+        if at is None:
+            rest.insert(0, entry)
+        else:
+            rest[at] = entry
+        return rest
+    _change_places(state_dir, put)
     return path
 
 
@@ -631,7 +626,7 @@ def _look_path(companion: Path) -> Path:
 
 def appearance(companion: Path) -> Dict[str, Any]:
     try:
-        data = json.loads(_look_path(companion).read_text(encoding="utf-8"))
+        data = json.loads((read_settled(_look_path(companion)) or b"{}").decode("utf-8"))
     except (OSError, ValueError):
         data = {}
     data = data if isinstance(data, dict) else {}

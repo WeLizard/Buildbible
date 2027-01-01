@@ -43,11 +43,9 @@ def motion_home() -> Path:
     if setting:
         return Path(setting)
     from buildbible.onboarding.machine_lock import state_dir
+    from buildbible.storage import studio_settings
     state = state_dir()
-    try:
-        value = json.loads((state / "settings.json").read_text(encoding="utf-8")).get("motion_home")
-    except (OSError, ValueError, AttributeError):
-        value = None
+    value = studio_settings.read(state).get("motion_home")
     return Path(value) if isinstance(value, str) and value else state / "motion-lab"
 
 
