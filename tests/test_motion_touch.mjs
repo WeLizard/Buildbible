@@ -79,6 +79,26 @@ test('a hand a little over a thinner body comes down to it, one that is farther 
   assert.ok(far.gap[48] > 4 && !far.clip.userData.moved.L);
 });
 
+test('the gap does not leap from one point of the skin to the next as the hand goes along it', () => {
+  const p = new Performer(THREE, figure({ wide: 0.19 })), feel = feeler(THREE, p), limb = p.rig.limbs.armL, hand = p.bones[limb.end], gaps = [];
+  for (let k = 0; k <= 40; k += 1) {  // round the trunk and down it, a centimetre inside of it
+    const turn = -0.5 + k / 40, at = V(0.21 * Math.cos(turn), 1.3 - 0.15 * k / 40, 0.21 * Math.sin(turn)), skin = V(0.79, 1.48, 0).sub(p.restWorld[limb.end]);
+    hand.position.copy(hand.parent.worldToLocal(at.sub(skin.applyQuaternion(p.turnOf(limb.end))))); p.root.updateMatrixWorld(true);
+    gaps.push(feel.gap('L', 'torso').gap * 100);
+  }
+  assert.ok(gaps.every(g => g < -0.3 && g > -1.8), `inside all the way: ${gaps.map(g => g.toFixed(1))}`);
+  gaps.slice(1).forEach((g, k) => assert.ok(Math.abs(g - gaps[k]) < 0.3, `${k}: ${gaps[k].toFixed(2)} → ${g.toFixed(2)}`));
+});
+
+test('a hand that hangs at a thick body and sways a little is led out of it without a tremble', () => {
+  const sway = t => 0.05 * Math.sin(1.7 * t), times = Array.from({ length: 97 }, (_, f) => f / FPS);
+  const clip = new THREE.AnimationClip('hangs', 4, [quats('LeftArm', times.map(t => [t, 0.3 * sway(t), 4 * sway(t), -0.9 + 0.5 * sway(t)])), quats('LeftForeArm', times.map(t => [t, 0, 0, -1.55 + sway(t)]))]);
+  const from = new Performer(THREE, figure()), to = new Performer(THREE, figure({ wide: 0.19 })), by = carryClip(THREE, from, clip, to, FPS).userData.moved.L;
+  const at = f => V(by[3 * f], by[3 * f + 1], by[3 * f + 2]), jerks = times.slice(1, -1).map((_, k) => at(k + 2).add(at(k)).addScaledVector(at(k + 1), -2).length() * FPS * FPS);
+  assert.ok(Math.min(...times.map((_, f) => at(f).length())) > 0.02, 'it has to be led out all the time');
+  assert.ok(Math.max(...jerks) < 0.4, `metres a second a second: ${Math.max(...jerks)}`);
+});
+
 test('a figure without a skin is carried as before', () => {
   assert.equal(handsOnSkin(THREE, new Performer(THREE, figure()), 10), null);
   const from = new Performer(THREE, figure()), to = new Performer(THREE, figure());

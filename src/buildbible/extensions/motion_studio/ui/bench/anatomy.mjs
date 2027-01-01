@@ -5,6 +5,7 @@ import { smooth } from './ground.mjs';
 import { between, upTo } from './limits.mjs';
 import { isHuman } from './rig.mjs';
 import { flatFoot, footing } from './stand.mjs';
+import { looseOf } from './twists.mjs';
 
 export { isHuman };
 
@@ -162,8 +163,14 @@ function hingeIn(T, perf, limb) {
   }
   return own;
 }
-/** The same axis in the pose the figure is in. */
-export const hingeOf = (T, perf, limb) => hingeIn(T, perf, limb).clone().applyQuaternion(perf.bones[limb.upper].getWorldQuaternion(new T.Quaternion()));
+/** The same axis in the pose the figure is in. Where the roll of an arm is in its twist pieces, the upper bone does not tell which way the elbow
+ *  looks, it was up to 90° off in the clips of such rigs: the forearm tells. `wholeRoll` — the roll is still in the upper bone (`carry.mjs`);
+ *  where the laws of a rig count the pieces from it, it is always there. */
+export function hingeOf(T, perf, limb) {
+  const own = hingeIn(T, perf, limb).clone(), world = i => perf.bones[i].getWorldQuaternion(new T.Quaternion());
+  if (perf.wholeRoll || !perf.skinned || perf.laws?.leads?.has(perf.names[limb.upper]) || !looseOf(T, perf).has(limb.upper)) return own.applyQuaternion(world(limb.upper));
+  return own.applyQuaternion(perf.restTurn[limb.upper]).applyQuaternion(perf.restTurn[limb.lower].clone().invert()).applyQuaternion(world(limb.lower));
+}
 
 /** How a limb bends now: the angle at its middle joint and how far the plane of the bend has turned from the usual one. A limb as good as straight has no plane. */
 export function bendOf(T, perf, limb) {

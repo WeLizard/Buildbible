@@ -954,8 +954,17 @@ export class Performer {
     // A foot that meets the ground stops at once, and one that leaves it is thrown up: that is a step, not a jump.
     const lands = new Map(feet.flatMap(({ l, rows }) => [l.end, l.toe].filter(i => i >= 0).map(i => [i, rows])));
     const landing = (i, a, b) => lands.get(i)?.slice(Math.max(0, a - 1), b + 2).some(r => Math.min(r.lift, r.heel) < near);
-    turns.forEach((list, i) => jumps(list, fps, this.cyclic).filter(j => !landing(i, j.from, j.to)).forEach(({ from, to, angle }) => marks.push({ kind: 'jump', part: this.rig.partOf[i], bone: this.names[i],
-      from: from / fps, to: to / fps, value: angle, limit: 720 / fps, unit: '°', text: `Рывок: ${spoken(this.names[i])} за кадр повернулась на ${Math.round(angle)}°` })));
+    const leaps = turns.flatMap((list, i) => jumps(list, fps, this.cyclic).filter(j => !landing(i, j.from, j.to)).map(j => ({ ...j, i, part: this.rig.partOf[i] }))), laid = new Set(sources.helpers?.laid);
+    // A helper bone the bench has laid goes as its joint does: where the joint leaps in those frames too, it is the joint that is told of. One limb is told of once
+    const jerks = leaps.filter(j => !laid.has(j.i)), meets = (a, b) => a.from <= b.to && b.from <= a.to;
+    for (const j of leaps.filter(x => laid.has(x.i)).sort((a, b) => b.angle - a.angle)) {
+      // how far it goes in the worst of those frames, and how much farther than in the frames about them: a steady swing leaps nowhere
+      const went = list => { const step = f => (f > 0 && f < list.length ? list[f].angleTo(list[f - 1]) * DEG : 0), angle = Math.max(...Array.from({ length: j.to - j.from }, (_, k) => step(j.from + 1 + k))); return { angle, over: angle - (step(j.from) + step(j.to + 1)) / 2 }; };
+      const mine = went(turns[j.i]), lead = turns.reduce((best, list, i) => { const x = laid.has(i) || this.rig.partOf[i] !== j.part ? null : went(list); return x && x.angle > 720 / fps && x.over > best.over ? { ...j, i, ...x } : best; }, { over: 0 }), as = lead.over > 0.5 * mine.over ? lead : j;
+      if (!jerks.some(x => meets(x, as) && (x.i === as.i || (as === j && x.part === j.part && laid.has(x.i)))) && !landing(as.i, as.from, as.to)) jerks.push(as);
+    }
+    jerks.forEach(({ i, from, to, angle }) => marks.push({ kind: 'jump', part: this.rig.partOf[i], bone: this.names[i],
+      from: from / fps, to: to / fps, value: angle, limit: 720 / fps, unit: '°', text: `Рывок: ${spoken(this.names[i])} за кадр повернулась на ${Math.round(angle)}°` }));
     if (this.cyclic && this.gap && !doc.seam) marks.push({ kind: 'seam', part: this.rig.partOf[this.gap.i], bone: this.names[this.gap.i], from: duration - 1 / fps, to: duration, when: duration, value: this.gap.angle, limit: 3, unit: '°',
       text: `Шов цикла: ${spoken(this.names[this.gap.i])} в конце стоит на ${Math.round(this.gap.angle)}° не там, где в начале` });
     marks.push(...postureMarks(stands, fps));

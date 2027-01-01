@@ -12,7 +12,7 @@ import { livelyParts } from './springs.mjs';
 
 const RAD = Math.PI / 180, ROUND = 2 * Math.PI;
 export const CLIPS = 8;  // a few clips tell the rule; a file may hold hundreds
-const SAMPLES = 320;
+export const SAMPLES = 320;
 const LEAST = 2;      // degrees a helper has to go to and fro: a pose that stands still is given back by any shares
 /** Does a rule give back what the clips hold? Nine frames of ten within a small part of the way the helper goes: one that moves a little and
  *  by itself (a skirt, a tail) would else pass for a helper with no share at all. */
@@ -30,7 +30,7 @@ function vector(T, q) {
   return n < 1e-9 ? v : v.multiplyScalar(2 * Math.atan2(n, q.w * s) / n);
 }
 /** How far these turns go to and fro: nine of ten are no farther than this from the middle one, in degrees. */
-function swing(T, turns) {
+export function swing(T, turns) {
   const all = turns.reduce((s, q) => { const k = s.dot(q) < 0 ? -1 : 1; s.set(s.x + k * q.x, s.y + k * q.y, s.z + k * q.z, s.w + k * q.w); return s; }, new T.Quaternion(0, 0, 0, 0));
   if (all.lengthSq() < 1e-9) return 180;
   all.normalize();
@@ -38,14 +38,14 @@ function swing(T, turns) {
 }
 
 /** θ of a turn, within half a round. `side` — a direction across the line, null for the shortest turn. */
-function twistIn(T, d, axis, side) {
+export function twistIn(T, d, axis, side) {
   if (!side) return along(d, axis);
   const from = side.clone().projectOnPlane(axis), to = side.clone().applyQuaternion(d).projectOnPlane(axis);
   return Math.atan2(from.clone().cross(to).dot(axis), from.dot(to));
 }
 
 /** The helper by its rule, from rest, for a neighbour turned by `d`, of which `turn` is the twist. */
-function byRule(T, r, d, turn) {
+export function byRule(T, r, d, turn) {
   const R = k => new T.Quaternion().setFromAxisAngle(r.axis, k * turn);
   return new T.Quaternion().slerp(d.clone().multiply(R(-1)), r.lean).multiply(R(r.twist));
 }
@@ -127,9 +127,10 @@ function read(T, perf, list, sources) {
 }
 
 /** The helper bones of the clip on the figure. Their rules are read off it and off some others of its file, and only when they are asked for:
- *  a clip nobody corrects costs nothing. `clips()` — those clips as sources, this one first. */
+ *  a clip nobody corrects costs nothing. `clips()` — those clips as sources, this one first; `told` — { rules, bones }: a clip from another skeleton has been given its helper bones
+ *  here (`rolls.mjs`), by these rules. */
 export class Helpers {
-  constructor(T, perf, clips) { Object.assign(this, { T, perf, clips, led: new Map(), _of: null, _list: [], _rules: null }); }
+  constructor(T, perf, clips, told = null) { Object.assign(this, { T, perf, clips, told: told && { rig: perf.rig, rules: told.rules }, laid: told?.bones || [], led: new Map(), _of: null, _list: [], _rules: null }); }
 
   /** What may be a helper here. A skeleton whose joints have been told anew is looked at again. */
   get list() {
@@ -138,7 +139,7 @@ export class Helpers {
   }
   get rules() {
     const { list } = this;
-    if (!this._rules) this._rules = list.length ? read(this.T, this.perf, list, this.clips()) : [];
+    if (!this._rules) this._rules = this.told?.rig === this.perf.rig ? this.told.rules : list.length ? read(this.T, this.perf, list, this.clips()) : [];
     return this._rules;
   }
 
@@ -159,7 +160,16 @@ export class Helpers {
       for (const i of this.of([by])) {
         const before = was(by, i).normalize(), apart = now.angleTo(before) / RAD;
         if (apart < STILL) continue;
-        const r = this.rules.find(x => x.i === i), b = perf.bones[i], own = was(i, i).normalize(), h = from(i, own), stood = nearRule(T, r, from(by, before), h);
+        const r = this.rules.find(x => x.i === i), b = perf.bones[i], own = was(i, i).normalize();
+        if (r.rides) {  // it hangs beside the bone: the bone takes it along as it stands, with its place
+          const turned = now.clone().multiply(before.invert()), at = perf.bones[by].position;
+          led.set(i, own.clone().multiply(turned.clone().multiply(own).invert()));
+          b.quaternion.premultiply(turned).normalize();
+          b.position.sub(at).applyQuaternion(turned).add(at);
+          b.updateMatrixWorld(true);
+          continue;
+        }
+        const h = from(i, own), stood = nearRule(T, r, from(by, before), h);
         // a little over half a round it goes on as it went; one brought over from the other side is counted from rest, as the rig counts it
         const turn = twistIn(T, d, r.axis, r.side), on = turn + ROUND * Math.round((stood.turn - turn) / ROUND), goes = Math.abs(on) > Math.max(OVER, Math.abs(stood.turn) + 30 * RAD) ? turn : on;
         const besides = new T.Quaternion().slerp(stood.goes.clone().invert().multiply(h), 1 - Math.min(1, apart / Math.max(GIVEN, stood.off / RAD)));

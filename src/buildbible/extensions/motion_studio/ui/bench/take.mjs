@@ -10,6 +10,7 @@ import { Performer, stripTime } from './performer.mjs';
 import { faceInside, faceItem } from './faces.mjs';
 import { CLIPS, Helpers } from './helpers.mjs';
 import { carryClip, sameRig } from './carry.mjs';
+import { rolledIn } from './rolls.mjs';
 import { compare, differences, filmedInside, leaveOut, likeness, speedInside, timesInside, videoStart } from './match.mjs';
 import { drivenBones, livelyParts, physicsOn, wornCloth } from './springs.mjs';
 import { putClip, skeletonGlb } from './glb.mjs';
@@ -47,10 +48,26 @@ export function sourceOf(T, it, file, clip) {
   if (file === it.file) return it.perf.source(clip);
   file.perf = file.perf || new Performer(T, file.root);
   if (sameRig(T, file.perf, it.perf)) return it.perf.source(clip, file.root, Boolean(file.root.userData?.piece));
-  const key = `${it.file.key}@${it.file.stamp}#${clip.name}`;
+  const key = `${it.file.key}@${it.file.stamp}#${clip.name}`, told = ownRules(T, it), now = [it.perf.rig, it.perf.laws, file.perf.rig, told];  // joints told anew, a file of laws or clips of its own make another movement of it
   file.carried = file.carried || new Map();
-  if (!file.carried.has(key)) file.carried.set(key, carryClip(T, file.perf, clip, it.perf, guessRate(clip)));
-  return { ...it.perf.source(file.carried.get(key)), carried: true };
+  if (!file.carried.get(key)?.by.every((x, k) => x === now[k])) file.carried.set(key, { by: now, clip: carryClip(T, file.perf, clip, it.perf, guessRate(clip), told) });
+  return { ...it.perf.source(file.carried.get(key).clip), carried: true, offAxes: 0 };
+}
+
+const some = (clips, n) => { const step = Math.max(1, clips.length / n); return Array.from({ length: Math.min(clips.length, n) }, (_, k) => clips[Math.floor(k * step)]); };
+
+/** How the helper bones of the character go in its own clips: a movement from another skeleton tells nothing of them. The clips are in its own file
+ *  or in the one the movement on the stage is from, when that is of the same skeleton. → { rules, rolled } (`rolls.mjs`) */
+const NONE = {};
+export function ownRules(T, { file, baseFile, perf }) {
+  const from = file.clips?.length ? file : baseFile?.clips?.length && baseFile.perf && sameRig(T, baseFile.perf, perf) ? baseFile : null;
+  if (!from) return NONE;
+  file.ruled = file.ruled || new Map();
+  if (file.ruled.get(from)?.rig !== perf.rig) {
+    const list = some(from.clips, CLIPS).map(c => (from === file ? perf.source(c) : perf.source(c, from.root, Boolean(from.root.userData?.piece))));
+    file.ruled.set(from, { rig: perf.rig, rules: new Helpers(T, perf, () => list).rules, rolled: rolledIn(T, perf, list) });
+  }
+  return file.ruled.get(from);
 }
 
 /** How the helper bones of this clip go with the joints: told by itself and by some others from all over its file. */
@@ -59,9 +76,8 @@ function helpersOf(T, it, file, base) {
   if (file.helpers?.perf !== perf) file.helpers = { perf, of: new Map() };
   const { of } = file.helpers;
   if (!of.has(base.clip)) of.set(base.clip, new Helpers(T, perf, () => {
-    const others = (file.clips || []).filter(c => c !== base.clip), step = Math.max(1, others.length / (CLIPS - 1));
-    return [base, ...Array.from({ length: Math.min(others.length, CLIPS - 1) }, (_, k) => sourceOf(T, { file: it.file, perf }, file, others[Math.floor(k * step)]))];
-  }));
+    return [base, ...(base.carried ? [] : some((file.clips || []).filter(c => c !== base.clip), CLIPS - 1).map(c => sourceOf(T, { file: it.file, perf }, file, c)))];
+  }, base.clip.helpers));
   return of.get(base.clip);
 }
 
@@ -71,9 +87,9 @@ function helpersOf(T, it, file, base) {
 export function lay(T, it, file, clip, physics = null) {
   const { perf } = it;
   standBy(perf, null);
-  const base = clip ? sourceOf(T, it, file, clip) : null, rate = clip ? guessRate(clip) : 30, times = clip ? timesInside(file.root) : null;
+  const base = clip ? sourceOf(T, { ...it, baseFile: null }, file, clip) : null, rate = clip ? guessRate(clip) : 30, times = clip ? timesInside(file.root) : null;
   Object.assign(perf, { springs: null, autos: null });
-  const alone = { base, strips: new Map(), face: null, helpers: base && !base.carried ? helpersOf(T, it, file, base) : null };
+  const alone = { base, strips: new Map(), face: null, helpers: base ? helpersOf(T, it, file, base) : null };
   if (base && !base.carried) standBy(perf, base);
   perf.cyclic = clip ? perf.repeats(alone, base.duration) : false;
   Object.assign(it, { baseFile: file, clipName: clip?.name || '', sources: alone, raw: base, stanceDone: '',
@@ -320,9 +336,10 @@ export function frozenParts(it) {
   if (!base || !base.duration) return [];
   const autos = Object.entries(doc.autos || {}).filter(([, s]) => s.on !== false).map(([id]) => id.split(':')[1]);
   const keyed = new Set(doc.layers.flatMap(l => Object.keys(l.bones))), turn = new perf.T.Quaternion(), first = new perf.T.Quaternion();
+  const laid = new Set(it.sources.helpers?.laid);  // a sleeve that goes as the arm under it does not move by itself
   const stirs = i => {
     const track = base.tracks.get(i)?.quaternion;
-    if (!track) return false;
+    if (!track || laid.has(i)) return false;
     first.fromArray(track.evaluate(0));
     return Array.from({ length: 12 }, (_, k) => (k + 1) / 12).some(k => first.angleTo(turn.fromArray(track.evaluate(k * base.duration))) > 0.01);
   };

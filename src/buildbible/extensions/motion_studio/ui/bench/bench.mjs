@@ -413,7 +413,8 @@ export function mountBench(host, env) {
   }
 
   async function setBase(file, preferClip = '', clean = false) {
-    const clip = file.clips.find(c => c.name === preferClip) || file.clips[0] || null;
+    const clip = file.clips.find(c => c.name === preferClip) || file.clips[0] || null, who = B.file, mine = B.load;
+    if (file !== who && who?.rulesReady) { await who.rulesReady; if (mine !== B.load || who !== B.file) return false; }  // a movement from another skeleton is laid by the rules of the character
     try { lay(THREE, B, file, clip, physics.own()); } catch (e) {
       note('');
       toast(`Движение не ложится на этого персонажа: ${e.message}.`, 'bad');
@@ -1143,6 +1144,7 @@ export function mountBench(host, env) {
     const { turn } = B;
     try {
       const file = B.file.key === `${s.src.root}:${s.src.path}` ? B.file : await readFile(s.src.root, s.src.path);
+      await B.file?.rulesReady;
       if (turn !== B.turn) return;  // another clip is open by now
       const clip = file.clips.find(c => c.name === s.src.clip);
       if (clip) { const src = sourceOf(THREE, B, file, clip); together(B.doc, s.id).forEach(x => B.sources.strips.set(x.id, src)); }

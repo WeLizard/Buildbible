@@ -4,6 +4,7 @@
 // in the movements of the standard it is wrung as evenly as there. three.js comes from the caller, no screen here.
 
 import { called } from './anatomy.mjs';
+import { atRest } from './girth.mjs';
 import { readName } from './rig.mjs';
 
 const STEPS = 24, RING = 0.45, NEAR = 0.3, LEAST = 0.02, SHARED = 0.05;
@@ -48,7 +49,7 @@ export function twistsOf(T, perf) {
   });
   if (!of.size) return [];
   const main = new Map(segments.map(g => [g.bone, g])), points = [];
-  skinOf(T, perf, (holds, place) => { if (holds.some(([i]) => of.has(i) || main.has(i))) points.push([holds, place()]); });
+  atRest(perf, () => skinOf(T, perf, (holds, place) => { if (holds.some(([i]) => of.has(i) || main.has(i))) points.push([holds, place()]); }));
   for (const [holds, p] of points) for (const [i, w] of holds) for (const g of of.get(i) || []) {
     const { s, off } = g.at(p), far = off.length(), row = g.rows.get(i) || { sum: 0, s: 0, far: 0, way: new T.Vector3(), shared: 0 };
     row.sum += w; row.shared += w * holds.reduce((a, [k, v]) => (k !== i ? a + v : a), 0); row.s += w * s; row.far += w * far; if (far > 1e-9) row.way.addScaledVector(off, w / far);
@@ -62,7 +63,7 @@ export function twistsOf(T, perf) {
     if (!was || Math.abs(s - 0.5) < Math.abs(was.s - 0.5)) all.set(i, { g, s });
   }
   for (const [i, { g, s }] of all) g.pieces.push([s, i]);
-  return segments.filter(g => g.pieces.length).map(({ limb, what, bone, next, at, pieces }) => {
+  const told = segments.filter(g => g.pieces.length).map(({ limb, what, bone, next, at, pieces }) => {
     const list = pieces.sort((a, b) => a[0] - b[0]).map(([, i]) => i), own = [bone, ...list], rows = Array.from({ length: STEPS + 1 }, () => own.map(() => 0));
     for (const [holds, p] of points) {
       const parts = own.map(i => holds.reduce((sum, [k, w]) => sum + (k === i ? w : 0), 0)), whole = parts.reduce((a, b) => a + b, 0);
@@ -70,14 +71,29 @@ export function twistsOf(T, perf) {
       const k = Math.min(1, Math.max(0, at(p).s)) * STEPS, a = Math.floor(k), b = Math.min(STEPS, a + 1);
       parts.forEach((w, n) => { rows[a][n] += w * (1 - (k - a)); rows[b][n] += w * (k - a); });
     }
-    const told = rows.map(r => { const sum = r.reduce((a, b) => a + b, 0); return sum > 1e-6 ? r.map(w => w / sum) : null; });
-    const near = k => { for (let d = 0; d <= STEPS; d += 1) for (const j of [k - d, k + d]) if (told[j]) return told[j]; return own.map((_, n) => Number(!n)); };  // no skin there: as beside it
-    const full = told.map((r, k) => r || near(k));
+    const known = rows.map(r => { const sum = r.reduce((a, b) => a + b, 0); return sum > 1e-6 ? r.map(w => w / sum) : null; });
+    const near = k => { for (let d = 0; d <= STEPS; d += 1) for (const j of [k - d, k + d]) if (known[j]) return known[j]; return own.map((_, n) => Number(!n)); };  // no skin there: as beside it
+    const full = known.map((r, k) => r || near(k));
     return { limb, what, bone, next, pieces: list, shares(s) {
       const k = Math.min(1, Math.max(0, s)) * STEPS, a = Math.min(STEPS - 1, Math.floor(k));
       return new Map(own.map((i, n) => [i, full[a][n] + (full[a + 1][n] - full[a][n]) * (k - a)]));
     } };
   });
+  points.length = 0;  // the answer outlives the skin it was read from
+  return told;
+}
+
+/** The same once for a figure: while its joints are called as they are, nothing of it changes. */
+export function piecesOf(T, perf) {
+  if (perf._pieces?.rig !== perf.rig) perf._pieces = { rig: perf.rig, found: twistsOf(T, perf) };
+  return perf._pieces.found;
+}
+
+/** The upper bones that leave their roll to their pieces: the skin at the far end of such a bone is held by a piece, and what the bone holds itself,
+ *  if anything, is beside the body, where nothing rolls. */
+export function looseOf(T, perf) {
+  const found = piecesOf(T, perf);
+  return (perf._pieces.loose ??= new Set(found.filter(g => g.what === 'upper' && g.shares(0.9).get(g.bone) < 0.5).map(g => g.bone)));
 }
 
 /** Which piece of the model is which piece of the standard, on one bone of a limb: as many as both have, in order, those that hold the

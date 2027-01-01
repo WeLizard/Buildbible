@@ -75,6 +75,8 @@ export function boneLaws(T, perf, file) {
 
   return {
     bones: twists.length + helpers.length + follows.length, lost: [...lost], names: new Set([...twists, ...helpers, ...follows].map(x => perf.names[x.i])),
+    /** The bones whose own roll the pieces share out. */
+    leads: new Set(twists.map(x => perf.names[x.of.d])),
     /** Set the helper bones by the pose the skeleton is in. */
     apply() {
       for (const g of segments.values()) {

@@ -8,6 +8,7 @@
 // of this body, and a foot that stands lies on the floor with the sole of this one. Two beasts on four legs both stand at
 // rest as they do in life: their limbs are not compared, the stand of one becomes the stand of the other.
 // three.js comes from the caller.
+import { rollsOf } from './rolls.mjs';
 import { depthOf, headOf, plain as straight, shoulderOnChest } from './anatomy.mjs';
 import { newDoc } from './doc.mjs';
 import { feetOnFloor } from './plant.mjs';
@@ -142,8 +143,14 @@ export function alignment(T, from, to, pairs, stand = from.onFour && to.onFour) 
   return { face, align, slotOf };
 }
 
-/** A clip of the skeleton `from` as a clip of the skeleton `to`; both are Performers standing in their rest poses. */
-export function carryClip(T, from, clip, to, fps = 30) {
+/** A clip of the skeleton `from` as a clip of the skeleton `to`, both of them Performers. `told` — how the helper bones of `to` go in its own clips
+ *  (`rolls.mjs`), if it has any. The clip says in `helpers` how they go in it. */
+export function carryClip(T, from, clip, to, fps = 30, told = undefined) {
+  to.wholeRoll = true;  // until the roll is shared out
+  try { return carried(T, from, clip, to, fps, told); } finally { to.wholeRoll = false; }
+}
+
+function carried(T, from, clip, to, fps, told) {
   const V = () => new T.Vector3(), Q = () => new T.Quaternion();
   standBy(from, from.source(clip));
   const bodyA = joints(from), bodyB = joints(to), stoodA = standOf(from), stoodB = standOf(to), bare = ['L', 'R'].filter(s => !(bodyA[`toe${s}`] >= 0));
@@ -159,8 +166,7 @@ export function carryClip(T, from, clip, to, fps = 30) {
   const n = Math.max(2, Math.round(clip.duration * fps) + 1), times = Float32Array.from({ length: n }, (_, f) => (f === n - 1 ? clip.duration : f / fps));
   const order = pairs.map(([slot, a, b]) => ({ slot, a, b, level: depthOf(to, b), undo: stoodA.turn[a].clone().invert(), rest: (align.get(slot) || Q()).clone().multiply(stoodB.turn[b]), out: new Float32Array(n * 4) }))
     .filter((p, i, all) => all.findIndex(o => o.b === p.b) === i).sort((p, q) => p.level - q.level);
-  const twists = to.names.map((name, i) => ({ i, name })).filter(({ i, name }) => /twist|roll/i.test(name) && ['L', 'R'].some(s => to.parentOf[i] === to.rig.limbs[`arm${s}`]?.lower))
-    .map(({ i }) => { const limb = to.rig.limbs.armL?.lower === to.parentOf[i] ? to.rig.limbs.armL : to.rig.limbs.armR; return { i, hand: limb.end, axis: to.rest[limb.end].p.clone().normalize(), out: new Float32Array(n * 4) }; });
+  const rolls = rollsOf(T, to, told), led = rolls.bones.filter(i => !order.some(p => p.b === i)).map(i => ({ b: i, out: new Float32Array(n * 4), at: rolls.moved.has(i) ? new Float32Array(n * 3) : null }));
   const hips = order.find(p => p.slot === 'hips'), place = new Float32Array(n * 3);
   const above = Q(), turn = Q(), at = V(), inverse = new T.Matrix4();
   const hipsRest = stoodB.world[hips.b], hipsFrom = stoodA.world[hips.a];
@@ -224,13 +230,7 @@ export function carryClip(T, from, clip, to, fps = 30) {
     }
     keepReach();
     feet?.put(f);
-    // half of the wrist's roll belongs to the forearm
-    for (const t of twists) {
-      const own = to.rest[t.hand].q.clone().invert().premultiply(rig(t.hand).quaternion), along = t.axis.dot(new T.Vector3(own.x, own.y, own.z));
-      const roll = Q().set(t.axis.x * along, t.axis.y * along, t.axis.z * along, own.w);
-      if (roll.length() < 1e-6) continue;
-      rig(t.i).quaternion.copy(Q().slerp(roll.normalize(), 0.5).multiply(to.rest[t.i].q));
-    }
+    rolls.apply(f, false);  // a hand is laid on the skin of a leg as it is in the end
   };
   // where the hands are is known from the shoulders; what they do to something else is told by where that is
   const drawn = {}, arms = (beasts ? [] : ['L', 'R']).filter(s => limbs.some(l => l.b === to.rig.limbs[`arm${s}`]));
@@ -254,7 +254,15 @@ export function carryClip(T, from, clip, to, fps = 30) {
     draw(s, f, goal.sub(rig(to.rig.limbs[`arm${s}`].end).getWorldPosition(V())).multiplyScalar(w[k]));
   });
   const nudge = (s, by) => to.solveLimb(to.rig.limbs[`arm${s}`], rig(to.rig.limbs[`arm${s}`].end).getWorldPosition(V()).add(at.fromArray(by)));
-  const skin = beasts ? null : handsOnSkin(T, to, n), keep = f => order.forEach(p => rig(p.b).quaternion.toArray(p.out, f * 4));
+  const skin = beasts ? null : handsOnSkin(T, to, n, fps);
+  // The roll of the arms is shared out only in what is written down: who moves a hand finds its elbow as the movement has it
+  const keep = f => {
+    const was = rolls.touched.map(i => [rig(i), rig(i).quaternion.clone(), rig(i).position.clone()]);
+    rolls.apply(f, true);
+    for (const { b, out, at: shift } of [...order, ...led]) { rig(b).quaternion.toArray(out, f * 4); if (shift) rig(b).position.toArray(shift, f * 3); }
+    was.forEach(([b, q, p]) => { b.quaternion.copy(q); b.position.copy(p); });
+    to.root.updateMatrixWorld(true);
+  };
   if (feet) {  // where they stand, how high the hips are over them then
     times.forEach((t, f) => { from.pose(t, doc, src, false); feet.see(f); });
     feet.read();
@@ -264,11 +272,15 @@ export function carryClip(T, from, clip, to, fps = 30) {
   for (let f = 0; f < n; f += 1) {
     setPose(f);
     keep(f);
-    twists.forEach(t => rig(t.i).quaternion.toArray(t.out, f * 4));
     rig(hips.b).position.toArray(place, f * 3);
     together(f);
     toHead(f);
     skin?.see(f, nudge);
+  }
+  for (const f of skin?.met() || []) {
+    setPose(f);
+    for (const s of arms) { const by = drawn[s].subarray(f * 3, f * 3 + 3); if (by.some(v => v)) nudge(s, by); }
+    skin.settle(f, nudge);
   }
   const moved = Object.entries(skin?.moves() || {});
   for (const [s, by] of Object.entries(drawn)) { if (!by.some(v => v)) continue; const own = moved.find(([side]) => side === s); if (own) own[1] = own[1].map((v, i) => v + by[i]); else moved.push([s, by]); }
@@ -281,9 +293,10 @@ export function carryClip(T, from, clip, to, fps = 30) {
   }
   to.bones.forEach((b, i) => { b.quaternion.copy(to.rest[i].q); b.position.copy(to.rest[i].p); });
   to.root.updateMatrixWorld(true);
-  const tracks = [...order, ...twists.map(t => ({ b: t.i, out: t.out }))].map(p => new T.QuaternionKeyframeTrack(`${rig(p.b).name}.quaternion`, times, p.out));
-  tracks.push(new T.VectorKeyframeTrack(`${rig(hips.b).name}.position`, times, place));
+  const tracks = [...order, ...led].map(p => new T.QuaternionKeyframeTrack(`${rig(p.b).name}.quaternion`, times, p.out));
+  tracks.push(new T.VectorKeyframeTrack(`${rig(hips.b).name}.position`, times, place), ...led.filter(p => p.at).map(p => new T.VectorKeyframeTrack(`${rig(p.b).name}.position`, times, p.at)));
   const done = new T.AnimationClip(clip.name, clip.duration, tracks);
+  done.helpers = { rules: rolls.rules, bones: rolls.bones };
   done.userData = { carried: true, joints: pairs.length, moved: { fps, ...Object.fromEntries(moved) } };
   return done;
 }
