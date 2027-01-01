@@ -8,7 +8,7 @@ const three = new URL('../src/buildbible/web/vendor/three/three.module.js', impo
 const file = new URL('../src/buildbible/extensions/effects/ui/thumbnails.mjs', import.meta.url);
 const source = (await readFile(file, 'utf8'))
   .replace("'/static/vendor/three/three.module.js'", JSON.stringify(three.href))
-  .replace(/'\.\/(drawing|effect)\.mjs'/g, (_, name) => JSON.stringify(new URL(`${name}.mjs`, file).href));
+  .replace(/'\.\/([a-z]+)\.mjs'/g, (_, name) => JSON.stringify(new URL(`${name}.mjs`, file).href));
 const { thumbnails, samples, frameBounds } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 const flush = () => new Promise(resolve => setImmediate(resolve));

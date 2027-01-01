@@ -5,6 +5,9 @@ recipes (``*recipes*.json``) and bundles already packed for the engine — where
 made here is kept in the companion: ``effects/library.json`` (names, versions, who saved) and ``effects/<id>/v<N>.vfx.json``. Pictures added
 by hand are assets of the companion; a layer names such a one ``bb/<asset>.png``. Recipes of any project are ``catalog/effects.json``.
 
+The common set is the same for every project: shelves ``effects/recipes.json`` + ``effects/pictures`` in the catalog of BuildBible and in the folder this
+computer shares between its projects (``<state>/shared``). A layer names a picture of a shelf ``set/<file>``, whatever the home of its effect is.
+
 A thing of the library is told by its key: ``file:<path>``, ``recipe:<home>:<id>``, ``own:<id>``. A *home* is the folder an effect's pictures are
 looked for from; '' — the effect has only pictures of BuildBible, or none.
 """
@@ -38,6 +41,8 @@ SPRITES = ("sprites", "assets", "textures", "images")  # how a folder of picture
 IDENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")  # how an engine calls an effect; the page has the same (ui/rules.mjs)
 OWN = "bb/"            # a picture of BuildBible as a layer names it
+SET = "set/"           # a picture of the common set
+SHARED: Optional[Path] = None  # the folder all projects of this computer share, named by the Studio (workbench/effects.py)
 KEEP = 3               # versions of one effect
 GONE_DAYS = 30         # how long an effect taken out of the library can be brought back
 MOST_ROOTS, MOST_PICTURES, MOST_BYTES = 12, 4000, 20 * 1024 * 1024
@@ -179,7 +184,7 @@ def _named(product: Path, home: Dict[str, Any]) -> List[Path]:
     under the root is the whole project, not a library of pictures."""
     effects = [_json(product / path) for path in home["files"]] + [one["effect"] for path in home["recipes"] for one in recipes(product / path)["recipes"]]
     layers = [layer for effect in effects if isinstance(effect, dict) and isinstance(effect.get("layers"), list) for layer in effect["layers"] if isinstance(layer, dict)]
-    called = {layer["asset"].replace("\\", "/") for layer in layers if check.picture_fits(layer.get("asset")) and not layer["asset"].startswith(OWN)}
+    called = {layer["asset"].replace("\\", "/") for layer in layers if check.picture_fits(layer.get("asset")) and not layer["asset"].startswith((OWN, SET))}
     beside = {entry.name for entry in os.scandir(product) if entry.is_file()}
     return [product / name for name in sorted(called | beside) if name.lower().endswith(check.PICTURES) and (product / name).is_file()]
 
@@ -242,6 +247,31 @@ def _own_pictures(companion: Path, data: Dict[str, Any]) -> List[Dict[str, Any]]
                     "name": said.get("title") or ident, "modes": _modes(said.get("modes")) or good_for(str(said.get("title") or ident)), "at": int(file.stat().st_mtime * 1000),
                     **({"gone": True} if said.get("gone") else {})})
     return out
+
+
+# ---- the common set ------------------------------------------------------------------------------------------------------------
+
+def shelves() -> List[Tuple[str, Path]]:
+    """The shelves of the common set and the roots the server gives their files under (``connected_routes``): what this computer keeps for
+    all its projects goes before what comes with BuildBible."""
+    return [(root, base / FOLDER) for root, base in (("bb-shared", SHARED), ("bb-catalog", BUILTIN.parent)) if base is not None and (base / FOLDER).is_dir()]
+
+
+def _common_recipes() -> List[Path]:
+    return [*(shelf / "recipes.json" for root, shelf in shelves() if root == "bb-shared"), BUILTIN, *(shelf / "recipes.json" for root, shelf in shelves() if root == "bb-catalog")]
+
+
+def _common_pictures() -> List[Dict[str, Any]]:
+    out: Dict[str, Dict[str, Any]] = {}
+    for root, shelf in shelves():
+        told = (_recipes(shelf / "recipes.json") or {}).get("pictures")
+        for file in sorted((shelf / "pictures").glob("*")):
+            if file.suffix.lower() not in check.PICTURES or file.name in out or not file.is_file():
+                continue
+            said = told.get(file.name) if isinstance(told, dict) and isinstance(told.get(file.name), dict) else {}
+            out[file.name] = {"path": f"{SET}{file.name}", "home": "", "root": root, "file": f"{FOLDER}/pictures/{file.name}", "name": str(said.get("title") or file.stem),
+                              "modes": _modes(said.get("modes")) or good_for(file.name), "at": int(file.stat().st_mtime * 1000)}
+    return list(out.values())
 
 
 # ---- recipes -------------------------------------------------------------------------------------------------------------------
@@ -320,8 +350,8 @@ def listing(product: Path, companion: Path, fresh: bool = False) -> Dict[str, An
     places = homes(product, found)
     packs = {_name(path): path for path in found["packs"]}
     actions, materials, ready, taken = {}, {}, [], set()
-    for home, path in [*((home["id"], path) for home in places.values() for path in home["recipes"]), ("", None)]:
-        told = recipes(product / path if path else BUILTIN)
+    for home, path in [*((home["id"], product / path) for home in places.values() for path in home["recipes"]), *(("", path) for path in _common_recipes())]:
+        told = recipes(path)
         actions.update({k: v for k, v in told["actions"].items() if k not in actions})
         materials.update({k: v for k, v in told["materials"].items() if k not in materials})
         for one in told["recipes"]:
@@ -351,7 +381,7 @@ def listing(product: Path, companion: Path, fresh: bool = False) -> Dict[str, An
     if "pictures" not in found:  # as old as the walk itself: a big folder is not gone through at every opening
         found["pictures"] = [p for home in places.values() for p in _pictures(product, home)]
     return {"own": sorted(own, key=lambda e: str(e["at"]), reverse=True), "files": files, "recipes": ready, "actions": actions, "materials": materials,
-            "pictures": [*_own_pictures(companion, data), *found["pictures"]],
+            "pictures": [*_own_pictures(companion, data), *found["pictures"], *_common_pictures()],
             "homes": [{"id": home["id"], "sprites": home["sprites"]} for home in places.values()], "roots": data["roots"], "engine": made_for(product, found)}
 
 
@@ -387,7 +417,7 @@ def opened(product: Path, companion: Path, key: Any, version: Any = None) -> Dic
             raise ValueError("Этой версии эффекта уже нет")
         told = {"title": kept.get("title") or rest, "home": kept.get("home") or "", "from": kept.get("from")}
         if meta:
-            told.update(recipe=rest, **meta)
+            told.update(recipe=rest, recipe_version=chosen["v"], **meta)
         else:
             told.update(id=rest, version=chosen["v"], versions=kept["versions"][::-1])
     elif kind == "file":
@@ -399,8 +429,8 @@ def opened(product: Path, companion: Path, key: Any, version: Any = None) -> Dic
         told = {"title": _name(rest), "home": _home(product, path.parent)[0], "file": rest}
     elif kind == "recipe":
         home, _, ident = rest.rpartition(":")
-        lists = homes(product, found).get(home, {}).get("recipes", []) if home else [None]
-        one = next((r for path in lists for r in recipes(product / path if path else BUILTIN)["recipes"] if r["id"] == ident), None)
+        lists = [product / path for path in homes(product, found).get(home, {}).get("recipes", [])] if home else _common_recipes()
+        one = next((r for path in lists for r in recipes(path)["recipes"] if r["id"] == ident), None)
         if one is None:
             raise FileNotFoundError("Такого рецепта уже нет")
         effect = one["effect"]
@@ -439,12 +469,13 @@ def free_of_devices(name: str) -> str:
 
 def save(product: Path, companion: Path, payload: Dict[str, Any], by: str = OWNER) -> Dict[str, Any]:
     """The next version of an effect made here, or (without ``id``) a new one. ``base`` is the version that was open: what somebody has saved
-    meanwhile is not written over in silence. An agent never saves over a version of the owner."""
+    meanwhile is not written over in silence. An agent never saves over a version of the owner. ``recipe`` makes a template of it; with the
+    ``id`` of a template that is the template's next version."""
     title, ident = _title(payload.get("title")), payload.get("id") or None
     effect = check.read(payload.get("effect"))
     recipe = payload.get("recipe")
     if recipe is not None:
-        if not isinstance(recipe, dict) or ident:
+        if not isinstance(recipe, dict):
             raise ValueError("Создайте отдельный рецепт")
         source, about, at = recipe.get("source_id"), recipe.get("about"), recipe.get("at")
         if not isinstance(source, str) or source not in sources_of(companion, temp=False):
@@ -462,7 +493,7 @@ def save(product: Path, companion: Path, payload: Dict[str, Any], by: str = OWNE
     found = survey(product, lib["roots"])
     if home and home not in homes(product, found):
         raise ValueError("Папки, откуда эффект берёт картинки, в проекте уже нет")
-    effect.update(name=name, schema=check.schema_of(made_for(product, found)["family"]))
+    effect.update(name=name, schema=check.schema_of(made_for(product, found)["family"], effect))
     missing = sorted({one["asset"] for one in effect["layers"] if one["asset"] and picture_file(product, companion, home, one["asset"]) is None})
     if missing:
         raise ValueError("Нет картинок: " + ", ".join(missing[:5]))
@@ -472,8 +503,10 @@ def save(product: Path, companion: Path, payload: Dict[str, Any], by: str = OWNE
             if data["own"].get(str(ident), {}).get("gone"):
                 raise jobs.Conflict("Пока эффект был открыт, его убрали из библиотеки. Сохрани свой как новый")
             kept = _kept(data, ident)
-            if kept.get("recipe"):
+            if kept.get("recipe") and recipe is None:  # a template gets its next version only when that is asked for in so many words
                 raise ValueError("Сохраните рецепт отдельным эффектом")
+            if recipe and not kept.get("recipe"):
+                raise ValueError("Создайте отдельный рецепт")
             last, into = kept["versions"][-1], ident
             if by != OWNER and last.get("by") == OWNER:
                 raise ValueError("Последнюю версию сохранил владелец. Сохрани свою отдельно, без id")
@@ -549,6 +582,8 @@ def picture_file(product: Path, companion: Path, home: str, asset: str) -> Optio
     if path.parts[0] == OWN[:-1]:
         file = _asset(companion, path.stem) if len(path.parts) == 2 else None
         return file if file and file.suffix.lower() == path.suffix.lower() else None
+    if path.parts[0] == SET[:-1]:
+        return next((file for _, shelf in shelves() for file in [shelf / "pictures" / path.name] if file.is_file()), None) if len(path.parts) == 2 else None
     if not home:
         return None
     try:

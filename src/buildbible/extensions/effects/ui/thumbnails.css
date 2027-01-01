@@ -1,5 +1,5 @@
 /* The thumbnail is part of the recipe button, whose row is styled by the library. */
-.ef-recipes canvas.ef-thumb {
+.ef-recipes canvas.ef-thumb, .ef-own canvas.ef-thumb {
   box-sizing: border-box;
   display: block;
   flex: 0 0 54px;
@@ -9,8 +9,13 @@
   border-radius: var(--round);
   background: #101820;
 }
-.ef-recipes canvas.ef-thumb[data-preview="partial"] { border-color: var(--signal); }
-.ef-recipes canvas.ef-thumb[data-preview="error"] { border-style: dashed; }
+canvas.ef-thumb[data-preview="partial"] { border-color: var(--signal); }
+canvas.ef-thumb[data-preview="error"] { border-style: dashed; }
+
+/* one's own effects: the picture beside the name and the line under it */
+.ef-own .k-row-main[data-id] { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-content: center; column-gap: 10px; }
+.ef-own .k-row-main[data-id] > canvas { grid-row: 1 / span 2; }
+.ef-own .k-row-main[data-id] > span { align-self: end; }
 
 @media (max-width: 600px) {
   .ef-recipes canvas.ef-thumb { flex-basis: 46px; width: 46px; height: 46px; }

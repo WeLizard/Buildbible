@@ -40,6 +40,41 @@ export function relabel(node, text, sign = '') { setChildren(node, sign ? icon(s
 /** A print of a stamp: what was decided. ``look``: draft, wait, good, redo, bad, hold, gone, none; a word of the project's own has none. */
 export const stamp = (title, look = '') => el('span', { class: `k-stamp${look ? ` k-ink is-${look}` : ''}` }, el('span', {}, title));
 
+/** The border between two parts that the person moves. ``way()`` — 'x' when the parts stand side by side, 'y' when one is under
+ *  another; ``share()`` — how much the first part takes now, from 0 to 1; ``move(share)`` comes while the border goes, ``done()`` when it
+ *  is let go, ``reset()`` when it is pressed twice. The arrows move it too. */
+export function splitter(label, { way, share, move, done = () => {}, reset = null }) {
+  const node = el('div', { class: 'k-split', role: 'separator', tabindex: 0, 'aria-label': label, title: reset ? 'Потяните, чтобы изменить размер. Двойное нажатие вернёт прежний' : 'Потяните, чтобы изменить размер' });
+  let hand = null;
+  const told = () => { node.setAttribute('aria-orientation', way() === 'x' ? 'vertical' : 'horizontal'); node.setAttribute('aria-valuenow', String(Math.round(share() * 100))); };
+  node.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    const box = node.parentElement.getBoundingClientRect(), side = way() === 'x';
+    hand = { id: ev.pointerId, side, from: side ? ev.clientX : ev.clientY, was: share(), whole: Math.max(1, side ? box.width : box.height), moved: false };
+    node.setPointerCapture(ev.pointerId);
+    node.classList.add('is-held');
+  });
+  node.addEventListener('pointermove', ev => {
+    if (hand?.id !== ev.pointerId) return;
+    const by = (hand.side ? ev.clientX : ev.clientY) - hand.from;
+    if (!hand.moved && Math.abs(by) < 2) return;
+    hand.moved = true;
+    move(hand.was + by / hand.whole); told();
+  });
+  const free = ev => { if (hand?.id !== ev.pointerId) return; const { moved } = hand; hand = null; node.classList.remove('is-held'); if (moved) done(); };
+  for (const end of ['pointerup', 'pointercancel']) node.addEventListener(end, free);
+  if (reset) node.addEventListener('dblclick', () => { reset(); told(); });
+  node.addEventListener('keydown', ev => {
+    const by = (way() === 'x' ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 })[ev.key];
+    if (!by) return;
+    ev.preventDefault();
+    move(share() + by * 0.03); told(); done();
+  });
+  node.addEventListener('focus', told);
+  return node;
+}
+
 /** What a small action or an address looks like among words. */
 export function link(words, act, attrs = {}) {
   return el(attrs.href ? 'a' : 'button', { ...(attrs.href ? {} : { type: 'button' }), ...attrs, class: `k-link ${attrs.class || ''}`.trim(), on: act }, words);
@@ -149,6 +184,13 @@ export function windowOf(title, body, { class: look = '', shut = null } = {}) {
   document.body.append(dialog);
   dialog.showModal();
   return dialog;
+}
+
+/** The lines of a list to choose from: [id, words, the name of its group]. Lines of one group stand together under its name. */
+export function choicesOf(list, say = (id, words) => words) {
+  const groups = new Map();
+  for (const [id, words, group = ''] of list) { if (!groups.has(group)) groups.set(group, []); groups.get(group).push(el.option({ value: id }, say(id, words))); }
+  return [...groups].map(([name, lines]) => (name ? el('optgroup', { label: name }, lines) : lines));
 }
 
 /** What the person has filled in stays with this window of the browser: ``value`` as it was left, ``keep(value)``. */

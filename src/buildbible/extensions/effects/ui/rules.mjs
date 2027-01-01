@@ -20,8 +20,13 @@ export const CHOICES = {
   easing: ['Ход', [['linear', 'Ровно'], ['smooth', 'Плавно'], ['easeOut', 'Резко, потом медленно'], ['outBack', 'С перехлёстом']]],
   aspectMode: ['Стороны картинки', [['native', 'Как в файле'], ['square', 'Квадрат']]],
   trailPath: ['Форма следа', [['arc', 'Дуга'], ['sweep', 'Взмах'], ['spiral', 'Спираль'], ['lightning', 'Молния']]],
-  burstShape: ['Рисунок частицы', [['soft', 'Мягкий'], ['puff', 'Облачко'], ['ring', 'Кольцо'], ['streak', 'Штрих'], ['bolt', 'Молния']]],
-  meshShape: ['Форма кусочка', [['chip', 'Скол'], ['droplet', 'Капля'], ['shard', 'Тонкий осколок'], ['splinter', 'Щепка'], ['rind', 'Корка'], ['crumb', 'Комок, крошка'], ['leaf', 'Лист'], ['fiber', 'Волокно'], ['mist', 'Объёмное свечение']]],
+  burstShape: ['Рисунок частицы', [
+    ['soft', 'Мягкий', 'Свет'], ['glow', 'Сияние', 'Свет'], ['light', 'Отсвет', 'Свет'], ['spark', 'Искра', 'Свет'], ['mote', 'Пылинка', 'Свет'], ['glint', 'Блик', 'Свет'], ['star', 'Вспышка-звезда', 'Свет'], ['ring', 'Кольцо', 'Свет'], ['shock', 'Ударная волна', 'Свет'], ['streak', 'Штрих', 'Свет'],
+    ['beam', 'Луч', 'Свет'], ['bolt', 'Молния', 'Свет'], ['slash', 'Взмах', 'Свет'], ['veil', 'Северное сияние', 'Свет'],
+    ['puff', 'Облачко', 'Дым, огонь, вода'], ['smoke', 'Объёмный дым', 'Дым, огонь, вода'], ['toon', 'Рисованный клуб', 'Дым, огонь, вода'], ['blast', 'Взрыв', 'Дым, огонь, вода'], ['flame', 'Пламя', 'Дым, огонь, вода'], ['comet', 'Комета', 'Дым, огонь, вода'], ['wave', 'Волна', 'Дым, огонь, вода'], ['bubble', 'Пузырь', 'Дым, огонь, вода'],
+    ['swirl', 'Водоворот', 'Вихри и знаки'], ['funnel', 'Смерч', 'Вихри и знаки'], ['hole', 'Чёрная дыра', 'Вихри и знаки'], ['rune', 'Магический круг', 'Вихри и знаки'], ['hex', 'Соты щита', 'Вихри и знаки'], ['plus', 'Плюс', 'Вихри и знаки'], ['pixel', 'Помехи', 'Вихри и знаки'],
+    ['petal', 'Лепесток', 'Природа'], ['leaf', 'Лист', 'Природа'], ['feather', 'Перо', 'Природа'], ['moth', 'Мотылёк', 'Природа'], ['snow', 'Снежинка', 'Природа'], ['crystal', 'Кристалл', 'Природа'], ['crack', 'Трещины', 'Природа']]],
+  meshShape: ['Форма кусочка', [['chip', 'Скол'], ['droplet', 'Капля'], ['shard', 'Тонкий осколок'], ['splinter', 'Щепка'], ['rind', 'Корка'], ['crumb', 'Комок, крошка'], ['leaf', 'Лист'], ['fiber', 'Волокно'], ['mist', 'Объёмное свечение'], ['tube', 'Труба'], ['funnel', 'Воронка'], ['dome', 'Купол'], ['globe', 'Сфера'], ['ground', 'Кольцо на земле'], ['hoop', 'Обруч'], ['crescent', 'Серп взмаха'], ['helix', 'Спиральная лента'], ['surge', 'Гребень волны']]],
   symbolShape: ['Какой знак', [['thought', 'Облако мысли'], ['speech', 'Реплика'], ['cat', 'Кот'], ['mouse', 'Мышь'], ['food', 'Еда'], ['sound', 'Звук'], ['question', 'Вопрос'], ['alarm', 'Внимание'], ['ellipsis', 'Раздумье'], ['anger', 'Злость'], ['bite', 'Укус'], ['flame', 'Язык пламени']]],
   phase: ['Такт', PHASES],
 };
@@ -86,9 +91,10 @@ export function picturesBy(list, { mode = '', q = '' } = {}) {
   return list.filter(p => !p.gone && (!mode || p.modes.includes(mode)) && (!word || has(word, p.name, p.path)));
 }
 /** Pictures by what a layer calls them; BuildBible's own are the same for every effect. */
-export const pictureKey = (home, path) => `${path.startsWith('bb/') ? '' : home}|${path}`;
+export const common = path => /^(bb|set)\//.test(path);   // BuildBible's own picture or one of the common set: found whatever the home is
+export const pictureKey = (home, path) => `${common(path) ? '' : home}|${path}`;
 /** Whether a picture may be put into an effect: a layer looks for pictures only beside its own effect. */
-export const near = (picture, home, layers) => !picture.home || picture.home === home || !layers.some(l => l.asset && !l.asset.startsWith('bb/'));
+export const near = (picture, home, layers) => !picture.home || picture.home === home || !layers.some(l => l.asset && !common(l.asset));
 
 // ---- the line of time --------------------------------------------------------------------------------------------------------------
 
@@ -124,7 +130,7 @@ export const seconds = (v, digits = 3) => v.toLocaleString('ru-RU', { minimumFra
 export const PICTURE = /\.(png|webp)$/i;
 /** What of an effect is worth keeping, as one line of text: two states with the same line are the same work. The folder of pictures counts
  *  when some layer has a picture from it. */
-export const stateOf = doc => JSON.stringify([doc.title, doc.name, doc.effect.duration, doc.effect.unity, doc.effect.layers, ...(doc.effect.cues?.length || doc.effect.stage?.pixel ? [doc.effect.cues, doc.effect.stage?.pixel] : []), doc.effect.layers.some(l => l.asset && !l.asset.startsWith('bb/')) ? doc.home : '']);
+export const stateOf = doc => JSON.stringify([doc.title, doc.name, doc.effect.duration, doc.effect.unity, doc.effect.layers, ...(doc.effect.cues?.length || doc.effect.stage?.pixel ? [doc.effect.cues, doc.effect.stage?.pixel] : []), ...(doc.effect.stage?.light ? [doc.effect.stage.light] : []), doc.effect.layers.some(l => l.asset && !l.asset.startsWith('bb/')) ? doc.home : '']);
 /** The name for the engine. An effect made of a recipe under a title of its own gets a name of its own too: '' — by its title. So does a file
  *  whose name no engine takes: nobody has chosen that name. */
 export const engineName = doc => ((doc.id || doc.named || doc.title === doc.first) && NAME.test(doc.name) ? doc.name : '');

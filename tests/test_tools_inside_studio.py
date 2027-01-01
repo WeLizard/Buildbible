@@ -301,13 +301,13 @@ def test_tools_programs_and_project_programs_are_three_different_places():
         "known", "follow", "usual", "openThing", "openTask", "moreMenu"} == {p.strip() for p in exported.group(1).split(",")}
 
 
-def test_the_studio_opens_a_tool_inside_and_offers_a_separate_window_only_as_an_extra():
+def test_the_studio_opens_a_tool_inside_and_offers_a_separate_window_beside():
     page = (WEB / "index.html").read_text(encoding="utf-8")
     assert 'id="nav-tools"' in page and 'id="view-tool"' in page and '<script src="/static/toolview.js"></script>' in page
     view = (WEB / "toolview.js").read_text(encoding="utf-8")
     exported = re.search(r"window\.BBTools = \{([^}]*)\}", view)
     assert exported and {"open", "refresh: readTools", "hasPage"} <= {p.strip() for p in exported.group(1).split(",")}
-    assert "el('iframe'" in view and "'Открыть отдельным окном'" in view and "'Закрыть'" in view
+    assert "el('iframe'" in view and "'В отдельном окне'" in view and "'Закрыть'" in view
     assert "innerHTML" not in view and "eval(" not in view
     assert "/status" in view and "/log" in view and "/embed" in view
     rows = (WEB / "connected.js").read_text(encoding="utf-8")

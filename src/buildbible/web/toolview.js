@@ -344,15 +344,31 @@
 
   /** The bar over any tool: its name and what it works with, its modes, then what every tool has at the same place.
    *  ``modes`` — for modesBar; ``refresh`` — reads the tool anew; ``more`` — the rare actions, [words, what to do, hint]. */
-  function paintBar(t, state, { modes = null, refresh = null, more = [], act = null } = {}) {
+  /** A tool in a window of its own, for a second screen. A page of the Studio has one such window for a project: asked for again,
+   *  it is brought forward as it is and not read anew. ``fresh`` — what the tool has open is named in the address: another one is read,
+   *  the same one is not. A program at another address gets no hold of the Studio. */
+  const windows = new Map();
+  function openApart({ url, key = '', fresh = false }) {
+    const look = `popup,width=${Math.round(screen.availWidth * 0.85)},height=${Math.round(screen.availHeight * 0.85)}`;
+    if (new URL(url, location.href).origin !== location.origin) { window.open(url, '_blank', `${look},noopener,noreferrer`); return; }
+    const name = `bb ${key}`, known = windows.get(name);
+    if (known && !known.opened.closed && (!fresh || known.url === url)) { known.opened.focus(); return; }
+    const opened = window.open('', name, look);   // after the Studio was read anew its window is found by the name
+    if (!opened) { alert('Браузер не дал открыть окно. Разрешите всплывающие окна для Студии и нажмите ещё раз.'); return; }
+    windows.set(name, { opened, url });
+    if (opened.location.href === 'about:blank' || (fresh && opened.location.href !== new URL(url, location.href).href)) opened.location.href = url;
+    opened.focus();
+  }
+
+  function paintBar(t, state, { modes = null, refresh = null, more = [], act = null, apart = null } = {}) {
     const { bar } = shell(), url = urlOf(t), frame = active && frames[active.key];
     // the bar is drawn anew, the keyboard stays where it was
     const at = bar.contains(document.activeElement) ? document.activeElement.dataset : {}, same = at.mode ? 'mode' : at.act ? 'act' : '', stood = same && at[same];
     const reads = refresh || (frame && !frame.hidden ? () => { waitForPage(frame, t); frame.src = frame.getAttribute('src'); } : null);
-    const window_ = url && (t.kind === 'page' || t.state === 'running') ? [['Открыть отдельным окном', () => window.open(url, '_blank', 'noopener,noreferrer')]] : [];
+    const alone = apart || (url && (t.kind === 'page' || t.state === 'running') ? () => ({ url, key: active?.key || url }) : null);
     const project = active?.project || hereNow() || '';
     const bin = !isRemote() ? [['Корзина проекта', () => openOwnerBin(project), 'Общие файлы и результаты проекта']] : [];
-    const rare = [...bin, ...more, ...window_];
+    const rare = [...bin, ...more];
     bar.replaceChildren(...[
       el('div', { class: 'tv-name' }, el('h2', { class: 'tv-title' }, titleOf(t)),
         state.text ? el('span', { class: 'tv-state', 'data-state': state.kind, role: 'status' }, state.text) : null),
@@ -361,6 +377,7 @@
         act,
         reads ? barButton('refresh', 'Обновить', { 'data-act': 'refresh', title: 'Перечитать инструмент и показать его заново', on: { click: ev => reads(ev.currentTarget) } }) : null,
         active && active.memo && window.BBToolGuide ? window.BBToolGuide.button(active.memo) : null,
+        alone ? barButton('away', 'В отдельном окне', { 'data-act': 'open-window', title: 'Открыть в отдельном окне, например на втором экране', on: { click: () => openApart(alone()) } }) : null,
         t && t.started_by_us ? el.action({ class: 'secondary small', 'data-act': 'stop', on: { click: () => stop(t) } }, 'Остановить') : null,
         rare.length ? window.BBConnected.moreMenu(rare) : null,
         barButton('close', 'Закрыть', { class: 'tv-close', 'data-act': 'close', title: active?.shop?.release_on_close ? 'Закрыть редактор и освободить память' : 'Вернуться; открытое продолжит работать', on: { click: close } }))].filter(Boolean));
@@ -412,7 +429,7 @@
       if (frame.dataset.wait !== mark || frame.hidden) return;
       loading.hidden = false;
       const lines = [el('p', {}, `Загружаю «${titleOf(t)}»…`)];
-      if (slow) lines.push(el('p', { class: 'cx-muted' }, 'Страница грузится долго. Подождите ещё или откройте её отдельным окном — кнопка сверху.'));
+      if (slow) lines.push(el('p', { class: 'cx-muted' }, 'Страница грузится долго. Подождите ещё или откройте её кнопкой «В отдельном окне» сверху.'));
       loading.replaceChildren(...lines);
     };
     paint(false);
@@ -973,7 +990,8 @@
         () => active === here && selected === thing && !shell().bar.hidden)
         : window.BBPackages?.resourcePicker?.(project, w, () => active === here && !shell().bar.hidden);
       paintBar({ title: heading }, failed ? { kind: 'failed', text: `не перечиталось: ${failed}` } : { kind: 'chip', text: said.chip || chip() }, { modes, refresh, act,
-        more: hasUi ? [hasOps && (own || grouped) && now !== OPS ? ['Операции и задания', () => showOpsTab(), 'Все операции инструмента и что они сделали'] : null, ['Открыть отдельным окном', () => window.open(baseUiSrc, '_blank', 'noopener,noreferrer')]] : [] });
+        apart: hasUi ? () => ({ url: `${baseUiSrc}${frames[here.key]?.dataset.at || ''}`, key: `${w.id} ${project || ''}`, fresh: Boolean(frames[here.key]?.dataset.at) }) : null,
+        more: hasUi && hasOps && (own || grouped) && now !== OPS ? [['Операции и задания', () => showOpsTab(), 'Все операции инструмента и что они сделали']] : [] });
     };
 
     if (!hasUi) {
@@ -1032,6 +1050,7 @@
       }
       delete frame.dataset.parked;
       frame.dataset.opened = at ? '1' : '';
+      frame.dataset.at = at;   // the window of its own shows the same file
       only('host');
       Object.entries(frames).forEach(([key, f]) => { f.hidden = key !== active.key; });
       loading.hidden = !!frame.dataset.loaded;

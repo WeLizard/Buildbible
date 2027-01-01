@@ -1,5 +1,5 @@
 // The right side of the workshop: the layers from the nearest to the farthest, and everything the one in hand has.
-import { button, el, icon, redraw, setChildren, slider, windowOf } from '/static/kit/kit.mjs';
+import { button, choicesOf, el, icon, redraw, setChildren, slider, windowOf } from '/static/kit/kit.mjs';
 import { isDrawn, layersTop, moveLayer, newDrawn, placeLayer, round, topZ, uid, writeValue } from './effect.mjs';
 import * as R from './rules.mjs';
 import { question } from '/static/kit/work.mjs';
@@ -244,7 +244,7 @@ export function layerPanel(app) {
   const single = key => { const unit = R.unitOf(key); return el('div', { class: 'ef-field-row' }, el('span', { class: 'k-label' }, unit ? `${R.titleOf(key)}, ${unit}` : R.titleOf(key)), numeric(key, '')); };
   const pair = ([a, b]) => el('div', { class: 'ef-field-pair', role: 'group', 'aria-label': PAIRS[`${a},${b}`] }, el('span', { class: 'k-label' }, PAIRS[`${a},${b}`]), el('div', {}, numeric(a, a === 'start' ? 'начало' : 'в начале'), numeric(b, b === 'end' ? 'конец' : 'в конце')));
   function choice(key) {
-    const [words, list] = R.CHOICES[key], select = el.dropdown({ on: { change: () => set(l => { l[key] = select.value; }) } }, list.map(([id, said]) => el.option({ value: id }, key === 'trailPath' && id === 'arc' && app.layer().renderMode === 'mesh3d' ? 'Прямая' : said)));
+    const [words, list] = R.CHOICES[key], select = el.dropdown({ on: { change: () => set(l => { l[key] = select.value; }) } }, choicesOf(list, (id, said) => (key === 'trailPath' && id === 'arc' && app.layer().renderMode === 'mesh3d' ? 'Прямая' : said)));
     sync.push(() => { select.value = app.layer()[key]; });
     return el('label', { class: 'ef-field-row is-choice' }, el('span', { class: 'k-label' }, words), select);
   }

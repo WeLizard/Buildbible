@@ -3,16 +3,16 @@
 .ef-layout.is-library-folded { grid-template-columns: 48px minmax(0, 1fr) clamp(270px, 18vw, 320px); }
 .ef-layout .ef-side, .ef-layout .ef-middle { gap: 8px; }
 .ef-layout .ef-top {
-  position: relative; z-index: 4; display: grid;
-  grid-template-columns: minmax(100px, 1fr) minmax(240px, 2fr) minmax(245px, 1fr);
-  gap: 5px 12px; min-height: 50px; padding: 5px 10px;
+  position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 6px 12px; min-height: 46px; padding: 5px 8px;
   border: 1px solid var(--line); border-radius: var(--round-box); background: var(--sheet);
 }
 .ef-layout-name { margin: 0; font: 600 1.08rem var(--font-ui); color: var(--paper); }
 .ef-layout-work, .ef-layout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.ef-layout-work { justify-content: center; }
-.ef-layout-actions { justify-content: end; }
-.ef-layout-doc { display: grid; flex: 1 1 145px; max-width: 340px; min-width: 0; }
+.ef-layout-work { flex: 1 1 270px; flex-wrap: nowrap; max-width: 560px; }
+.ef-layout-actions { flex: none; margin-inline-start: auto; }
+.ef-layout-doc { display: grid; flex: 1 1 145px; min-width: 0; }
+.ef-layout .ef-top > .ef-modes { flex: 1 1 auto; padding: 0; border: 0; }
 .ef-layout-doc .ef-title { max-width: none; }
 .ef-layout-doc .k-input {
   width: 100%; min-height: 24px; padding: 1px 5px; border: 1px solid transparent;
@@ -40,14 +40,14 @@
 }
 .ef-layout-library-body, .ef-layout-library-page, .ef-layout-saved { flex: 1 1 auto; }
 .ef-layout-library { flex: 1 1 auto; overflow: hidden; }
-.ef-layout-library-head, .ef-layout-preview-head {
+.ef-layout-library-head {
   flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 39px;
   padding: 5px 10px; border-bottom: 1px solid var(--line-soft);
 }
 .ef-layout-library-head { justify-content: space-between; }
 .ef-layout.is-library-folded .ef-layout-library { flex: none; }
 .ef-layout.is-library-folded .ef-layout-library-head { justify-content: center; padding-inline: 4px; }
-.ef-layout-library-head h2, .ef-layout-preview-head h2 { margin: 0; font: 600 .96rem var(--font-ui); }
+.ef-layout-library-head h2 { margin: 0; font: 600 .96rem var(--font-ui); }
 .ef-layout-tabs {
   flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;
   margin: 6px 8px 0; padding: 2px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg);
@@ -98,6 +98,10 @@
   background-image: linear-gradient(to right, #64788732 1px, transparent 1px), linear-gradient(to bottom, #64788732 1px, transparent 1px);
 }
 
+/* where one row cannot hold them all, the effect and where it goes stay above, what is open goes under */
+@media (max-width: 1660px) {
+  .ef-layout .ef-top > .ef-modes { order: 3; flex-basis: 100%; }
+}
 @media (max-width: 1040px) {
   .ef-layout, .ef-layout.is-library-folded { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ef-layout-library .ef-recipes, .ef-layout-library .ef-pics { flex: 0 0 auto; height: min(42vh, 360px); min-height: 160px; }
@@ -105,20 +109,13 @@
 }
 @media (max-width: 700px) {
   .ef-layout, .ef-layout.is-library-folded { grid-template-columns: minmax(0, 1fr); }
-  .ef-layout .ef-top { grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; }
-  .ef-layout-name { grid-row: 1; grid-column: 1; }
-  .ef-layout-actions { grid-row: 1; grid-column: 2; }
-  .ef-layout-work { grid-row: 2; grid-column: 1 / -1; justify-content: start; }
+  .ef-layout .ef-top { gap: 6px 8px; }
+  .ef-layout-work { flex-basis: 100%; max-width: none; }
+  .ef-layout-actions { flex: 0 1 auto; margin-inline-start: 0; }   /* they stand at the left here, and so their lists open to the right */
+  .ef-layout-actions .ef-layout-menu-panel { right: auto; left: 0; }
   .ef-layout.is-library-folded .ef-layout-library-head { justify-content: end; }
 }
 @media (max-width: 460px) {
   .ef-layout-name { display:none; }
-  .ef-layout .ef-layout-actions { grid-row:1; grid-column:1 / -1; justify-content:start; }
-  .ef-layout-menu-panel { inset-inline:0 auto; }
 }
-@media (max-width: 350px) {
-  .ef-layout .ef-top { grid-template-columns: minmax(0, 1fr); }
-  .ef-layout .ef-layout-actions { grid-area: 1 / 1; justify-content: start; }
-  .ef-layout .ef-layout-work { grid-area: 2 / 1; }
-  .ef-layout-menu-panel { inset-inline: 0 auto; }
-}
+

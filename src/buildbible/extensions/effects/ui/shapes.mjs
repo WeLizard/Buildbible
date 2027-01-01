@@ -84,6 +84,37 @@ function outward(shape) {
   return shape;
 }
 
+// ---- shells: surfaces along which a picture flows. u goes round or along, v — from the foot to the far end ----
+const TURN = 2 * Math.PI;
+const SHELL = {
+  tube: (u, v) => [Math.cos(u * TURN) * 0.5, v, Math.sin(u * TURN) * 0.5],
+  funnel: (u, v) => { const r = 0.06 + 0.38 * v ** 1.8 + 0.018 * Math.sin(v * 17), w = Math.min(1, v * 2); return [Math.cos(u * TURN) * r + 0.06 * w * Math.sin(v * 6.4), v, Math.sin(u * TURN) * r + 0.055 * w * Math.cos(v * 5.1)]; },   // its trunk is bent: as it turns, it sways
+  dome: (u, v) => { const a = v * Math.PI / 2; return [Math.cos(u * TURN) * Math.cos(a) * 0.5, Math.sin(a) * 0.5, Math.sin(u * TURN) * Math.cos(a) * 0.5]; },
+  globe: (u, v) => { const a = (v - 0.5) * Math.PI; return [Math.cos(u * TURN) * Math.cos(a) * 0.5, Math.sin(a) * 0.5, Math.sin(u * TURN) * Math.cos(a) * 0.5]; },
+  ground: (u, v) => { const r = 0.06 + 0.44 * v; return [Math.cos(u * TURN) * r, 0.05 * v * v, Math.sin(u * TURN) * r]; },
+  hoop: (u, v) => { const a = (v + 0.5) * TURN, r = 0.47 + 0.03 * Math.cos(a); return [Math.cos(u * TURN) * r, 0.03 * Math.sin(a), Math.sin(u * TURN) * r]; },
+  // a sweep of a blade: widest past the middle, sharp at both ends, its edge lifted
+  crescent: (u, v) => { const a = (u - 0.5) * 3.7, w = 0.3 * Math.sin(Math.PI * u ** 0.75) ** 0.8, r = 0.5 - w * (1 - v); return [Math.sin(a) * r, 0.5 * (v - 0.5) * w, Math.cos(a) * r]; },
+  helix: (u, v) => { const a = u * TURN * 2.5, w = 0.13 * Math.sin(Math.PI * u) ** 0.6, r = 0.3 + 0.2 * u; return [Math.cos(a) * r, u + (v - 0.5) * w * 2, Math.sin(a) * r]; },
+  // a breaking wave that runs along x: the trough before it, a hollow face, a lip thrown forward over it; its crest is uneven, its ends lag behind
+  surge: (u, v) => { const s = Math.abs(2 * u - 1), k = (1 - s ** 2.4) ** 0.75 * (0.91 + 0.09 * Math.sin(u * 9 + 0.6) + 0.05 * Math.sin(u * 23)), a = Math.min(1, v / 0.42), b = Math.max(0, v - 0.42) / 0.58, w = b * 4.1, lip = Math.sin(w), x = b > 0 ? -0.06 - lip * (lip > 0 ? 0.26 : 0.5) : 0.6 * (1 - a) ** 1.4 - 0.06, y = b > 0 ? 0.32 + (1 - Math.cos(w)) * 0.25 * (1 - 0.22 * b) : 0.32 * a ** 1.5; return [x * k - 0.2 * s ** 2, y * k, (u - 0.5) * 1.7]; },
+};
+export const SHELLS = new Set(Object.keys(SHELL));
+/** A shell as geometry: its points, where on the picture they are and where each looks. */
+export function shellBody(THREE, name, across = 64, along = 20) {
+  const at = SHELL[name], points = [], uv = [], normals = [], faces = [], e = 0.002, row = across + 1;
+  for (let j = 0; j <= along; j += 1) for (let i = 0; i <= across; i += 1) {
+    const u = i / across, v = j / along, p = at(u, v), [a, b, c, d] = [at(Math.max(0, u - e), v), at(Math.min(1, u + e), v), at(u, Math.max(0, v - e)), at(u, Math.min(1, v + e))], s = [0, 1, 2].map(k => b[k] - a[k]), t = [0, 1, 2].map(k => d[k] - c[k]);
+    const n = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]], far = Math.hypot(...n);
+    points.push(...p); uv.push(u, v); normals.push(...(far > 1e-9 ? n.map(k => k / far) : [0, 1, 0]));
+    if (i && j) { const k = j * row + i; faces.push(k - row - 1, k - 1, k, k - row - 1, k, k - row); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(faces); g.computeBoundingSphere();
+  return g;
+}
+
 const SOLID = {
   shard: () => plate([[-0.50, -0.12], [-0.31, -0.43], [0.22, -0.50], [0.50, -0.19], [0.34, 0.39], [-0.22, 0.50]], 0.055, [0, 0, 0.055], [0, 0, -0.055]),
   splinter: () => plate([[-0.50, 0], [-0.29, -0.095], [0.33, -0.075], [0.50, 0], [0.26, 0.09], [-0.30, 0.07]], 0.055, [0, 0, 0.055], [0, 0, -0.055]),

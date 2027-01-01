@@ -1,10 +1,10 @@
 // An effect as data: reading a file of any version, changing a value of a layer, going back. Nothing here draws or touches the page.
 import { settings } from './atlas.mjs';
 import { resolveCues, validateCues } from './cues.mjs';
-import { validateFlow } from './flow.mjs';
+import { validateBirths, validateFlow } from './flow.mjs';
 import { FORMAT } from './format.mjs';
 
-export const N = FORMAT.numbers, SPAN = FORMAT.limits.span, NAME = /^([a-z0-9_-]{1,40})\.vfx\/1\.([0-4])$/;
+export const N = FORMAT.numbers, SPAN = FORMAT.limits.span, NAME = /^([a-z0-9_-]{1,40})\.vfx\/1\.([0-5])$/;
 export const DRAWN = new Set(FORMAT.drawn);   // what is drawn by a formula and needs no picture
 export const OWN_FAMILY = 'buildbible';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -12,7 +12,13 @@ export const isDrawn = l => DRAWN.has(l.renderMode);
 const countOf = l => (l.renderMode === 'orbit3d' ? 'orbitCount' : ['burst3d', 'mesh3d'].includes(l.renderMode) ? 'particleCount' : '');   // the value that says how many bodies a layer has
 export const instances = l => (countOf(l) ? l[countOf(l)] : 1);
 export const particles = effect => effect.layers.reduce((n, l) => n + instances(l), 0);
-export const schemaOf = family => `${family || OWN_FAMILY}.vfx/1.${FORMAT.version}`;
+const WIDE = FORMAT.wide;
+/** Whether an effect has something the players of version 1.4 do not know: many particles, the living looks, the new nodes. They read
+ *  every value of every layer, those that its own kind does not use too. */
+export const isWide = effect => effect.stage?.light !== undefined || particles(effect) > WIDE.instances || effect.layers.some(l => l.particleCount > WIDE.particles ||
+  WIDE.looks.includes(l.burstShape) || WIDE.bodies.includes(l.meshShape) || l.flow?.nodes.some(n => WIDE.nodes.includes(n.type)));
+/** The format a file is written in: the oldest version that holds all of the effect, so that an older player opens what it can play. */
+export const schemaOf = (family, effect = null) => `${family || OWN_FAMILY}.vfx/1.${effect && isWide(effect) ? WIDE.version : FORMAT.version}`;
 export const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
 export const emptyEffect = (family = '', name = 'effect') => ({ schema: schemaOf(family), name, duration: 1, stage: { background: 'dark' }, unity: { unitsPerStageUnit: 0.25 }, layers: [] });
 export const layersFrom = effect => [...effect.layers].sort((a, b) => a.z - b.z);          // from the farthest
@@ -58,10 +64,20 @@ export function readLayer(source, duration, order) {
   return l;
 }
 
+/** What has been mixed into an effect: the strength of every matter and the colours its plain layers had before. */
+function readMixture(said, ids) {
+  const wrong = () => { throw new Error('Примеси: незнакомая стихия или неверная сила'); };
+  if (!object(said) || !object(said.matters)) wrong();
+  for (const [id, power] of Object.entries(said.matters)) if (!FORMAT.matters.includes(id) || typeof power !== 'number' || !(power > 0 && power <= 1)) wrong();
+  const colour = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), tints = Object.entries(object(said.tints) ? said.tints : {}).filter(([id]) => ids.has(id));
+  if (tints.some(([, two]) => !Array.isArray(two) || two.length !== 2 || !two.every(colour))) wrong();
+  return { matters: { ...said.matters }, tints: Object.fromEntries(tints), ...(said.lit === true ? { lit: true } : {}) };
+}
+
 /** A file of an effect, any family and any version from 1.0 on, made whole and brought to the newest version. Unknown fields stay. */
 export function readEffect(source) {
   const said = object(source) && NAME.exec(source.schema || '');
-  if (!said) throw new Error('Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.4»');
+  if (!said) throw new Error('Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.5»');
   const p = structuredClone(source), [least, most] = FORMAT.limits.duration;
   p.duration = finite(p.duration, 1, 'Длительность');
   if (p.duration < least || p.duration > most) throw new Error(`Длительность эффекта — от ${least} до ${most} с`);
@@ -70,6 +86,10 @@ export function readEffect(source) {
   p.stage ??= { background: 'checker' };
   p.unity ??= { unitsPerStageUnit: 0.25 };
   if (p.stage.background !== undefined && !FORMAT.backgrounds.includes(p.stage.background)) throw new Error('Незнакомый фон сцены');
+  if (p.stage.light !== undefined) {
+    if (!object(p.stage.light)) throw new Error('light: здесь должны быть поля');
+    p.stage.light = Object.fromEntries(Object.entries(FORMAT.light).map(([key, [a, b, usual]]) => { const v = finite(p.stage.light[key], usual, 'Сияние'); if (v < a || v > b) throw new Error(`Сияние — от ${a} до ${b}`); return [key, v]; }));
+  }
   if (finite(p.unity.unitsPerStageUnit, 0.25, 'Размер в движке') <= 0) throw new Error('Размер в движке должен быть больше нуля');
   if (p.unity.pivot !== undefined) {
     if (!object(p.unity.pivot) || p.unity.pivot.x === undefined || p.unity.pivot.y === undefined) throw new Error('У точки опоры нужны x и y');
@@ -82,8 +102,9 @@ export function readEffect(source) {
     return readLayer(l, p.duration, i);
   });
   if (particles(p) > FORMAT.limits.instances) throw new Error(`В эффекте больше ${FORMAT.limits.instances} частиц`);
-  settings(p.stage); validateCues(p); resolveCues(p);
-  p.schema = schemaOf(said[1]);
+  if (p.mixture !== undefined) p.mixture = readMixture(p.mixture, ids);
+  settings(p.stage); validateCues(p); resolveCues(p); validateBirths(p);
+  p.schema = schemaOf(said[1], p);
   return p;
 }
 
@@ -138,6 +159,28 @@ export function newLayer(effect, asset, x = 0, y = 0, words = '') {
 export function newDrawn(effect, mode, words) {
   const more = { burst3d: { burstShape: 'puff' }, trail3d: { xStart: -1.5, xEnd: 1.5 }, surface3d: { tint: '#ed592e', fadeOut: 0 } }[mode] || {};
   return readLayer({ id: uid(), name: words, asset: '', renderMode: mode, start: 0, end: effect.duration, fadeOut: 0.1, z: topZ(effect), ...more }, effect.duration, 0);
+}
+/** Particles born of a layer that is gone or has no particles any more wait for another one to be named. Such a graph is a new one: what was
+ *  made of the old graph (flow.mjs keeps it by the graph itself) is of no use to it. */
+export function freeBirths(effect) {
+  const clouds = new Set(effect.layers.filter(l => countOf(l) === 'particleCount').map(l => l.id));
+  const lost = n => n.type === 'born' && n.params.layer && !clouds.has(n.params.layer);
+  for (const l of effect.layers) if (l.flow?.nodes.some(lost)) l.flow = { ...l.flow, nodes: l.flow.nodes.map(n => (lost(n) ? { ...n, params: { ...n.params, layer: '' } } : n)) };
+}
+/** Puts all the layers of another effect over those that are here, with names of their own; the answer is the first of them. */
+export function mixIn(effect, other) {
+  const ids = new Map(other.layers.map(l => [l.id, uid()])), from = topZ(effect);
+  effect.duration = Math.max(effect.duration, other.duration);
+  layersFrom(other).forEach((l, i) => {
+    const one = { ...structuredClone(l), id: ids.get(l.id), z: from + i };
+    const was = `was-${uid().replace(/[^a-z0-9]/gi, '').slice(0, 8)}-`;   // what was mixed into the other one is a part of it now
+    for (const n of one.flow?.nodes || []) { if (n.type === 'born') n.params.layer = ids.get(n.params.layer) || ''; for (const port of ['id', 'from', 'drive']) if (n[port]) n[port] = n[port].replace(/^mix-/, was); }
+    if (one.flow) one.flow.output = one.flow.output.replace(/^mix-/, was);
+    effect.layers.push(one);
+  });
+  const cues = (other.cues || []).map(c => ({ ...c, from: ids.get(c.from), to: ids.get(c.to) }));
+  if (cues.length) effect.cues = [...(effect.cues || []), ...cues];
+  return ids.get(layersTop(other)[0]?.id) || '';
 }
 export const topZ = effect => (effect.layers.length ? Math.max(...effect.layers.map(l => l.z)) + 1 : 0);
 export const renumber = effect => layersFrom(effect).forEach((l, i) => { l.z = i; });

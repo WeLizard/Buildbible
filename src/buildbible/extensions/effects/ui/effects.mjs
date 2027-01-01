@@ -2,7 +2,9 @@
 // This file holds what the panels share: the effect in work, the recipe looked at over it, the steps back, and what is kept in the project.
 import { bar, count, el, projectOf, remembered, setChildren, stem, toast } from '/static/kit/kit.mjs';
 import { pageTakes, question } from '/static/kit/work.mjs';
-import { clamp, emptyEffect, fitLayer, layersTop, newLayer, PLAIN, readEffect, round, schemaOf, Steps } from './effect.mjs';
+import { clamp, emptyEffect, fitLayer, freeBirths, layersTop, mixIn, newLayer, PLAIN, readEffect, round, schemaOf, Steps } from './effect.mjs';
+import { newSheet, runIn } from './sheets.mjs';
+import { sheetNamed } from './motion.mjs';
 import { placeAt } from './drawing.mjs';
 import { FORMAT } from './format.mjs';
 import { layerPanel, layersPanel } from './layers.mjs';
@@ -69,7 +71,7 @@ const app = {
     const were = app.work.effect.layers.length;
     try {
       const made = how(app.work.effect), { layers: list } = made?.layers ? app.work.effect = made : app.work.effect;
-      resolveCues(app.work.effect);
+      resolveCues(app.work.effect); freeBirths(app.work.effect);
       if (fitLayer(app.work.effect, list.length > were ? list.at(-1).id : app.chosen)) tight = true;
     } catch (e) { toast(e.message, true); app.revert(); return false; }
     if (!tune) app.tune = { base: null, by: { ...PLAIN } };
@@ -143,7 +145,7 @@ const app = {
     try { effect = readEffect(JSON.parse(await file.text())); } catch (e) { toast(e instanceof SyntaxError ? `«${file.name}» не читается: это не файл эффекта` : e.message, true); return; }
     if (!(await app.spare())) return;
     turn += 1; app.coming = '';
-    const wants = [...new Set(effect.layers.map(l => l.asset).filter(a => a && !a.startsWith('bb/')))], found = id => wants.filter(a => app.pictures.has(R.pictureKey(id, a))).length;
+    const wants = [...new Set(effect.layers.map(l => l.asset).filter(a => a && !R.common(a)))], found = id => wants.filter(a => app.pictures.has(R.pictureKey(id, a))).length;
     const home = wants.length ? (app.data?.homes || []).map(h => h.id).sort((a, b) => found(b) - found(a))[0] || '' : '', title = file.name.replace(/(\.vfx)?\.json$/i, ''), name = effect.name || title;
     delete effect.name;
     const doc = newDoc({ effect, title, first: title, name, home });
@@ -178,16 +180,33 @@ const app = {
     } finally { app.saving = false; app.show(); }
   },
   /** The effect as a file; the engine of the project says the family of the format. */
-  asFile() { const doc = app.now(); return { ...doc.effect, schema: schemaOf(app.data?.engine.family), name: R.engineName(doc) || stem(doc.title, 'effect'), stage: { ...doc.effect.stage, background: app.background } }; },
+  asFile() { const doc = app.now(); return { ...doc.effect, schema: schemaOf(app.data?.engine.family, doc.effect), name: R.engineName(doc) || stem(doc.title, 'effect'), stage: { ...doc.effect.stage, background: app.background } }; },
 
   // ---- layers ----
   /** Where a layer is at the second that is shown. */
   placeOf: l => (l.renderMode === 'trail3d' ? trailPoint : placeAt)(l, app.time),
+  /** Puts the layers of an effect of the library over those of the one in work; the answer is the first of them, '' when it did not come out. */
+  async mix(key) {
+    if (app.locked()) return '';
+    const doc = app.now();
+    try {
+      const got = key === app.trial?.key ? app.trial : await app.act('open', { key }), more = readEffect(got.effect), to = app.trial && key === app.trial.key ? app.work : doc;
+      if (more.layers.some(l => l.asset && !R.common(l.asset)) && got.home !== to.home && to.effect.layers.some(l => l.asset && !R.common(l.asset))) throw new Error('Картинки этого эффекта лежат в другой папке, чем картинки твоего: вместе их не сложить.');
+      if (to !== app.now()) app.back();
+      if (app.now() !== to) return '';
+      let first = '';
+      if (!app.edit(effect => { first = mixIn(effect, more); if (more.layers.some(l => l.asset && !R.common(l.asset))) app.work.home = got.home; })) return '';
+      app.choose(first); app.replay();
+      return first;
+    } catch (e) { toast(e.message, true); return ''; }
+  },
   add(layer) { if (app.edit(effect => { effect.layers.push(layer(effect)); })) app.choose(app.work.effect.layers.at(-1).id); },
-  addPicture(p, x = 0, y = 0) {
+  async addPicture(p, x = 0, y = 0) {
     if (app.locked()) return;
     if (!R.near(p, app.now().home, app.now().effect.layers)) { toast('Эта картинка лежит в другой папке, чем остальные картинки эффекта. Добавьте её с компьютера', true); return; }
-    app.add(effect => { if (p.home) app.work.home = p.home; return newLayer(effect, p.path, x, y, p.name); });
+    const sheet = sheetNamed(p.name) || sheetNamed(p.path), words = p.name.replace(/[\s_-]*\d{1,2}[xх×]\d{1,2}$/i, '') || p.name; let run = false;
+    if (sheet) { const doc = app.now(); try { const image = new Image(); image.src = app.url(p, 640); await image.decode(); run = runIn(image, sheet); } catch { /* seen later, when it opens: then it is a set of drawings */ } if (app.now() !== doc || app.locked()) return; }
+    app.add(effect => { if (p.home) app.work.home = p.home; return sheet ? newSheet(effect, p.path, sheet, { run, x, y, words }) : newLayer(effect, p.path, x, y, words); });
   },
   drop(id) { const list = layersTop(app.now().effect), at = list.findIndex(l => l.id === id); if (at >= 0 && app.edit(effect => { effect.layers = effect.layers.filter(l => l.id !== id); })) app.choose((list[at + 1] || list[at - 1])?.id || ''); },
 
@@ -208,7 +227,7 @@ function keys(ev) {
   if (at) return;
   if (held && (ev.code === 'KeyZ' || ev.code === 'KeyY')) done(() => app.step(ev.code === 'KeyY' || ev.shiftKey));
   else if (held) return;
-  else if (key === 'escape') { if (scene.escape()) ev.preventDefault(); }
+  else if (key === 'escape') { if (app.narrow?.() || scene.escape()) ev.preventDefault(); }
   else if (key === ' ') { if (!ev.target.closest?.(':is(button, a, summary, input):focus-visible')) done(() => app.play()); }
   else if (ev.code === 'KeyR' && !ev.altKey) done(() => app.replay());
   else if (ev.altKey && (key === 'arrowup' || key === 'arrowdown') && app.chosen) done(() => layers.move(key === 'arrowup' ? 1 : -1));
@@ -220,8 +239,8 @@ async function start() {
   app.panels = [topRow(app), recipesPanel(app), picturesPanel(app), scene, time, layers, layerPanel(app)];
   const [top, recipes, pictures, , , list, one] = app.panels;
   setChildren(root, top.node, el('div', { class: 'ef-side is-left' }, recipes.node, pictures.node), el('div', { class: 'ef-middle' }, scene.node, time.node), el('div', { class: 'ef-side is-right' }, list.node, one.node));
-  app.panels.push(layout(app, { root, top, recipes, pictures, scene }));
-  app.panels.push(studio(app, scene, time));
+  const shell = layout(app, { root, top, recipes, pictures, scene });
+  app.panels.push(shell, studio(app, scene, time, shell.modes));
   window.addEventListener('pagehide', e => { if (!e.persisted) layers.dispose?.(); });
   document.addEventListener('keydown', keys);
   pageTakes(f => /\.json$/i.test(f.name) || R.PICTURE.test(f.name), (file, all) => { if (/\.json$/i.test(file.name)) app.bring(file); else pictures.bring(all.filter(f => R.PICTURE.test(f.name))); }, () => toast('Сюда подходят картинки PNG и WebP и файлы эффектов .vfx.json', true));

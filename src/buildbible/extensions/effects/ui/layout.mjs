@@ -1,5 +1,6 @@
 // The editor's shell uses the existing panels and commands. The effect canvas stays where the renderer mounted it.
-import { button, el, relabel } from '/static/kit/kit.mjs';
+import { storyboardWindow } from './storyboard-window.mjs';
+import { button, el, inside, relabel } from '/static/kit/kit.mjs';
 import { savedEffects } from './top.mjs';
 
 const sections = { recipes: 'Рецепты', own: 'Мои', sprites: 'Спрайты' };
@@ -30,10 +31,13 @@ function heading(top) {
     shelf.classList.remove('is-sign');
     file.lastElementChild.prepend(shelf);
   }
-  top.node.replaceChildren(
-    el('h1', { class: 'ef-layout-name' }, 'Эффекты'),
-    line('ef-layout-work', line('ef-layout-doc', name, standing), back.parentElement),
-    line('ef-layout-actions', file, present, save));
+  // one row for the whole workshop: the effect, what is open beside the scene, and where the work goes. The bar of the Studio names
+  // the tool already; a window of its own has no such bar.
+  const modes = line('ef-modes');
+  top.node.replaceChildren(...[
+    inside() ? null : el('h1', { class: 'ef-layout-name' }, 'Эффекты'),
+    line('ef-layout-work', line('ef-layout-doc', name, standing), back.parentElement), modes,
+    line('ef-layout-actions', file, present, save)].filter(Boolean));
 
   function closeMenus(event) {
     for (const item of [file, present]) {
@@ -49,6 +53,7 @@ function heading(top) {
     }
   });
   document.addEventListener('pointerdown', closeMenus);
+  return modes;
 }
 
 function preview(app, scene) {
@@ -86,19 +91,17 @@ function preview(app, scene) {
 
   const advanced = el('details', { class: 'ef-layout-scene-options' }, el('summary', { class: 'k-btn is-small' }, 'Настройки сцены'),
     line('ef-line ef-layout-stand', stand, more, guides), tuning);
-  const head = line('ef-layout-preview-head', el('h2', {}, 'Просмотр'));
   const commands = line('ef-line ef-layout-preview-tools',
     line('ef-layout-play', replay, play, speed, loop),
     line('ef-layout-camera', grid, handles, back, look, fit), advanced);
-  if (oldHead) oldHead.replaceWith(head);
-  else scene.node.prepend(head);
+  oldHead?.remove();
   stage.before(commands);
   for (const old of oldLines) old.remove();
 }
 
 export function layout(app, { root, top, recipes, pictures, scene }) {
   root.classList.add('ef-layout');
-  heading(top);
+  const modes = heading(top);
   preview(app, scene);
 
   const remembered = app.kept.effectLibrary || {};
@@ -119,7 +122,8 @@ export function layout(app, { root, top, recipes, pictures, scene }) {
   const contents = el('div', { id: 'ef-library-body', class: 'ef-layout-library-body' }, tabs, Object.entries(panels).map(([id, panel]) =>
     el('div', { class: 'ef-layout-library-page', id: `ef-lib-${id}`, role: 'tabpanel', 'aria-labelledby': `ef-lib-tab-${id}` }, panel)));
   const library = el('section', { class: 'k-panel ef-layout-library', 'aria-label': 'Библиотека эффектов' },
-    line('ef-layout-library-head', title, fold), contents, button('Создать свой эффект', { class: 'is-small ef-layout-new', on: () => app.fresh() }, 'plus'));
+    line('ef-layout-library-head', title, fold), contents, button('Создать свой эффект', { class: 'is-small ef-layout-new', on: () => app.fresh() }, 'plus'),
+    button('Из раскадровки', { class: 'is-small ef-layout-new', title: 'Вырезать эффекты из картинки, где они нарисованы по кадрам', on: () => storyboardWindow(app) }, 'film'));
   host.append(library);
   pictures.node.setAttribute('aria-label', 'Спрайты эффекта');
 
@@ -131,7 +135,7 @@ export function layout(app, { root, top, recipes, pictures, scene }) {
 
   function setTabs() {
     contents.hidden = folded;
-    library.querySelector('.ef-layout-new').hidden = folded;
+    for (const one of library.querySelectorAll('.ef-layout-new')) one.hidden = folded;
     title.hidden = folded;
     root.classList.toggle('is-library-folded', folded);
     const words = folded ? 'Развернуть библиотеку' : 'Свернуть библиотеку';
@@ -156,5 +160,5 @@ export function layout(app, { root, top, recipes, pictures, scene }) {
     change(all[to], true);
   });
   setTabs();
-  return { paint() { if (!folded && tab === 'own') own.paint(); } };
+  return { modes, paint() { if (!folded && tab === 'own') own.paint(); } };
 }

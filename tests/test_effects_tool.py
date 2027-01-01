@@ -69,6 +69,9 @@ def test_files_of_every_version_are_read_and_broken_ones_are_told_apart():
         assert case["source"] == before, "the file itself stays as it was"
         assert check.read(check.lean(got)) == got, "what goes without saying comes back"
         assert check.same(case["source"], got)
+    for case in CASES["versions"]:
+        one = check.read({"schema": "sample.vfx/1.5", "duration": 1, "layers": [{"id": "one", "asset": "", "end": 1, **case["layer"]}]})
+        assert one["schema"] == f"sample.vfx/1.{case['version']}", case["name"]
     for case in CASES["bad"]:
         with pytest.raises(ValueError) as said:
             check.read(case["source"])
@@ -122,6 +125,15 @@ def test_project_template_graph_roundtrip_and_save_copy(shop):
     assert shop.act("open", key=template["key"])["effect"]["stage"]["pixel"]["palette"] == "ice"
     with pytest.raises(ValueError):
         shop.act("save", effect=effect, title="Подмена", id=added["id"], base=1)
+    with pytest.raises(ValueError, match="отдельный рецепт"):
+        shop.act("save", effect=effect, title="Был эффектом", id=copy["id"], base=1, recipe=info)
+    newer = shop.act("save", effect=opened["effect"], title="Волны", name="waves", id=added["id"], base=1, recipe=dict(info, about="Три волны"))
+    assert (newer["version"], newer["key"]) == (2, template["key"]), "said in so many words, it is the next version of the template"
+    again = shop.act("open", key=template["key"])
+    assert (again["effect"]["stage"]["pixel"]["palette"], again["recipe_version"]) == ("ash", 2)
+    assert next(row for row in shop.act("library")["recipes"] if row["title"] == "Волны")["about"] == "Три волны"
+    with pytest.raises(jobs.Conflict):
+        shop.act("save", effect=effect, title="Волны", id=added["id"], base=1, recipe=info)
     with pytest.raises(ValueError):
         shop.act("save", effect=effect, title="Нет", recipe=dict(info, source_id="missing"))
     for links in ([link, dict(link, to="dust", **{"from": "late"})], [link, link],
@@ -459,3 +471,96 @@ def test_the_studio_tells_a_conflict_from_a_mistake(shop, tmp_path):
     assert ask("save", title="", effect=MINE).status_code == 422 and ask("open", key="recipe::NoSuch").status_code == 404
     page = client.get(f"/api/workbench/ui/{effects.TOOL}/index.html")
     assert page.status_code == 200 and all(client.get(f"/api/workbench/ui/{effects.TOOL}/{name}").status_code == 200 for name in re.findall(r'(?:src|href)="(?!/)([^"]+)"', page.text))
+
+
+def test_the_light_over_the_effect_and_the_sheet_of_a_cloud_are_read():
+    """What only the newest format knows: the light of the whole effect, a cloud that plays a sheet, the moment a particle lands."""
+    own = {"take": "own", "columns": 4, "rows": 2, "count": 7, "smooth": 0, "times": 1, "lift": 0}
+    flow = {"version": 1, "output": "s", "nodes": [
+        {"id": "s", "type": "sheet", "from": "f", "drive": "one", "enabled": True, "params": own},
+        {"id": "f", "type": "floor", "from": "source", "drive": "one", "enabled": True, "params": {"level": -0.2, "bounce": 0.3, "friction": 0.4}},
+        {"id": "o", "type": "opacity", "from": "s", "drive": "t", "enabled": True, "params": {"start": 1, "end": 0}},
+        {"id": "t", "type": "touch", "drive": "one", "enabled": True, "params": {"soft": 0.1}}]}
+    flow["output"] = "o"
+    layer = {**MINE["layers"][0], "renderMode": "burst3d", "asset": "leaf.png", "flow": flow}
+    wide = {**MINE, "stage": {"light": {"power": 0.4, "reach": 0.6}}, "layers": [layer]}
+    read = check.read(copy.deepcopy(wide))
+    assert read["stage"]["light"] == {"power": 0.4, "reach": 0.6}
+    assert read["layers"][0]["flow"] == flow
+    assert check.schema_of("sample", read).endswith(f".{check.WIDE['version']}") and check.schema_of("sample", check.read(MINE)).endswith(f".{check.FORMAT['version']}")
+    for light in ({"power": 99, "reach": 0.5}, {"power": 0.4, "reach": -1}, "много"):
+        with pytest.raises(ValueError):
+            check.read({**wide, "stage": {"light": light}})
+    for patch in ({"take": "backwards"}, {"columns": 0}, {"rows": 99}):
+        bad = copy.deepcopy(wide)
+        bad["layers"][0]["flow"]["nodes"][0]["params"] = {**own, **patch}
+        with pytest.raises(ValueError):
+            check.read(bad)
+
+
+# ---- the common set: one shelf for all projects of this computer, one comes with BuildBible ------------------------------------------
+
+@pytest.fixture
+def shelf(tmp_path):
+    """A shelf of this computer with one recipe and two pictures; what is said of a picture stands in the list of recipes."""
+    place = tmp_path / "shared/effects"
+    (place / "pictures").mkdir(parents=True)
+    for name, colour in (("smoke 4x4.webp", (180, 180, 190)), ("ember.png", (255, 120, 40))):
+        (place / "pictures" / name).write_bytes(picture((32, 32), colour, name.rpartition(".")[2].upper()))
+    (place / "pictures/notes.txt").write_text("not a picture", encoding="utf-8")
+    storm = {**MINE, "name": "Storm", "layers": [{"id": "smoke", "asset": "set/smoke 4x4.webp", "renderMode": "burst3d", "end": 0.5}]}
+    (place / "recipes.json").write_text(json.dumps({"schema": "buildbible.effect-recipes/1", "actions": {"sky": "Небо"}, "materials": {}, "pictures": {"smoke 4x4.webp": {"title": "Дым", "modes": ["burst3d", "no-such"]}},
+                                                    "recipes": [{"id": "Storm", "title": "Гроза", "description": "", "action": "sky", "materials": [], "project": storm}]}, ensure_ascii=False), encoding="utf-8")
+    return place
+
+
+def test_the_common_shelf_is_seen_from_every_project(shop, shelf):
+    library = shop.act("library")
+    seen = {p["path"]: p for p in library["pictures"] if p["path"].startswith("set/")}
+    assert {"set/smoke 4x4.webp", "set/ember.png"} <= set(seen) and not any(path.endswith(".txt") for path in seen)
+    smoke = seen["set/smoke 4x4.webp"]
+    assert (smoke["name"], smoke["modes"], smoke["root"], smoke["file"], smoke["home"]) == ("Дым", ["burst3d"], "bb-shared", "effects/pictures/smoke 4x4.webp", "")
+    assert seen["set/ember.png"]["modes"] == ["billboard"], "what nobody has told is guessed by the name"
+    (one,) = [r for r in library["recipes"] if r["title"] == "Гроза"]
+    opened = shop.act("open", key=one["key"])
+    assert opened["effect"]["layers"][0]["asset"] == "set/smoke 4x4.webp"
+    kept = shop.act("save", title="Моя гроза", effect=opened["effect"])
+    assert shop.act("open", key="own:" + kept["id"])["effect"]["layers"][0]["asset"] == "set/smoke 4x4.webp", "the picture stays on the shelf and is not copied"
+
+
+def test_the_shelf_of_the_computer_goes_before_what_comes_with_buildbible(shop, shelf, tmp_path, monkeypatch):
+    with_program = tmp_path / "program/effects"
+    (with_program / "pictures").mkdir(parents=True)
+    (with_program / "pictures/ember.png").write_bytes(picture((8, 8), (0, 0, 255)))
+    (with_program / "pictures/rune.png").write_bytes(picture((8, 8), (0, 255, 0)))
+    monkeypatch.setattr(store, "BUILTIN", tmp_path / "program/effects.json")
+    roots = {p["path"]: p["root"] for p in shop.act("library")["pictures"] if p["path"].startswith("set/")}
+    assert roots == {"set/ember.png": "bb-shared", "set/rune.png": "bb-catalog", "set/smoke 4x4.webp": "bb-shared"}
+    product, companion = tmp_path / "product", tmp_path / "companion"
+    assert store.picture_file(product, companion, "", "set/ember.png") == shelf / "pictures/ember.png"
+    assert store.picture_file(product, companion, "", "set/rune.png") == with_program / "pictures/rune.png"
+    for wrong in ("set/none.png", "set/../recipes.json", "set/a/ember.png", "set/notes.txt", "set"):
+        assert store.picture_file(product, companion, "", wrong) is None, wrong
+
+
+def test_a_picture_of_the_shelf_goes_into_the_file_for_the_engine(shop, shelf, tmp_path):
+    effect = check.read({**MINE, "layers": [{"id": "a", "asset": "set/smoke 4x4.webp", "end": 0.4}, {"id": "b", "asset": "set/smoke 4x4.webp", "end": 0.4}]})
+    name, data, told = bundle.build(tmp_path / "product", tmp_path / "companion", {"title": "Гроза", "home": "", "effect": effect}, {"family": "buildbible", "suffix": ".vfx.zip"})
+    assert [s["asset"] for s in told["sprites"]] == ["set/smoke 4x4.png"] and "sprites/set/smoke 4x4.png" in zipfile.ZipFile(io.BytesIO(data)).namelist()
+
+
+def test_the_server_gives_pictures_of_the_shelf_and_nothing_beside_them(shop, shelf, tmp_path):
+    (tmp_path / "secret.txt").write_text("no", encoding="utf-8")
+    client = owner_client(create_app(db_path=tmp_path / "buildbible.db"))
+    pid = next(p.get("id") or p.get("project_id") for p in client.get("/api/connected").json())
+    ask = lambda path, root="bb-shared": client.get(f"/api/connected/{pid}/file", params={"root": root, "path": path})  # noqa: E731
+    given = ask("effects/pictures/ember.png")
+    assert given.status_code == 200 and given.content == (shelf / "pictures/ember.png").read_bytes()
+    assert all(ask(path).status_code in (400, 404, 422) for path in ("../secret.txt", "effects/../../secret.txt", str(tmp_path / "secret.txt"), "effects/pictures/none.png"))
+    assert ask("effects.json", "bb-catalog").status_code == 200 and ask("effects.json", "bb-nothing").status_code in (404, 422)
+
+
+def test_a_broken_list_of_the_shelf_does_not_close_the_library(shop, shelf):
+    (shelf / "recipes.json").write_text("{", encoding="utf-8")
+    library = shop.act("library")
+    assert any(p["path"] == "set/ember.png" for p in library["pictures"]) and not any(r["title"] == "Гроза" for r in library["recipes"]) and library["recipes"]

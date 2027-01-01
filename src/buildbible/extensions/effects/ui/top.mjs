@@ -2,6 +2,7 @@
 import { button, el, icon, inside, number, setChildren, toast, when, windowOf } from '/static/kit/kit.mjs';
 import { toThing } from '/static/kit/work.mjs';
 import * as R from './rules.mjs';
+import { thumbnails } from './thumbnails.mjs';
 
 export function topRow(app) {
   const title = el.textBox({ 'aria-label': 'Название эффекта', maxlength: 80, spellcheck: 'false', on: { input: () => app.rename(title.value), keydown: ev => { if (ev.key === 'Enter') title.blur(); } } });
@@ -34,18 +35,21 @@ export function topRow(app) {
 function shelf(app) {
   const panel = savedEffects(app, () => dialog.close());
   const dialog = windowOf('Эффекты проекта', [panel.node]);
+  dialog.addEventListener('close', () => panel.dispose());
   panel.paint();
 }
 
 export function savedEffects(app, close = () => {}) {
-  const search = el.search({ class: 'k-input', placeholder: 'Название', 'aria-label': 'Найти эффект' }), list = el('div', {}), gone = new Map();
+  const search = el.search({ class: 'k-input', placeholder: 'Название', 'aria-label': 'Найти эффект' }), list = el('div', { class: 'ef-own' }), gone = new Map(), previews = thumbnails(app, list);
+  const picture = () => el('canvas', { class: 'ef-thumb', 'aria-hidden': 'true' });
+  window.addEventListener('pagehide', event => { if (!event.persisted) previews.dispose(); });
   const fits = e => !search.value.trim() || `${e.title} ${e.name || ''} ${e.file || ''}`.toLowerCase().includes(search.value.trim().toLowerCase());
   const go = (key, version) => { close(); app.openAside(key, version); };
   const mark = e => (app.work.key === e.key ? 'true' : null);
   function own(e) {
     if (gone.has(e.id)) return el('li', { class: 'k-row' }, el('span', { class: 'k-note' }, `«${e.title}» убран из библиотеки`), button('Вернуть', { class: 'is-small', on: () => put('restore', e) }, 'undo'));
     const versions = app.work.id === e.id && app.work.versions.length > 1 ? app.work.versions : null;
-    return el('li', { class: 'k-row' }, el.action({ class: 'k-row-main', 'aria-current': mark(e), on: () => go(e.key) }, el('span', {}, e.title), el('small', {}, `версия ${e.version}, ${when(e.at)}${e.by === 'owner' ? '' : ', сохранил агент'}`)),
+    return el('li', { class: 'k-row' }, el.action({ class: 'k-row-main', 'data-id': e.key, 'aria-current': mark(e), on: () => go(e.key) }, picture(), el('span', {}, e.title), el('small', {}, `версия ${e.version}, ${when(e.at)}${e.by === 'owner' ? '' : ', сохранил агент'}`)),
       versions ? el.dropdown({ class: 'ef-version', 'aria-label': 'Открыть версию', on: { change: ev => go(e.key, Number(ev.target.value)) } }, versions.map(v => el.option({ value: v.v, selected: v.v === app.work.version }, `версия ${v.v}, ${when(v.at)}`))) : null,
       button('', { class: 'is-small is-sign', title: 'Убрать из библиотеки', 'aria-label': `Убрать «${e.title}»`, on: () => put('remove', e) }, 'trash'));
   }
@@ -63,13 +67,14 @@ export function savedEffects(app, close = () => {}) {
     const data = app.data, made = data ? [...data.own, ...[...gone.values()].filter(e => !data.own.some(o => o.id === e.id))].filter(fits) : [], files = data ? data.files.filter(fits) : [];
     setChildren(list, !data ? el('p', { class: 'k-bad' }, app.failed || 'Библиотека ещё читается') : null,
       made.length ? [el('h3', {}, 'Сделано здесь'), el('ul', { class: 'k-list' }, made.map(own))] : null,
-      files.length ? [el('h3', {}, 'Файлы проекта'), el('ul', { class: 'k-list' }, files.map(f => el('li', { class: 'k-row' }, el.action({ class: 'k-row-main', 'aria-current': mark(f), on: () => go(f.key) }, el('span', {}, f.title), el('small', {}, `${f.file}, ${when(f.at)}`)))))] : null,
+      files.length ? [el('h3', {}, 'Файлы проекта'), el('ul', { class: 'k-list' }, files.map(f => el('li', { class: 'k-row' }, el.action({ class: 'k-row-main', 'data-id': f.key, 'aria-current': mark(f), on: () => go(f.key) }, picture(), el('span', {}, f.title), el('small', {}, `${f.file}, ${when(f.at)}`)))))] : null,
       data && !made.length && !files.length ? el.note({}, search.value.trim() ? 'С таким названием ничего нет.' : 'Своих эффектов пока нет. Возьмите рецепт слева и сохраните.') : null);
+    previews.refresh();
   }
   search.addEventListener('input', draw);
   const node = el('div', { class: 'ef-layout-saved' }, search, list);
   let loaded, selection = '';
-  return { node, paint() {
+  return { node, dispose: () => previews.dispose(), paint() {
     const mark = JSON.stringify([app.work.key, app.work.version, app.work.versions.length, app.failed]);
     if (loaded === app.data && selection === mark) return;
     loaded = app.data;

@@ -10,6 +10,7 @@ import * as R from '../src/buildbible/extensions/effects/ui/rules.mjs';
 import { flatBody, solid, solidBody } from '../src/buildbible/extensions/effects/ui/shapes.mjs';
 import { anchorOf, Stand } from '../src/buildbible/extensions/effects/ui/stand.mjs';
 import { FORMAT } from '../src/buildbible/extensions/effects/ui/format.mjs';
+import { LOOKS } from '../src/buildbible/extensions/effects/ui/looks.mjs';
 import * as THREE from '../src/buildbible/web/vendor/three/three.module.js';
 
 const json = path => JSON.parse(fs.readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -24,6 +25,7 @@ test('a file of any version is read as Python reads it, and the file itself stay
     assert.deepEqual(E.readEffect(want), want, `${name}: once more`);
     assert.equal(JSON.stringify(source), before, name);
   }
+  for (const { name, layer, version } of CASES.versions) assert.equal(E.readEffect({ schema: 'sample.vfx/1.5', duration: 1, layers: [{ id: 'one', asset: '', end: 1, ...layer }] }).schema, `sample.vfx/1.${version}`, name);
   for (const { name, source, says } of CASES.bad) assert.throws(() => E.readEffect(source), e => e.message.includes(says) || assert.fail(`${name}: ${e.message}`), name);
 });
 
@@ -50,16 +52,16 @@ test('the sliders count from the effect as it was, and chance is the same for th
 });
 
 test('an effect bears only so many particles, whoever asks for more', () => {
-  const full = effect(...Array.from({ length: 16 }, () => ({ particleCount: 128 }))), { instances, layers } = FORMAT.limits, more = (n, ...rest) => ({ ...structuredClone(full), layers: [...structuredClone(full.layers).slice(0, n), ...rest] });
+  const full = effect(...Array.from({ length: 16 }, () => ({ particleCount: 500 }))), { instances, layers } = FORMAT.limits, more = (n, ...rest) => ({ ...structuredClone(full), layers: [...structuredClone(full.layers).slice(0, n), ...rest] });
   assert.equal(E.particles(full), instances);
   assert.equal(E.fitLayer(structuredClone(full), 'l0'), false, 'what fits is let alone');
-  assert.throws(() => E.fitLayer(more(16, { ...full.layers[0], id: 'new' }), 'new'), /2048 частиц/, 'there is no room for one more');
-  const tight = more(15, { ...full.layers[0], id: 'a', particleCount: 100 }, { ...full.layers[0], id: 'b', particleCount: 128 });
+  assert.throws(() => E.fitLayer(more(16, { ...full.layers[0], id: 'new' }), 'new'), /8000 частиц/, 'there is no room for one more');
+  const tight = more(15, { ...full.layers[0], id: 'a', particleCount: 400 }, { ...full.layers[0], id: 'b', particleCount: 500 });
   assert.ok(E.fitLayer(tight, 'b'));
-  assert.deepEqual([tight.layers.at(-1).particleCount, tight.layers.at(-2).particleCount, E.particles(tight)], [28, 100, instances], 'the one who asked gets what is left');
+  assert.deepEqual([tight.layers.at(-1).particleCount, tight.layers.at(-2).particleCount, E.particles(tight)], [100, 400, instances], 'the one who asked gets what is left');
   assert.doesNotThrow(() => E.readEffect(tight));
-  const round = more(15, { ...full.layers[0], id: 'o', renderMode: 'orbit3d', asset: 'a.png', orbitCount: 32 }, { ...full.layers[0], id: 'p', particleCount: 97 });
-  assert.ok(E.fitLayer(round, 'p')); assert.equal(round.layers.at(-1).particleCount, 96);
+  const round = more(15, { ...full.layers[0], id: 'o', renderMode: 'orbit3d', asset: 'a.png', orbitCount: 32 }, { ...full.layers[0], id: 'p', particleCount: 469 });
+  assert.ok(E.fitLayer(round, 'p')); assert.equal(round.layers.at(-1).particleCount, 468);
   assert.throws(() => E.fitLayer({ layers: Array.from({ length: layers + 1 }, (_, i) => ({ id: String(i), renderMode: 'trail3d' })) }, '0'), /Слоёв/);
   // The slider «Плотность» of the whole effect stops at the same limit, and no layer is left empty.
   for (const base of [full, more(15, { ...full.layers[0], id: 'one', particleCount: 1 }, ...Array.from({ length: 127 }, (_, i) => ({ ...full.layers[0], id: `t${i}`, renderMode: 'trail3d' })))]) {
@@ -78,7 +80,7 @@ test('a value written by hand never breaks the layer', () => {
   E.writeValue(l, 'start', 99, 1); assert.ok(l.start < l.end);
   E.writeValue(l, 'end', -5, 1); assert.ok(l.start < l.end && l.end <= 1);
   E.writeValue(l, 'opacityEnd', 0, 1); assert.equal(l.opacityEnd, 0);
-  E.writeValue(l, 'particleCount', 999, 1); assert.equal(l.particleCount, 128);
+  E.writeValue(l, 'particleCount', 99999, 1); assert.equal(l.particleCount, 2000);
   E.writeValue(l, 'seed', 2.6, 1); assert.equal(l.seed, 3);
   E.writeValue(l, 'tiltX', 500, 1); assert.equal(l.tiltX, 90);
   assert.equal(E.writeValue(l, 'xStart', Infinity, 1), false);
@@ -124,7 +126,7 @@ test('a particle is where its number and the second put it, whatever was shown b
   assert.deepEqual([chance(3, 4, 5), chance(0, 0, 0), chance(273, 17, 2)], [0.3506342840846628, 0.16512300074100494, 0.8684394734445959]);
   const there = { alive: true, x: 0.5721784017411782, y: 0.3095959003068287, z: -0.026040580010181325, size: 0.11973153144588332, alpha: 1, spin: 114.83000957407057, spinY: 181.85729334913194, age: 0.25, life: 0.8573839578777552 };
   const here = particleAt({ ...effect({ start: 0.1, particleCount: 9, emissionDuration: 0.4, emitterRadius: 0.3, particleSpread: 40, tiltX: 20, tiltY: -35, rotationStart: 15, drag: 1.5, seed: 77, xStart: 0.2, xEnd: 1 }).layers[0], end: 2 }, 4, 0.55);
-  assert.deepEqual(Object.keys(here).sort(), Object.keys(there).sort());
+  for (const key of ['random', 'vx', 'vy', 'vz']) assert.ok(Number.isFinite(here[key]), key);   // what the nodes lead a particle by
   for (const [key, value] of Object.entries(there)) near(Number(here[key]), Number(value), 1e-9);
 });
 
@@ -166,7 +168,8 @@ test('showcase graphs render solid particles and 3D trails at the advertised tim
       assert.ok(o.isMesh);
       const positions = o.geometry.getAttribute('position');
       assert.ok(positions.array.every(Number.isFinite));
-      if (o.geometry.type === 'SphereGeometry') depths.add(o.position.z);
+      const bodies = o.geometry.isInstancedBufferGeometry && o.geometry.getAttribute('iPlace');   // particles are drawn all at once: each has its place
+      for (let i = 0; bodies && i < o.geometry.instanceCount; i += 1) { assert.ok([bodies.getX(i), bodies.getY(i), bodies.getZ(i)].every(Number.isFinite)); depths.add(bodies.getZ(i)); }
       if (positions.count > 500) {
         const z = Array.from({ length: positions.count }, (_, i) => positions.getZ(i));
         assert.ok(Math.max(...z) - Math.min(...z) > 0.1);
@@ -193,7 +196,7 @@ test('legacy arcs keep their curve and a mesh emitter tracks the new stroke in d
 });
 
 test('every drawn shape is a whole body', () => {
-  for (const name of [...FORMAT.choices.burstShape, ...FORMAT.choices.symbolShape]) {
+  for (const name of [...FORMAT.choices.burstShape.filter(one => !LOOKS.includes(one)), ...FORMAT.choices.symbolShape]) {   // a look is painted by its program on a square
     const g = flatBody(THREE, name), count = g.getAttribute('position').count;
     assert.ok([...g.getAttribute('position').array].every(Number.isFinite), name);
     assert.ok([...g.index.array].every(i => i < count) && g.index.count % 3 === 0, name);
@@ -287,7 +290,7 @@ test('every kind of layer has its fields, each with a name and a range', () => {
     assert.equal(new Set(fields).size, fields.length, `${mode}: a field stands twice`);
     for (const key of fields) {
       if (key === 'tint' || key === 'flips') continue;
-      if (Object.hasOwn(R.CHOICES, key)) { assert.deepEqual(R.CHOICES[key][1].map(c => c[0]), FORMAT.choices[key], key); continue; }
+      if (Object.hasOwn(R.CHOICES, key)) { assert.deepEqual(R.CHOICES[key][1].map(c => c[0]).sort(), [...FORMAT.choices[key]].sort(), key); assert.ok(R.CHOICES[key][1].every(c => c[1])); continue; }
       const { from, to, step } = R.rangeOf(key, l, 1);
       assert.ok(R.titleOf(key) && from < to && step > 0, key);
     }

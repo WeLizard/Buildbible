@@ -117,21 +117,24 @@ class Stand:
         chosen.value.set_files([{"name": name, "mimeType": "application/json", "buffer": effect if isinstance(effect, bytes) else json.dumps(effect).encode()}])
 
     @contextmanager
-    def late(self, action):
-        """The first answer to ``action`` waits until ``go`` is called; the ones after it come at once."""
-        held, address = [], "**/api/workbench/tools/effects/action"
+    def late(self, action, key=""):
+        """The first answer to ``action`` waits until ``go`` is called; the ones after it come at once. ``key`` — every answer about this effect
+        waits: the little pictures in a list ask for it too."""
+        held, sent, address = [], [], "**/api/workbench/tools/effects/action"
 
         def hold(route):
-            if not held and route.request.post_data_json["action"] == action:
+            said = route.request.post_data_json
+            if not sent and said["action"] == action and (said["payload"].get("key") == key if key else not held):
                 held.append(route)
             else:
                 route.continue_()
 
         def go():
             assert held, f"{action} was not asked for"
-            if held[0] is not None:
-                held[0].continue_()
-                held[0] = None
+            if not sent:
+                sent.append(True)
+                for route in held:
+                    route.continue_()
 
         self.page.route(address, hold)
         try:
@@ -434,9 +437,10 @@ def test_the_hand_is_not_robbed_of_what_it_presses(stand):
 def test_nothing_is_lost_while_an_answer_is_on_its_way(stand):
     frame = stand.frame
     stand.begin()
-    with stand.late("open") as go:
+    with stand.late("open", f"file:{HOME}/projects/StepDust.vfx.json") as go:
         stand.command("Файл", "Открыть другой эффект")
         stand.dialog.get_by_role("button", name="StepDust").click()
+        stand.page.wait_for_timeout(100)
         stand.title.fill("Правил, пока грузилось")
         go()
         expect(stand.dialog).to_contain_text("Сохранить «Правил, пока грузилось»?")
@@ -479,21 +483,21 @@ def test_a_step_back_brings_the_folder_of_pictures_too(stand):
 
 def test_a_heavy_effect_stays_within_what_can_be_kept(stand):
     frame = stand.frame
-    cloud = {"asset": "", "renderMode": "burst3d", "particleCount": 128, "end": 1}
-    stand.bring("Туча.vfx.json", {"schema": "sample.vfx/1.4", "duration": 1, "layers": [{**cloud, "id": f"c{i}", "name": f"Туча {i}", "particleCount": 100 if i == 15 else 128} for i in range(16)]})
+    cloud = {"asset": "", "renderMode": "burst3d", "particleCount": 2000, "end": 1}
+    stand.bring("Туча.vfx.json", {"schema": "sample.vfx/1.5", "duration": 1, "layers": [{**cloud, "id": f"c{i}", "name": f"Туча {i}", "particleCount": 1972 if i == 3 else 2000} for i in range(4)]})
     expect(stand.title).to_have_value("Туча")
     frame.get_by_label("Добавить слой").select_option(label="Частицы")
     count = frame.get_by_role("spinbutton", name="Количество частиц")
     count.fill("90")
     count.press("Enter")
     expect(count).to_have_value("28")
-    expect(frame.locator(".cx-toast").last).to_contain_text("до 2048")
+    expect(frame.locator(".cx-toast").last).to_contain_text("до 8000")
     frame.get_by_label("Добавить слой").select_option(label="Частицы")
-    expect(frame.locator(".cx-toast").last).to_contain_text("уже 2048")
-    expect(stand.layers).to_have_count(17)
+    expect(frame.locator(".cx-toast").last).to_contain_text("уже 8000")
+    expect(stand.layers).to_have_count(5)
     stand.reload()
     expect(stand.title).to_have_value("Туча")
-    expect(stand.layers).to_have_count(17)
+    expect(stand.layers).to_have_count(5)
     # Nobody has chosen a name for the engine, so a Russian file is no hindrance.
     stand.save(1)
     assert stand.kept()["own"]["tucha"]["name"] == "tucha"

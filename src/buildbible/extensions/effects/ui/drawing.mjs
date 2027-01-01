@@ -1,8 +1,9 @@
 // An effect in a scene of three.js: a body for every layer, put where the layer is at a moment of time. No page here: whoever wants to show
 // an effect gives the library, the way to a picture and a camera.
+import { beyond, Cloud, cloudOf } from './cloud.mjs';
 import { clamp, instances, isDrawn } from './effect.mjs';
 import { orbitPoint, particleAt, stainEdge, stainRadius, trailPoint, trailWindow } from './particles.mjs';
-import { flatBody, solidBody } from './shapes.mjs';
+import { flatBody } from './shapes.mjs';
 
 const RAD = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t;
 const EASE = {
@@ -24,15 +25,16 @@ export function seenAt(l, t, p = wayOf(l, t)) {
   return clamp(seen, 0, 1);
 }
 /** What a body is built of: while these words are the same, the layer only moves. */
-const bodyOf = l => [l.renderMode, Boolean(tube(l)), ...(isDrawn(l) ? [Boolean(l.asset), l.particleCount, l.renderMode === 'mesh3d' ? l.meshShape : l.renderMode === 'symbol3d' ? l.symbolShape : l.burstShape] : l.renderMode === 'orbit3d' ? [l.orbitCount] : [])].join('|');
+const bodyOf = l => [l.renderMode, Boolean(tube(l)), ...(CLOUD.has(l.renderMode) ? [cloudOf(l)] : isDrawn(l) ? [Boolean(l.asset), l.symbolShape] : l.renderMode === 'orbit3d' ? [l.orbitCount] : [])].join('|');
 
 export class Drawing {
-  /** ``address(path)`` — where the picture of a layer is read from, '' when there is none; ``again`` is told when a picture has come. */
+  /** ``address(path)`` — where the picture of a layer is read from, '' when there is none; ``again`` is told when a picture has come.
+   *  ``hdr`` — it is drawn for light.mjs, which shows what is brighter than the screen can. */
   constructor(THREE, address, again = () => {}) {
-    Object.assign(this, { THREE, address, again, root: new THREE.Group(), bodies: new Map(), pictures: new Map(), layers: [] });
+    Object.assign(this, { THREE, address, again, hdr: false, root: new THREE.Group(), bodies: new Map(), pictures: new Map(), layers: [] });
     this.plane = new THREE.PlaneGeometry(1, 1);
     this.local = { quaternion: new THREE.Quaternion() };
-    this.tint = new THREE.Color();
+    this.find = id => this.layers.find(l => l.id === id) || null;
   }
 
   /** Takes the layers of an effect; the answer comes when every picture of theirs is there or is known to be lost. */
@@ -87,6 +89,7 @@ export class Drawing {
     const { THREE } = this;
     if (l.renderMode === 'billboard') { const material = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); return { node: new THREE.Sprite(material), materials: [material], own: [] }; }
     if (l.renderMode === 'plane3d') { const material = this.#flat(); return { node: new THREE.Mesh(this.plane, material), materials: [material], own: [] }; }
+    if (CLOUD.has(l.renderMode)) { const cloud = new Cloud(THREE, l); return { node: cloud.node, materials: cloud.materials, own: cloud.own, cloud }; }
     const node = new THREE.Group();
     if (l.renderMode === 'orbit3d') {
       const material = new THREE.SpriteMaterial({ transparent: true, depthTest: true, depthWrite: false });
@@ -94,20 +97,9 @@ export class Drawing {
       return { node, materials: [material], own: [] };
     }
     const own = [], materials = [], add = (geometry, how) => { const material = this.#flat(how), mesh = new THREE.Mesh(geometry, material); materials.push(material); node.add(mesh); return mesh; };
-    if (l.renderMode === 'symbol3d') { own.push(flatBody(THREE, l.symbolShape)); add(own[0], { vertexColors: true }); } else if (CLOUD.has(l.renderMode)) {
-      const hard = l.renderMode === 'mesh3d', bare = hard || !l.asset;
-      own.push(hard ? solidBody(THREE, l.meshShape) : l.asset ? new THREE.PlaneGeometry(1, 1) : flatBody(THREE, l.burstShape));
-      for (let i = 0; i < l.particleCount; i += 1) add(own[0], { vertexColors: bare, ...(hard ? { side: THREE.FrontSide } : {}) });
-      if (hard && l.meshShape === 'mist') for (const m of materials) {
-        // Attenuate at grazing angles on a real sphere, including in the side camera.
-        m.vertexColors = false;
-        m.onBeforeCompile = shader => {
-          shader.vertexShader = 'varying vec3 mistNormal;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmistNormal = normalMatrix * normal;');
-          shader.fragmentShader = 'varying vec3 mistNormal;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= pow(abs(normalize(mistNormal).z), 5.0);\n#include <opaque_fragment>');
-        };
-      }
-    } else own.push(add(this.#strip(l), { vertexColors: true, ...(tube(l) ? { side: THREE.FrontSide } : {}) }).geometry);
-    for (const one of node.children) one.frustumCulled = CLOUD.has(l.renderMode) || l.renderMode === 'symbol3d';
+    if (l.renderMode === 'symbol3d') { own.push(flatBody(THREE, l.symbolShape)); add(own[0], { vertexColors: true }); }
+    else own.push(add(this.#strip(l), { vertexColors: true, ...(tube(l) ? { side: THREE.FrontSide } : {}) }).geometry);
+    for (const one of node.children) one.frustumCulled = l.renderMode === 'symbol3d';
     return { node, materials, own };
   }
 
@@ -149,6 +141,7 @@ export class Drawing {
     const x = mix(l.xStart, l.xEnd, p), y = mix(l.yStart, l.yEnd, p), turn = mix(l.rotationStart, l.rotationEnd, p), order = l.renderMode === 'orbit3d' ? 0 : l.z;
     const picture = body.map?.image, aspect = l.aspectMode === 'native' && picture?.width && picture?.height ? picture.width / picture.height : 1, sideX = l.flipX ? -1 : 1, sideY = l.flipY ? -1 : 1;
     const map = BARE.has(l.renderMode) ? null : body.map, blending = l.blend === 'additive' ? THREE.AdditiveBlending : THREE.NormalBlending;
+    if (body.cloud) { body.cloud.put(l, t, { seen, scale, aspect, map, blending, order: l.z * 1e-4, facing: this.local.quaternion, find: this.find, hdr: this.hdr }); return; }
     for (const m of body.materials) {
       if (m.map !== map) { m.map = map; m.needsUpdate = true; }
       m.blending = blending; m.opacity = seen;
@@ -168,15 +161,6 @@ export class Drawing {
       one.position.set(x, y, l.z * 0.003).applyQuaternion(this.local.quaternion); one.renderOrder = order;
       one.quaternion.copy(this.local.quaternion); one.rotateZ(mix(l.rotationStart, l.rotationEnd, way) * RAD);
       one.scale.set(scale * sideX, scale * sideY, scale);
-    } else if (CLOUD.has(l.renderMode)) {
-      node.children.forEach((one, i) => {
-        const at = particleAt(l, i, t);
-        one.visible = at.alive;
-        if (!at.alive) return;
-        if (at.gradient) one.material.color.set(at.gradient.start).lerp(this.tint.set(at.gradient.end), at.mix);
-        one.position.set(at.x, at.y, at.z); one.scale.setScalar(at.size * scale); one.material.opacity = seen * at.alpha;
-        if (l.renderMode === 'burst3d') { one.quaternion.copy(this.local.quaternion); one.rotateZ(at.spin * RAD); if (body.map) one.scale.x *= aspect; } else { one.rotation.set(at.spin * RAD, at.spinY * RAD, at.spin * 0.37 * RAD); if (l.meshShape === 'droplet') one.scale.y *= 1.5; }
-      });
     } else if (l.renderMode === 'trail3d') this.#trail(l, node.children[0], t, scale);
     else this.#stain(l, node.children[0], t, scale, x, y);
   }
@@ -243,7 +227,7 @@ export class Drawing {
       const frame = frameOf(l), put = (p, r) => { const v = frame.localToWorld(new THREE.Vector3(p.x, p.y, p.z || 0)); for (const dx of [-r, r]) for (const dy of [-r, r]) for (const dz of [-r, r]) out.push(v.clone().add(new THREE.Vector3(dx, dy, dz))); };
       if (isDrawn(l)) for (let k = 0; k <= 16; k += 1) {
         const t = l.start + (l.end - l.start) * k / 16;
-        if (CLOUD.has(l.renderMode)) { for (let i = 0; i < instances(l); i += 1) { const p = particleAt(l, i, t); if (p.alive) put(p, p.size * most(l) * 0.75); } } else if (l.renderMode === 'trail3d') put(trailPoint(l, t), l.trailWidth);
+        if (CLOUD.has(l.renderMode)) { for (let i = 0; i < instances(l); i += 1) { const p = particleAt(l, i, t, this.find); if (!p.alive) continue; const { half, ends } = beyond(l, p, most(l)); put(p, half); for (const end of ends) put(end, half); } } else if (l.renderMode === 'trail3d') put(trailPoint(l, t), l.trailWidth);
         else if (l.renderMode === 'symbol3d') put(placeAt(l, t), most(l) * 0.75); else put(placeAt(l, t), l.surfaceRadius * most(l));
       } else {
         const picture = this.bodies.get(l.id)?.map?.image, aspect = l.aspectMode === 'native' && picture?.width ? picture.width / picture.height : 1, half = Math.hypot(aspect, 1) / 2;

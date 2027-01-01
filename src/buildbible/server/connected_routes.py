@@ -2185,10 +2185,14 @@ def register_connected_routes(app: FastAPI, proj_service: ProjectService, db_pat
     from fastapi.responses import FileResponse
     from ..onboarding import viewer_files as vf
 
+    SHELVES = {"bb-catalog": Path(__file__).resolve().parents[3] / "catalog", "bb-shared": state_dir / "shared"}
+
     def _viewer_root(project_id: str, root: str) -> Path:
         companion = _companion(proj_service, project_id)
         if root == "companion":
             return companion
+        if root in SHELVES:  # what every project has: the catalog of BuildBible and the folder projects of this computer share
+            return SHELVES[root]
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", root):
             raise HTTPException(status_code=400, detail="Некорректный идентификатор источника")
         project = proj_service.get_project(project_id)
@@ -2296,6 +2300,7 @@ def register_connected_routes(app: FastAPI, proj_service: ProjectService, db_pat
 
         try:
             roots, private = attachment_roots(_companion(proj_service, project_id))
+            roots = {**roots, **SHELVES}
         except (OSError, KeyError, ValueError):
             raise HTTPException(status_code=404, detail="Папка проекта недоступна") from None
         if root not in roots:

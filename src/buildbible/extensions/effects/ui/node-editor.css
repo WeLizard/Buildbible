@@ -1,30 +1,67 @@
-.ef-flow { display:flex; flex-direction:column; min-height:164px; flex:0 1 43%; overflow:hidden; }
-.ef-flow.is-large { flex-basis:68%; }
-.ef-flow-bar { display:flex; flex-wrap:wrap; align-items:center; padding:6px; gap:4px; border-bottom:1px solid var(--line-soft); }
-.ef-flow .k-input, .ef-flow .k-btn { font-size:.8rem; min-width:0; padding:3px 6px; min-height:26px; }
-.ef-flow select.k-input { width:auto; max-width:142px; padding-right:19px; }
-.ef-flow-note { font-size:.8rem; color:var(--signal); }
-.ef-flow-board { flex:1; overflow:auto; background:radial-gradient(var(--line-soft) 1px, transparent 1px) 0 0/16px 16px var(--ink-bg); }
-.ef-flow-paper { position:relative; min-width:100%; min-height:100%; }
-.ef-flow-paper svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.ef-flow-paper path { stroke:var(--link); stroke-width:2; fill:none; }
-.ef-flow-paper path.is-signal { stroke:var(--signal); }
-.ef-flow-card { position:absolute; box-sizing:border-box; width:172px; border:1px solid var(--line-soft); border-radius:var(--round); background:var(--sheet); padding:0 8px 8px; }
-.ef-flow-card.is-picked { border-color:var(--link); }
-.ef-flow-card small { font-size:.77rem; color:var(--graphite); }
-.ef-flow-head { display:flex; align-items:center; margin:0 -8px 4px; padding:3px 6px; min-height:31px; border-radius:var(--round) var(--round) 0 0; background:var(--sheet-up); cursor:grab; touch-action:none; }
-.ef-flow-head strong { flex:1; font-size:.82rem; color:var(--link); user-select:none; }
-.ef-flow-card.is-signal strong { color:var(--signal); }
-.ef-flow-head .k-btn { background:transparent; min-height:22px; border:0; padding:2px 4px; }
-.ef-flow-head .k-btn[aria-pressed=true] { color:var(--link); }
-.ef-flow-in,.ef-flow-param { display:flex; align-items:center; position:relative; justify-content:space-between; gap:3px; margin-top:3px; font-size:.78rem; }
-.ef-flow-in select.k-input { flex:1; max-width:100%; }
-.ef-flow-param .k-input { width:68px; height:26px; }
-.ef-flow .ef-port { position:absolute; width:14px; height:14px; padding:0; border:2px solid var(--sheet); border-radius:50%; cursor:crosshair; background:var(--link); touch-action:none; }
-.ef-port.is-out { right:-8px; }
-.ef-port.is-in { left:-16px; }
-.ef-port.is-signal { background:var(--signal); }
-.ef-port:hover { outline:2px solid var(--paper); }
-.ef-middle:has(.ef-flow:not([hidden])) .ef-stage { min-height:125px; }
-.ef-modes .k-btn[aria-pressed=true] { color:var(--link); background:var(--chosen); }
-@media (max-width:1040px) { .ef-flow { flex:none; height:380px; } .ef-flow.is-large { height:610px; } }
+/* The board of nodes. Each part of the work has its own colour: where particles come from, how they go, how they look, what leads them. */
+.ef-flow { --birth: #8fd18a; --move: var(--link); --look: #f2a7c3; --paint: #c3a6ff; --lead: var(--signal); position: relative; display: flex; flex-direction: column; min-height: 164px; overflow: hidden; }
+.ef-flow-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 5px; padding: 5px 7px; border-bottom: 1px solid var(--line-soft); }
+.ef-flow-bar .k-btn, .ef-flow-bar select.k-input { min-height: 28px; padding-block: 2px; font-size: .83rem; }
+.ef-flow-bar select.k-input { width: auto; max-width: 190px; }
+.ef-flow-gap { flex: 1 1 0; }
+.ef-flow-note { color: var(--signal); font-size: .82rem; }
+.ef-flow-more .ef-layout-menu-panel small { margin-top: 4px; color: var(--graphite); }
+.ef-flow-more .ef-layout-menu-panel { right: auto; left: 0; z-index: 6; max-height: 320px; overflow: auto; }
+.ef-zooms { display: inline-flex; gap: 2px; }
+.ef-zooms .ef-zoom { min-width: 50px; justify-content: center; font-variant-numeric: tabular-nums; }
+
+.ef-flow-board { --ef-zoom: 1; flex: 1; min-height: 0; overflow: auto; cursor: grab; background: radial-gradient(var(--line-soft) 1px, transparent 1.4px) 0 0 / calc(22px * var(--ef-zoom)) calc(22px * var(--ef-zoom)) local var(--ink-bg); }
+.ef-flow-board.is-moving { cursor: grabbing; }
+.ef-flow-board:focus-visible { outline: 2px solid var(--chosen-edge); outline-offset: -2px; }
+.ef-flow-paper { position: relative; min-width: 100%; min-height: 100%; }
+.ef-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ef-wires path { fill: none; stroke: var(--line-strong); stroke-width: 2.5; }
+.ef-wires path.is-chosen { stroke: var(--link); }
+.ef-wires path.is-signal { stroke: var(--lead); stroke-width: 1.8; }
+.ef-wires path.is-held { stroke: var(--paper); stroke-dasharray: 6 5; }
+
+.ef-flow-card { --part: var(--line-strong); position: absolute; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; width: 190px; padding: 0 9px 9px; border: 1px solid var(--line); border-radius: var(--round); background: var(--sheet); cursor: default; }
+.ef-flow-card.is-birth { --part: var(--birth); } .ef-flow-card.is-move { --part: var(--move); } .ef-flow-card.is-look { --part: var(--look); } .ef-flow-card.is-paint { --part: var(--paint); } .ef-flow-card.is-signal { --part: var(--lead); }
+.ef-flow-card.is-picked { border-color: var(--part); box-shadow: 0 0 0 1px var(--part); }
+.ef-flow-card.is-off > :not(.ef-flow-head) { opacity: .45; }
+.ef-flow-card.is-idle { border-style: dashed; }
+.ef-flow-card > small { color: var(--signal); font-size: .76rem; }
+.ef-flow-head { position: relative; display: flex; align-items: center; gap: 6px; min-height: 30px; margin: 0 -9px 4px; padding: 2px 9px; border-bottom: 1px solid var(--line-soft); border-radius: var(--round) var(--round) 0 0; background: color-mix(in srgb, var(--part) 15%, var(--sheet)); cursor: grab; touch-action: none; user-select: none; }
+.ef-flow-head strong { flex: 1; overflow: hidden; color: var(--paper); font-size: .85rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.ef-on, .ef-off-node { flex: none; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--graphite); cursor: pointer; }
+.ef-on::before { content: ''; width: 9px; height: 9px; border: 2px solid var(--part); border-radius: 50%; }
+.ef-on[aria-pressed="true"]::before { background: var(--part); }
+.ef-off-node { opacity: 0; } .ef-flow-card:is(:hover, :focus-within, .is-picked) .ef-off-node { opacity: 1; } .ef-off-node:hover { color: var(--stop); }
+
+.ef-port { position: absolute; z-index: 1; width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: crosshair; touch-action: none; }
+.ef-port::before { content: ''; position: absolute; inset: 4px; border: 2px solid var(--ink-bg); border-radius: 50%; background: var(--paper-dim); }
+.ef-port.is-signal::before { background: var(--lead); border-radius: 3px; }
+.ef-port.is-out { right: -12px; } .ef-port.is-in { left: -12px; }
+.ef-port:is(:hover, .is-aim)::before { inset: 1px; background: var(--paper); }
+.is-drive .ef-port { left: -21px; }
+
+.ef-dial { --at: 0%; position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 25px; padding-inline: 7px 2px; border: 1px solid var(--line-soft); border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--part) 26%, transparent) var(--at), transparent var(--at)) var(--ink-bg); font-size: .78rem; cursor: ew-resize; touch-action: pan-y; }
+.ef-dial > span { overflow: hidden; color: var(--paper-dim); white-space: nowrap; text-overflow: ellipsis; user-select: none; }
+.ef-dial .k-input[type="number"] { flex: 0 0 62px; width: 62px; min-width: 0; min-height: 21px; padding: 0 4px; border-color: transparent; background: none; color: var(--paper); font-size: .8rem; text-align: right; font-variant-numeric: tabular-nums; cursor: inherit; appearance: textfield; }
+.ef-dial .k-input[type="number"]::-webkit-inner-spin-button { display: none; }
+.ef-dial .k-input[type="number"]:focus { border-color: var(--chosen-edge); background: var(--sheet); cursor: text; }
+.ef-dial:hover { border-color: var(--line); }
+.ef-dial.is-choice, .ef-dial.is-colour { background: none; border-color: transparent; padding-inline: 0; cursor: default; }
+.ef-dial.is-choice select.k-input { flex: 1 1 96px; min-width: 0; max-width: 118px; min-height: 24px; padding: 1px 20px 1px 6px; font-size: .78rem; }
+.ef-dial.is-choice b { overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.ef-dial.is-colour input { width: 62px; height: 21px; padding: 1px; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
+.ef-flow-pic { display: flex; align-items: center; gap: 8px; min-width: 0; } .ef-flow-pic img { flex: none; width: 56px; height: 56px; object-fit: contain; border-radius: 5px; background: var(--ink-bg); } .ef-flow-pic small { min-width: 0; overflow-wrap: anywhere; }
+.ef-dial.is-drive { margin-top: 2px; } .ef-dial.is-drive > span { color: var(--lead); }
+.ef-strip-of { display: block; height: 14px; border-radius: 4px; background: var(--ramp); }
+.ef-course { width: 100%; height: 34px; border-radius: 4px; background: var(--ink-bg); } .ef-course path { fill: none; stroke: var(--lead); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.ef-flow-none { display: grid; justify-items: center; gap: 4px; padding: 40px 16px; color: var(--graphite); text-align: center; } .ef-flow-none p { margin: 0; }
+
+.ef-add { position: absolute; z-index: 7; top: 42px; left: 8px; display: flex; flex-direction: column; gap: 8px; width: min(620px, calc(100% - 16px)); max-height: calc(100% - 52px); padding: 9px; border: 1px solid var(--line-strong); border-radius: var(--round-box); background: var(--sheet); box-shadow: 0 14px 34px #0009; }
+.ef-add-body { columns: 2 230px; column-gap: 10px; overflow: auto; }
+.ef-add-body section { --part: var(--move); break-inside: avoid; margin-bottom: 8px; } .ef-add-body .is-birth { --part: var(--birth); } .ef-add-body .is-look { --part: var(--look); } .ef-add-body .is-paint { --part: var(--paint); } .ef-add-body .is-signal { --part: var(--lead); }
+.ef-add-body section.is-look, .ef-add-body section.is-move { break-inside: auto; }
+.ef-add-body h3 { margin: 0 0 3px; color: var(--part); font: 600 .8rem var(--font-ui); }
+.ef-add-one { display: grid; gap: 1px; width: 100%; break-inside: avoid; padding: 4px 7px 5px 9px; border: 0; border-left: 3px solid var(--part); border-radius: 4px; background: none; color: var(--paper); font: inherit; text-align: left; cursor: pointer; }
+.ef-add-one + .ef-add-one { margin-top: 2px; }
+.ef-add-one:is(:hover, :focus-visible) { background: var(--sheet-up); } .ef-add-one b { font-size: .84rem; font-weight: 600; } .ef-add-one small { color: var(--graphite); font-size: .76rem; line-height: 1.25; }
+@media (max-width: 1040px) { .ef-flow { height: min(72vh, 620px); } }

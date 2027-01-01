@@ -43,7 +43,7 @@ def _png(file: Path) -> bytes:
 def build(product: Path, companion: Path, opened: Dict[str, Any], engine: Dict[str, str]) -> Tuple[str, bytes, Dict[str, Any]]:
     """The name of the file, its bytes and what is said in it."""
     effect = check.read(opened["effect"])
-    effect["schema"] = check.schema_of(engine["family"])
+    effect["schema"] = check.schema_of(engine["family"], effect)
     name = effect["name"] = store.engine_name(effect.get("name"), opened.get("title") or "")  # a file of the project may be called anything, even a path
     called: Dict[str, str] = {}
     pictures: Dict[str, bytes] = {}

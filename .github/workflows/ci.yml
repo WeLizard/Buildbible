@@ -90,6 +90,9 @@ jobs:
       - name: Browser check of the workshop of effects
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
         run: python -m pytest tools/e2e/effects_check.py -q -p no:cacheprovider
+      - name: Browser check of particles, nodes and storyboards of effects
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
+        run: python -m pytest tools/e2e/effects_particles_check.py -q -p no:cacheprovider
       - name: Browser check of the main page
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'studio' }}
         run: python -m pytest tools/e2e/home_check.py -q -p no:cacheprovider

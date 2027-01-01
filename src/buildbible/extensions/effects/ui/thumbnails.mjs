@@ -2,6 +2,7 @@
 import * as THREE from '/static/vendor/three/three.module.js';
 import { Drawing } from './drawing.mjs';
 import { readEffect } from './effect.mjs';
+import { lightOf, shine } from './light.mjs';
 
 const SIZE = 108, CACHE_SIZE = 120, BACKGROUND = 0x101820;
 const CLOUD = new Set(['burst3d', 'mesh3d']);
@@ -26,7 +27,9 @@ export function frameBounds(root, rotation = new THREE.Quaternion()) {
   root.traverseVisible(node => {
     const shape = node.geometry;
     if (!shape || node.material?.opacity <= 0.002) return;
-    if (node.isSprite) {
+    if (node.userData.around) {
+      body.makeEmpty(); node.userData.around(local.multiplyMatrices(viewMatrix, node.matrixWorld), body);
+    } else if (node.isSprite) {
       // The sprite rotates in the camera plane, independently of its world matrix.
       const turn = node.material.rotation, s = Math.abs(Math.sin(turn)), c = Math.abs(Math.cos(turn));
       point.setFromMatrixPosition(node.matrixWorld).applyQuaternion(intoView);
@@ -56,10 +59,11 @@ function painter() {
   buffer.width = buffer.height = SIZE;
   const copying = buffer.getContext('2d', { willReadFrequently: true });
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera();
-  let active = null, disposed = false;
+  let active = null, disposed = false; const kept = {}, ground = new THREE.Color(BACKGROUND);
 
   async function render(effect, at, address, wanted) {
-    const drawing = new Drawing(THREE, address);
+    const drawing = new Drawing(THREE, address), light = lightOf(effect);
+    drawing.hdr = Boolean(light);
     active = drawing;
     scene.add(drawing.root);
     try {
@@ -89,7 +93,7 @@ function painter() {
       Object.assign(camera, { left: -half, right: half, top: half, bottom: -half, near: 0.01, far: size.z + 12 });
       camera.position.set(center.x, center.y, box.max.z + 5).applyQuaternion(camera.quaternion);
       camera.updateProjectionMatrix();
-      renderer.render(scene, camera);
+      shine(THREE, renderer, scene, camera, light, kept, light && ground);
       copying.drawImage(renderer.domElement, 0, 0);
       return {
         pixels: copying.getImageData(0, 0, SIZE, SIZE),
@@ -104,6 +108,7 @@ function painter() {
     disposed = true;
     active?.dispose();
     active = null;
+    kept.light?.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     buffer.width = buffer.height = 0;
@@ -153,6 +158,8 @@ export function thumbnails(app, list, driver = browser) {
     schedule();
   });
 
+  /** One and the same picture stands for this: a version saved anew is drawn anew. */
+  const markOf = recipe => `${recipe.key}|${recipe.version || ''}|${recipe.at || ''}`;
   function use(key, result = cache.get(key)) {
     if (!result) return null;
     cache.delete(key);
@@ -165,7 +172,7 @@ export function thumbnails(app, list, driver = browser) {
     for (const canvas of visible) {
       const row = rows.get(canvas);
       if (!row || row.done) continue;
-      const ready = use(row.recipe.key);
+      const ready = use(markOf(row.recipe));
       if (!ready) return row.recipe;
       driver.show(canvas, ready);
       row.done = true;
@@ -183,8 +190,8 @@ export function thumbnails(app, list, driver = browser) {
   }
 
   async function render(recipe) {
-    const data = version, key = recipe.key;
-    const wanted = () => !closed && version === data && [...visible].some(canvas => rows.get(canvas)?.recipe.key === key);
+    const data = version, { key } = recipe, mark = markOf(recipe);
+    const wanted = () => !closed && version === data && [...visible].some(canvas => rows.has(canvas) && markOf(rows.get(canvas).recipe) === mark);
     busy = true;
     try {
       let result;
@@ -201,14 +208,14 @@ export function thumbnails(app, list, driver = browser) {
         }
         const effect = readEffect(opened.effect), home = opened.home ?? recipe.home ?? '';
         const address = path => {
-          const picture = app.picture(path, home);
-          return picture ? app.url(picture, SIZE * 2) : '';
+          const picture = app.picture(path, home), sheet = effect.layers.find(l => l.asset === path)?.flow?.nodes.find(n => n.type === 'sheet');
+          return picture ? app.url(picture, sheet ? Math.min(1024, SIZE * 2 * Math.round(sheet.params.columns)) : SIZE * 2) : '';
         };
         result = await view.render(effect, opened.at ?? recipe.at, address, wanted);
       }
-      if (result && !closed && version === data) use(key, result);
+      if (result && !closed && version === data) use(mark, result);
     } catch (error) {
-      if (!closed && version === data) use(key, { message: error.message || 'Рецепт не открылся' });
+      if (!closed && version === data) use(mark, { message: error.message || 'Рецепт не открылся' });
     } finally {
       busy = false;
       schedule();
@@ -223,7 +230,7 @@ export function thumbnails(app, list, driver = browser) {
       cache.clear();
       graphicsError = false;
     }
-    const recipes = new Map((version?.recipes || []).map(recipe => [recipe.key, recipe]));
+    const recipes = new Map([...(version?.recipes || []), ...(version?.own || []), ...(version?.files || [])].map(recipe => [recipe.key, recipe]));
     const prior = new Map(rows);
     rows.clear();
     observe.takeRecords();

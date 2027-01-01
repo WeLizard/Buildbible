@@ -16,12 +16,23 @@ _TABLE = (Path(__file__).resolve().parent / "ui" / "format.mjs").read_text(encod
 FORMAT: Dict[str, Any] = json.loads(re.search(r"export const FORMAT = (\{.*?\n\});", _TABLE, re.S)[1])
 DRAWN = frozenset(FORMAT["drawn"])  # what is drawn by a formula and needs no picture
 OWN_FAMILY = "buildbible"
-NAME = re.compile(r"([a-z0-9_-]{1,40})\.vfx/1\.([0-4])")
+NAME = re.compile(r"([a-z0-9_-]{1,40})\.vfx/1\.([0-5])")
+WIDE = FORMAT["wide"]  # what the players of version 1.4 do not know
 PICTURES = (".png", ".webp")
 
 
-def schema_of(family: str = "") -> str:
-    return f"{family or OWN_FAMILY}.vfx/1.{FORMAT['version']}"
+def is_wide(effect: Dict[str, Any]) -> bool:
+    """Whether an effect has something the players of version 1.4 do not know: many particles, the living looks, the new nodes. They read
+    every value of every layer, those that its own kind does not use too."""
+    layers = effect["layers"]
+    return "light" in effect.get("stage", {}) or sum(instances(one) for one in layers) > WIDE["instances"] or any(
+        one["particleCount"] > WIDE["particles"] or one["burstShape"] in WIDE["looks"] or one["meshShape"] in WIDE["bodies"]
+        or any(node["type"] in WIDE["nodes"] for node in one.get("flow", {}).get("nodes", [])) for one in layers)
+
+
+def schema_of(family: str = "", effect: Any = None) -> str:
+    """The oldest version that holds all of the effect, so that an older player opens what it can play."""
+    return f"{family or OWN_FAMILY}.vfx/1.{WIDE['version'] if effect and is_wide(effect) else FORMAT['version']}"
 
 
 def family_of(schema: Any) -> str:
@@ -121,7 +132,10 @@ def _flow(layer: Dict[str, Any]) -> None:
             value = params[key]
             if isinstance(allowed, list):
                 if not allowed[0] <= _finite(value, key) <= allowed[1]:
-                    raise ValueError("Параметр ноды вне диапазона")
+                    raise ValueError(f"Ноды частиц. Проверь параметр «{key}».")
+            elif isinstance(allowed, dict):
+                if not isinstance(value, str) or (value not in allowed["of"] if "of" in allowed else not re.fullmatch(r"[^\x00-\x1f]{0,200}", value)):
+                    raise ValueError("Незнакомое значение ноды")
             elif not isinstance(value, str) or not re.fullmatch(r"#[a-fA-F0-9]{6}", value):
                 raise ValueError("Неверный цвет ноды")
     if not isinstance(graph["output"], str) or types.get(graph["output"]) is not False:
@@ -138,6 +152,21 @@ def _flow(layer: Dict[str, Any]) -> None:
                 raise ValueError("Цикл в графе частиц")
             seen.add(ident)
             ident = nodes[ident][port]
+
+
+def _births(effect: Dict[str, Any]) -> None:
+    """Particles born of another layer: that layer is there, has particles too, and the way back to it makes no circle."""
+    clouds = {one["id"]: one for one in effect["layers"] if one["renderMode"] in ("burst3d", "mesh3d")}
+    parents = {ident: [node["params"]["layer"] for node in one.get("flow", {}).get("nodes", []) if node["type"] == "born"] for ident, one in clouds.items()}
+    if any(len(of) > 1 for of in parents.values()):
+        raise ValueError("Частицы рождаются только из одного слоя")
+    for ident in clouds:
+        seen = {ident}
+        while parents.get(ident) and parents[ident][0]:
+            ident = parents[ident][0]
+            if ident not in clouds or ident in seen:
+                raise ValueError("Частицы рождаются из слоя, которого нет, или по кругу")
+            seen.add(ident)
 
 
 def _compile_cues(effect: Dict[str, Any]) -> None:
@@ -175,11 +204,26 @@ def _compile_cues(effect: Dict[str, Any]) -> None:
         raise ValueError("Цикл связей слоёв")
 
 
+def _mixture(said: Any, ids: List[str]) -> Dict[str, Any]:
+    """What has been mixed into an effect: the strength of every matter and the colours its plain layers had before."""
+    wrong = ValueError("Примеси: незнакомая стихия или неверная сила")
+    if not isinstance(said, dict) or not isinstance(said.get("matters"), dict):
+        raise wrong
+    for ident, power in said["matters"].items():
+        if ident not in FORMAT["matters"] or isinstance(power, bool) or not isinstance(power, (int, float)) or not 0 < power <= 1:
+            raise wrong
+    tints = {one: two for one, two in (said.get("tints") if isinstance(said.get("tints"), dict) else {}).items() if one in ids}
+    for two in tints.values():
+        if not isinstance(two, list) or len(two) != 2 or not all(isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v) for v in two):
+            raise wrong
+    return {"matters": dict(said["matters"]), "tints": tints, **({"lit": True} if said.get("lit") is True else {})}
+
+
 def read(source: Any) -> Dict[str, Any]:
     """A file of an effect, any family and any version from 1.0 on, made whole and brought to the newest version. Unknown fields stay."""
     family = family_of(source.get("schema")) if isinstance(source, dict) else ""
     if not family:
-        raise ValueError("Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.4»")
+        raise ValueError("Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.5»")
     effect, limits = copy.deepcopy(source), FORMAT["limits"]
     least, most = limits["duration"]
     effect["duration"] = duration = _finite(effect.get("duration", 1), "Длительность")
@@ -199,6 +243,14 @@ def read(source: Any) -> Dict[str, Any]:
             raise ValueError("Проверьте размер и палитру пиксельного эффекта")
     if "background" in stage and stage["background"] not in FORMAT["backgrounds"]:
         raise ValueError("Незнакомый фон сцены")
+    if "light" in stage:
+        said = stage["light"]
+        if not isinstance(said, dict):
+            raise ValueError("light: здесь должны быть поля")
+        stage["light"] = {key: _finite(said.get(key, usual), "Сияние") for key, (_, _, usual) in FORMAT["light"].items()}
+        for key, (low, high, _) in FORMAT["light"].items():
+            if not low <= stage["light"][key] <= high:
+                raise ValueError(f"Сияние — от {_said(low)} до {_said(high)}")
     if _finite(engine.get("unitsPerStageUnit", 0.25), "Размер в движке") <= 0:
         raise ValueError("Размер в движке должен быть больше нуля")
     if "pivot" in engine:
@@ -216,8 +268,11 @@ def read(source: Any) -> Dict[str, Any]:
     effect["layers"] = [_layer(one, duration, order) for order, one in enumerate(layers)]
     if sum(instances(one) for one in effect["layers"]) > limits["instances"]:
         raise ValueError(f"В эффекте больше {limits['instances']} частиц")
+    if "mixture" in effect:
+        effect["mixture"] = _mixture(effect["mixture"], ids)
     _compile_cues(effect)
-    effect["schema"] = schema_of(family)
+    _births(effect)
+    effect["schema"] = schema_of(family, effect)
     return effect
 
 
@@ -242,6 +297,6 @@ def same(one: Dict[str, Any], other: Dict[str, Any]) -> bool:
             if "flow" in layer:
                 result["flow"] = layer["flow"]
         return json.dumps([round(whole["duration"], 5) + 0.0, round(whole["unity"].get("unitsPerStageUnit", 0.25), 5) + 0.0,
-                           [round(pivot[a], 5) + 0.0 for a in ("x", "y")] if pivot else None, layers], sort_keys=True)
+                           [round(pivot[a], 5) + 0.0 for a in ("x", "y")] if pivot else None, whole["stage"].get("light"), layers], sort_keys=True)
 
     return heart(one) == heart(other)

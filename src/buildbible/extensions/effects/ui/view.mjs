@@ -2,6 +2,7 @@
 import { frontOf, headOf, loadModel, disposeHierarchy, OrbitControls, THREE, wheelForThePage } from '/static/viewer3d.js';
 import { Drawing, placeAt } from './drawing.mjs';
 import { clamp } from './effect.mjs';
+import { lightOf, shine } from './light.mjs';
 import { Stand } from './stand.mjs';
 
 export const HIGH = 9;   // how much of the scene fits into the height at the usual zoom, in its units
@@ -75,11 +76,11 @@ export function effectView(host, { address, grab, drag, drop, frame, turned = ()
     stale = false;
     paint(want.time, want.held);
   }
-  let afterPaint;
+  let afterPaint, light = null; const kept = {};
   function paint(time, held = null) {
     camera.updateMatrixWorld();
     drawing.draw(time, camera, { frameOf, solid: stand.kind !== 'none', held });
-    renderer.render(scene, camera);
+    shine(THREE, renderer, scene, camera, light, kept);
     drawn(); afterPaint?.();
   }
   requestAnimationFrame(tick);
@@ -116,7 +117,7 @@ export function effectView(host, { address, grab, drag, drop, frame, turned = ()
       const art = new Drawing(THREE, address, () => {});
       world.add(art.root, ...scene.children.filter(n => n.isLight).map(n => n.clone()));
       const pivot = new THREE.Vector3().project(cam);
-      let output;
+      let output; const own = {}, glow = lightOf(effect); art.hdr = Boolean(glow);
       try {
         await art.take(effect);
         if (art.lost.length) throw new Error('Не найдены картинки: ' + art.lost.join(', '));
@@ -124,14 +125,14 @@ export function effectView(host, { address, grab, drag, drop, frame, turned = ()
         const scale = Math.min(1, 1536 / Math.max(canvas.width, canvas.height));
         output.setSize(Math.max(1, Math.round(canvas.width * scale)), Math.max(1, Math.round(canvas.height * scale)), false);
         return await consume(t => {
-          art.draw(t, cam); output.render(world, cam);
+          art.draw(t, cam); shine(THREE, output, world, cam, glow, own);
           return output.domElement;
         }, { x: (1 + pivot.x) / 2, y: (1 - pivot.y) / 2 });
-      } finally { art.dispose(); output?.dispose(); output?.forceContextLoss(); }
+      } finally { art.dispose(); own.light?.dispose(); output?.dispose(); output?.forceContextLoss(); }
     },
     get looks() { return looks; },
     get lost() { return drawing.lost; },
-    async take(effect) { stand.take(effect); await drawing.take(effect); stale = true; },
+    async take(effect) { light = lightOf(effect); drawing.hdr = Boolean(light); stand.take(effect); await drawing.take(effect); stale = true; },
     paint,
     guides(on) { guides.visible = on; dress(); stale = true; },
     dress,
@@ -158,6 +159,6 @@ export function effectView(host, { address, grab, drag, drop, frame, turned = ()
       got?.ready?.then(again); stale = true;
       return true;
     },
-    dispose() { gone = true; watch.disconnect(); freeWheel(); controls.dispose(); drawing.dispose(); if (stand.model) disposeHierarchy(stand.model); renderer.dispose(); canvas.remove(); },
+    dispose() { gone = true; watch.disconnect(); freeWheel(); controls.dispose(); drawing.dispose(); if (stand.model) disposeHierarchy(stand.model); kept.light?.dispose(); renderer.dispose(); canvas.remove(); },
   };
 }

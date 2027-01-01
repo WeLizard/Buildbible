@@ -6,7 +6,8 @@
 .tv-bar:not(:has(> .tv-modes)) > .tv-actions { grid-column: 2; }
 
 .tv-bar.is-bare > .tv-name { flex-wrap: wrap; }
-.tv-bar.is-stacked .tv-title { white-space: normal; overflow-wrap: anywhere; }
+.tv-bar.is-stacked .tv-title { white-space: normal; }
+.tv-bar.is-tall .tv-title { overflow-wrap: anywhere; }  /* beside the actions a word is never torn: it asks for a line of its own (fitBar) */
 .tv-bar.is-low > .tv-modes { justify-self: stretch; }
 .tv-bar.is-low > .tv-modes:not(.is-steps) { flex-wrap: wrap; }  /* a mode past the side of the row is a mode nobody knows of */
 
@@ -74,6 +75,7 @@
     column-gap: 8px;
   }
   .tv-bar.is-stacked:not(.is-tall) > .tv-name { grid-area: 1 / 1; }
+  .tv-bar.is-stacked:not(.is-tall) .tv-title { font-size: clamp(.94rem, 4vw, 1.1rem); }
   .tv-bar.is-stacked:not(.is-tall) > .tv-actions { grid-area: 1 / 2; }
   .tv-bar.is-stacked:not(.is-tall) > .tv-modes { grid-area: 2 / 1 / 3 / -1; }
 }

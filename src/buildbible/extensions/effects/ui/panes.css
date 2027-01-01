@@ -1,0 +1,58 @@
+/* The scene and the panel with it: one under another, or side by side on a wide screen. */
+.ef-lower { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ef-lower > * { min-width: 0; }
+.ef-place { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg); }
+.k-page .ef-place .k-btn { min-height: 26px; padding: 2px 7px; border-color: transparent; background: none; }
+.k-page .ef-place .k-btn[aria-pressed="true"] { border-color: var(--chosen-edge); background: var(--chosen); color: var(--link); }
+
+@media (min-width: 1041px) {
+  .ef-layout .ef-middle { gap: 0; }
+  .ef-middle > .ef-scene { flex: 1 1 0; min-width: 0; }
+  .ef-middle > .ef-lower > * { flex: 1 1 auto; min-height: 0; max-height: none; }
+  /* until the border is moved the line of time takes what it needs and the boards take their usual share */
+  .ef-middle.is-stacked > .ef-lower { flex: 0 1 auto; max-height: 38%; }
+  .ef-middle.is-stacked > .ef-lower[data-panel="nodes"] { flex: 0 0 43%; max-height: none; }
+  .ef-middle.is-stacked > .ef-lower[data-panel="cues"] { flex: 0 0 min(230px, 40%); max-height: none; }
+  .ef-middle.is-stacked:has(.ef-reference-active):not(.is-shared) > .ef-lower[data-panel="time"] { max-height: 145px; }
+  .ef-middle.is-shared > .ef-scene { flex: var(--ef-scene) 1 0; }
+  .ef-middle.is-shared > .ef-lower, .ef-middle.is-shared > .ef-lower[data-panel] { flex: calc(1 - var(--ef-scene)) 1 0; max-height: none; }
+  .ef-middle.is-beside { flex-direction: row; }
+}
+@media (max-width: 1040px) {
+  .ef-middle > .k-split, .ef-place [data-way="columns"] { display: none; }   /* side by side there is no room here: the panel goes under the scene, and the page scrolls */
+}
+
+/* The panel takes the whole workshop, the scene watches from its corner. */
+.ef-grip { display: none; }
+.ef-layout.is-whole { grid-template-columns: minmax(0, 1fr); }
+.ef-layout.is-whole > .ef-side, .ef-layout.is-whole .ef-middle > .k-split { display: none; }
+.ef-layout.is-whole .ef-middle { position: relative; display: flex; grid-column: 1 / -1; min-height: 0; }
+.ef-layout.is-whole .ef-middle > .ef-lower, .ef-layout.is-whole .ef-middle > .ef-lower[data-panel] { flex: 1 1 0; max-height: none; min-height: 0; }
+.ef-layout.is-whole .ef-lower > * { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; }
+.ef-layout.is-whole .ef-middle > .ef-scene { position: absolute; z-index: 5; right: 14px; bottom: 14px; display: flex; flex-direction: column; width: calc(var(--ef-corner, .26) * 100%); min-width: 210px; height: auto; aspect-ratio: 16 / 11; overflow: hidden; border-color: var(--line-strong); box-shadow: 0 10px 28px #0008; }
+.ef-layout.is-whole .ef-scene .ef-stage { flex: 1 1 0; min-height: 0; }
+.ef-layout.is-whole .ef-layout-preview-tools { gap: 3px; padding: 3px 4px; }
+.ef-layout.is-whole .ef-layout-preview-tools :is(.k-slider, .k-check, .ef-layout-scene-options, .ef-layout-camera > :not(.ef-layout-fit)), .ef-layout.is-whole .ef-standing { display: none; }
+.ef-layout.is-whole .ef-layout-preview-tools { flex-wrap: nowrap; justify-content: space-between; }
+.ef-layout.is-whole .ef-grip { position: absolute; z-index: 3; top: 0; left: 0; display: block; width: 20px; height: 20px; border: solid var(--graphite); border-width: 3px 0 0 3px; border-radius: var(--round-box) 0 0 0; cursor: nwse-resize; touch-action: none; }
+@media (max-width: 1040px) { .ef-layout.is-whole .ef-middle { height: calc(100dvh - 130px); min-height: 420px; } }
+
+/* Matters that are mixed into the effect: a card for each, its strength is seen while it is in. */
+.ef-mix { display: flex; flex-direction: column; min-height: 132px; overflow: hidden; }
+.ef-mix[hidden] { display: none; }
+.ef-mix-top { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 30px; padding: 6px 12px 0; color: var(--graphite); font-size: .85rem; }
+.ef-mix-list { display: grid; flex: 1 1 auto; grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr)); align-content: start; gap: 7px; min-height: 0; padding: 8px 12px 12px; overflow: auto; }
+.ef-mix-list[hidden] { display: none; }
+.ef-mix-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--round-box); background: var(--ink-bg); }
+.ef-mix-card.is-on { border-color: var(--chosen-edge); background: var(--chosen); }
+.ef-mix-switch { display: flex; flex: 1 1 auto; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: 6px 9px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ef-mix-switch:disabled { opacity: .5; cursor: default; }
+.ef-mix-switch:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.ef-mix-ball { flex: none; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 38% 34%, var(--four) 0 9%, var(--three) 32%, var(--two) 62%, var(--one) 96%); }
+.ef-mix-words { display: grid; gap: 1px; min-width: 0; }
+.ef-mix-words b { font-weight: 600; }
+.ef-mix-words small { color: var(--graphite); font-size: .75rem; line-height: 1.2; }
+.ef-mix-card .k-slider { display: grid; gap: 0; margin: 0; padding: 0 9px 5px; }
+.ef-mix-card .k-slider .k-label { font-size: .78rem; }
+.ef-mix-empty { margin: 0; padding: 4px 12px 12px; }
+@media (min-width: 1041px) { .ef-middle.is-stacked > .ef-lower[data-panel="mix"] { flex: 0 0 min(300px, 46%); max-height: none; } }

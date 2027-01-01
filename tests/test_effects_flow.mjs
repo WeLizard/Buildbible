@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readEffect, Steps } from '../src/buildbible/extensions/effects/ui/effect.mjs';
 import { emptyFlow, validateFlow } from '../src/buildbible/extensions/effects/ui/flow.mjs';
-import { insert, remove } from '../src/buildbible/extensions/effects/ui/node-editor.mjs';
+import { insert, remove } from '../src/buildbible/extensions/effects/ui/node-kit.mjs';
 import { particleAt } from '../src/buildbible/extensions/effects/ui/particles.mjs';
 
 const base = readEffect({schema:'test.vfx/1.4',duration:2,layers:[{id:'p',renderMode:'mesh3d',particleLife:2, particleSpeed:0,emitterRadius:0,drag:0,gravity:0}]}).layers[0];

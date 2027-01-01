@@ -4,6 +4,8 @@ import { applyRamp, ramps, settings, sheetPlan } from './atlas.mjs';
 import { reference } from './reference.mjs';
 import { nodeEditor } from './node-editor.mjs';
 import { cues } from './cues.mjs';
+import { mixture } from './mixture.mjs';
+import { panes } from './panes.mjs';
 
 function select(label, entries) {
   return el.dropdown({ 'aria-label': label }, entries.map(([value, name]) => el.option({ value }, name)));
@@ -21,16 +23,15 @@ function sample(src, dest, style) {
   }
 }
 
-export function studio(app, scene, timeline) {
+export function studio(app, scene, timeline, place) {
   const view = scene.view, canvas = view.canvas;
   const ref = reference(app, scene.node.querySelector('.ef-stage'));
   const graph = cues(app);
-  const editor = nodeEditor(app);
-  timeline.node.after(graph.node, editor.node);
+  const editor = nodeEditor(app), mix = mixture(app);
+  const pane = panes(app, scene.node, { time: timeline.node, nodes: editor.node, mix: mix.node, cues: graph.node });
   function mode(which) {
     graph.toggle(which === 'cues');
-    editor.node.hidden = which !== 'nodes';
-    timeline.node.hidden = which !== 'time';
+    pane.show(which);
     app.show();
   }
   app.openNodes = id => { mode('nodes'); editor.focus(id); };
@@ -51,15 +52,16 @@ export function studio(app, scene, timeline) {
   const compare = button('Референс рядом', { on: () => ref.toggle() });
   const nodes = button('Связи', { title: 'Граф запуска слоёв', on: () => mode(graph.active ? 'time' : 'cues') });
   const flow = button('Ноды', { title: 'Граф частиц', on: () => editor.node.hidden ? app.openNodes(app.chosen) : mode('time') });
+  const matters = button('Примеси', { title: 'Добавить в эффект молнию, скверну, огонь, лёд и другие стихии', on: () => mode(mix.node.hidden ? 'mix' : 'time') });
   const time = button('Лента', { title: 'Лента времени', on: () => mode('time') });
   const pixel = button('Пиксель-арт', { on: () => update(!styled()) });
   const save = button('Атлас', { title: 'Скачать прозрачную ленту кадров PNG и разметку JSON в ZIP', on: () => bake() }, 'down');
   const options = el('div', { class: 'ef-options' }, size, palette, rate, save);
-  const controls = el('div', { class: 'ef-modes' }, time, flow, nodes, compare, pixel, options);
-  scene.node.prepend(controls);
+  const controls = el('div', { class: 'ef-modes', role: 'group', 'aria-label': 'Что открыто рядом с просмотром' }, el('span', { class: 'ef-mode-set' }, time, flow, matters, nodes), pane.choice, compare, pixel, options);
+  place.replaceWith(controls);
   let busy = false, disposed = false;
   function paint() {
-    ref.paint(); graph.paint(); editor.paint();
+    ref.paint(); graph.paint(); editor.paint(); mix.paint();
     const p = styled();
     if (p) { size.value = String(p.height); palette.value = p.palette; }
     pixels.hidden = !p;
@@ -68,7 +70,7 @@ export function studio(app, scene, timeline) {
     pixel.disabled = app.locked();
     size.disabled = palette.disabled = !!p && app.locked();
     save.disabled = busy || !app.now().effect.layers.length;
-    for (const [b, on] of [[time, !timeline.node.hidden], [flow, !editor.node.hidden], [compare, ref.active], [nodes, graph.active], [pixel, !!p]]) b.setAttribute('aria-pressed', String(on));
+    for (const [b, on] of [[time, !timeline.node.hidden], [flow, !editor.node.hidden], [matters, !mix.node.hidden], [compare, ref.active], [nodes, graph.active], [pixel, !!p]]) b.setAttribute('aria-pressed', String(on));
   }
   function preview() {
     const p = styled();

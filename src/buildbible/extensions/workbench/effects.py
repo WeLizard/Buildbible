@@ -85,6 +85,7 @@ def open_view(answer: Dict[str, Any], asked: Dict[str, Any]) -> Dict[str, Any]:
 def configure(state_dir: Optional[Path]) -> List[str]:
     global _STATE
     _STATE = Path(state_dir) if state_dir is not None else None
+    store.SHARED = _STATE / "shared" if _STATE is not None else None
     jobs.register(jobs.Operation(
         id=TO_ENGINE, title="Эффект для движка", inputs=[], params=EngineParams, run=_to_engine, outputs=["bundle"],
         about="Эффект из библиотеки → один файл для движка игры: описание, слои и картинки. Семейство формата и окончание файла — "
@@ -106,6 +107,6 @@ def configure(state_dir: Optional[Path]) -> List[str]:
                 "сохранить свой эффект: новый (без id) или следующую версию своего. Поверх версии владельца не пишется",
                 {"title": "название словами", "effect": "эффект в том же виде, что у open", "id": "id своего эффекта, необязательно", "base": "номер версии, с которой начинал; нужен вместе с id",
                  "name": "имя для движка латиницей, необязательно", "home": "home из ответа open или картинки, если в слоях есть картинки проекта", "from": "key того, с чего начинал, необязательно",
-                 "recipe": "для нового шаблона: объект source_id, about, at (секунды), необязательно"}, author="author"),
+                 "recipe": "для шаблона: объект source_id, about, at (секунды), необязательно; вместе с id и base (recipe_version из open) — следующая версия этого шаблона"}, author="author"),
         }))
     return [TO_ENGINE]

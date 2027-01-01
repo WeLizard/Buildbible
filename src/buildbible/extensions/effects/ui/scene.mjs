@@ -42,6 +42,8 @@ export function scenePanel(app) {
   // ---- four sliders for the whole effect ----
   const tunes = R.TUNES.map(([id, words, min, max]) => slider(words, { min, max, step: 0.05, value: 1, say: times, change: v => tune({ [id]: v }) }));
   for (const t of tunes) t.addEventListener('change', () => { if (app.tune.base) app.commit(); });
+  const shine = slider('Сияние', { min: 0, max: 2, step: 0.05, value: 0, say: v => (v ? `${Math.round(v * 100)} %` : 'нет'), title: 'Свет камеры: яркое светится вокруг себя, как на фотографии', change: v => app.edit(effect => { if (v > 0) effect.stage.light = { power: v, reach: effect.stage.light?.reach ?? 0.6 }; else delete effect.stage.light; }, { live: true }) });
+  shine.addEventListener('change', () => app.commit());
   const other = button('Новый вариант', { class: 'is-small', 'aria-label': 'Новый вариант', title: 'Другая случайность: частицы разлетятся иначе', on: () => { if (tune({ seed: (app.tune.by.seed + 7919) % 100001 })) app.commit(); } }, 'dice');
   function tune(by) {
     const base = app.tune.base || structuredClone(app.now().effect), next = { ...app.tune.by, ...by };
@@ -53,7 +55,7 @@ export function scenePanel(app) {
   // ---- the picture ----
   const over = draw('svg', { class: 'ef-over', 'aria-hidden': 'true' }), strip = el('div', { class: 'ef-strip', hidden: true }), words = el('p', { class: 'ef-said', role: 'status' });
   const stage = el('div', { class: 'ef-stage' });
-  const tuning = el('div', { class: 'ef-tunes' }, tunes, other);
+  const tuning = el('div', { class: 'ef-tunes' }, tunes, shine, other);
   const node = el('section', { class: 'k-panel ef-scene', 'aria-label': 'Сцена' },
     el('div', { class: 'ef-head' }, el('h2', {}, 'Сцена')),
     el('div', { class: 'ef-line' }, button('Заново', { title: 'Сыграть сначала (R)', on: () => app.replay() }, 'refresh'), play, check('Повтор', kept.loop, v => { app.loop = v; keep({ loop: v }); }), speed),
@@ -199,6 +201,7 @@ export function scenePanel(app) {
       stage.className = `ef-stage is-${app.background}`; back.value = app.background;
       if (play.dataset.on !== String(app.playing)) { play.dataset.on = String(app.playing); setChildren(play, ...button(app.playing ? 'Пауза' : 'Играть', {}, app.playing ? 'pause' : 'play').childNodes); }
       tunes.forEach((t, i) => { const v = app.tune.by[R.TUNES[i][0]]; if (Number(t.querySelector('input').value) !== v) t.set(v); });
+      const light = effect.stage.light?.power || 0; if (Number(shine.querySelector('input').value) !== light) shine.set(light);
       tuning.hidden = !effect.layers.length; tuning.inert = locked; other.hidden = !hasChance(effect);
       place.disabled = !app.chosen; place.value = view.stand.where.get(app.chosen) || 'auto';
       const over = app.trial && (app.work.effect.layers.length || app.work.id);
