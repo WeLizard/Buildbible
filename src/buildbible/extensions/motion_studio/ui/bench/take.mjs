@@ -57,7 +57,7 @@ export function sourceOf(T, it, file, clip) {
 const some = (clips, n) => { const step = Math.max(1, clips.length / n); return Array.from({ length: Math.min(clips.length, n) }, (_, k) => clips[Math.floor(k * step)]); };
 
 /** How the helper bones of the character go in its own clips: a movement from another skeleton tells nothing of them. The clips are in its own file
- *  or in the one the movement on the stage is from, when that is of the same skeleton. → { rules, rolled } (`rolls.mjs`) */
+ *  or in the one the movement on the stage is from, when that is of the same skeleton. → { rules, slides, rolled } (`rolls.mjs`) */
 const NONE = {};
 export function ownRules(T, { file, baseFile, perf }) {
   const from = file.clips?.length ? file : baseFile?.clips?.length && baseFile.perf && sameRig(T, baseFile.perf, perf) ? baseFile : null;
@@ -65,7 +65,8 @@ export function ownRules(T, { file, baseFile, perf }) {
   file.ruled = file.ruled || new Map();
   if (file.ruled.get(from)?.rig !== perf.rig) {
     const list = some(from.clips, CLIPS).map(c => (from === file ? perf.source(c) : perf.source(c, from.root, Boolean(from.root.userData?.piece))));
-    file.ruled.set(from, { rig: perf.rig, rules: new Helpers(T, perf, () => list).rules, rolled: rolledIn(T, perf, list) });
+    const { rules, slides } = new Helpers(T, perf, () => list);
+    file.ruled.set(from, { rig: perf.rig, rules, slides, rolled: rolledIn(T, perf, list) });
   }
   return file.ruled.get(from);
 }

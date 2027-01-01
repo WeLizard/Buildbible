@@ -8,7 +8,7 @@ import { activeLayers, correct, envelope, freed, heldAt, evalCurve } from './doc
 import { settle, swingAt } from './springs.mjs';
 import { compile } from './autos.mjs';
 import { girthOf, skinPoints } from './girth.mjs';
-import { headOf, hingeOf, isHuman, posture, postureMarks } from './anatomy.mjs';
+import { headOf, hingeOf, isHuman, offHinge, posture, postureMarks, sideOf } from './anatomy.mjs';
 import { askewStands, NEAR, standsOf } from './ground.mjs';
 import { readThrough, solids } from './through.mjs';
 import { gauge, readMechanics } from './mechanics.mjs';
@@ -570,7 +570,7 @@ export class Performer {
     this.reference = referenceOf(this.T, this, told?.reference);
     if (this.reference?.other) this._know(told.named);  // the names of another rig tell nothing of this one, those a person has given do
     this._hinge = this.reference?.hinges.size ? new Map(this.reference.hinges) : null;
-    this._ends = this._stood = this._scales = this._gauge = undefined;  // what has been told from the old zeros
+    this._ends = this._stood = this._scales = this._gauge = this._shares = undefined;  // what has been told from the old zeros
     this.setLimits(told?.limits);
   }
   setLimits(told) { this.limits = limitsFrom(told, isHuman(this)); }
@@ -690,7 +690,8 @@ export class Performer {
     bone.updateMatrixWorld(true);
   }
 
-  /** Bend a limb so that its end comes to `target` (metres of the scene); returns how far it could not reach. */
+  /** Bend a limb so that its end comes to `target` (metres of the scene); returns how far it could not reach. The lower bone turns round the axis
+   *  the rig of the model tells for the joint; where none is told, or a movement has bent it otherwise, round that of the bend it has. */
   solveLimb(limb, target, turn = null, w = 1) {
     const T = this.T;
     const [upper, lower, end] = [this.bones[limb.upper], this.bones[limb.lower], this.bones[limb.end]];
@@ -699,23 +700,30 @@ export class Performer {
     const endTurn = end.getWorldQuaternion(new T.Quaternion());
     const goal = c.clone().lerp(target, w);
     const ab = b.clone().sub(a), bc = c.clone().sub(b);
-    const l1 = ab.length(), l2 = bc.length();
-    const reach = Math.min((l1 + l2) * 0.9995, Math.max(Math.abs(l1 - l2) * 1.001 + 1e-5, goal.distanceTo(a)));
-    const axis = ab.clone().cross(bc).normalize(), hinge = hingeOf(T, this, limb), bend = ab.angleTo(bc) * DEG;
-    let now = ab.clone().negate().angleTo(bc);
+    const axis = ab.clone().cross(bc).normalize(), hinge = hingeOf(T, this, limb), bend = ab.angleTo(bc) * DEG, told = this.reference?.hinges.has(limb);
     // a straight limb does not say where it bends, one a little over-stretched says it wrong: the joint itself knows. It is
     // asked little by little: a limb that trembles about one bend would else turn over and back
     const less = (v, none, all) => Math.min(1, Math.max(0, (v - none) / (all - none))), along = ab.clone().normalize();
-    const asked = Math.max(less(bend, 1.2, 0.6), less(bend, 14, 6) * less(axis.dot(hinge), 0, -0.5));
+    const asked = told ? less(offHinge(this, limb, hinge, along, bc.clone().normalize()), 0.35, 0.15) : Math.max(less(bend, 1.2, 0.6), less(bend, 14, 6) * less(axis.dot(hinge), 0, -0.5));
     if (asked > 0) {
-      this._spin(lower, new T.Quaternion().setFromUnitVectors(bc.clone().normalize(), along));
-      const own = hinge.clone().addScaledVector(along, -hinge.dot(along)).normalize();
+      const lies = told ? hinge.dot(along) : 0, own = hinge.addScaledVector(along, -hinge.dot(along)).normalize();
       let off = bend < 1e-4 ? 0 : Math.atan2(own.clone().cross(axis).dot(along), own.dot(axis));
-      if (off < -Math.PI / 2) off += 2 * Math.PI;  // always the same way over, or it would jump between the two
-      axis.copy(own).applyAxisAngle(along, off * (1 - asked)); now = Math.PI;
+      // one that is bent right back goes always the same way over, by the side it lies to at rest, or it would jump between the two; nearly straight it is
+      // asked whole there, and goes the short way; a joint the rig tells of is asked whole there always
+      const side = told || bend < 6 ? 0 : sideOf(this, limb);
+      if (side * off < -Math.PI / 2) off += side * 2 * Math.PI;
+      axis.copy(own).applyAxisAngle(along, off * (1 - asked)).multiplyScalar(Math.sqrt(Math.max(0, 1 - lies * lies))).addScaledVector(along, lies * asked).normalize();
+      if (!told) {  // an axis that is guessed lies across the limb: it is laid straight first
+        this._spin(lower, new T.Quaternion().setFromUnitVectors(bc.clone().normalize(), along));
+        bc.copy(along.clone().multiplyScalar(bc.length()));
+      }
     }
-    const want = Math.acos(Math.min(1, Math.max(-1, (l1 * l1 + l2 * l2 - reach * reach) / (2 * l1 * l2))));
-    this._spin(lower, new T.Quaternion().setFromAxisAngle(axis, now - want));
+    // turned round the axis the end goes along a circle: how far from the root it is there, farthest and nearest
+    const aside = axis.clone().multiplyScalar(bc.dot(axis)), flat = bc.clone().sub(aside), P = ab.dot(flat), Q = ab.dot(axis.clone().cross(flat));
+    const swings = Math.hypot(P, Q) || 1e-12, middle = ab.lengthSq() + bc.lengthSq() + 2 * ab.dot(aside), far = Math.sqrt(middle + 2 * swings), near = Math.sqrt(Math.max(0, middle - 2 * swings));
+    const reach = Math.min(far * 0.9995, Math.max(near * 1.001 + 1e-5, goal.distanceTo(a)));
+    // from where it is straight it bends the way the joint goes
+    this._spin(lower, new T.Quaternion().setFromAxisAngle(axis, Math.atan2(Q, P) + Math.acos(Math.min(1, Math.max(-1, (reach * reach - middle) / (2 * swings))))));
     this._spin(upper, new T.Quaternion().setFromUnitVectors(at(end).sub(a).normalize(), goal.clone().sub(a).normalize()));
     const parent = end.parent.getWorldQuaternion(new T.Quaternion());
     const world = turn ? endTurn.clone().slerp(turn, w) : endTurn;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { figure, T } from './motion_man.mjs';
 const B = '../src/buildbible/extensions/motion_studio/ui/bench/';
-const { Performer } = await import(`${B}performer.mjs`), { bake, frozenParts, lay, sourceOf } = await import(`${B}take.mjs`), { carryClip } = await import(`${B}carry.mjs`), { newDoc, newLayer } = await import(`${B}doc.mjs`), { rolledIn, rollsOf } = await import(`${B}rolls.mjs`), { bendOf } = await import(`${B}anatomy.mjs`);
+const { Performer } = await import(`${B}performer.mjs`), { bake, frozenParts, lay, sourceOf } = await import(`${B}take.mjs`), { carryClip } = await import(`${B}carry.mjs`), { newDoc, newLayer } = await import(`${B}doc.mjs`), { rolledIn, rollsOf } = await import(`${B}rolls.mjs`), { bendOf, hingeOf } = await import(`${B}anatomy.mjs`);
 const RAD = Math.PI / 180, FPS = 30, LONG = 2, about = (v, by) => new T.Quaternion().setFromAxisAngle(v, by * RAD);
 
 /** The man with pieces on his left arm: `where` — [name, 'upper' | 'lower', place along it, what it hangs on, how far off the line it lies]. The skin of the
@@ -137,6 +137,25 @@ test('the clips of the figure tell its shares better than its skin, and volumes 
   assert.ok(Math.abs(parts[0] - 6) < 1 && Math.abs(parts[1] - 30) < 2 && parts[2] > 55, String(parts));
 });
 
+test('a volume goes aside with its joint in a movement from elsewhere, as it does in the clips of the figure', async () => {
+  const to = await pieced([...THREE_PIECES, ['pad', 'lower', 1, null, 0.02]]), l = to.rig.limbs.armL, pad = to.byName.get('pad'), { perf, clip } = await rolling({ hand: t => 30 * Math.sin(Math.PI * t), fold: t => 50 * Math.sin(2 * Math.PI * t) });
+  const rule = { i: pad, by: l.end, axis: to.rest[l.end].p.clone().normalize(), side: null, twist: 1, lean: 1, off: 0 };
+  // as if it were fastened to the hand, a hand's breadth from the wrist
+  const off = new T.Vector3(0.03, 0.05, -0.02), k = [0, 1, 2].map(row => [0, 1, 2].flatMap(col => [0, 1, 2].map(r => (r === row ? off.getComponent(col) : 0)))), slide = { i: pad, by: l.end, leans: null, k, low: Array(12).fill(-2), high: Array(12).fill(2) };
+  const made = carryClip(T, perf, clip, to, FPS, { rules: [rule], slides: [slide] }), plain = carryClip(T, perf, clip, to, FPS, { rules: [rule] });
+  let most = 0;
+  for (const t of [0, 0.25, 0.7, 1.25, 1.8]) {
+    poseAt(to, plain, t);
+    assert.ok(to.bones[pad].position.distanceTo(to.rest[pad].p) < 1e-6);
+    poseAt(to, made, t);
+    const turn = to.bones[l.end].quaternion.clone().multiply(to.rest[l.end].q.clone().invert()), goal = off.clone().applyQuaternion(turn).sub(off);
+    most = Math.max(most, goal.length());
+    assert.ok(to.bones[pad].position.clone().sub(to.rest[pad].p).distanceTo(goal) < 1e-4, `at ${t}`);
+  }
+  assert.ok(most > 0.02, `it went only ${1000 * most} mm`);
+  assert.ok(made.helpers.slides.includes(slide), 'and whoever turns the hand afterwards knows of it');
+});
+
 test('a hand turned on the bench afterwards takes the pieces along, and the file has them so', async () => {
   const to = await pieced(THREE_PIECES), it = opened(to, await rolling({ hand: () => 30, who: 'woman' })), l = to.rig.limbs.armL;
   const seen = () => { to.pose(1, it.doc, it.sources); return [l.end, ...['piece_a', 'piece_b', 'piece_c'].map(n => to.byName.get(n))].map(i => Math.abs(rolled(to, i, [l.lower, l.end], l.lower))); }, [stood, ...before] = seen();
@@ -238,6 +257,30 @@ test('where the pieces have the roll of the arm, the forearm tells which way the
   assert.ok(b.back < 10 && Math.abs(a.back - b.back) < 3 && Math.abs(a.angle - b.angle) < 0.1, `${a.back} ${b.back}`);
 });
 
+test('where a piece only holds the shoulder back, the elbow goes with the bone itself and not with the piece or the palm', async () => {
+  const to = await pieced([['piece', 'upper', 0.05]], { far: true }), l = to.rig.limbs.armL, back = to.restTurn.map(q => q.clone().invert());
+  const line = (a, b) => to.restWorld[b].clone().sub(to.restWorld[a]).normalize().applyQuaternion(back[a]), rest = to.bones.map(b => b.quaternion.clone());
+  const axis = hingeOf(T, to, l).applyQuaternion(to.turnOf(l.upper).invert());
+  for (const palm of [-90, -40, 0, 40, 90]) for (const bend of [3, 50]) {
+    to.bones.forEach((b, i) => b.quaternion.copy(rest[i]));
+    to.bones[l.upper].quaternion.multiply(about(line(l.upper, l.lower), 60)); to.bones[to.byName.get('piece')].quaternion.premultiply(about(to.rest[l.lower].p.clone().normalize(), -60));
+    to.bones[l.lower].quaternion.multiply(about(new T.Vector3(0, -1, 0).applyQuaternion(back[l.lower]), bend)).multiply(about(line(l.lower, l.end), palm)); to.root.updateMatrixWorld(true);
+    const off = hingeOf(T, to, l).angleTo(axis.clone().applyQuaternion(to.turnOf(l.upper))) / RAD;
+    assert.ok(off < 0.1, `the palm at ${palm}°, bent by ${bend}°: the axis is ${off}° off`);
+  }
+});
+
+test('the piece at the elbow is asked also where the bone has a good part of the roll and another piece holds the shoulder back', async () => {
+  const to = await pieced([['back', 'upper', 0.05], ['half', 'upper', 0.5], ['whole', 'upper', 0.95]]), l = to.rig.limbs.armL, line = to.restWorld[l.lower].clone().sub(to.restWorld[l.upper]).normalize(), rest = to.bones.map(b => b.quaternion.clone());
+  const turn = (i, by) => { const b = to.bones[i]; b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(about(line, by)).multiply(to.restTurn[i])); b.updateMatrixWorld(true); }, home = hingeOf(T, to, l);
+  for (const own of [0, 0.3, 0.6, 0.8]) for (const roll of [-60, 60, 110]) {
+    to.bones.forEach((b, i) => b.quaternion.copy(rest[i])); to.root.updateMatrixWorld(true);
+    turn(l.upper, own * roll); for (const [name, s] of [['back', 0], ['half', 0.5], ['whole', 1]]) turn(to.byName.get(name), s * roll); turn(l.lower, roll);
+    const off = hingeOf(T, to, l).angleTo(home.clone().applyQuaternion(about(line, roll))) / RAD;
+    assert.ok(off < 0.1, `the bone has ${own} of ${roll}°: the axis is ${off}° off`);
+  }
+});
+
 test('the laws of a rig count its pieces from the roll of the bone: it stays there', async () => {
   const where = [['up_a', 'upper', 1 / 3], ['up_b', 'upper', 0.95]], to = await pieced(where), l = to.rig.limbs.armL;
   to.laws = { names: new Set(['up_a', 'up_b']), leads: new Set([to.names[l.upper]]) };
@@ -280,6 +323,24 @@ test('a bone that goes half of the bend has the roll of the arm whole where the 
   assert.ok(to.turnOf(i).angleTo(due) / RAD < 2, `${to.turnOf(i).angleTo(due) / RAD}° off`);
 });
 
+test('a volume at the elbow keeps its place on the arm when the roll of the shoulder comes to the pieces', async () => {
+  const where = [['up_a', 'upper', 1 / 3], ['up_b', 'upper', 2 / 3], ['up_c', 'upper', 0.95]], { root } = await pieced(where), first = new Performer(T, root), limb = first.rig.limbs.armL, pads = ['pad', 'still'].map((name, k) => {
+    const b = new T.Bone(); b.name = name; b.position.copy(first.rest[limb.lower].p).add(new T.Vector3(0.01, k ? 0.03 : -0.02, 0.03)); first.bones[limb.upper].add(b); return b; });
+  const to = new Performer(T, root), bare = await plain(), l = to.rig.limbs.armL, line = to.rest[l.lower].p.clone().normalize(), [pad, still] = pads.map(b => to.byName.get(b.name)), off = new T.Vector3(0.02, 0.03, -0.03);
+  const k = [0, 1, 2].map(row => [0, 1, 2].flatMap(col => [0, 1, 2].map(r => (r === row ? off.getComponent(col) : 0)))), rule = i => ({ i, by: l.lower, axis: line, side: null, twist: 0, lean: 0.5, off: 0 });
+  const told = { rules: [rule(pad), rule(still)], slides: [{ i: pad, by: l.lower, leans: null, k, low: Array(12).fill(-2), high: Array(12).fill(2) }], rolled: new Set([l.upper]) };
+  const { perf, clip } = await rolling({ arm: t => 80 * Math.sin(Math.PI * t / LONG), bend: t => 50 + 40 * Math.sin(Math.PI * t) }), made = carryClip(T, perf, clip, to, FPS, told), own = carryClip(T, perf, clip, bare, FPS);
+  for (const t of [0.1, 0.5, 1, 1.6]) {
+    poseAt(to, made, t); poseAt(bare, own, t);
+    // in the clips of the figure the arm has its roll itself, the forearm only bends, and the volume is counted from that; the axis of this elbow is guessed: a part of a millimetre
+    const arm = bare.rig.limbs.armL, bend = bare.bones[arm.lower].quaternion.clone().multiply(bare.rest[arm.lower].q.clone().invert()), due = i => to.rest[i].p.clone().add(i === pad ? off.clone().applyQuaternion(bend).sub(off) : new T.Vector3());
+    for (const i of [pad, still]) {
+      const goal = bare.bones[arm.upper].localToWorld(due(i)), is = to.bones[i].getWorldPosition(new T.Vector3());
+      assert.ok(is.distanceTo(goal) < 1e-3, `${to.names[i]} at ${t}: ${(1000 * is.distanceTo(goal)).toFixed(1)} mm off`);
+    }
+  }
+});
+
 test('pieces that hang beside a bone go with it, and keep their place, when a person turns it afterwards', async () => {
   const to = await pieced([['up_a', 'upper', 1 / 3, 'beside'], ['up_b', 'upper', 0.9, 'beside'], ['low_a', 'lower', 0.5, 'above']]), l = to.rig.limbs.armL, it = opened(to, await rolling({ arm: () => 20, bend: () => 60, who: 'woman' }));
   const seen = () => { to.pose(1, it.doc, it.sources); return [['up_a', l.upper], ['up_b', l.upper], ['low_a', l.lower]].map(([n, bone]) => { const i = to.byName.get(n), back = to.turnOf(bone).invert(); return [back.clone().multiply(to.turnOf(i)), stands(to, i).sub(stands(to, bone)).applyQuaternion(back)]; }); }, before = seen();
@@ -291,12 +352,12 @@ test('pieces that hang beside a bone go with it, and keep their place, when a pe
   assert.ok(new T.Vector3().fromArray(file.translation, 3 * k).distanceTo(to.bones[to.byName.get('up_b')].position) < 2e-3, 'and so it is in the file');
 });
 
-test('the laws of a rig have the roll in the bone, and the elbow is told from there', async () => {
+test('a forearm with a roll of its own does not take the elbow along, with the laws of a rig or without', async () => {
   const to = await pieced([['up_a', 'upper', 1 / 3], ['up_b', 'upper', 0.95]]), l = to.rig.limbs.armL, back = to.restTurn.map(q => q.clone().invert());
   const line = (a, b) => to.restWorld[b].clone().sub(to.restWorld[a]).normalize().applyQuaternion(back[a]);
   to.bones[l.lower].quaternion.multiply(about(new T.Vector3(0, -1, 0).applyQuaternion(back[l.lower]), 60)).multiply(about(line(l.lower, l.end), 60)); to.root.updateMatrixWorld(true);  // the forearm has a roll of its own
-  const before = bendOf(T, to, l).back; to.laws = { names: new Set(), leads: new Set([to.names[l.upper]]) };
-  assert.ok(before > 60 && bendOf(T, to, l).back < 25, `${before} ${bendOf(T, to, l).back}`);
+  const before = bendOf(T, to, l).back; to.laws = { names: new Set(), leads: new Set([to.names[l.upper]]) };  // the hinge guessed for this figure is some 19° off as it is
+  assert.ok(before < 25 && bendOf(T, to, l).back < 25, `${before} ${bendOf(T, to, l).back}`);
 });
 
 test('which bone has the roll in the clips of a figure', async () => {

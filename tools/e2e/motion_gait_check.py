@@ -44,8 +44,7 @@ def check(bench):
     def narrow(name):
         lost = {}
         for width in (1000, 820, 600, 400):
-            page.set_viewport_size({"width": width, "height": 860})
-            page.wait_for_timeout(300)
+            bench.resize(width, 860)
             speed = page.get_by_role("slider", name="Скорость", exact=True)
             if not speed.is_visible():
                 page.get_by_role("toolbar", name="Панели и инструменты").get_by_role("button", name="Сделать").click()
@@ -56,7 +55,7 @@ def check(bench):
             lost.update(bench.lost(width))
             bench.shot(f"{name}-{width}")
         assert not lost, f"{name}: {json.dumps(lost, ensure_ascii=False, indent=1)}"
-        page.set_viewport_size({"width": 1440, "height": 900})
+        bench.resize(1440, 900)
 
     page.goto(f"{bench.base}/api/workbench/ui/motion-studio/index.html?project={bench.pid}")
     page.get_by_role("button", name="Инструменты", exact=True).click()

@@ -1,4 +1,5 @@
-"""«Анимация персонажа», «Риггинг», «Посадить на эталон»: a model of the project takes the skeleton of another one and is opened at once;
+"""«Анимация персонажа», «Риггинг», «Посадить на эталон»: a model of the project takes the skeleton of another one and is opened at once,
+a thing that has no skeleton to give is not offered;
 what came of it is said in words, a pair that cannot be made is refused in words too, and the block stands whole in a narrow window.
 
 The figures of the workshop; nothing outside is asked:
@@ -24,14 +25,18 @@ from playwright.sync_api import expect
 FIGURES = STUDIO / "ui" / "figures"
 
 
-def bare(source: Path, target: Path) -> None:
-    """The movements of the model without its body."""
+def bare(source: Path, target: Path, thing: bool = False) -> None:
+    """The movements of the model without its body. ``thing`` — the other way round: one mesh, and nothing that could be a skeleton."""
     data = source.read_bytes()
     size = struct.unpack("<I", data[12:16])[0]
     doc = json.loads(data[20:20 + size])
-    for node in doc["nodes"]:
-        node.pop("mesh", None), node.pop("skin", None)
-    doc.pop("meshes", None)
+    if thing:
+        doc["nodes"], doc["scenes"], doc["scene"] = [{"name": "chair", "mesh": 0}], [{"nodes": [0]}], 0
+        doc.pop("skins", None), doc.pop("animations", None)
+    else:
+        for node in doc["nodes"]:
+            node.pop("mesh", None), node.pop("skin", None)
+        doc.pop("meshes", None)
     text = json.dumps(doc, ensure_ascii=False).encode("utf-8")
     text += b" " * (-len(text) % 4)
     rest = data[20 + size:]
@@ -67,9 +72,22 @@ def check(bench):
     expect(seat).to_be_disabled()
     expect(standard.locator("option", has_text="fox.glb")).to_have_count(1, timeout=30_000)
     expect(standard.locator("option", has_text="hero.glb")).to_have_count(0)
+    expect(standard.locator("option", has_text="chair.glb")).to_have_count(0, timeout=15_000)
+    expect(standard.locator("option", has_text="fox-moves.glb")).to_have_count(1)  # no body, but there are bones
     bench.shot("1-block")
 
+    # chosen once, before it was known to have no skeleton: it is said why it cannot be taken
+    thing = standard.locator("option", has_text="fox.glb").get_attribute("value").replace("fox.glb", "chair.glb")
+    page.evaluate("([pid, key]) => localStorage.setItem('bb-motion-standard:' + pid, key)", [bench.pid, thing])
+    for _ in range(2):
+        block.locator("summary").first.click()
+    lacks = block.get_by_text(re.compile("^В модели «chair.*» нет скелета"))
+    expect(lacks).to_be_visible()
+    expect(seat).to_be_disabled()
+    bench.shot("1-thing")
+
     standard.select_option(label=standard.locator("option", has_text="fox.glb").inner_text())
+    expect(lacks).to_have_count(0)
     seat.click()
     expect(rows.first).to_contain_text("Готово", timeout=90_000)
     expect(rows.first).to_contain_text("Кожа не сдвинулась, поза эталона сошлась.")
@@ -126,7 +144,8 @@ def main():
         args.real, args.character, args.motion = False, Path(folder) / "hero.glb", Path(folder) / "fox-moves.glb"
         bare(FIGURES / "fox.glb", args.motion)
         shutil.copyfile(FIGURES / "man.glb", args.character)
-        args.more = [FIGURES / "fox.glb", FIGURES / "cat.glb"]
+        bare(FIGURES / "fox.glb", Path(folder) / "chair.glb", thing=True)
+        args.more = [FIGURES / "fox.glb", FIGURES / "cat.glb", Path(folder) / "chair.glb"]
         run(args, "bb-motion-seat-", check)
     print("посадка на эталон: всё сошлось")
 

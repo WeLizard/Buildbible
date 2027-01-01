@@ -124,7 +124,7 @@ export function blendMotion({ perf, doc, sources }, options) {
     if (!indices.length) throw new Error(`У донора нет вращений для части «${allowed.get(part).title}»`);
     return indices;
   });
-  const led = new Set(sources.helpers?.of(asked)), bones = asked.filter(i => !led.has(i));  // the helper bones come after their joints by themselves
+  const led = new Set(sources.helpers?.of(asked, true)), bones = asked.filter(i => !led.has(i));  // the helper bones come after their joints by themselves
   const limbs = Object.keys(perf.rig.limbs);
   const affected = new Map(limbs.map(key => [key, bones.filter(i => touches(perf, i, key))]).filter(([, list]) => list.length));
   for (const key of affected.keys()) {

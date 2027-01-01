@@ -163,13 +163,53 @@ function hingeIn(T, perf, limb) {
   }
   return own;
 }
-/** The same axis in the pose the figure is in. Where the roll of an arm is in its twist pieces, the upper bone does not tell which way the elbow
- *  looks, it was up to 90° off in the clips of such rigs: the forearm tells. `wholeRoll` — the roll is still in the upper bone (`carry.mjs`);
+
+/** { parts: the bones along the upper part of a limb that may have its roll at the elbow or the knee instead of the upper one, first: the one at the
+ *  shoulder or the hip }. Where the upper bone holds the
+ *  skin there itself, it has the roll too, and a piece only holds the shoulder back. A skeleton without a skin does not tell: its pieces of the far half. */
+function sharesOf(T, perf, limb) {
+  const known = perf._shares || (perf._shares = new Map());
+  if (!known.has(limb)) {
+    const from = perf.restWorld[limb.upper], way = perf.restWorld[limb.lower].clone().sub(from), long = way.length(), under = (i, top) => { while (i >= 0 && i !== top) i = perf.parentOf[i]; return i === top; };
+    way.divideScalar(long || 1);
+    known.set(limb, perf.skinned && !looseOf(T, perf).has(limb.upper) ? [] : perf.names.map((_, i) => i).filter(i => {
+      if (i === limb.upper || !under(i, limb.upper) || under(i, limb.lower)) return false;
+      const v = perf.restWorld[i].clone().sub(from), x = v.dot(way) / long;
+      return x > (perf.skinned ? -0.02 : 0.5) && x < 0.98 && v.addScaledVector(way, -x * long).length() < 0.02 * long;
+    }));
+    const at = i => perf.restWorld[i].distanceTo(from) / long, parts = known.get(limb), first = [...parts].sort((a, b) => at(a) - at(b))[0];
+    known.set(limb, { parts, first: parts.length && at(first) < 0.2 ? first : limb.upper });
+  }
+  return known.get(limb);
+}
+
+const LAGS = 0.35, AWRY = 16;  // the last piece may be behind the elbow by this share of the roll, and never by more degrees than that
+/** The same axis in the pose the figure is in. An upper arm that leaves its roll to its pieces stands turned to its elbow by as much as 70°: the
+ *  one that has gone farthest from what stands at the shoulder is asked. It may still be a little behind, and the forearm tells the rest; what the forearm is turned
+ *  more than that is the turn of the palm, and the elbow does not go with it. `wholeRoll` — the whole roll is still in the upper bone (`carry.mjs`);
  *  where the laws of a rig count the pieces from it, it is always there. */
 export function hingeOf(T, perf, limb) {
-  const own = hingeIn(T, perf, limb).clone(), world = i => perf.bones[i].getWorldQuaternion(new T.Quaternion());
-  if (perf.wholeRoll || !perf.skinned || perf.laws?.leads?.has(perf.names[limb.upper]) || !looseOf(T, perf).has(limb.upper)) return own.applyQuaternion(world(limb.upper));
-  return own.applyQuaternion(perf.restTurn[limb.upper]).applyQuaternion(perf.restTurn[limb.lower].clone().invert()).applyQuaternion(world(limb.lower));
+  const home = hingeIn(T, perf, limb).clone().applyQuaternion(perf.restTurn[limb.upper]), by = i => home.clone().applyQuaternion(perf.turnOf(i)), upper = by(limb.upper);
+  if (perf.wholeRoll || perf.laws?.leads?.has(perf.names[limb.upper])) return upper;
+  const { parts, first } = sharesOf(T, perf, limb);
+  if (!parts.length) return upper;
+  const still = by(first);
+  let far = upper, gone = upper.angleTo(still) * DEG;
+  for (const i of parts) { const x = by(i), a = x.angleTo(still) * DEG; if (a > gone) { far = x; gone = a; } }
+  const own = by(limb.lower), lag = Math.max(0.01, Math.min(AWRY, LAGS * gone));
+  return own.lerp(far, smooth(own.angleTo(far) * DEG, lag / 2, lag)).normalize();
+}
+
+/** To which side of its axis the lower part of a limb lies at rest: a limb that goes over straight goes by that side. */
+export function sideOf(perf, limb) {
+  const p = i => perf.restWorld[i], way = p(limb.lower).clone().sub(p(limb.upper)).normalize(), home = perf._hinge.get(limb).clone().applyQuaternion(perf.restTurn[limb.upper]);
+  return p(limb.end).clone().sub(p(limb.lower)).dot(home.addScaledVector(way, -home.dot(way))) < 0 ? -1 : 1;
+}
+
+/** How far a limb is bent off its axis now, 0 … 1: how much more or less than at rest one of its bones leans along it. `arm` and `fore` — the ways they go. */
+export function offHinge(perf, limb, hinge, arm, fore) {
+  const at = i => perf.restWorld[i], home = perf._hinge.get(limb).clone().applyQuaternion(perf.restTurn[limb.upper]), lies = (a, b) => at(b).clone().sub(at(a)).normalize().dot(home);
+  return Math.max(Math.abs(arm.dot(hinge) - lies(limb.upper, limb.lower)), Math.abs(fore.dot(hinge) - lies(limb.lower, limb.end)));
 }
 
 /** How a limb bends now: the angle at its middle joint and how far the plane of the bend has turned from the usual one. A limb as good as straight has no plane. */

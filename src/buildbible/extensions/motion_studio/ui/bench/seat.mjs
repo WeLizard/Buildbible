@@ -7,7 +7,7 @@
 import { headOf } from './anatomy.mjs';
 import { alignment, joints, pairUp, standing } from './carry.mjs';
 import { LIMB_SLOTS } from './build.mjs';
-import { readGlb, writeGlb } from './glb.mjs';
+import { FEWEST_JOINTS, readGlb, writeGlb } from './glb.mjs';
 import { slotOf } from './naming.mjs';
 import { deal, middles, pairPieces, shareAt, spotOn, twistOf, twistsOf } from './twists.mjs';
 
@@ -88,7 +88,7 @@ function carried(T, standard, order, now, face) {
  *  the model bends its joints as the standard has told, `twists` — how many of the added bones share out the twist of an arm or a leg and have got their part of the skin. */
 export function seatRig(T, standard, model) {
   const S = standard.perf, M = model.perf, pairs = pairUp(joints(S), joints(M));
-  if (!pairs.some(([slot]) => slot === 'hips') || pairs.length < 8) throw new Error('у модели и эталона не нашлось общих суставов: назовите кости в «Правке»');
+  if (!pairs.some(([slot]) => slot === 'hips') || pairs.length < FEWEST_JOINTS) throw new Error('у модели и эталона не нашлось общих суставов: назовите кости в «Правке»');
   if (S.onFour !== M.onFour) throw new Error(S.onFour ? 'эталон стоит на четырёх лапах, а модель на двух ногах' : 'эталон стоит на двух ногах, а модель на четырёх лапах');
   const { json, bin } = readGlb(model.buffer), was = S.restWorld, { at, by, near, twists, backs } = places(T, S, M), { face, align } = alignment(T, S, M, pairs, false);
   const nodeOf = M.bones.map(b => b.userData?.[MARK] ?? -1), slotOf = new Map(pairs.map(([slot, i, k]) => [`${i}:${k}`, slot]));

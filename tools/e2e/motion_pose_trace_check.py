@@ -209,7 +209,7 @@ def check(bench):
         expect(status).to_be_hidden()
         expect(panel).to_contain_text("После Animator")
         bench.fits(panel, "03-trace-narrow")
-        page.set_viewport_size({"width": 400, "height": 860})
+        bench.resize(400, 860)
         tools_title = page.get_by_text("Инструменты анимации", exact=True)
         if not tools_title.is_visible():
             page.get_by_role("button", name="Свойства", exact=True).first.click()
@@ -230,7 +230,7 @@ def check(bench):
         assert conditions == [{"type": "root2d", "frame_indices": [12], "root_2d": [[.75, -1.25]]}]
         assert tools.evaluate("n => n.scrollWidth <= n.clientWidth + 1"), "Инструменты выходят за границу на 400 px"
         bench.shot("07-tools-400")
-        page.set_viewport_size({"width": 1440, "height": 900})
+        bench.resize(1440, 900)
     finally:
         bench.context.set_offline(False)
         page.remove_listener("request", sent)

@@ -24,6 +24,18 @@ export function hasWeightedMesh(scene) {
   });
 }
 
+/** Fewer joints than this are not a body: a skeleton that has less is not put into a model. */
+export const FEWEST_JOINTS = 8;
+
+/** Whether there may be a skeleton in the file at all. A file of movements alone has no skin, its bones are nodes that carry nothing;
+ *  a figure of stiff parts has a mesh on every bone, and they are moved. A chair has neither. */
+export function mayHaveSkeleton(scene) {
+  const nodes = scene?.nodes || [], joints = new Set((scene?.skins || []).flatMap(s => s.joints || []));
+  nodes.forEach((n, i) => { if (!('mesh' in n || 'camera' in n)) joints.add(i); });
+  for (const { channels = [] } of scene?.animations || []) for (const { target } of channels) if (Number.isInteger(target?.node)) joints.add(target.node);
+  return joints.size >= FEWEST_JOINTS;
+}
+
 export function readGlb(buffer) {
   const view = new DataView(buffer);
   if (view.getUint32(0, true) !== MAGIC) throw new Error('это не GLB');

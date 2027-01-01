@@ -562,7 +562,7 @@ export function mountRigBench(ctx) {
       if (B.perf) { setMap(''); B.perf.setCorrectives(B.file.rules || null); B.perf.pose(B.t, B.doc, B.sources); look.state.map = previousMap; look.dress(); }
     }
     opened = false; root.hidden = true;
-    review.leave(true); dropCandidate(); picker.release(); detach(); report(''); root.dataset.panel = '';
+    review.leave(true); dropCandidate(); picker.release(); seats.release(); detach(); report(''); root.dataset.panel = '';
     task.value = '';
     if (reset) { picker.reset(); seats.forget(); source.dataset.key = ''; skeleton = false; grid = true; setChildren(native); }
   }

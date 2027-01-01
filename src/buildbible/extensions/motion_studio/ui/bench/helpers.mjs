@@ -6,6 +6,8 @@
 //   D       how far the neighbour (the next bone of the limb) is turned from rest, in the axes of the bone both hang on
 //   θ       the twist in it round the line of the limb: of the shortest turn, or where a side of the neighbour has gone
 //   helper  slerp(1, D · R(−θ), lean) · R(twist · θ) · rest
+//   place   rest + K · (D − 1), D as the nine numbers of its matrix: a volume at a joint also goes aside when the joint bends. At a shoulder and
+//           a hip D is how the limb leans and not its roll: who has that one, the bone or the pieces, is another matter in every movement
 //
 // three.js comes from the caller.
 import { livelyParts } from './springs.mjs';
@@ -20,6 +22,10 @@ const holds = (middle, most, moves) => middle < Math.min(1.5, 0.1 * moves) && mo
 const GIVEN = 10;     // degrees of a correction over which what the clip had besides the rule goes away; more of it is given as many more
 const OVER = 225 * RAD;  // a limb is never wrung so far: a twist that reads as more has come from the other side
 const STILL = 0.05;   // degrees: turns of single precision are no nearer to each other
+
+const SLIDES = 5e-4;  // shares of the height: a helper that goes aside by less stays where it is
+const WELL = 0.5;     // of its way: nine places of ten have to be given back nearer than this, in clips the rule was not read off. One that goes by itself is off by all of it
+const EVEN = 1e-5;    // keeps the nine numbers small where the clips say little of them
 
 const wrap = a => a - ROUND * Math.round(a / ROUND);
 const along = (q, a) => wrap(2 * Math.atan2(a.x * q.x + a.y * q.y + a.z * q.z, q.w));
@@ -82,6 +88,38 @@ function shares(T, rows, axis, side) {
   return { axis, side, twist, lean: part };
 }
 
+/** The nine numbers of a turn, all of them 0 at rest. They have no seam at half a round, and a part of a body that turns goes by them evenly.
+ *  `leans` — the line of the limb, where only its lean is meant: the way it goes now and the products of that, for the shortest turn there has a seam
+ *  where the limb goes right back. */
+function nine(T, d, leans) {
+  if (leans) {
+    const a = leans.clone().applyQuaternion(d).toArray(), b = leans.toArray();
+    return [...a.map((v, k) => v - b[k]), ...[[0, 0], [1, 1], [2, 2], [0, 1], [0, 2], [1, 2]].map(([j, k]) => a[j] * a[k] - b[j] * b[k])];
+  }
+  const m = new T.Matrix4().makeRotationFromQuaternion(d).elements;
+  return [m[0] - 1, m[1], m[2], m[4], m[5] - 1, m[6], m[8], m[9], m[10] - 1];
+}
+const placed = (T, s, x) => new T.Vector3(...s.k.map(row => row.reduce((sum, v, k) => sum + v * x[k], 0))), within = (v, low, high) => Math.min(high, Math.max(low, v));
+/** How far from rest the helper stands while the neighbour is turned by `d`, in the axes of the bone both hang on. Past the turns and the
+ *  places the clips have shown it goes no farther. `roll` — { axis, side, at }: the neighbour has taken the roll of that bone over (`rolls.mjs`), the
+ *  clips had it in the bone, and the helper went round with it. */
+export function slideAt(T, { roll, ...s }, d) {
+  if (roll) {
+    const q = new T.Quaternion().setFromAxisAngle(roll.axis, twistIn(T, d, roll.axis, roll.side));
+    return slideAt(T, s, q.clone().invert().multiply(d)).add(roll.at).applyQuaternion(q).sub(roll.at);
+  }
+  const at = placed(T, s, nine(T, d, s.leans).map((v, k) => within(v, s.low[k], s.high[k])));
+  return at.set(...['x', 'y', 'z'].map((c, k) => within(at[c], s.low[9 + k], s.high[9 + k])));
+}
+/** The three rows of K by least squares, `rows`: { x: nine numbers, y: a place }. */
+function evenly(rows) {
+  const at = ['x', 'y', 'z'], m = Array.from({ length: 9 }, (_, a) => [...Array.from({ length: 9 }, (_, b) => rows.reduce((s, r) => s + r.x[a] * r.x[b], a === b ? EVEN * rows.length : 0)), ...at.map(c => rows.reduce((s, r) => s + r.x[a] * r.y[c], 0))]);
+  for (let i = 0; i < 9; i += 1) {  // symmetric and above nothing: the numbers on the diagonal are never 0
+    for (let j = 0; j < 9; j += 1) if (j !== i) { const f = m[j][i] / m[i][i]; for (let c = i; c < 12; c += 1) m[j][c] -= f * m[i][c]; }
+  }
+  return at.map((_, c) => m.map((row, i) => row[9 + c] / row[i]));
+}
+
 /** Which bone may be counted from which: everything that hangs on a bone of a limb beside the next one, but what moves by itself. */
 function pairs(perf) {
   const limbs = Object.values(perf.rig.limbs), chain = new Set(limbs.flatMap(l => [l.top, l.upper, l.lower, l.end, l.toe])), found = [];
@@ -93,9 +131,47 @@ function pairs(perf) {
     // the line of the limb: from the bone both hang on to the next joint, and for the first bone of a limb its own
     const axis = by === l.upper ? (next >= 0 ? perf.rest[next].p.clone().applyQuaternion(perf.rest[by].q) : null) : perf.rest[by].p.clone();
     if (!axis || axis.lengthSq() < 1e-12) continue;
-    perf.parentOf.forEach((p, i) => { if (p === on && i !== by && !chain.has(i) && !free.has(i) && !carries(i)) found.push({ i, by, axis: axis.clone().normalize() }); });
+    perf.parentOf.forEach((p, i) => { if (p === on && i !== by && !chain.has(i) && !free.has(i) && !carries(i)) found.push({ i, by, axis: axis.clone().normalize(), leans: by === l.upper ? axis.clone().normalize() : null }); });
   }
   return found;
+}
+
+/** One helper goes with one joint. What hangs on the hips is tried with both legs, and where the legs went alike in the clips either gives it back: the
+ *  nearer one is its own. One that lies between the two is left as the clip has it. `slack` — how much worse is still as good. */
+function single(perf, rules, slack) {
+  const far = r => perf.restWorld[r.i].distanceTo(perf.restWorld[r.by]), kept = [];
+  for (const i of new Set(rules.map(r => r.i))) {
+    const all = rules.filter(r => r.i === i), best = Math.min(...all.map(r => r.off)), [a, b] = all.filter(r => r.off <= 1.5 * best + slack).sort((x, y) => far(x) - far(y));
+    if (!b || far(a) < 0.9 * far(b)) kept.push(a);
+  }
+  return kept;
+}
+
+/** The helpers that also go aside, and how: [{ i, by, leans, k, low, high, off }], `low` and `high` of the nine numbers and the place. A rule is tried three times on a third of the clips it was not read off (of
+ *  a few clips, on a third of their time), by the turns it has seen, and only one that gives the places back is taken: then it is read off them all. */
+function readSlides(T, perf, list, sources) {
+  const each = Math.max(12, Math.floor(SAMPLES / Math.max(1, sources.length))), q = new T.Quaternion(), p = new T.Vector3(), found = [];
+  const rule = (rows, { i, by, leans }) => {
+    const bound = of => rows.reduce((m, r) => [...r.x, r.y.x, r.y.y, r.y.z].map((v, k) => of(m[k], v)), Array(12).fill(0));
+    return { i, by, leans, k: evenly(rows), low: bound(Math.min), high: bound(Math.max) };
+  };
+  for (const pair of list) {
+    const { i, by, leans } = pair, has = sources.filter(src => src.tracks.get(i)?.position && src.tracks.get(by)?.quaternion), back = perf.rest[by].q.clone().invert();
+    if (!has.length) continue;
+    const rows = has.flatMap((src, s) => Array.from({ length: each }, (_, k) => {
+      const t = src.duration * k / each, y = (perf._read(src, i, t, q, p), p.clone().sub(perf.rest[i].p));
+      perf._read(src, by, t, q, p);
+      return { y, x: nine(T, q.normalize().multiply(back), leans), third: (has.length < 3 ? Math.floor(12 * k / each) : s) % 3 };
+    }));
+    const middle = rows.reduce((sum, r) => sum.add(r.y), new T.Vector3()).divideScalar(rows.length), ways = rows.map(r => r.y.distanceTo(middle)).sort((a, b) => a - b);
+    if (ways.at(-1) * Math.abs(perf.bones[perf.parentOf[i]].getWorldScale(p).x) < SLIDES * perf.height) continue;
+    const off = [0, 1, 2].flatMap(third => {
+      const own = rule(rows.filter(r => r.third !== third), pair);
+      return rows.filter(r => r.third === third && r.x.every((v, k) => v >= own.low[k] && v <= own.high[k])).map(r => r.y.distanceTo(placed(T, own, r.x)));
+    }).sort((a, b) => a - b);
+    if (off.length > rows.length / 4 && share(off, 0.9) < WELL * share(ways, 0.9)) found.push({ ...rule(rows, pair), off: share(off, 0.9) / share(ways, 0.9) });
+  }
+  return single(perf, found, 0.05);
 }
 
 /** The rules of the helper bones of these clips. `sources` — clips laid on the figure (`perf.source`). */
@@ -123,18 +199,18 @@ function read(T, perf, list, sources) {
     }
     if (best) rules.push(best);
   }
-  return rules;
+  return single(perf, rules, 0.5);
 }
 
 /** The helper bones of the clip on the figure. Their rules are read off it and off some others of its file, and only when they are asked for:
- *  a clip nobody corrects costs nothing. `clips()` — those clips as sources, this one first; `told` — { rules, bones }: a clip from another skeleton has been given its helper bones
+ *  a clip nobody corrects costs nothing. `clips()` — those clips as sources, this one first; `told` — { rules, slides, bones }: a clip from another skeleton has been given its helper bones
  *  here (`rolls.mjs`), by these rules. */
 export class Helpers {
-  constructor(T, perf, clips, told = null) { Object.assign(this, { T, perf, clips, told: told && { rig: perf.rig, rules: told.rules }, laid: told?.bones || [], led: new Map(), _of: null, _list: [], _rules: null }); }
+  constructor(T, perf, clips, told = null) { Object.assign(this, { T, perf, clips, told: told && { rig: perf.rig, rules: told.rules, slides: told.slides || [] }, laid: told?.bones || [], led: new Map(), _of: null, _list: [], _rules: null, _slides: null }); }
 
   /** What may be a helper here. A skeleton whose joints have been told anew is looked at again. */
   get list() {
-    if (this._of !== this.perf.rig) { this._of = this.perf.rig; this._list = pairs(this.perf); this._heads = [...new Set(this._list.map(x => x.by))]; this._rules = null; }
+    if (this._of !== this.perf.rig) { this._of = this.perf.rig; this._list = pairs(this.perf); this._heads = [...new Set(this._list.map(x => x.by))]; this._rules = this._slides = null; }
     return this._list;
   }
   get rules() {
@@ -142,9 +218,19 @@ export class Helpers {
     if (!this._rules) this._rules = this.told?.rig === this.perf.rig ? this.told.rules : list.length ? read(this.T, this.perf, list, this.clips()) : [];
     return this._rules;
   }
+  /** Those that go aside, by the same clips. What rides on a bone has its place from it. */
+  get slides() {
+    const { list } = this;
+    if (!this._slides) this._slides = this.told?.rig === this.perf.rig ? this.told.slides : list.length ? readSlides(this.T, this.perf, list, this.clips()).filter(s => !this.rules.some(r => r.i === s.i && r.rides)) : [];
+    return this._slides;
+  }
 
-  /** The helpers that go with these bones, by number. The ones the laws of the rig count are theirs. */
-  of(bones) { const all = new Set(bones); return this.list.some(x => all.has(x.by)) ? this.rules.filter(r => all.has(r.by) && !this.perf.laws?.names.has(this.perf.names[r.i])).map(r => r.i) : []; }
+  /** The helpers that go with these bones, by number. The ones the laws of the rig count are theirs. `turn` — only those that turn with them: one that
+   *  only goes aside has a turn of its own. */
+  of(bones, turn = false) {
+    const all = new Set(bones), ours = list => list.filter(r => all.has(r.by) && !this.perf.laws?.names.has(this.perf.names[r.i])).map(r => r.i);
+    return this.list.some(x => all.has(x.by)) ? [...new Set([...ours(this.rules), ...(turn ? [] : ours(this.slides))])] : [];
+  }
 
   /** Lay the helpers by the pose the figure is in. `was(i, helper)` — the turn bone `i` has in the clip as far as it knows of this helper: a piece
    *  from elsewhere that turns the joint and holds nothing for the helper is like a correction (`pieces` — there are pieces). Where the bench has
@@ -160,7 +246,9 @@ export class Helpers {
       for (const i of this.of([by])) {
         const before = was(by, i).normalize(), apart = now.angleTo(before) / RAD;
         if (apart < STILL) continue;
-        const r = this.rules.find(x => x.i === i), b = perf.bones[i], own = was(i, i).normalize();
+        const its = x => x.i === i && x.by === by, r = this.rules.find(its), slide = this.slides.find(its), b = perf.bones[i], own = was(i, i).normalize();
+        if (slide) { b.position.add(slideAt(T, slide, d)).sub(slideAt(T, slide, from(by, before))); b.updateMatrixWorld(true); }
+        if (!r) continue;
         if (r.rides) {  // it hangs beside the bone: the bone takes it along as it stands, with its place
           const turned = now.clone().multiply(before.invert()), at = perf.bones[by].position;
           led.set(i, own.clone().multiply(turned.clone().multiply(own).invert()));

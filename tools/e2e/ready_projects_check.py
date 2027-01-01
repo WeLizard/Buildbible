@@ -128,3 +128,96 @@ def test_what_was_carried_over_opens_with_its_history(tmp_path):
                 assert 0 <= gap <= 40, (width, gap)
                 assert not edge_flaws(page), width
         browser.close()
+
+
+@pytest.mark.parametrize("moment", ["he is choosing the folder", "the project is open"])
+def test_an_answer_that_comes_late_does_not_close_the_project_again(tmp_path, moment):
+    """The list is read anew each time the page is shown. He may open a project before that answer comes."""
+    shelf = _carried(tmp_path)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        with running(tmp_path / "state") as studio, owner_page(browser, studio, tmp_path / "film", tmp_path / "companion", FILES) as (page, _):
+            page.set_default_timeout(15_000)
+            page.goto(studio[1])
+            page.on("dialog", lambda d: d.accept())  # is it the same project: yes
+            open_places(page)
+            page.evaluate("f => { window.BBFolderPicker.pick = async () => f; }", str(shelf / "_buildbible"))
+            block = page.locator(".pl-ready")
+            with page.expect_response("**/api/connected/ready") as first:
+                block.get_by_role("button", name="Открыть готовый проект…").click()
+            before = first.value.json()
+            bread = block.locator("li", has_text="Сайт пекарни")
+            expect(bread).to_have_attribute("data-state", "lost")
+
+            late = []
+            page.route("**/api/connected/ready", lambda route: route.continue_() if late else late.append(route))
+            open_places(page)
+            page.evaluate("() => { window.BBFolderPicker.pick = () => new Promise(done => { window.chosen = done; }); }")
+            bread.get_by_role("button", name="Указать папку…").click()
+            page.wait_for_function("() => Boolean(window.chosen)")
+            assert len(late) == 1
+
+            def answer():
+                with page.expect_response("**/api/connected/ready"):
+                    late[0].fulfill(json=before)
+                page.wait_for_timeout(300)
+
+            if moment == "he is choosing the folder":
+                answer()
+            page.evaluate("f => window.chosen(f)", str(tmp_path / "bakery far away"))
+            expect(bread).to_contain_text("Проект открыт, но эти его папки не нашлись")
+            if moment == "the project is open":
+                answer()
+            expect(bread).to_have_attribute("data-state", "connected")
+            expect(bread.get_by_role("button", name="Перейти")).to_be_visible()
+        browser.close()
+
+
+@pytest.mark.parametrize("moment", ["he is choosing the folder", "the project is being opened"])
+def test_a_folder_that_cannot_be_read_anew_does_not_break_the_opening(tmp_path, moment):
+    """While he opens a project the list is read anew and that fails. The project opens, and another folder can be shown after it."""
+    shelf = _carried(tmp_path)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        with running(tmp_path / "state") as studio, owner_page(browser, studio, tmp_path / "film", tmp_path / "companion", FILES) as (page, _):
+            page.set_default_timeout(15_000)
+            page.goto(studio[1])
+            page.on("dialog", lambda d: d.accept())
+            open_places(page)
+            page.evaluate("f => { window.BBFolderPicker.pick = async () => f; }", str(shelf / "_buildbible"))
+            block = page.locator(".pl-ready")
+            block.get_by_role("button", name="Открыть готовый проект…").click()
+            bread = block.locator("li", has_text="Сайт пекарни")
+            expect(bread).to_have_attribute("data-state", "lost")
+
+            read, opened = [], []   # the first of each waits
+            page.route("**/api/connected/ready", lambda route: route.continue_() if read else read.append(route))
+            page.route("**/api/connected/open", lambda route: route.continue_() if opened else opened.append(route))
+            open_places(page)
+            page.evaluate("() => { window.BBFolderPicker.pick = () => new Promise(done => { window.chosen = done; }); }")
+            bread.get_by_role("button", name="Указать папку…").click()
+            page.wait_for_function("() => Boolean(window.chosen)")
+
+            def lose():
+                with page.expect_response("**/api/connected/ready"):
+                    read[0].fulfill(status=404, json={"detail": "Папки нет"})
+                page.wait_for_timeout(300)
+
+            if moment == "he is choosing the folder":
+                lose()
+            with page.expect_request("**/api/connected/open"):
+                page.evaluate("f => window.chosen(f)", str(tmp_path / "bakery far away"))
+            if moment == "the project is being opened":
+                lose()
+            while not opened:   # it is sent, and comes to the route a moment later
+                page.wait_for_timeout(20)
+            opened[0].continue_()
+            expect(bread).to_contain_text("Проект открыт, но эти его папки не нашлись")
+            expect(bread.get_by_role("button", name="Перейти")).to_be_visible()
+
+            page.evaluate("f => { window.BBFolderPicker.pick = async () => f; }", str(shelf))
+            with page.expect_response("**/api/connected/ready") as again:
+                block.get_by_role("button", name="Показать другую папку…").click()
+            assert again.value.ok
+            expect(block.locator("li", has_text="Маяк")).to_be_visible()
+        browser.close()

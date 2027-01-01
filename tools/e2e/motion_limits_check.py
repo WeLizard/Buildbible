@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -71,9 +70,12 @@ def check(bench):
     # a file that cannot be read is named, and the figure goes on as people do
     beside.write_text('{"joints": {"tail": {"bend": 5}}}', encoding="utf-8")
     opened()
-    expect(page.locator(".cx-toast.bad", has_text=re.compile("сустава tail нет"))).to_be_visible()
     expect(fold.locator("summary")).to_have_text("Пределы суставов: как у людей")
     bench.shot("5-wrong-file")
+    for _ in range(150):  # the stage hears a message as it comes: the message itself is gone in seconds, sooner than a busy computer draws the card
+        if bench.errors:
+            break
+        page.wait_for_timeout(100)
     assert bench.errors and all("сустава tail нет" in e for e in bench.errors), bench.errors
     bench.errors.clear()
 

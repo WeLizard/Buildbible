@@ -116,9 +116,9 @@ function label(f) {
   return f.name;
 }
 
-// This only checks the GLB declarations. Loading the selected exact file still
+// This only checks the GLB declarations: `told` is asked about them. Loading the selected exact file still
 // verifies the actual SkinnedMesh. Unknown is not evidence that a rig is missing.
-export async function probeRig(url, signal, request = fetch) {
+export async function probeRig(url, signal, request = fetch, told = hasWeightedMesh) {
   let total;
   async function bytes(from, size) {
     const end = from + size - 1;
@@ -138,10 +138,10 @@ export async function probeRig(url, signal, request = fetch) {
   if (new DataView(header).getUint32(8, true) !== total) return null;
   const size = glbSceneBytes(header);
   if (!size || size > 2 * 1024 * 1024) return null;
-  return hasWeightedMesh(JSON.parse(new TextDecoder().decode(await bytes(20, size))));
+  return told(JSON.parse(new TextDecoder().decode(await bytes(20, size))));
 }
 
-function rigChecks(env) {
+export function rigChecks(env, told) {
   const cache = new Map(), queue = [];
   const active = new Set();
   function pump() {
@@ -150,7 +150,7 @@ function rigChecks(env) {
       const request = new AbortController();
       active.add(request);
       const timer = setTimeout(() => request.abort(), 6500);
-      probeRig(url, request.signal).then(resolve, () => resolve(null)).finally(() => {
+      probeRig(url, request.signal, undefined, told).then(resolve, () => resolve(null)).finally(() => {
         clearTimeout(timer); active.delete(request); pump();
       });
     }

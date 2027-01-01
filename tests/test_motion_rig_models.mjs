@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { glbSceneBytes, hasWeightedMesh, writeGlb } from '../src/buildbible/extensions/motion_studio/ui/bench/glb.mjs';
+import { glbSceneBytes, hasWeightedMesh, mayHaveSkeleton, writeGlb } from '../src/buildbible/extensions/motion_studio/ui/bench/glb.mjs';
 import { probeRig, rigCatalog, rigPage, usableModels } from '../src/buildbible/extensions/motion_studio/ui/bench/rig-models.mjs';
 
 const file = (path, extra = {}) => ({ source: 'product', name: path.split('/').pop(), path, ...extra });
@@ -78,6 +78,17 @@ test('the current review revision can be recovered without becoming a second cha
   assert.equal(rigCatalog([model], project).all.has(key), false);
 });
 
+test('a skeleton may come without a skin, a thing has none', () => {
+  const bones = Array.from({ length: 12 }, (_, i) => ({ children: [i + 1] })), joints = bones.map((_, i) => i);
+  assert.equal(mayHaveSkeleton({ nodes: bones }), true);  // a file of movements alone
+  const stiff = bones.map(n => ({ ...n, mesh: 0 })), moved = joints.map(node => ({ target: { node } }));
+  assert.equal(mayHaveSkeleton({ nodes: stiff }), false);  // a cupboard of twelve parts
+  assert.equal(mayHaveSkeleton({ nodes: stiff, animations: [{ channels: moved }] }), true);  // a robot of stiff parts
+  assert.equal(mayHaveSkeleton({ nodes: stiff, skins: [{ joints }] }), true);
+  assert.equal(mayHaveSkeleton({ nodes: [{}, { mesh: 0 }, { camera: 0 }], animations: [{ channels: [{ target: { node: 1 } }] }] }), false);
+  for (const nothing of [null, {}, { nodes: [], skins: [{}], animations: [{}] }]) assert.equal(mayHaveSkeleton(nothing), false);
+});
+
 test('a scene needs a skinned node, joints and weights, not just an animation or a mesh', () => {
   const mesh = { primitives: [{ attributes: { WEIGHTS_0: 0, JOINTS_0: 1 } }] };
   const scene = { nodes: [{ skin: 0, mesh: 0 }], skins: [{ joints: [1] }], meshes: [mesh] };
@@ -118,6 +129,7 @@ test('rig checks reject partial responses for a different range or a changed GLB
     } });
   };
   assert.equal(await probeRig('x', null, reader()), false);
+  assert.equal(await probeRig('x', null, reader(), () => true), true);
   assert.equal(await probeRig('x', null, reader(() => ({ size: data.byteLength + 1 }))), null);
   for (const change of [
     start => ({ start: start + 1 }),

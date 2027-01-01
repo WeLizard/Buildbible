@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { figure, laid, T, walker } from './motion_man.mjs';
 const B = '../src/buildbible/extensions/motion_studio/ui/bench/';
-const { Performer } = await import(`${B}performer.mjs`), { bake, bear, lay } = await import(`${B}take.mjs`), { newLayer } = await import(`${B}doc.mjs`), { blendMotion } = await import(`${B}motion-blend.mjs`), { correctAnatomy } = await import(`${B}joint-limits.mjs`);
+const { Performer } = await import(`${B}performer.mjs`), { bake, bear, lay } = await import(`${B}take.mjs`), { newLayer } = await import(`${B}doc.mjs`), { blendMotion } = await import(`${B}motion-blend.mjs`), { correctAnatomy } = await import(`${B}joint-limits.mjs`), { slideAt } = await import(`${B}helpers.mjs`);
 
 const RAD = Math.PI / 180, FPS = 30, LONG = 2;
 const about = (v, degrees) => new T.Quaternion().setFromAxisAngle(v, degrees * RAD);
@@ -11,8 +11,9 @@ const apart = (a, b) => a.angleTo(b) / RAD;
 
 /** The man with helper bones on his left forearm and the clip of a rig that counts them: the hand is turned by `twist(t)` round the forearm
  *  after it is bent by `bend(t)`, and the rig gives the pieces their shares of the twist. Every number here is of the rig, none of the bench.
- *  `left(t)` — a piece was forgotten there and stands at rest. */
-async function armed({ twist = t => 60 * Math.sin(Math.PI * t), bend = t => 35 * Math.sin(2 * Math.PI * t), fold = 0.5, left = () => false } = {}) {
+ *  `left(t)` — a piece was forgotten there and stands at rest. `aside(t, turn)` — how far the volume at the wrist goes from its place, `turn` is that of the hand;
+ *  `swings(t)` — and the strap. */
+async function armed({ twist = t => 60 * Math.sin(Math.PI * t), bend = t => 35 * Math.sin(2 * Math.PI * t), fold = 0.5, left = () => false, aside = null, swings = null } = {}) {
   const { root, rig, bones } = await figure(), { lower, end } = rig.limbs.armL, forearm = bones[lower], line = bones[end].position.clone().normalize();
   const add = (name, at, turn) => { const b = new T.Bone(); b.name = name; b.position.copy(bones[end].position).multiplyScalar(at); b.quaternion.copy(turn); forearm.add(b); return b; };
   const lying = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), line);
@@ -30,6 +31,9 @@ async function armed({ twist = t => 60 * Math.sin(Math.PI * t), bend = t => 35 *
     strap: t => about(side, 25 * Math.sin(9 * t) + 10 * Math.cos(23 * t)) };
   const track = (bone, name, turn) => new T.QuaternionKeyframeTrack(`${bone}.quaternion`, times, times.flatMap(t => turn(t).multiply(rest(name)).toArray()));
   const tracks = Object.entries(want).map(([k, turn]) => (k === 'hand' ? track(perf.bones[hand].name, perf.names[hand], turn) : track(k, k, turn)));
+  for (const [name, by] of Object.entries({ wrist_out: aside, strap: swings })) {
+    if (by) tracks.push(new T.VectorKeyframeTrack(`${name}.position`, times, times.flatMap(t => perf.rest[perf.byName.get(name)].p.clone().add(by(t, want.hand(t))).toArray())));
+  }
   const it = laid(perf, LONG, tracks);
   const turned = name => { const i = perf.byName.get(name); return perf.bones[i].quaternion.clone().multiply(perf.rest[i].q.clone().invert()); };
   return { it, perf, hand, line, twist, bend, want, handed, turned };
@@ -135,10 +139,97 @@ test('a bone the laws of the rig count is theirs', async () => {
   assert.ok(apart(turned('piece_b'), want.piece_b(t)) > 20);
 });
 
+/** A volume that stands off the wrist and goes half the way of the hand, in a rig with a taste of its own: a little more when it bends one way. */
+const OFF = new T.Vector3(0.012, 0.004, 0.02), halfway = (t, turn) => OFF.clone().applyQuaternion(new T.Quaternion().slerp(turn, 0.5)).sub(OFF).multiplyScalar(1 + 0.3 * turn.x);
+
+test('a volume that goes aside when the joint bends goes aside on the bench too, and in the file', async () => {
+  const { it, perf, hand, line, twist, bend, want, handed } = await armed({ aside: halfway, swings: t => new T.Vector3(0.02 * Math.sin(9 * t), 0.01 * Math.cos(23 * t), 0) }), own = perf.rest[hand].q;
+  const pad = perf.byName.get('wrist_out'), strap = perf.byName.get('strap'), goes = (i, by) => perf.bones[i].position.distanceTo(perf.rest[i].p.clone().add(by));
+  assert.deepEqual(it.sources.helpers.slides.map(s => perf.names[s.i]), ['wrist_out'], 'the strap goes as it likes');
+  let most = 0;
+  for (let f = 0; f <= LONG * FPS; f += 4) {
+    const t = f / FPS, now = want.hand(t).multiply(own), turn = handed(twist(t) * 0.5, bend(t) * -0.6);
+    it.doc.layers = [];
+    perf.pose(t, it.doc, it.sources);
+    assert.ok(goes(pad, halfway(t, want.hand(t))) < 1e-6, 'a clip nobody has corrected plays as it came');
+    put(it, perf.names[hand], now.clone().invert().multiply(turn).multiply(own));
+    perf.pose(t, it.doc, it.sources);
+    most = Math.max(most, halfway(t, turn).distanceTo(halfway(t, want.hand(t))));
+    assert.ok(goes(pad, halfway(t, turn)) < 0.0012, `at ${t} the volume is ${1000 * goes(pad, halfway(t, turn))} mm from where the rig puts it`);
+  }
+  assert.ok(most > 0.008, `it had ${1000 * most} mm to go`);
+  const t = 0.5, now = want.hand(t).multiply(own), turn = handed(twist(t) * 0.5, 0);
+  it.doc.layers = [];
+  put(it, perf.names[hand], now.clone().invert().multiply(turn).multiply(own));
+  const { baked, touched } = bake(it, 'move'), out = new T.Vector3().fromArray(baked.tracks.find(x => x.name === 'wrist_out').translation, 3 * t * FPS);
+  assert.ok(touched.has('wrist_out') && !touched.has('strap'));
+  assert.ok(out.distanceTo(perf.rest[pad].p.clone().add(halfway(t, turn))) < 0.0012);
+  perf.pose(t, it.doc, it.sources);
+  assert.ok(goes(strap, new T.Vector3(0.02 * Math.sin(9 * t), 0.01 * Math.cos(23 * t), 0)) < 1e-3, 'nobody has moved the strap');
+});
+
+/** The man with a volume at each hip: both hang on the pelvis and go aside as their own leg lifts. `lifts(t, left)` — how far each leg is up; `scale` — of the whole figure. */
+async function hipped(lifts, scale = [1, 1, 1]) {
+  const { root, rig, bones } = await figure(), over = bones[rig.hips], sides = ['legL', 'legR'], off = new T.Vector3(0.03, 0.05, -0.04);
+  const pads = sides.map((id, k) => { const b = new T.Bone(); b.name = `hip_out_${'LR'[k]}`; b.position.copy(bones[rig.limbs[id].upper].position).add(new T.Vector3(k ? -0.06 : 0.06, 0, 0)); over.add(b); return b; });
+  root.scale.set(...scale); root.updateMatrixWorld(true);
+  const mesh = []; root.traverse(o => { if (o.isSkinnedMesh) mesh.push(o); });
+  for (const m of mesh) m.bind(new T.Skeleton([...m.skeleton.bones, ...pads], [...m.skeleton.boneInverses, ...pads.map(b => b.matrixWorld.clone().invert())]), m.bindMatrix);
+  const perf = new Performer(T, root), times = Array.from({ length: LONG * FPS + 1 }, (_, f) => f / FPS), legs = sides.map(id => perf.rig.limbs[id].upper), up = by => about(new T.Vector3(1, 0, 0), -by);
+  const goes = by => off.clone().applyQuaternion(up(by)).sub(off).multiplyScalar(0.5), tracks = legs.flatMap((i, k) => [
+    new T.QuaternionKeyframeTrack(`${perf.bones[i].name}.quaternion`, times, times.flatMap(t => up(lifts(t, !k)).multiply(perf.rest[i].q).toArray())),
+    new T.VectorKeyframeTrack(`${pads[k].name}.position`, times, times.flatMap(t => pads[k].position.clone().add(goes(lifts(t, !k))).toArray()))]);
+  return { it: laid(perf, LONG, tracks), perf, legs, pads: pads.map(b => perf.byName.get(b.name)), up };
+}
+
+test('a volume at a hip goes with its own leg, also where both legs went alike in the clip', async () => {
+  for (const lifts of [t => 50 * Math.sin(Math.PI * t / LONG) ** 2, (t, left) => 35 * Math.sin(Math.PI * t * 2) * (left ? 1 : -1)]) {
+    const { it, perf, legs, pads, up } = await hipped(lifts), { slides } = it.sources.helpers;
+    assert.deepEqual(slides.map(s => [s.i, s.by]).sort(), pads.map((p, k) => [p, legs[k]]).sort());
+    for (const k of [0, 1]) {
+      it.doc.layers = [];
+      perf.pose(0.6, it.doc, it.sources);
+      const was = pads.map(p => perf.bones[p].position.clone()), q = perf.rest[legs[k]].q;
+      put(it, perf.names[legs[k]], q.clone().invert().multiply(up(20)).multiply(q));
+      perf.pose(0.6, it.doc, it.sources);
+      const gone = pads.map((p, n) => 1000 * perf.bones[p].position.distanceTo(was[n]));
+      assert.ok(gone[k] > 2 && gone[1 - k] < 0.01, `one leg is turned, the volumes go ${gone} mm`);
+    }
+  }
+});
+
+test('a figure that is mirrored whole has its volumes too', async () => {
+  for (const scale of [[-1, 1, 1], [1, 1, -1]]) assert.equal((await hipped(t => 50 * Math.sin(Math.PI * t / LONG) ** 2, scale)).it.sources.helpers.slides.length, 2, String(scale));
+});
+
+test('a limb that goes right over to the other side takes its volume along without a leap', () => {
+  const leans = new T.Vector3(0, -1, 0), k = [0, 1, 2].map(row => Array.from({ length: 9 }, (_, n) => 0.03 * Math.cos(row * 5 + n * 3))), slide = { leans, k, low: Array(12).fill(-9), high: Array(12).fill(9) };
+  for (const way of [[1, 0, 0], [0.2, 0, 1]]) {
+    let was = null;
+    for (let by = 150; by <= 210; by += 1) {
+      const now = slideAt(T, slide, about(new T.Vector3(...way).normalize(), by));
+      assert.ok(!was || now.distanceTo(was) < 0.006, `at ${by}° it leaps by ${1000 * now.distanceTo(was || now)} mm`);
+      was = now;
+    }
+  }
+});
+
+test('past the turns the clips have shown a volume goes no farther', async () => {
+  const { it, perf, hand, line, want } = await armed({ aside: halfway }), pad = perf.byName.get('wrist_out'), far = Math.max(...Array.from({ length: 61 }, (_, f) => halfway(0, want.hand(f / FPS)).length()));
+  for (const by of [90, 180, 270]) {
+    const now = want.hand(0.5).multiply(perf.rest[hand].q);
+    it.doc.layers = [];
+    put(it, perf.names[hand], now.clone().invert().multiply(about(new T.Vector3(1, 1, 0).normalize(), by)).multiply(now));
+    perf.pose(0.5, it.doc, it.sources);
+    assert.ok(perf.bones[pad].position.distanceTo(perf.rest[pad].p) < 2 * far, `turned by ${by}° it is ${1000 * perf.bones[pad].position.distanceTo(perf.rest[pad].p)} mm away, in the clip at most ${1000 * far}`);
+  }
+});
+
 test('a clip of a figure without helpers costs nothing and changes nothing', async () => {
   const perf = await figure(), it = laid(perf, 1, [new T.QuaternionKeyframeTrack(`${perf.bones[perf.rig.limbs.armL.end].name}.quaternion`, [0, 1], [...perf.rest[perf.rig.limbs.armL.end].q.toArray(), ...perf.rest[perf.rig.limbs.armL.end].q.toArray()])]);
   assert.deepEqual(it.sources.helpers.list, []);
   assert.deepEqual(it.sources.helpers.rules, []);
+  assert.deepEqual(it.sources.helpers.slides, []);
 });
 
 /** What a bone is turned by from rest, in a pose of this assembly. */
@@ -173,6 +264,19 @@ test('a part blended in from another clip brings its helpers once', async () => 
   assert.ok(apart(posed(perf, it, 1, perf.names[hand]), about(line, 90)) < 0.1);
   assert.ok(apart(posed(perf, it, 1, 'piece_b'), about(line, 60)) < 1, `${apart(posed(perf, it, 1, 'piece_b'), about(line, 60))}`);
   assert.ok(apart(posed(perf, it, 0.1, 'piece_b'), want.piece_b(0.1)) < 0.05);
+});
+
+test('a part blended in from another clip brings the turn of a volume that only goes aside with the hand', async () => {
+  const swings = t => new T.Vector3(0.02 * Math.sin(9 * t), 0.01 * Math.cos(23 * t), 0), { it, perf, hand, line } = await armed({ aside: halfway, swings }), pad = perf.byName.get('wrist_out'), own = about(new T.Vector3(1, 0, 0), 85);
+  // in this clip the volume goes aside with the hand and turns as it likes
+  const src = it.sources.base, track = src.clip.tracks.find(t => t.name === 'wrist_out.quaternion'), at = new T.Quaternion();
+  track.times.forEach((t, f) => about(new T.Vector3(0, 1, 0), 30 * Math.sin(7 * t) + 9 * Math.cos(19 * t)).multiply(perf.rest[pad].q).toArray(track.values, 4 * f));
+  const fresh = laid(perf, LONG, src.clip.tracks);
+  assert.deepEqual([fresh.sources.helpers.of([hand], true).includes(pad), fresh.sources.helpers.of([hand]).includes(pad)], [false, true]);
+  const clip = new T.AnimationClip('other', LONG, [[hand, about(line, 20)], [pad, own]].map(([i, q]) => new T.QuaternionKeyframeTrack(`${perf.bones[i].name}.quaternion`, [0, LONG], [0, 1].flatMap(() => at.copy(q).multiply(perf.rest[i].q).toArray()))));
+  const { layer } = blendMotion({ perf, doc: fresh.doc, sources: fresh.sources }, { source: perf.source(clip), base: [0.2, 1, 1.8], donor: [0, 1, LONG], parts: [perf.rig.parts.find(p => p.bones.includes(hand)).id], weight: 1, fps: FPS, duration: LONG });
+  assert.ok(layer.bones.wrist_out, Object.keys(layer.bones).join());
+  assert.ok(apart(posed(perf, fresh, 1, 'wrist_out'), own) < 0.1, `${apart(posed(perf, fresh, 1, 'wrist_out'), own)}° from the other clip`);
 });
 
 test('the rules are of the clip: another clip laid on the same figure takes nothing from it', async () => {
