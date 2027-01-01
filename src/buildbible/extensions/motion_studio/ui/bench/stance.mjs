@@ -8,11 +8,13 @@
 // pelvis comes level, the trunk comes upright or down to the lean of its pace, the head stops hanging to one side or looking up.
 import { shoulderOnChest } from './anatomy.mjs';
 import { newDoc } from './doc.mjs';
+import { standOf } from './stand.mjs';
 
 const DEG = 180 / Math.PI;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const share = (list, k) => { const v = [...list].sort((a, b) => a - b); return v[Math.floor((v.length - 1) * k)] ?? 0; };
-const STRAIGHT = 0.997, CROUCH = 0.86, COLLAR = 18, EASY = 3;
+const STRAIGHT = 0.997, CROUCH = 0.86, EASY = 3;
+const COLLAR = { from: [0.56, 0.76], to: [0.87, 0.94] };  // shares of what a collar bone can do: from where on it comes back and what it never gets past, with the arm down and up: a raised arm lifts it by itself
 const SOFT = 0.2;      // seconds a lean comes to its new measure in at the edges of the stretch it is put right on
 /** What can be put right, by the finding it answers. */
 export const UPRIGHT = { tilt: ['level'], list: ['side'], stoop: ['back', 'ahead'], nod: ['head'], chin: ['chin'] };
@@ -65,7 +67,7 @@ export function readStance(T, perf, source, duration, fps, laws = null) {
   const worst = kind => { const own = laws?.extra?.[kind]; return own ? Math.round(own.reduce((m, v) => (Math.abs(v) > Math.abs(m) ? v : m), 0)) : 0; };
   // a run leans ahead by itself: only what is over that is the capture's
   const own = laws?.calm ? share(laws.calm.filter((_, f, all) => long[Math.round(f / Math.max(1, all.length - 1) * (n - 1))] > best - 0.08), 0.5) - EASY : 0;
-  return { reach, best, knee: crouch ? Math.round(kneeOf(best)) : 0, back: back - own > 6 && back < 45 ? Math.round(back) : 0, collar: high > 30 ? Math.round(high) : 0,
+  return { reach, best, knee: crouch ? Math.round(kneeOf(best)) : 0, back: back - own > 6 && back < 45 ? Math.round(back) : 0, collar: high > COLLAR.to[1] * perf.limits.collar.any ? Math.round(high) : 0,
     tilt: worst('tilt'), list: worst('list'), ahead: worst('stoop'), nod: worst('nod'), chin: worst('chin'), extra: laws?.extra || null, calm: laws?.calm || null, down: laws?.seen.states.map(s => ['lies', 'tumbles', 'falls'].includes(s)) || null, fps, loop: perf.cyclic };
 }
 
@@ -98,7 +100,7 @@ export function straighten(T, perf, source, clip, fault, amount, fps) {
       const want = Math.max(r, open(r + (STRAIGHT - fault.best) * smooth(fault.best - 0.22, fault.best, r) * legs)) * fault.reach[k];
       const flat = v.x * v.x + v.z * v.z, h = Math.sqrt(Math.max(0, want * want - flat)) - v.y;
       // the leg that stands decides, the one in the air follows
-      const w = Math.exp(-Math.max(0, at(l.end).y - perf.restWorld[l.end].y) / (0.03 * perf.height)) + 1e-4;
+      const w = Math.exp(-Math.max(0, at(l.end).y - standOf(perf).world[l.end].y) / (0.03 * perf.height)) + 1e-4;
       sum += Math.max(0, h) * w; all += w;
     });
     rise[f] = sum / all;
@@ -167,11 +169,10 @@ export function straighten(T, perf, source, clip, fault, amount, fps) {
       }
     }
     if (collars) for (const { i, arm } of b.collars) {
-      const bone = perf.bones[i], rest = perf.rest[i].q, a = bone.quaternion.angleTo(rest) * DEG;
-      if (a <= COLLAR) continue;
-      // an arm above the shoulder lifts the collar bone by itself: it may go further then
-      const v = at(arm.lower).sub(at(arm.upper)).normalize(), room = 10 + 17 * smooth(0, 0.85, v.y);
-      const soft = COLLAR + room * (1 - Math.exp(-(a - COLLAR) / room));
+      const bone = perf.bones[i], rest = perf.rest[i].q, a = bone.quaternion.angleTo(rest) * DEG, up = smooth(0, 0.85, at(arm.lower).sub(at(arm.upper)).normalize().y);
+      const [from, to] = [COLLAR.from, COLLAR.to].map(([down, raised]) => perf.limits.collar.any * (down + (raised - down) * up));
+      if (a <= from) continue;
+      const soft = from + (to - from) * (1 - Math.exp(-(a - from) / (to - from)));
       bone.quaternion.copy(rest.clone().slerp(bone.quaternion, 1 - (1 - soft / a) * collars)).normalize(); bone.updateMatrixWorld(true);
     }
     keep.forEach(([i, q]) => put(i, q));

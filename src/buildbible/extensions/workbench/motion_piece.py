@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, Optional
 
 from ...onboarding import engines, jobs
 from ..motion_studio import engine_exec, unimate_exec
-from . import motion_carry
+from . import character_rules, motion_carry
 
 PIECE = "motion-piece"
 KINDS = ("human", "own")
@@ -70,16 +70,18 @@ def _between(engine: engines.Engine, merged: Dict[str, Any], character: Path, as
 MAKERS: Dict[str, Maker] = {"kimodo": _whole_body, "unimate": _own_rig, "motionbricks": _between}
 
 
-def lay(inputs: Dict[str, Path], params: Dict[str, Any], out: Path, piece: Dict[str, Any], count: Callable[[Path, Path, Path], Dict[str, Any]], ready: str) -> Dict[str, Path]:
+def lay(inputs: Dict[str, Path], params: Dict[str, Any], out: Path, piece: Dict[str, Any], count: Callable[[Path, Path, Path], Dict[str, Any]], ready: str, state: Optional[Path]) -> Dict[str, Path]:
     """What every piece goes through, a stretch made by words as well as clothes counted as cloth. ``count`` is given the
-    folder of the work, that of what the movement is and that of what has to be made, and returns what the engine told."""
+    folder of the work, that of what the movement is and that of what has to be made, and returns what the engine told.
+    ``state``: where the Studio remembers the rules of a figure."""
     body, work = Path(inputs.get("character") or inputs["motion"]), out / "_work"
     around, made = work / "around", work / "made"
     for folder in (around, made):
         folder.mkdir(parents=True, exist_ok=True)
     try:
         request = {"motion": str(inputs["motion"]), "character": str(inputs["character"]) if "character" in inputs else None, "clip": params.get("clip") or "",
-                   "title": str(params.get("name") or "").strip(), "stance": False, "feet": False, "moments": int(params.get("frames") or 8), "row": 300, "out": str(work)}
+                   "title": str(params.get("name") or "").strip(), "stance": False, "feet": False, "moments": int(params.get("frames") or 8), "row": 300, "out": str(work),
+                   **character_rules.joints_of(state, body)}
         motion_carry.take(work, {**request, "piece": {**piece, "give": True, "dir": str(around)}}, lambda line: motion_carry.progress_line(line, 0, .1))
         jobs.check_cancelled()
         told = count(work, around, made)
@@ -121,6 +123,6 @@ def executor(state: Callable[[], Optional[Path]]) -> engines.Executor:
             "at": float(params["from_s"]), "to": float(params["to_s"]), "kind": kind, "parts": parts,
             "body": str(engine_exec.HERE / "skeletons" / f"{engine.body['skeleton']}.json") if kind == "human" else None,
             **{k: int(merged[k]) for k in ("margin", "most", "least")},
-            "note": {"says": says, "asked": asked, "engine": engine.id, "seed": seed}}, count, "Кусок готов")
+            "note": {"says": says, "asked": asked, "engine": engine.id, "seed": seed}}, count, "Кусок готов", state())
 
     return engines.Executor(PIECE, run, problem)

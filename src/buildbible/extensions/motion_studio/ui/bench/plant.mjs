@@ -4,6 +4,7 @@
 // the floor, where it stands, and that a sole which stands is flat. A heel goes up over the toe, a toe over the heel, as in
 // the movement; the hips stand as high over a planted foot as the leg is bent. three.js comes from the caller.
 import { heldBy, laidDown, laidFlat, level, SHIN, smooth, soleBias, standsOf, toeDown } from './ground.mjs';
+import { standOf } from './stand.mjs';
 import { soleOf } from './weight.mjs';
 
 const HIGH = [0.005, 0.03]; // over the floor, shares of the height: lower the floor tells where the foot is, higher the hip does
@@ -35,29 +36,29 @@ const innerOf = (sole, toBall, ankle) => {
  * its first frame and after its last one: a foot that stands over the seam stands once, and the end goes on as the beginning.
  */
 export function feetOnFloor(T, { from, to, pairs, face, scale, n, fps, duration, cyclic = false }) {
-  const V = () => new T.Vector3(), back = face.clone().invert(), h = to.height, own = from.height, flat = !from.onFour && !to.onFour, beasts = from.onFour && to.onFour;
+  const V = () => new T.Vector3(), stoodA = standOf(from), stoodB = standOf(to), back = face.clone().invert(), h = to.height, own = from.height, flat = !from.onFour && !to.onFour, beasts = from.onFour && to.onFour;
   const way = [], tall = [], hips = new Float32Array(n), asks = Array.from({ length: n }, () => []);
   const last = n - 1, lap = V(), rounds = f => (!cyclic ? 0 : f < 0 ? -1 : f > last ? 1 : 0), inClip = f => f - rounds(f) * last;  // a frame before the first or after the last one
   const around = (list, moved) => (cyclic ? [...list.slice(0, last).map(x => moved(x, -1)), ...list, ...list.slice(1).map(x => moved(x, 1))] : list), first = cyclic ? last : 0;
-  const placeOf = (perf, i) => perf.bones[i].getWorldPosition(V()), turnOf = (perf, i) => perf.bones[i].getWorldQuaternion(new T.Quaternion()).multiply(perf.restTurn[i].clone().invert());
+  const placeOf = (perf, i) => perf.bones[i].getWorldPosition(V()), turnOf = (perf, i) => perf.bones[i].getWorldQuaternion(new T.Quaternion()).multiply(standOf(perf).turn[i].clone().invert());
   const feet = pairs.map(({ id, a, b, align, share }) => {
-    const A = from.restWorld[a.end], B = to.restWorld[b.end], tip = a.toe >= 0 ? from.restWorld[a.toe] : A.clone().addScaledVector(from.front, 0.1 * own);
+    const A = stoodA.world[a.end], B = stoodB.world[b.end], tip = a.toe >= 0 ? stoodA.world[a.toe] : A.clone().addScaledVector(from.front, 0.1 * own);
     const heel = A.clone().addScaledVector(tip.clone().sub(A).setY(0), -0.35).setY(tip.y), span = (i, k) => to.restWorld[i].distanceTo(to.restWorld[k]);
     const sole = soleOf(T, to, b);
-    return { id, a, b, align, share, rows: [], ends: beasts ? [tip.clone().sub(A)] : [tip.clone().sub(A), heel.sub(A)], sole, inner: innerOf(sole, b.toe >= 0 ? to.restWorld[b.toe].clone().sub(B).setY(0) : null, B), ankle: B, long: STRAIGHT * (span(b.upper, b.lower) + span(b.lower, b.end)),
-      knuckle: b.toe >= 0 ? to.restWorld[b.toe].clone().sub(B) : null, plan: [], held: null, tips: [], stays: [] };
+    return { id, a, b, align, share, rows: [], ends: beasts ? [tip.clone().sub(A)] : [tip.clone().sub(A), heel.sub(A)], sole, inner: innerOf(sole, b.toe >= 0 ? stoodB.world[b.toe].clone().sub(B).setY(0) : null, B), ankle: B, long: STRAIGHT * (span(b.upper, b.lower) + span(b.lower, b.end)),
+      knuckle: b.toe >= 0 ? stoodB.world[b.toe].clone().sub(B) : null, plan: [], held: null, tips: [], stays: [] };
   });
 
   /** From the ankle of the character to a point of its sole, for these turns of the foot and the toe. */
-  const ofToe = (one, i) => { for (let k = i; k >= 0 && k !== one.b.end; k = to.parentOf[k]) if (k === one.b.toe) return true; return false; };
-  const pointOf = (one, { i, p }, foot, toe) => (one.knuckle && ofToe(one, i) ? one.knuckle.clone().applyQuaternion(foot).add(p.clone().sub(one.ankle).sub(one.knuckle).applyQuaternion(toe)) : p.clone().sub(one.ankle).applyQuaternion(foot));
+  const ofToe = (one, i) => { for (let k = i; k >= 0 && k !== one.b.end; k = to.parentOf[k]) if (one.b.toes.includes(k)) return stoodB.world[k].clone().sub(one.ankle); return null; };
+  const pointOf = (one, { i, p }, foot, toe) => { const from = ofToe(one, i); return from ? p.clone().sub(one.ankle).sub(from).applyQuaternion(toe).add(from.applyQuaternion(foot)) : p.clone().sub(one.ankle).applyQuaternion(foot); };
   /** How high the ankle is when the lowest point of the sole just touches the floor. */
   const touching = (one, foot, toe, points = one.sole) => points.reduce((y, s) => Math.max(y, s.p.y - pointOf(one, s, foot, toe).y), -Infinity);
   const upright = r => smooth(r.shin, ...SHIN);
   const tipOf = (one, foot) => (one.knuckle || V()).clone().applyQuaternion(foot);
 
   /** How high every sole of the movement is over the place it has at rest. */
-  const measure = () => feet.forEach(one => one.rows.forEach(r => { r.lift = Math.min(...one.ends.map(v => r.ankle.y - from.restWorld[one.a.end].y + v.clone().applyQuaternion(r.turn).y - v.y)); }));
+  const measure = () => feet.forEach(one => one.rows.forEach(r => { r.lift = Math.min(...one.ends.map(v => r.ankle.y - stoodA.world[one.a.end].y + v.clone().applyQuaternion(r.turn).y - v.y)); }));
   /** The floor of the movement: where the lowest foot is while the body stands as tall as it does in this clip. The feet of one who
    *  falls or lies turn any way, and a toe in the floor would lift the whole movement. */
   const floorOf = () => {
@@ -70,7 +71,7 @@ export function feetOnFloor(T, { from, to, pairs, face, scale, n, fps, duration,
     hips,
     see(f) {
       way.push(placeOf(from, from.rig.hips));
-      tall.push(way[f].y / from.restWorld[from.rig.hips].y);
+      tall.push(way[f].y / stoodA.world[from.rig.hips].y);
       for (const one of feet) {
         const { upper, lower, end, toe } = one.a, turn = turnOf(from, end), ankle = placeOf(from, end);
         one.rows.push({ turn, toe: toe >= 0 ? turnOf(from, toe) : turn.clone(), ankle, point: toe >= 0 ? placeOf(from, toe) : ankle.clone().add(one.ends[0].clone().applyQuaternion(turn)), leg: ankle.distanceTo(placeOf(from, upper)), shin: (placeOf(from, lower).y - ankle.y) / from.restWorld[lower].distanceTo(from.restWorld[end]) });
@@ -129,10 +130,9 @@ export function feetOnFloor(T, { from, to, pairs, face, scale, n, fps, duration,
         goal.y = high;
         if (stays) { const at = goal.clone().add(tipOf(one, foot)); goal.x += (stays.x - at.x) * w; goal.z += (stays.z - at.z) * w; }
         to.solveLimb(b, goal);
-        for (const [i, q] of [[b.end, foot], [b.toe, toe]]) {
-          if (i < 0) continue;
+        for (const [i, q] of [[b.end, foot], ...b.toes.map(k => [k, toe])]) {
           const bone = to.bones[i];
-          bone.quaternion.copy(bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q).multiply(to.restTurn[i])).normalize();
+          bone.quaternion.copy(bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q).multiply(stoodB.turn[i])).normalize();
           bone.updateMatrixWorld(true);
         }
         one.tips[f] = goal.clone().add(tipOf(one, foot));

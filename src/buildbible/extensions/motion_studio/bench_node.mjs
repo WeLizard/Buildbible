@@ -6,8 +6,9 @@ import { basename, extname } from 'node:path';
 // Pictures of the skin are not needed for the movement: instead of them stands an element that is loaded at once and
 // is empty. A model waits for its pictures, so one that never loads would leave it unread. The element remembers which
 // file it stands for: the sheet of frames puts the skin on (raster.mjs, take_sheet.py).
-class NoPicture extends EventTarget { style = {}; width = 1; height = 1; set src(url) { this.url = url; queueMicrotask(() => this.dispatchEvent(new Event('load'))); } get src() { return this.url; } }
+class NoPicture extends EventTarget { style = {}; width = 1; height = 1; set src(url) { this.url = url; queueMicrotask(() => { const done = new Event('load'); this.onload?.(done); this.dispatchEvent(done); }); } get src() { return this.url; } }
 globalThis.document ??= { createElementNS: () => new NoPicture() };
+globalThis.Image ??= NoPicture;  // by it the loader asks whether WebP pictures can be read
 globalThis.self ??= globalThis;
 globalThis.window ??= globalThis;
 globalThis.ProgressEvent ??= class { constructor(type, more) { Object.assign(this, { type }, more); } };

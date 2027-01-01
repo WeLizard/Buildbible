@@ -3,6 +3,7 @@
 // gives way; the thumb closes over from the other side. The same law for a paw and a human hand: all sizes are
 // those of the hand itself. The law and its numbers were found before, on holds of weapons, by a solver of the owner's that
 // works in a 3D editor; this is the same one for the screen. No scene: three.js comes from the caller.
+import { palmAxes } from './anatomy.mjs';
 import { atRest, lineOf } from './girth.mjs';
 
 const RAD = Math.PI / 180;
@@ -26,16 +27,7 @@ const SLICES = 3, SLICE = 14;                          // a phalanx is felt in s
 export function palmOf(T, perf, side) {
   const limb = perf.rig.limbs[`arm${side}`], F = perf.rig.fingers[side] || {}, wrist = limb && perf.restWorld[limb.end];
   if (!limb) return null;
-  const first = F.index || F.middle, last = F.pinky || F.ring;
-  let along, across, wide, reach;
-  if (first && last && first !== last) {
-    const [a, b] = [first, last].map(list => perf.restWorld[list[0]]);
-    along = a.clone().add(b).multiplyScalar(0.5).sub(wrist); reach = along.length(); across = a.clone().sub(b); wide = across.length() * PALM;
-  } else {  // a hand without fingers: it goes on along the forearm, its thumb looks ahead
-    along = wrist.clone().sub(perf.restWorld[limb.lower]); across = perf.front.clone(); wide = 0.05 * perf.height; reach = wide;
-  }
-  along.normalize(); across.addScaledVector(along, -across.dot(along)).normalize();
-  const out = along.clone().cross(across).multiplyScalar(side === 'L' ? 1 : -1).normalize();
+  const { along, across, out, ...size } = palmAxes(T, perf, side), wide = size.wide ? size.wide * PALM : 0.05 * perf.height, reach = size.reach || wide;
   const own = [limb.end, ...Object.entries(F).filter(([name]) => name !== 'thumb').map(([, list]) => list[0])], skin = [], v = new T.Vector3();
   if (perf.skinned) for (const i of own) {
     const cloud = perf.skin.get(i) || [];

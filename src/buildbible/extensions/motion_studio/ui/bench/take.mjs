@@ -13,6 +13,7 @@ import { compare, differences, filmedInside, leaveOut, likeness, speedInside, ti
 import { drivenBones, livelyParts, physicsOn, wornCloth } from './springs.mjs';
 import { putClip, skeletonGlb } from './glb.mjs';
 import { ALL_UPRIGHT, readStance, straighten, UPRIGHT, wants } from './stance.mjs';
+import { standBy } from './stand.mjs';
 import { onVideo, outTime, videoTimes } from './tempo.mjs';
 import { layDown, lean, rideArc, setDown } from './weight.mjs';
 
@@ -55,9 +56,12 @@ export function sourceOf(T, it, file, clip) {
  *  does not fit. A capture that crouches from the first frame to the last is put upright at once: how much is the
  *  owner's word. A video that was read whole brings the face together with the body. */
 export function lay(T, it, file, clip, physics = null) {
-  const { perf } = it, base = clip ? sourceOf(T, it, file, clip) : null, rate = clip ? guessRate(clip) : 30, times = clip ? timesInside(file.root) : null;
+  const { perf } = it;
+  standBy(perf, null);
+  const base = clip ? sourceOf(T, it, file, clip) : null, rate = clip ? guessRate(clip) : 30, times = clip ? timesInside(file.root) : null;
   Object.assign(perf, { springs: null, autos: null });
   const alone = { base, strips: new Map(), face: null };
+  if (base && !base.carried) standBy(perf, base);
   perf.cyclic = clip ? perf.repeats(alone, base.duration) : false;
   Object.assign(it, { baseFile: file, clipName: clip?.name || '', sources: alone, raw: base, stanceDone: '',
     stance: clip ? readStance(T, perf, base, base.duration, rate, perf.gauge ? perf.check(newDoc(), alone, base.duration, rate, true).laws : null) : null, film: clip ? filmedInside(file.root) : null, videoStart: clip && !times ? videoStart(file.root) : null, videoTimes: times,

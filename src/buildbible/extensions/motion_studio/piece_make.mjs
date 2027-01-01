@@ -11,6 +11,7 @@ import { newDoc, newId } from './ui/bench/doc.mjs';
 import { putClip, skeletonGlb } from './ui/bench/glb.mjs';
 import { Performer } from './ui/bench/performer.mjs';
 import { putPiece } from './ui/bench/piece.mjs';
+import { standOf } from './ui/bench/stand.mjs';
 import { inspect, lengthOf } from './ui/bench/take.mjs';
 
 const FPS = 30;  // frames a second both kinds of engine count in
@@ -135,6 +136,7 @@ export function takeIn(T, it, w, kind, spec, dir, parts) {
     if (places.length !== w.count * 3 || turns.length !== w.count * n * 4) throw new Error('движок вернул не столько кадров, сколько у него просили');
     const tracks = body.bones.map((b, i) => new T.QuaternionKeyframeTrack(`${b.name}.quaternion`, times, Float32Array.from({ length: w.count * 4 }, (_, k) => turns[(k >> 2) * n * 4 + i * 4 + (k & 3)])));
     const own = clipFrom([...tracks, new T.VectorKeyframeTrack(`${body.bones[0].name}.position`, times, places)]);
+    body.limits = perf.limits;  // what is made on it goes to this figure
     mendArms(T, body, own, w.count);
     clip = carryClip(T, body, own, perf, FPS);
   } else {
@@ -205,7 +207,7 @@ export function standUp(T, perf, clip, first, last) {
   const src = { base: perf.source(clip), strips: new Map() }, doc = newDoc(), y = i => perf.bones[i].getWorldPosition(new T.Vector3()).y, deep = [], ups = [];
   for (let f = first; f <= last; f += 1) {
     perf.pose(f / FPS, doc, src, false);
-    deep.push(Math.max(0, ...legs.flatMap(l => [l.end, l.toe].filter(i => i >= 0)).map(i => perf.restWorld[i].y - y(i))));
+    deep.push(Math.max(0, ...legs.flatMap(l => [l.end, l.toe].filter(i => i >= 0)).map(i => standOf(perf).world[i].y - y(i))));
     ups.push(new T.Vector3(0, 1, 0).applyMatrix3(new T.Matrix3().setFromMatrix4(perf.bones[hips].parent.matrixWorld.clone().invert())));
   }
   const near = [...Array(2 * SPREAD + 1).keys()].map(k => k - SPREAD), long = last - first;

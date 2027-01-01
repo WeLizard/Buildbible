@@ -1,13 +1,15 @@
 """«Проверить аниматор»: what is given to the player of the animator, and one whole check on the figure of the workshop."""
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
-from buildbible.extensions.motion_studio import checks
-from buildbible.extensions.workbench import character_rules, folders, media, motion_animator, motion_carry, review_movements
+from buildbible.extensions.motion_studio import checks, poses
+from buildbible.extensions.workbench import character, character_rules, folders, media, motion_animator, motion_carry, motion_piece, review_movements
 from buildbible.onboarding import jobs, programs
 from test_engine_graph import arrow, state
 from test_motion_carry import write_walk
@@ -187,3 +189,140 @@ def test_what_lies_beside_the_original_is_found_for_its_copy_in_work(project, tm
         character_rules.check_laws({"twist": [{"bone": "a"}]})
     with pytest.raises(ValueError, match="ни одного закона"):
         character_rules.check_laws({"bones": []})
+
+
+def test_a_model_tells_how_far_its_joints_go(project, tmp_path):
+    state, models = tmp_path / "state", tmp_path / "game" / "Assets"
+    fox, file = models / "fox_red_v2.glb", models / "joint_limits_fox.json"
+    fox.write_bytes(face_of())
+    assert character_rules.joints_of(state, fox)["limits"] is None and character_rules.rules_of(state, fox) is None
+    told = {"elbow": {"bend": 150, "back": 0}, "wrist": {"max": 75}}
+    file.write_text(json.dumps({"about": "x", "joints": told}), encoding="utf-8")
+    assert character_rules.joints_of(None, fox)["limits"] == told
+    rules = character_rules.rules_of(state, fox)
+    assert rules["limits"] == told and rules["files"] == {"limits": "joint_limits_fox.json"} and "rules" not in rules and str(models) not in json.dumps(rules)
+    lone = tmp_path / "clip_of_it.glb"
+    lone.write_bytes(face_of())
+    assert character_rules.rules_of(state, lone)["limits"] == told == character_rules.joints_of(state, lone)["limits"], "a clip of the same figure has them too, whoever asks"
+    assert character_rules.rules_of(None, fox, exact=True) is None, "a saved revision attests to shapes and bones only"
+    (models / "correctives_fox_red_v2.json").write_text("{", encoding="utf-8")
+    assert character_rules.joints_of(state, fox)["limits"] == told, "the limits do not hang on the other files"
+    with pytest.raises(ValueError, match="correctives_fox_red_v2.json"):
+        character_rules.rules_of(state, fox)
+    shown = character_rules.rules_of(state, fox, must=())
+    assert shown["limits"] == told and len(shown["troubles"]) == 1 and "correctives_fox_red_v2.json" in shown["troubles"][0], "the screen takes what can be read and tells of the rest"
+    (models / "correctives_fox_red_v2.json").unlink()
+    file.write_text("{", encoding="utf-8")
+    (models / "rig_laws_fox.json").write_text(json.dumps({"twist": [{"bone": "a", "segment": "s", "f": 0.5}]}), encoding="utf-8")
+    assert "limits" not in (shown := character_rules.rules_of(state, fox, must=())) and shown["bones"]["twist"], "what was remembered does not hide a broken file"
+    with pytest.raises(ValueError, match="joint_limits_fox.json"):
+        character_rules.joints_of(state, fox)["limits"]
+    file.unlink()
+    assert character_rules.joints_of(state, fox)["limits"] is None and character_rules.joints_of(state, lone)["limits"] is None, "a file taken away is forgotten, also by the clips"
+    assert character_rules.rules_of(state, lone)["files"] == {"bones": "rig_laws_fox.json"}
+    shutil.rmtree(models)
+    assert character_rules.rules_of(state, lone)["bones"]["twist"], "a model that has moved away with its folder has not taken its rules back"
+
+
+def test_a_person_names_the_bones_of_a_model(tmp_path):
+    state, fox, lone = tmp_path / "state", tmp_path / "game" / "fox.glb", tmp_path / "clip_of_it.glb"
+    fox.parent.mkdir()
+    for file in (fox, lone):
+        file.write_bytes(face_of())
+    before = fox.read_bytes()
+    character_rules.name_bones(state, fox, {"leftHand": "bone_7"})
+    rules = character_rules.rules_of(state, fox)
+    assert rules["named"] == {"leftHand": "bone_7"} and rules["reference"]["bones"] == {"leftHand": "bone_7"}
+    assert character_rules.joints_of(state, lone)["reference"]["bones"] == {"leftHand": "bone_7"}, "a clip made on the same skeleton knows them too"
+    assert fox.read_bytes() == before and [p.name for p in fox.parent.iterdir()] == ["fox.glb"], "nothing is written beside the model"
+    told = {"format": character_rules.REFERENCE, "title": "Fox", "bones": {"leftHand": "hand.l", "leftFoot": "foot.l", "leftToes": "bone_7"}, "zero": {"leftFoot": [34, 0, 0]}}
+    (fox.parent / "rig_reference_fox.json").write_text(json.dumps(told), encoding="utf-8")
+    both = character_rules.rules_of(state, fox)["reference"]
+    assert both["title"] == "Fox" and both["zero"] and both["bones"] == {"leftHand": "bone_7", "leftFoot": "foot.l"}, "the word of a person goes before the file, the rest of the file stays"
+    with pytest.raises(ValueError, match="bones, leftHand"):
+        character_rules.name_bones(state, fox, {"leftHand": 7})
+    character_rules.name_bones(state, fox, {})
+    assert "named" not in character_rules.rules_of(state, fox) and character_rules.named_bones(state, lone) == {}, "taken back, it is forgotten"
+    (tmp_path / "bare.glb").write_bytes(b"glTF")
+    with pytest.raises(ValueError, match="со скелетом"):
+        character_rules.name_bones(state, tmp_path / "bare.glb", {"leftHand": "a"})
+
+
+def test_a_model_tells_the_rig_it_follows(tmp_path):
+    state, fox, file = tmp_path / "state", tmp_path / "game" / "fox_red_v2.glb", tmp_path / "game" / "rig_reference_fox.json"
+    fox.parent.mkdir()
+    fox.write_bytes(face_of())
+    told = {"title": "Fox", "bones": {"leftFoot": "foot.l"}, "lengths": {"leftUpperArm": 0.3}, "hinges": {"leftLowerArm": [0, 0, 1]}, "zero": {"leftFoot": [34.4, 0, 0]}}
+    file.write_text(json.dumps({"format": character_rules.REFERENCE, "about": "x", **told}), encoding="utf-8")
+    assert character_rules.joints_of(state, fox) == {"limits": None, "reference": told}
+    lone = tmp_path / "clip_of_it.glb"
+    lone.write_bytes(face_of())
+    assert character_rules.joints_of(state, lone)["reference"] == told, "a clip of the same figure follows it too"
+    (fox.parent / "joint_limits_fox.json").write_text(json.dumps({"joints": {"elbow": {"bend": 140}}}), encoding="utf-8")
+    assert character_rules.rules_of(state, fox)["files"] == {"limits": "joint_limits_fox.json", "reference": "rig_reference_fox.json"}
+    file.unlink()
+    assert character_rules.joints_of(state, lone)["reference"] is None, "a file taken away is forgotten"
+    for wrong, why in (({}, "нужно \"format\""), ({"bones": []}, "bones: нужен список"), ({"bones": {"head": 3}}, "bones, head"), ({"lengths": {"leftUpperArm": 0}}, "больше нуля"),
+                       ({"hinges": {"leftLowerArm": [0, 0, 0]}}, "hinges, leftLowerArm"), ({"zero": {"leftFoot": [1, 2]}}, "zero, leftFoot"), ({"zero": {"leftFoot": [1, 2, float("nan")]}}, "zero, leftFoot")):
+        with pytest.raises(ValueError, match=why):
+            character_rules.check_reference({"format": character_rules.REFERENCE, **wrong} if wrong else {"title": "x"})
+
+
+def test_a_clip_goes_by_the_file_of_limits_that_is_left(tmp_path):
+    """A model lies in the game and as a copy in work, each with its file: taken away from one place, it is still there in the other."""
+    state, clip, files = tmp_path / "state", tmp_path / "clips" / "walk.glb", []
+    for place, bend in (("game", 150), ("work", 140)):
+        (tmp_path / place).mkdir()
+        (tmp_path / place / "fox.glb").write_bytes(face_of())
+        files.append(tmp_path / place / "joint_limits_fox.json")
+        files[-1].write_text(json.dumps({"joints": {"elbow": {"bend": bend}}}), encoding="utf-8")
+        character_rules.rules_of(state, tmp_path / place / "fox.glb")
+    clip.parent.mkdir()
+    clip.write_bytes(face_of())
+    assert character_rules.joints_of(state, clip)["limits"] == {"elbow": {"bend": 140}}, "the one read last"
+    files[1].write_text(json.dumps({"joints": {"elbow": {"bend": 130}}}), encoding="utf-8")
+    assert character_rules.joints_of(state, clip)["limits"] == {"elbow": {"bend": 130}}, "what the file says now, not what it said"
+    files[1].unlink()
+    assert character_rules.joints_of(state, clip)["limits"] == {"elbow": {"bend": 150}}
+    files[0].unlink()
+    assert character_rules.joints_of(state, clip)["limits"] is None
+
+
+def test_what_is_made_for_a_model_goes_by_its_limits(tmp_path, monkeypatch):
+    """A piece of a movement, clothes and the walks a rig is tried on ask for the limits where the screen does."""
+    told, asked = {"elbow": {"bend": 150}}, []
+    (tmp_path / "fox.glb").write_bytes(face_of())
+    (tmp_path / "joint_limits_fox.json").write_text(json.dumps({"joints": told}), encoding="utf-8")
+    character_rules.rules_of(tmp_path / "state", tmp_path / "fox.glb")
+    clip = tmp_path / "apart" / "clip.glb"
+    clip.parent.mkdir()
+    clip.write_bytes(face_of())
+
+    class Enough(Exception):
+        pass
+
+    def take(work, request, *_args, **_more):
+        asked.append({k: request[k] for k in ("limits", "reference")})
+        raise Enough
+
+    monkeypatch.setattr(motion_carry, "take", take)
+    with pytest.raises(Enough):
+        motion_piece.lay({"motion": clip}, {}, tmp_path / "out", {}, lambda *_: {}, "", tmp_path / "state")
+    monkeypatch.setattr(character, "_STATE", tmp_path / "state")
+    monkeypatch.setattr(poses, "tried", lambda *args: asked.append(args[-1]))
+    (tmp_path / "moves").mkdir()
+    character._moves({"rigged": clip}, character.MovesParams(), tmp_path / "moves")
+    assert asked == [{"limits": told, "reference": None}] * 2
+
+
+def test_a_wrong_file_of_limits_says_what_is_wrong():
+    for wrong, says in (({}, "нет joints"), ({"joints": {"hoof": {"bend": 3}}}, "сустава hoof нет; есть: elbow"), ({"joints": {"knee": {"up": 3}}}, "knee: стороны up нет; есть: bend, back"),
+                        ({"joints": {"knee": {"bend": 200}}}, "knee.bend: нужны градусы от 0 до 180"), ({"joints": {"knee": {"bend": True}}}, "knee.bend"), ({"joints": {"knee": 150}}, "knee: нужны стороны и градусы")):
+        with pytest.raises(ValueError, match=says):
+            character_rules.check_limits(wrong)
+
+
+def test_the_file_of_a_model_and_the_bench_name_the_joints_alike():
+    node, limits = programs.find(checks.NODE), checks.SCRIPT.parent / "ui" / "bench" / "limits.mjs"
+    told = subprocess.run([str(node), "--input-type=module", "-e", f"import {{ PEOPLE }} from {json.dumps(limits.as_uri())}; console.log(JSON.stringify(PEOPLE))"], capture_output=True, text=True, check=True).stdout
+    assert {joint: set(ways) for joint, ways in json.loads(told).items()} == {joint: set(ways) - {"max"} for joint, ways in character_rules.JOINTS.items()}

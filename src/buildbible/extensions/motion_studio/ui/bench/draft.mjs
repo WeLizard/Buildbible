@@ -11,6 +11,7 @@
 import { hingeOf, isHuman } from './anatomy.mjs';
 import { joints } from './carry.mjs';
 import { Calmer, READER } from './facelive.mjs';
+import { standOf } from './stand.mjs';
 import { lengthOf, readVideo } from './views.mjs';
 
 const NOSE = 0, EYE = [2, 5], EAR = [7, 8], SHOULDER = [11, 12], ELBOW = [13, 14], WRIST = [15, 16], LITTLE = [17, 18], INDEX = [19, 20], THUMB = [21, 22],
@@ -156,9 +157,9 @@ export class Draft {
     this.chest0 = this.frame(at(armL.upper).clone().sub(at(armR.upper)), up).invert();
     this.rest();
     this.hinges = new Map(Object.values(limbs).map(l => [l, hingeOf(T, perf, l)]));
-    // what may touch the floor and how thick it is there: a foot as at rest, the rest by the size of the body
-    const thick = k => perf.height * k, floor = Math.min(...perf.restWorld.map(p => p.y), 0);
-    this.low = [...[legL, legR].flatMap(l => [l.end, l.toe].filter(i => i >= 0).map(i => [i, at(i).y - floor])),
+    // what may touch the floor and how thick it is there: a foot as it stands, the rest by the size of the body
+    const thick = k => perf.height * k, { world } = standOf(perf), floor = Math.min(...world.map(p => p.y), 0);
+    this.low = [...[legL, legR].flatMap(l => [l.end, l.toe].filter(i => i >= 0).map(i => [i, world[i].y - floor])),
       ...[armL, armR].flatMap(l => [[l.upper, thick(0.05)], [l.lower, thick(0.025)], [l.end, thick(0.02)]]), [legL.lower, thick(0.03)], [legR.lower, thick(0.03)], [perf.rig.hips, thick(0.07)], ...(this.j.head >= 0 ? [[this.j.head, thick(0.04)]] : [])];
     this.floor = floor;
     this.ease = Object.fromEntries(['L', 'R'].map(S => [S, Math.max(0, EASE - this.curl(S))]));
@@ -187,7 +188,7 @@ export class Draft {
 
   rest() {
     const { perf } = this;
-    perf.bones.forEach((b, i) => { b.position.copy(perf.rest[i].p); b.quaternion.copy(perf.rest[i].q); });
+    perf.bones.forEach((b, i) => { b.position.copy(perf.rest[i].p); b.quaternion.copy(standOf(perf).toes.get(i) || perf.rest[i].q); });
     perf.root.updateMatrixWorld(true);
   }
 
@@ -263,7 +264,7 @@ export class Draft {
       if (this.ease[S]) perf.bendFingers(S, this.ease[S], 0);
       this.limb(leg, ...known(`leg${S}`, ok(HIP[s], KNEE[s], ANKLE[s]), () => [way(HIP[s], KNEE[s]), way(KNEE[s], ANKLE[s])], stand));
       if (leg.toe >= 0) {
-        const sole = perf.restWorld[leg.toe].clone().sub(perf.restWorld[leg.end]).setY(0).normalize(), own = sole.clone().applyQuaternion(this.now(leg.end));
+        const sole = perf.restWorld[leg.toe].clone().sub(perf.restWorld[leg.end]).setY(0).normalize(), own = sole.clone().applyQuaternion(this.now(leg.end).multiply(perf.restTurn[leg.end]).multiply(standOf(perf).turn[leg.end].clone().invert()));
         const to = known(`foot${S}`, ok(HEEL[s], TOE[s]), () => way(HEEL[s], TOE[s]).normalize(), () => sole.clone().applyQuaternion(seat).setY(0).normalize());
         this.set(leg.end, new T.Quaternion().setFromUnitVectors(own, to).multiply(this.now(leg.end)));
       }

@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...onboarding import jobs, programs
 from ..motion_studio import checks
-from . import face as reader, motion_film
+from . import character_rules, face as reader, motion_film
 from .motion_carry import complaint, problem as node_problem, progress_line
 from .video_compress import binaries
 
@@ -131,14 +131,15 @@ def _poses(inputs: Dict[str, Path], _: Nothing, out: Path) -> Dict[str, Path]:
 def _moves(inputs: Dict[str, Path], params: MovesParams, out: Path) -> Dict[str, Path]:
     from ..motion_studio import poses
 
-    poses.tried(inputs["rigged"], out, str(programs.find(checks.NODE) or "node"), node, params.lend, [inputs["motion"]] if inputs.get("motion") else [], jobs.report_progress)
+    poses.tried(inputs["rigged"], out, str(programs.find(checks.NODE) or "node"), node, params.lend, [inputs["motion"]] if inputs.get("motion") else [], jobs.report_progress,
+                character_rules.joints_of(_STATE, inputs["rigged"]))
     return {"model": out / "moves.glb", "sheet": out / "sheet.jpg", "report": out / "report.json"}
 
 
 def _show(inputs: Dict[str, Path], _: Nothing, out: Path) -> Dict[str, Path]:
     with tempfile.TemporaryDirectory(prefix="_show-", dir=out) as tmp:
         work = Path(tmp)
-        (work / "request.json").write_text(json.dumps({"model": str(inputs["rigged"]), "out": tmp}), encoding="utf-8")
+        (work / "request.json").write_text(json.dumps({"model": str(inputs["rigged"]), "out": tmp, **character_rules.joints_of(_STATE, inputs["rigged"])}), encoding="utf-8")
         node([str(programs.find(checks.NODE) or "node"), str(Path(checks.__file__).with_name("show_cli.mjs")), str(work / "request.json")])
         report = json.loads((work / "plan.json").read_text(encoding="utf-8"))
         jobs.check_cancelled()

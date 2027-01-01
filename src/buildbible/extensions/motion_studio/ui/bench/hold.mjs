@@ -2,7 +2,7 @@
 // thing: it is the thinner end of its longest side. So any thing lies in any hand as it is held in life: the handle across
 // the palm, the head of the thing on the side of the thumb. The screen and the transfer without a window (take_cli.mjs)
 // hold things by this one code. No scene: three.js comes from the caller.
-import { HUMAN, swingOf, twistOf } from './anatomy.mjs';
+import { endOf } from './anatomy.mjs';
 import { evalCurve } from './doc.mjs';
 import { atRest } from './girth.mjs';
 import { closeRound, palmOf } from './grip.mjs';
@@ -225,7 +225,8 @@ function sideFor(it, prop, side, times) {
     perf.pose(t, doc, sources, false);
     const was = list.map(i => perf.bones[i].quaternion.clone());
     for (const way of ways) {
-      way.cost += (way.put() / (AWAY * perf.height)) ** 2 + (swingOf(T, perf, limb.end) / HUMAN.wrist) ** 4 + (twistOf(T, perf, limb.end) / HUMAN.palm) ** 4;  // one frame of a broken wrist is worse than many of a bent one
+      const far = way.put(), { angle, limit, turn } = endOf(T, perf, limb);
+      way.cost += (far / (AWAY * perf.height)) ** 2 + (angle / limit) ** 4 + (turn / perf.limits.wrist.turn) ** 4;  // one frame of a broken wrist is worse than many of a bent one
       list.forEach((i, k) => perf.bones[i].quaternion.copy(was[k])); perf.bones[limb.upper].updateMatrixWorld(true);
     }
   }

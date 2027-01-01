@@ -80,6 +80,7 @@ async function main() {
   const who = await open(ask.character), perf = new Performer(T, who.root), it = { file: who, perf };
   if (perf.rig.hips < 0) throw new Error(`в файле ${who.name} не найден скелет`);
   if (ask.rules) perf.setCorrectives(ask.rules);
+  perf.setJoints(ask.rules);
   const whole = ask.graph || graphOfSet(ask.set.slots, s => ({ clip: s.clip }), ask.set.play.fade ?? 0.2), { found, lost } = await clipsOf(whole, ask.files), { graph, gone, half } = without(whole, found);
   if (!found.size) throw new Error(`ни один клип аниматора не прочитан: ${lost.slice(0, 5).join('; ')}`);
   const ties = ask.ties ?? bonds(graph), trial = new Trial(T, it, graph, found, { ways: ask.ways || {}, speeds: ask.speeds || {}, ties, deform: ask.surface && who.skinned ? new Deform(T, perf) : null });

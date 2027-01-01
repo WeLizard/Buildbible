@@ -284,6 +284,6 @@ test('a head that hangs upside down is told of, one bowed or thrown back as far 
     const it = await man(2, () => [0, 0, 0], { Neck: () => deg / 2 * RAD, Head: () => deg / 2 * RAD });
     return it.perf.check(it.doc, it.sources, 2, FPS).marks.filter(m => m.part === 'head').map(m => m.text);
   };
-  for (const deg of [60, -60]) assert.deepEqual((await told(deg)).filter(s => /отклонена/.test(s)), [], String(deg));
-  for (const deg of [160, -160]) assert.match((await told(deg)).join(), /Голова отклонена на 160° от оси плеч, обычно до 75°: висит вверх ногами/);
+  for (const deg of [60, -60]) assert.deepEqual((await told(deg)).filter(s => /от оси плеч/.test(s)), [], String(deg));
+  for (const [deg, says] of [[160, 'опущена вперёд на 160° от оси плеч, у людей до 85°'], [-160, 'запрокинута назад на 160° от оси плеч, у людей до 100°']]) assert.ok((await told(deg)).join().includes(`Голова ${says}: висит вверх ногами`), (await told(deg)).join());
 });

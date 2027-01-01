@@ -156,6 +156,7 @@ async function main() {
   const motion = await open(ask.motion), who = ask.character ? await open(ask.character) : motion, stands = ask.track && !motion.clips.length;
   const it = { file: who, perf: new Performer(T, who.root) }, { perf } = it;
   if (perf.rig.hips < 0) throw new Error(`в файле ${who.name} не найден скелет`);
+  perf.setJoints(ask.limits || ask.reference ? ask : ask.rules);
   // who only speaks needs no movement: in place of it stands the character
   const clip = stands ? stillClip(T, perf, basename(who.name, extname(who.name)), 1) : clipOf(motion, ask.clip);
   if (ask.look) { writeFileSync(join(ask.out, 'report.json'), `${JSON.stringify(look(it, motion, clip, ask))}\n`); return; }

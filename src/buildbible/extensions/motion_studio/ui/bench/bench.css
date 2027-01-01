@@ -62,7 +62,7 @@
 :is(.bench, .bn-forms) input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--teal); border: 2px solid #1d2830; }
 .bn-field { display: inline-flex; align-items: center; gap: 6px; color: var(--graphite); white-space: nowrap; }
 .bn-field.is-wide { display: flex; }
-.bn-field.is-wide input { flex: 1; }
+.bn-field.is-wide :is(input, select) { flex: 1; }
 :is(.bench, .bn-forms) progress { width: 100%; height: 6px; accent-color: var(--teal); }
 :is(.bench, .bn-forms) ::-webkit-scrollbar { width: 9px; height: 9px; }
 :is(.bench, .bn-forms) ::-webkit-scrollbar-thumb { background: rgba(186, 214, 226, .22); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
@@ -156,8 +156,7 @@
 .bn-dot-sep { width: 3px; height: 3px; border-radius: 50%; background: var(--graphite); }
 .bn-strip strong, .bn-char { flex: 0 1 auto; min-width: 0; font-weight: 600; color: var(--paper); overflow: hidden; text-overflow: ellipsis; }
 .bench button.bn-word { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; margin-left: -6px; background: none; border: 0; border-radius: 5px; color: var(--paper); }
-.bench button.bn-word:focus-visible { outline-offset: 0; }  /* the strip is low and cuts what sticks out */
-.bench .bn-strip select:focus-visible { outline-offset: -2px; }
+.bench .bn-strip :is(button, select):focus-visible { outline-offset: -2px; }  /* the strip is low and cuts what sticks out */
 .bench button.bn-word:hover, .bench button.bn-word[aria-expanded="true"] { background: var(--chip); }
 .bench .bn-strip select { field-sizing: content; background-color: transparent; border-color: transparent; padding: 2px 20px 2px 4px; color: var(--teal); max-width: 190px; }
 .bench .bn-strip select:hover:not(:disabled) { background-color: var(--chip); }
@@ -184,7 +183,7 @@
 .bn-dock { position: absolute; z-index: 5; bottom: 12px; left: calc(var(--in-l) + 12px); right: calc(var(--card-r) + 12px); max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; }
 .bn-grip { display: none; height: 7px; margin-bottom: -7px; cursor: row-resize; touch-action: none; position: relative; z-index: 2; }
 .bn-grip::after { content: ''; position: absolute; left: 50%; top: 3px; width: 44px; height: 3px; margin-left: -22px; border-radius: 2px; background: var(--line-strong); }
-.bn-path { display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 10px 12px 2px; overflow-x: auto; scrollbar-width: none; }
+.bn-path { display: flex; align-items: center; justify-content: safe center; gap: 8px; padding: 10px 12px 4px; margin-bottom: -2px; overflow-x: auto; scrollbar-width: none; }  /* the room below is for the frame of the chosen stage */
 .bn-path::-webkit-scrollbar { display: none; }
 .bn-path.is-clips { gap: 6px; mask-image: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); padding-inline: 20px; }
 .bn-arrow { flex: none; position: relative; width: 34px; height: 1px; background: var(--graphite); }
@@ -256,6 +255,8 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bench .bn-switch button[aria-pressed="true"] { background: var(--teal-fill); border-color: var(--teal-dim); color: #e4fbff; }
 .bn-switch.is-small { margin: 0 0 6px; }
 .bn-parts { padding-bottom: 8px; }
+.bn-known { padding: 9px 13px 3px; display: grid; gap: 7px; }
+.bn-said-bone { display: grid; gap: 6px; }
 .bn-parts h3 { padding: 11px 13px 4px; color: var(--graphite); font-weight: 500; font-size: 12px; }
 .bench .bn-part-name { width: 100%; display: flex; align-items: center; gap: 7px; text-align: left; background: none; border: 0; border-radius: 0; color: var(--paper-dim); padding: 5px 13px; }
 .bn-part-name span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -266,7 +267,9 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bench .bn-part.is-open > .bn-part-name { background: rgba(41, 75, 89, .75); color: #f0fdff; box-shadow: inset 3px 0 0 var(--teal); }
 .bn-part ul { list-style: none; margin: 0; padding: 3px 0 7px; background: rgba(12, 18, 23, .35); }
 .bench .bn-part li button { width: 100%; text-align: left; background: none; border: 0; border-radius: 0; color: var(--graphite); padding: 3px 13px 3px calc(22px + var(--depth, 0) * 10px); }
-.bench .bn-part li button[aria-current] { color: #221803; background: var(--amber); }
+.bn-part li small { margin-left: 8px; font-size: 12px; color: var(--paper-dim); }
+.bench .bn-part li button[aria-current], .bn-part li button[aria-current] small { color: #221803; }
+.bench .bn-part li button[aria-current] { background: var(--amber); }
 
 .bn-library, .bn-check { padding: 10px 13px 14px; display: flex; flex-direction: column; gap: 6px; }
 .bn-volume { padding: 10px; border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 8px; }
@@ -318,6 +321,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bn-box.bn-fold { display: block; padding: 0; }
 .bn-box.bn-fold > summary { display: flex; align-items: center; justify-content: space-between; padding: 9px 11px 9px 13px; list-style: none; color: var(--paper); font-weight: 500; }
 .bn-box.bn-fold > summary::-webkit-details-marker { display: none; }
+.bench .bn-box.bn-fold > summary:focus-visible { outline-offset: -2px; }  /* as wide as the card, which cuts what sticks out */
 .bn-box.bn-fold > summary .bn-icon { color: var(--graphite); transition: transform .15s; }
 .bn-box.bn-fold[open] > summary .bn-icon { transform: rotate(180deg); }
 .bn-box.bn-fold > :not(summary) { margin: 0 13px 9px; }
@@ -698,7 +702,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bn-tool:is(.is-wait, .is-later) .bn-emblem { opacity: .5; }
 .bn-win .ms-pill { flex: none; background: none; border: 0; padding: 2px 0; font-size: 12px; } .bn-win .ms-pill.is-info { color: var(--violet); }
 .bn-href { color: var(--teal); text-decoration: none; } .bn-href:hover { text-decoration: underline; }
-.bn-win .bn-more { margin-top: 20px; } .bn-left-out { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--graphite); } .bn-left-out b { color: var(--paper-dim); font-weight: 600; }
+.bn-win .bn-more { margin-top: 20px; } .bn-left-out { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--graphite); } .bn-left-out b { color: var(--paper-dim); font-weight: 600; } .bn-left-out + .bn-muted { margin-top: 8px; }
 
 /* The atlas: sections at the left, pictures in the middle, the chosen card at the right. */
 .bn-atlas { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); }

@@ -1,5 +1,5 @@
 // Correct one pose from marks in the plane of the reference video. The remaining depth comes from the current clip.
-import { bendOf, HUMAN, posture } from './anatomy.mjs';
+import { againstOf, bendOf, posture } from './anatomy.mjs';
 import { gripping, pinned, putKey } from './doc.mjs';
 import { nearest, overlay, soft } from './overlay.mjs';
 import { projectPoint } from './point-camera.mjs';
@@ -64,9 +64,8 @@ function drive(perf, index, before, after) {
 }
 
 function admissible(perf, limb) {
-  const { angle, back } = bendOf(perf.T, perf, limb), leg = limb.kind === 'leg';
-  const backwards = back > (leg ? 100 : 125) && -angle * Math.cos(back * RAD) > HUMAN.back;
-  return Number.isFinite(angle) && Number.isFinite(back) && !backwards && angle <= (leg ? HUMAN.knee : HUMAN.elbow);
+  const { angle } = bendOf(perf.T, perf, limb), against = againstOf(perf.T, perf, limb), limits = perf.limits[limb.kind === 'leg' ? 'knee' : 'elbow'];
+  return Number.isFinite(angle) && against <= limits.back && angle <= limits.bend;
 }
 
 function keepEnd(perf, limb, q) {
@@ -85,7 +84,7 @@ function warnings(perf, plan, marks) {
 
 function noNewLimit(perf, plan, old, found) {
   return warnings(perf, plan, found).every(m => old.some(p =>
-    p.bone === m.bone && p.limit === m.limit && m.value <= p.value + 0.75));
+    p.bone === m.bone && p.joint === m.joint && m.value - m.limit <= p.value - p.limit + 0.75));
 }
 
 function centre(perf, plan, frame, camera, before) {

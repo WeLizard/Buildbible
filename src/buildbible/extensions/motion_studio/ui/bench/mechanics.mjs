@@ -9,7 +9,8 @@
 // How far a living body goes from the law was measured on a set of a hundred and twenty hand-made movements and compared
 // with the studies of walking and running (docs/research/2026-12-23-body-mechanics.md).
 // No scene here: three.js comes from the caller.
-import { isHuman, shoulderOnChest } from './anatomy.mjs';
+import { called, isHuman, shoulderOnChest } from './anatomy.mjs';
+import { standOf } from './stand.mjs';
 
 const DEG = 180 / Math.PI, G = 9.81;
 const GOES = 0.25;     // heights a second: slower than that the body shifts from foot to foot and goes nowhere
@@ -40,8 +41,8 @@ const says = (v, d = 0) => v.toFixed(d).replace('.', ',');
 export function gauge(T, perf) {
   const { armL, armR, legL, legR } = perf.rig.limbs;
   if (!isHuman(perf) || !armR || !legR || perf.rig.hips < 0) return null;
-  const up = new T.Vector3(0, 1, 0), at = i => perf.bones[i].getWorldPosition(new T.Vector3()), rest = i => perf.restWorld[i], mid = (a, b) => a.clone().add(b).multiplyScalar(0.5);
-  const crown = perf.rig.parts.find(p => p.id === 'head')?.bones || [], head = crown.find(i => /head/i.test(perf.names[i]) && !/top|end|nub/i.test(perf.names[i])) ?? crown[0] ?? -1, xz = v => { const l = Math.hypot(v.x, v.z); return l > 0.2 * v.length() ? [v.x / l, v.z / l] : null; };
+  const up = new T.Vector3(0, 1, 0), at = i => perf.bones[i].getWorldPosition(new T.Vector3()), rest = i => perf.restWorld[i], stands = i => standOf(perf).world[i], mid = (a, b) => a.clone().add(b).multiplyScalar(0.5);
+  const crown = perf.rig.parts.find(p => p.id === 'head')?.bones || [], head = crown.find(i => /head/i.test(called(perf, i)) && !/top|end|nub/i.test(called(perf, i))) ?? crown[0] ?? -1, xz = v => { const l = Math.hypot(v.x, v.z); return l > 0.2 * v.length() ? [v.x / l, v.z / l] : null; };
   const slope = d => Math.asin(Math.max(-1, Math.min(1, d.y / (d.length() || 1)))) * DEG;
   const stood = mid(rest(armL.upper), rest(armR.upper)).sub(mid(rest(legL.upper), rest(legR.upper))), square = up.clone().cross(perf.front);
   const home = { tilt: slope(rest(legL.upper).clone().sub(rest(legR.upper))), ahead: Math.atan2(stood.dot(perf.front), stood.y) * DEG, aside: Math.atan2(stood.dot(square), stood.y) * DEG };
@@ -52,9 +53,9 @@ export function gauge(T, perf) {
       const hipL = at(legL.upper), hipR = at(legR.upper), armpitL = shoulderOnChest(T, perf, armL.upper), armpitR = shoulderOnChest(T, perf, armR.upper);
       const trunk = mid(armpitL, armpitR).sub(mid(hipL, hipR)).normalize(), front = perf.facing(), chest = xz(armpitL.clone().sub(armpitR).cross(up)) || [front.x, front.z];
       const swing = l => { const v = at(l.end).sub(at(l.upper)); return Math.atan2(v.dot(front), -v.y) * DEG; };
-      const foot = l => { const i = l.toe >= 0 ? l.toe : l.end, p = at(i); return { p: [p.x, p.z], lift: p.y - rest(i).y }; };
+      const foot = l => { const i = l.toe >= 0 ? l.toe : l.end, p = at(i); return { p: [p.x, p.z], lift: p.y - stands(i).y }; };
       return {
-        hips: at(perf.rig.hips).toArray(), low: at(perf.rig.hips).y / rest(perf.rig.hips).y, front: [front.x, front.z], chest, tilt: slope(hipL.sub(hipR)), trunk: trunk.toArray(),
+        hips: at(perf.rig.hips).toArray(), low: at(perf.rig.hips).y / stands(perf.rig.hips).y, front: [front.x, front.z], chest, tilt: slope(hipL.sub(hipR)), trunk: trunk.toArray(),
         head: head >= 0 ? slope(square.clone().applyQuaternion(perf.turnOf(head))) : 0, chin: head >= 0 ? slope(perf.front.clone().applyQuaternion(perf.turnOf(head))) : 0, knees: [bend(legL), bend(legR)], legs: [swing(legL), swing(legR)], arms: [swing(armL), swing(armR)],
         feet: [foot(legL), foot(legR)], ankles: [legL, legR].map(l => { const p = at(l.end); return [p.x, p.z]; }), mass: weighed?.mass || null,
       };

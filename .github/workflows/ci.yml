@@ -228,6 +228,12 @@ jobs:
       - name: Browser check of the floor under a movement
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
         run: python tools/e2e/motion_floor_check.py
+      - name: Browser check of how far the joints of a model go
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_limits_check.py
+      - name: Browser check of bones that are named by a person
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
+        run: python tools/e2e/motion_naming_check.py
       - name: Browser check of the physics of a body
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.part == 'motion' }}
         run: python tools/e2e/motion_physics_check.py

@@ -5,6 +5,7 @@
 // it presses on the floor, its push included. No scene here: three.js comes from the caller.
 import { capsuleOf, lineOf } from './girth.mjs';
 import { newLayer, putKey } from './doc.mjs';
+import { standOf } from './stand.mjs';
 
 const G = 9.81;
 export const TOUCH = 0.02;      // a point of a sole this near the floor stands on it, shares of the height
@@ -43,7 +44,7 @@ function massesOf(T, perf) {
   return out;
 }
 
-const home = (T, perf, i) => new T.Matrix4().compose(perf.restWorld[i], perf.restTurn[i], new T.Vector3(1, 1, 1)).invert();
+const home = (T, perf, i, { world, turn } = { world: perf.restWorld, turn: perf.restTurn }) => new T.Matrix4().compose(world[i], turn[i], new T.Vector3(1, 1, 1)).invert();
 
 /** The surface of what a body lies on — the trunk, the head and the thighs — as the few points of every bone that may come
  *  lowest: [{ i, at }]. Hands and feet lie any way they like. */
@@ -57,20 +58,20 @@ function sidesOf(T, perf) {
   });
 }
 
-/** The rim of the sole of a leg as the figure stands at rest: [{ i: the bone that carries the point, p: where it is }]. */
+/** The rim of the sole of a leg as the figure stands: [{ i: the bone that carries the point, p: where it is }]. */
 export function soleOf(T, perf, l) {
-  const h = perf.height, under = i => { for (let k = i; k >= 0; k = perf.parentOf[k]) if (k === l.end) return true; return false; }, points = [];
-  if (perf.skinned) perf.bones.forEach((_, i) => { if (under(i)) { const s = perf.skin.get(i) || []; for (let k = 0; k < s.length; k += 3) points.push([s[k], s[k + 2], s[k + 1], i]); } });
+  const h = perf.height, { place } = standOf(perf), under = i => { for (let k = i; k >= 0; k = perf.parentOf[k]) if (k === l.end) return true; return false; }, points = [];
+  if (perf.skinned) perf.bones.forEach((_, i) => { if (under(i)) { const s = perf.skin.get(i) || []; for (let k = 0; k < s.length; k += 3) { const p = place(i, new T.Vector3(s[k], s[k + 1], s[k + 2])); points.push([p.x, p.z, p.y, i]); } } });
   const low = points.reduce((m, p) => Math.min(m, p[2]), Infinity), flat = rim(points.filter(p => p[2] < low + 0.012 * h));
   return (flat.length > 3 ? flat : bareSole(T, perf, l)).map(([x, z, y, i]) => ({ i, p: new T.Vector3(x, y, z) }));
 }
 
-/** The rim of every sole that stands on the floor at rest: [{ i, at, y }], `y` — how high the point is at rest. */
-const solesOf = (T, perf) => Object.values(perf.rig.limbs).filter(l => l.stands).flatMap((l, foot) => soleOf(T, perf, l).map(({ i, p }) => ({ i, foot, y: p.y, at: p.clone().applyMatrix4(home(T, perf, i)) })));
+/** The rim of every sole that stands on the floor: [{ i, at, y }], `y` — how high the point is when it stands. */
+const solesOf = (T, perf) => Object.values(perf.rig.limbs).filter(l => l.stands).flatMap((l, foot) => soleOf(T, perf, l).map(({ i, p }) => ({ i, foot, y: p.y, at: p.clone().applyMatrix4(home(T, perf, i, standOf(perf))) })));
 
 /** The sole of a foot that has no skin: from behind the ankle to before the toe. */
 function bareSole(T, perf, l) {
-  const from = perf.restWorld[l.end], to = l.toe >= 0 ? perf.restWorld[l.toe] : from.clone().addScaledVector(perf.front, 0.08 * perf.height);
+  const { world } = standOf(perf), from = world[l.end], to = l.toe >= 0 ? world[l.toe] : from.clone().addScaledVector(perf.front, 0.08 * perf.height);
   const way = to.clone().sub(from).setY(0), long = way.length() || 0.08 * perf.height, side = new T.Vector3(0, 1, 0).cross(way.normalize());
   return [[from, -0.35, l.end], [to, 0.5, l.toe >= 0 ? l.toe : l.end]].flatMap(([p, k, i]) => [-0.25, 0.25].map(s => [p.x + way.x * k * long + side.x * s * long, p.z + way.z * k * long + side.z * s * long, 0, i]));
 }
@@ -123,7 +124,7 @@ export function scales(T, perf) {
       const down = gap < LEAP * perf.height ? points.filter(p => p[2] < Math.max(TOUCH * perf.height, gap + 0.012 * perf.height)) : [];  // a foot that misses the floor by a little still carries
       const front = perf.facing();
       const [one, other] = [legs[0], legs[1]].map(l => l && perf.bones[l.end].getWorldPosition(new T.Vector3()).dot(front) / l.long);
-      const low = perf.bones[hips].getWorldPosition(at).y / perf.restWorld[hips].y;
+      const low = perf.bones[hips].getWorldPosition(at).y / standOf(perf).world[hips].y;
       let under = sides.length && low < SITS ? Infinity : null;
       if (under) for (const s of sides) under = Math.min(under, at.copy(s.at).applyMatrix4(place.get(s.i)).y);
       return { mass, feet: rim(down), gap, gaps, under, stride: other === undefined ? 0 : one - other, low, leg: Math.max(...legs.map(l => perf.bones[l.upper].getWorldPosition(at).distanceTo(perf.bones[l.end].getWorldPosition(way)) / l.long)), front: [front.x, front.z] };

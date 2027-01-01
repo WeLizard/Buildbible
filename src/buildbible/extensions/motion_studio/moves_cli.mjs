@@ -106,6 +106,7 @@ export async function tried(ask) {
   say(0.04, 'Открываю персонажа');
   const file = await open(ask.model), perf = new Performer(T, file.root), it = { file, perf }, deform = new Deform(T, perf), out = [], pages = [];
   if (perf.rig.hips < 0) throw new Error('У модели не нашёлся скелет: сначала сделайте шаг «Скелет»');
+  perf.setJoints(ask);
   const own = file.clips.map(clip => ({ file, clip, name: clip.name, title: clipWords(clip.name), source: 'own' })), wanted = ask.lend === 'auto' ? (own.length ? 'none' : setFor(perf)) : ask.lend, set = ask.sets[wanted];
   if (ask.lend === 'auto' && !own.length && !wanted) say(0.05, 'У этого тела нет двух или четырёх ног: готовых движений для него нет');
   const todo = [...own], taken = new Set(own.map(c => c.name.toLowerCase())), notes = [];

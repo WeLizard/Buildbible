@@ -11,6 +11,7 @@
 import { depthOf, headOf, plain as straight, shoulderOnChest } from './anatomy.mjs';
 import { newDoc } from './doc.mjs';
 import { feetOnFloor } from './plant.mjs';
+import { standBy, standOf } from './stand.mjs';
 import { handsOnSkin } from './touch.mjs';
 
 const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
@@ -31,17 +32,17 @@ export function joints(perf) {
       if (arm.stands) out[`paw${side}`] = arm.toe;
       else for (const f of FINGERS) out[f + side] = (rig.fingers[side][f] || []).filter(plain).slice(0, 3);
     }
-    if (leg) Object.assign(out, { [`thigh${side}`]: leg.upper, [`shin${side}`]: leg.lower, [`foot${side}`]: leg.end, [`toe${side}`]: leg.toe });
+    if (leg) Object.assign(out, { [`thigh${side}`]: leg.upper, [`shin${side}`]: leg.lower, [`foot${side}`]: leg.end, [`toe${side}`]: leg.toe, [`toes${side}`]: leg.toes });
   }
   return out;
 }
 
 const SOLES = ['footL', 'footR', 'toeL', 'toeR'];
-/** How high the hips are over the lowest joint of the feet at rest: a clip is made as much longer or shorter as this
+/** How high the hips are over the lowest joint of the feet when the body stands: a clip is made as much longer or shorter as this
     height of the new body is of the old one's. 0 — the body has no feet. */
 export function standing(perf, slots = SOLES, body = joints(perf)) {
-  const soles = slots.filter(s => (body[s] ?? -1) >= 0).map(s => perf.restWorld[body[s]].y);
-  return soles.length && body.hips >= 0 ? perf.restWorld[body.hips].y - Math.min(...soles) : 0;
+  const { world } = standOf(perf), soles = slots.filter(s => (body[s] ?? -1) >= 0).map(s => world[body[s]].y);
+  return soles.length && body.hips >= 0 ? world[body.hips].y - Math.min(...soles) : 0;
 }
 
 /** Where the last phalanx of a finger points at rest: to its end bone, or to the end of its skin, or on as the one before. */
@@ -82,6 +83,7 @@ export function pairUp(a, b) {
   add('head', a.head ?? -1, b.head ?? -1);
   for (const s of ['L', 'R']) {
     for (const slot of ['collar', 'arm', 'fore', 'hand', 'paw', 'thigh', 'shin', 'foot', 'toe']) add(slot + s, a[slot + s] ?? -1, b[slot + s] ?? -1);
+    (b[`toes${s}`] || []).forEach((k, n) => { if (k !== b[`toe${s}`]) add(`toe${s}${n}`, a[`toe${s}`] ?? -1, k); });  // toes that bend each by itself bend together
     for (const f of FINGERS) (b[f + s] || []).forEach((k, n) => add(`${f}${s}${n}`, a[f + s]?.[n] ?? -1, k));
   }
   return out;
@@ -90,7 +92,10 @@ export function pairUp(a, b) {
 /** A clip of the skeleton `from` as a clip of the skeleton `to`; both are Performers standing in their rest poses. */
 export function carryClip(T, from, clip, to, fps = 30) {
   const V = () => new T.Vector3(), Q = () => new T.Quaternion();
-  const bodyA = joints(from), bodyB = joints(to), pairs = pairUp(bodyA, bodyB), slotOf = new Map(pairs.map(([slot, a, b]) => [slot, { a, b }]));
+  standBy(from, from.source(clip));
+  const bodyA = joints(from), bodyB = joints(to), stoodA = standOf(from), stoodB = standOf(to), bare = ['L', 'R'].filter(s => !(bodyA[`toe${s}`] >= 0));
+  // a movement without toes says nothing of them; where they stand otherwise than they rest they go with the foot
+  const pairs = pairUp(stoodB.own ? { ...bodyA, ...Object.fromEntries(bare.map(s => [`toe${s}`, bodyA[`foot${s}`] ?? -1])) } : bodyA, bodyB), slotOf = new Map(pairs.map(([slot, a, b]) => [slot, { a, b }]));
   if (!slotOf.has('hips') || pairs.length < 8) throw new Error('у движения и персонажа не нашлось общих суставов');
   const restA = i => from.restWorld[i], restB = i => to.restWorld[i], beasts = from.onFour && to.onFour;
 
@@ -136,22 +141,22 @@ export function carryClip(T, from, clip, to, fps = 30) {
     const seg = way(`foot${s}`, `toe${s}`);
     if (seg) {
       seg.forEach(v => { v.y = 0; });
-      if (Math.min(seg[0].length(), seg[1].length()) > 1e-3) { const q = Q().setFromUnitVectors(seg[1].normalize(), seg[0].normalize()); align.set(`foot${s}`, q); align.set(`toe${s}`, q.clone()); }
+      if (Math.min(seg[0].length(), seg[1].length()) > 1e-3) { const q = Q().setFromUnitVectors(seg[1].normalize(), seg[0].normalize()); align.set(`foot${s}`, q); pairs.forEach(([slot]) => { if (slot.startsWith(`toe${s}`)) align.set(slot, q.clone()); }); }
     }
   }
 
-  const soles = SOLES.filter(s => slotOf.has(s)), standA = standing(from, soles, bodyA);
+  const soles = SOLES.filter(s => slotOf.has(s) && bodyA[s] >= 0), standA = standing(from, soles, bodyA);
   const scale = standA > 1e-3 ? standing(to, soles, bodyB) / standA : to.height / from.height;
 
   const doc = newDoc(), src = { base: from.source(clip), strips: new Map() };
   const n = Math.max(2, Math.round(clip.duration * fps) + 1), times = Float32Array.from({ length: n }, (_, f) => (f === n - 1 ? clip.duration : f / fps));
-  const order = pairs.map(([slot, a, b]) => ({ slot, a, b, level: depthOf(to, b), undo: from.restTurn[a].clone().invert(), rest: (align.get(slot) || Q()).clone().multiply(to.restTurn[b]), out: new Float32Array(n * 4) }))
+  const order = pairs.map(([slot, a, b]) => ({ slot, a, b, level: depthOf(to, b), undo: stoodA.turn[a].clone().invert(), rest: (align.get(slot) || Q()).clone().multiply(stoodB.turn[b]), out: new Float32Array(n * 4) }))
     .filter((p, i, all) => all.findIndex(o => o.b === p.b) === i).sort((p, q) => p.level - q.level);
   const twists = to.names.map((name, i) => ({ i, name })).filter(({ i, name }) => /twist|roll/i.test(name) && ['L', 'R'].some(s => to.parentOf[i] === to.rig.limbs[`arm${s}`]?.lower))
     .map(({ i }) => { const limb = to.rig.limbs.armL?.lower === to.parentOf[i] ? to.rig.limbs.armL : to.rig.limbs.armR; return { i, hand: limb.end, axis: to.rest[limb.end].p.clone().normalize(), out: new Float32Array(n * 4) }; });
   const hips = order.find(p => p.slot === 'hips'), place = new Float32Array(n * 3);
   const above = Q(), turn = Q(), at = V(), inverse = new T.Matrix4();
-  const hipsRest = restB(hips.b), hipsFrom = restA(hips.a);
+  const hipsRest = stoodB.world[hips.b], hipsFrom = stoodA.world[hips.a];
   const rig = i => to.bones[i];
 
   // Two spines share a bend differently, so equal turns bring the shoulders to different places. The line from the hips

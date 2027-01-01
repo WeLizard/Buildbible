@@ -1,71 +1,108 @@
 // Limit a captured motion after retargeting. The result is one ordinary, editable rotation layer.
 // Each sample starts from the original pose, including any IK. A pin or a grip wins over the limits.
-import { bendOf, collarOf, easeHinges, headAngles, HUMAN, isHuman, neckChain, posture, pressBack, unwind } from './anatomy.mjs';
+import { againstOf, bendOf, collarOf, easeCollar, easeHinges, easeWrist, endOf, headAngles, isHuman, neckChain, posture, straightOf } from './anatomy.mjs';
 import { gripping, newLayer, pinned } from './doc.mjs';
 import { heldBy, level, smooth } from './ground.mjs';
 import { nearest } from './overlay.mjs';
+import { standOf } from './stand.mjs';
 import { lengthOf, rateOf } from './take.mjs';
 
 const RAD = Math.PI / 180;
 const bonesDirection = (T, perf, a, b) => perf.bones[b].getWorldPosition(new T.Vector3()).sub(perf.bones[a].getWorldPosition(new T.Vector3())).normalize();
-const nearFloor = (perf, i) => perf.bones[i].getWorldPosition(new perf.T.Vector3()).y - perf.restWorld[i].y;
+const nearFloor = (perf, i) => perf.bones[i].getWorldPosition(new perf.T.Vector3()).y - standOf(perf).world[i].y;
+/** How much of a foot is on the floor: 1 — it stands there, 0 — it is in the air. */
+const grounding = (perf, i) => 1 - smooth(nearFloor(perf, i) / perf.height, 0.015, 0.085);
 
-function cap(q, rest, limit) {
-  const angle = q.angleTo(rest);
-  if (angle > limit * RAD) q.slerp(rest, 1 - limit * RAD / angle);
-  return q;
+/** How far a foot is over what it can do: 1 — just at its limit. */
+const over = (perf, l) => { const { angle, limit, turn } = endOf(perf.T, perf, l); return Math.max(angle / limit, Math.abs(turn) / perf.limits.ankle.turn); };
+
+/** The most of a turn from straight that `fits`, a little less than that: `put(w)` stands the joint at the share `w` of it. */
+function most(put, fits) {
+  let lo = 0, hi = 1;
+  for (let j = 0; j < 11; j++) {
+    const mid = (lo + hi) / 2;
+    put(mid);
+    if (fits()) lo = mid; else hi = mid;
+  }
+  put(lo * 0.995);
 }
 
-// A flip at 180 degrees has no reliable axis. Retain the captured angle at the threshold,
-// then fade towards the shin's neutral orientation, levelling the sole close to the floor.
+// degrees between which a foot is not bent too far but turned the wrong way altogether, and a knee or an elbow comes from its limit over to its usual side
+const LOST = [75, 118], OVER = 14;
+// A flip at 180 degrees has no reliable axis. A foot past its limit keeps the way it leans and stops at the limit; one that is
+// lost fades towards the shin's neutral orientation, levelling the sole close to the floor. It is never lost before its limit.
 function ankle(perf, l) {
-  const { T } = perf, i = l.end, bone = perf.bones[i], rest = perf.rest[i].q;
-  const angle = bone.quaternion.angleTo(rest) / RAD;
-  if (angle <= HUMAN.ankle) return;
-  const neutral = rest.clone();
-  const grounded = 1 - smooth(nearFloor(perf, i) / perf.height, 0.015, 0.085);
-  if (grounded > 0) {
+  const { T } = perf, i = l.end, bone = perf.bones[i], { q: rest, home, turn } = straightOf(T, perf, l);
+  const far = over(perf, l);
+  if (far <= 1) return;
+  const angle = bone.quaternion.angleTo(rest) / RAD, neutral = rest.clone(), from = Math.max(LOST[0], angle / far);
+  const lost = smooth(angle, from, Math.min(180, Math.max(LOST[1], from + LOST[1] - LOST[0])));
+  const grounded = grounding(perf, i);
+  if (grounded > 0 && lost > 0) {
     const above = bone.parent.getWorldQuaternion(new T.Quaternion());
-    const home = perf.restTurn[i], delta = above.clone().multiply(rest).multiply(home.clone().invert());
+    const delta = above.clone().multiply(rest).multiply(home.clone().invert());
     const flat = above.clone().invert().multiply(level(T, delta)).multiply(home);
     // Keep a believable toe contact when rolling the ankle upright. A completely reversed
     // foot cannot keep both its toe and heel. The ankle then remains the support point.
     if (l.toe >= 0) {
-      const base = perf.restWorld[l.toe].clone().sub(perf.restWorld[i]);
+      const base = perf.restWorld[l.toe].clone().sub(perf.restWorld[i]).applyQuaternion(turn);
       const axis = bonesDirection(T, perf, l.end, l.toe);
       const yaw = new T.Quaternion().setFromUnitVectors(base.clone().setY(0).normalize(), axis.clone().setY(0).normalize());
       const toToe = new T.Quaternion().setFromUnitVectors(base.normalize().applyQuaternion(yaw), axis).multiply(yaw);
-      const placed = above.invert().multiply(toToe).multiply(home);
-      const off = placed.angleTo(rest) / RAD;
-      if (off < HUMAN.ankle) flat.copy(placed);
+      const placed = above.invert().multiply(toToe).multiply(home), was = bone.quaternion.clone();
+      bone.quaternion.copy(placed);
+      if (over(perf, l) < 1) flat.copy(placed);
+      bone.quaternion.copy(was);
     }
     neutral.slerp(flat, grounded);
   }
-  bone.quaternion.slerp(neutral, smooth(angle, HUMAN.ankle, 118));
-  cap(bone.quaternion, rest, HUMAN.ankle - 0.5);
+  bone.quaternion.slerp(neutral, lost);
+  if (over(perf, l) > 1) {
+    const goal = bone.quaternion.clone();
+    most(w => bone.quaternion.copy(rest).slerp(goal, w), () => over(perf, l) <= 1);
+  }
   bone.updateMatrixWorld(true);
 }
 
-function limitLimb(perf, l, collar, planted) {
-  const { T, bones } = perf, leg = l.kind === 'leg', end = bones[l.end];
-  const { angle, back } = bendOf(T, perf, l);
-  if (back > (leg ? 100 : 125) && -angle * Math.cos(back * RAD) > HUMAN.back) easeHinges(T, perf, [l]);
+/** A knee or an elbow bent against its joint bends the way it can. Just past its limit it only stops there, and the further it went the more of
+ *  the way to the other side is taken: a limb does not leap over straight in one frame. In the air it goes there through straight; the more
+ *  of the foot is on the floor, the more the knee goes round instead, for a leg that straightens would push the foot into it. */
+function unbend(perf, l, against, limit) {
+  const { T, bones } = perf, list = [l.upper, l.lower], end = bones[l.end], turns = () => list.map(i => bones[i].quaternion.clone());
+  const at = i => bones[i].getWorldPosition(new T.Vector3()), hip = at(l.upper), foot = at(l.end), line = foot.clone().sub(hip).normalize(), low = at(l.lower).distanceTo(foot);
+  const aside = () => at(l.lower).sub(hip).projectOnPlane(line);  // where the knee is off the line from the hip to the foot
+  const was = turns(), from = aside(), held = end.getWorldQuaternion(new T.Quaternion()), share = (against - limit) / OVER, grounded = l.stands ? grounding(perf, l.end) : 0;
+  easeHinges(T, perf, [l]);
+  if (share >= 1) return;
+  const right = turns(), to = aside(), round = Math.atan2(from.clone().cross(to).dot(line), from.dot(to)), inside = () => againstOf(T, perf, l) <= limit;
+  const aim = (i, far, goal) => perf._spin(bones[i], new T.Quaternion().setFromUnitVectors(at(far).sub(at(i)).normalize(), goal.clone().sub(at(i)).normalize()));
+  const put = w => {
+    list.forEach((i, k) => bones[i].quaternion.slerpQuaternions(was[k], right[k], w));
+    bones[l.upper].updateMatrixWorld(true);
+    const off = from.clone().lerp(to, w).lerp(from.clone().applyAxisAngle(line, round * w), grounded), long = at(l.lower).distanceTo(hip);
+    const knee = hip.clone().add(off).addScaledVector(line, Math.sqrt(Math.max(0, long * long - off.lengthSq())));
+    aim(l.upper, l.lower, knee);
+    aim(l.lower, l.end, knee.clone().sub(off).addScaledVector(line, Math.sqrt(Math.max(0, low * low - off.lengthSq()))));
+    end.quaternion.copy(end.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(held)).normalize();
+    end.updateMatrixWorld(true);
+  };
+  put(share);
+  if (!inside()) most(w => put(1 - w), inside);
+}
+
+function limitLimb(perf, l, planted) {
+  const { T, bones } = perf, leg = l.kind === 'leg', limits = perf.limits[leg ? 'knee' : 'elbow'];
+  const { angle } = bendOf(T, perf, l), against = againstOf(T, perf, l);
+  if (against > limits.back) unbend(perf, l, against, limits.back);
   // An excessive fold cannot be opened around two fixed ends. Do not move a supporting foot.
-  const limit = leg ? HUMAN.knee : HUMAN.elbow;
-  if (angle > limit && !planted) {
+  if (angle > limits.bend && !planted) {
     const at = i => bones[i].getWorldPosition(new T.Vector3());
     const b = at(l.lower), axis = b.clone().sub(at(l.upper)).cross(at(l.end).sub(b));
-    if (axis.lengthSq() > 1e-14) perf._spin(bones[l.lower], new T.Quaternion().setFromAxisAngle(axis.normalize(), (limit - 0.5 - angle) * RAD));
+    if (axis.lengthSq() > 1e-14) perf._spin(bones[l.lower], new T.Quaternion().setFromAxisAngle(axis.normalize(), (limits.bend - 0.5 - angle) * RAD));
   }
   if (leg) return ankle(perf, l);
-  if (collar >= 0) {
-    const upper = bones[l.upper], was = upper.getWorldQuaternion(new T.Quaternion());
-    pressBack(T, perf, collar, HUMAN.collar - 5, 4.5);
-    upper.quaternion.copy(upper.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(was)).normalize();
-    upper.updateMatrixWorld(true);
-  }
-  pressBack(T, perf, l.end, HUMAN.wrist - 10, 9.5);
-  unwind(T, perf, l.end, HUMAN.palm - 1);
+  easeCollar(T, perf, l, [0.845, 0.985]);
+  easeWrist(T, perf, l, [0.9, 0.995], 0.99 * perf.limits.wrist.turn);
 }
 
 // Distribute excess rotation across neighbouring samples, using actual source times.
@@ -107,8 +144,8 @@ function bridge(rows, cyclic, rest) {
 function limitHead(perf, chain) {
   const { T, bones, rest } = perf;
   const ok = () => {
-    const { yaw, bow, local } = headAngles(T, perf, chain);
-    return yaw <= HUMAN.neck && bow <= HUMAN.nod && local <= HUMAN.neck;
+    const { yaw, bow, limit, local } = headAngles(T, perf, chain), { turn } = perf.limits.neck;
+    return yaw <= turn && bow <= limit && local <= turn;
   };
   if (ok()) return;
   // Scale the whole gesture towards bind instead of adding turns around unrelated bone axes.
@@ -117,13 +154,7 @@ function limitHead(perf, chain) {
     chain.forEach((i, k) => bones[i].quaternion.copy(rest[i].q).slerp(goal[k], w));
     bones[chain[0]].updateMatrixWorld(true);
   };
-  let lo = 0, hi = 1;
-  for (let j = 0; j < 11; j++) {
-    const mid = (lo + hi) / 2;
-    pose(mid);
-    if (ok()) lo = mid; else hi = mid;
-  }
-  pose(lo * 0.995);
+  most(pose, ok);
 }
 
 // A large rotation between captures also needs keys between frames. Otherwise the source
@@ -167,7 +198,7 @@ export function correctAnatomy(it, prop = null) {
   const chains = Object.entries(perf.rig.limbs).filter(([, l]) => ['arm', 'leg'].includes(l.kind)).map(([key, l]) => {
     const collar = l.kind === 'arm' ? collarOf(perf, l) : -1;
     const indices = [collar, l.upper, l.lower, l.end].filter(i => i >= 0);
-    return { key, l, collar, tracks: indices.map(i => ({ i, rows: [] })) };
+    return { key, l, tracks: indices.map(i => ({ i, rows: [] })) };
   });
   const layer = newLayer('Ограничения суставов'), changed = new Set(), head = neckChain(perf);
   if (head.length) chains.push({ key: 'head', tracks: head.map(i => ({ i, rows: [] })) });
@@ -185,7 +216,7 @@ export function correctAnatomy(it, prop = null) {
     const issues = posture(T, perf);
     if (issues.length) bad.add(f);
     const from = times[f - 1] ?? t, to = times[f + 1] ?? t;
-    for (const { key, l, collar, tracks, support } of chains) {
+    for (const { key, l, tracks, support } of chains) {
       const locked = !l ? Boolean(perf.headAt(t, doc, sources)) :
         // Keep the entire chain unchanged throughout a measured stand, including the toe
         // lever between samples. Turning around the ankle alone displaces a planted toe.
@@ -194,7 +225,7 @@ export function correctAnatomy(it, prop = null) {
       const original = tracks.map(({ i }) => bones[i].quaternion.clone());
       const planted = support && (support[f] > 0 || nearFloor(perf, l.end) < perf.height * 0.025);
       if (!locked && issues.some(x => x.part === key)) {
-        if (l) limitLimb(perf, l, collar, planted);
+        if (l) limitLimb(perf, l, planted);
         else limitHead(perf, head);
       }
       tracks.forEach(({ i, rows }, k) => {
@@ -212,7 +243,7 @@ export function correctAnatomy(it, prop = null) {
   for (const { l, tracks: chain } of chains) for (const { i, rows } of chain) {
     // Smoothing a proximal bone in isolation can carry the hand or foot far from its
     // intended path. Only bridge terminal turns and neck rotations.
-    if (!l || l.end === i) bridge(rows, perf.cyclic, perf.rest[i].q);
+    if (!l || l.end === i) bridge(rows, perf.cyclic, l ? straightOf(T, perf, l).q : perf.rest[i].q);
     rows.forEach(row => { row.changed = row.q.angleTo(row.goal) > 0.001 * RAD; });
     if (!rows.some(r => r.changed)) continue;
     const r = curve(T, rows, changed);

@@ -3,6 +3,7 @@ character and a movement in it. Used by the ``motion_*_check.py`` of the pieces,
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import shutil
 import socket
@@ -21,7 +22,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tests")]
 from buildbible.server.app import create_app  # noqa: E402
 from test_motion_carry import write_walk  # noqa: E402
 from test_motion_piece import clip_of  # noqa: E402
-from studio_stand import drawn  # noqa: E402
+from studio_stand import drawn, edge_flaws  # noqa: E402
 
 STUDIO = ROOT / "src" / "buildbible" / "extensions" / "motion_studio"
 
@@ -168,16 +169,27 @@ class Bench:
         for _ in range(2):   # the knobs come to their width, then what is beside them
             drawn([self.page])
 
+    def lost(self, width):
+        """What an edge spoils in a window of this width, a low one and a usual one: the size of the window → the flaws."""
+        found = {}
+        for height in (640, 860):   # what is lost above and below shows in a low one
+            self.resize(width, height)
+            if flaws := edge_flaws(self.page):
+                found[f"{width}x{height}"] = flaws
+        return found
+
     def fits(self, label, name, knob="Свойства"):
-        """The card in the windows the owner keeps the Studio in: nothing is wider than its place."""
-        page = self.page
+        """The card in the windows the owner keeps the Studio in: nothing is wider than its place or cut off by an edge."""
+        page, lost = self.page, {}
         for width in (1000, 820, 600, 400):
             self.resize(width, 860)
             if not label.is_visible():
                 page.get_by_role("button", name=knob).first.click()
             expect(label).to_be_visible()
             assert page.locator(".bn-right").evaluate("n => n.scrollWidth <= n.clientWidth + 1"), f"the card is wider than its place at {width}"
+            lost.update(self.lost(width))
             self.shot(f"{name}-{width}")
+        assert not lost, f"{name}: {json.dumps(lost, ensure_ascii=False, indent=1)}"
         self.resize(1440, 900)
 
     def jobs_of(self, operation):

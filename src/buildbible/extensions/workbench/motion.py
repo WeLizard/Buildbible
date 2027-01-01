@@ -387,13 +387,16 @@ def _run_tool_action(action: str, payload: Dict[str, Any], state_dir: Optional[P
     if action == "face_take":
         # what a person played before the camera of the page, measured there
         return {"track": face.take(payload)}
-    if action == "face_rules":
-        # by what rules the corrective shapes of a character set themselves: the file beside the model
+    if action in ("face_rules", "name_bones"):
+        # by what rules the corrective shapes of a character set themselves: the file beside the model; what a person calls its bones
         root, _, path = str(payload.get("character") or "").partition(":")
         folder = review_guide.roots(state_dir, str(payload.get("project") or "")).get(root) if path else None
         if folder is None:
-            raise ValueError("Для действия face_rules укажите character: «корень:путь к модели»")
-        return {"rules": character_rules.rules_of(state_dir, safe_resolve_path(folder, path))}
+            raise ValueError(f"Для действия {action} укажите character: «корень:путь к модели»")
+        character = safe_resolve_path(folder, path)
+        if action == "name_bones":
+            character_rules.name_bones(state_dir, character, payload.get("bones"))
+        return {"rules": character_rules.rules_of(state_dir, character, must=())}
     if action in ("atlas", "atlas_find", "atlas_card", "atlas_pictures"):
         known = providers.runtimes_of(state_dir)
         if action == "atlas":
@@ -551,6 +554,9 @@ def configure(state_dir: Optional[Path]) -> List[str]:
                     fields={**_RECIPE_FILES, "options": "выбор из ответа video_recipes, объект: actionId (templates), layoutId "
                             "(layouts), style, guide, audio, voice, start, idle, recipeId (atlas.entries) и recipeMode "
                             "(recipe_modes), duration (секунды), detail (своё уточнение движения); чего нет — как в каталоге"}),
+                "name_bones": jobs.AgentAction(
+                    "назвать кости модели, если по именам и строению они узнаны неверно; пустой bones возвращает узнанное",
+                    fields={"character": "модель: «product:путь.glb»", "bones": "объект: имя кости по стандарту VRM → имя кости в модели, {\"leftHand\": \"bone_15\"}"}),
                 "animators": jobs.AgentAction("аниматоры игры в проекте: путь каждого для операции motion-animator и сколько в нём состояний"),
                 "library_clips": jobs.AgentAction("клипы внутри файла библиотеки движений",
                                                   fields={"file": "имя файла из библиотеки движений"}),

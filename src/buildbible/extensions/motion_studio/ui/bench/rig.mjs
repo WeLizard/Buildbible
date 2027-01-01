@@ -78,6 +78,7 @@ const NUMBERED_LEG = /^(?:\w+ )?leg 0?(\d)\b/;
 
 const FINGER = /\b(thumb|index|middle|ring|pinky|little)\b/;
 const TOE = /\b(big|thumb|index|middle|ring|pinky|little)\b/;
+const METATARSAL = /\b(base|metatars\w*)\b/;  // the bone of one toe inside the foot: it bends where the next one begins. «ToeBase» is all the toes
 const isTwist = words => /\b(twist|roll|bend|helper|aux|corrective|tweak|mch|org)\b/.test(words);
 const SHIN = /\b(shin|calf|lower ?leg|knee)\b/;  // a leg above such a bone is the thigh, as the captured figures name it
 const LIMB = {
@@ -102,6 +103,9 @@ const LIMB = {
     end: w => / (foot|tarsus|tip|end)\b/.test(w),
   },
 };
+
+/** One that walks on two legs and has hands: what is known of people is true of it. */
+export const isHuman = perf => Boolean(perf.rig.limbs.legL && perf.rig.limbs.armL && !perf.onFour);
 
 const HIPS = /\b(hips?|pelvis)\b/, DEF = /^(.*[:|])?DEF-/;
 /** A character saved with its whole control rig (Rigify: DEF-, ORG-, MCH- and the handles): the skin goes with the DEF bones and
@@ -187,7 +191,9 @@ export function describeRig(bones) {
       // is called: the skeletons Auto-Rig Pro gives to games go «thigh_twist → leg_stretch → foot»
       const own = (i, test, carries = false) => !spare.has(i) && (info[i].side || sideOf(i)) === side && (carries || !isTwist(info[i].words)) && LIMB[rule][test](info[i].words) && (rule !== 'many' || partOf[i] === id + side);
       const kind = rule === 'many' ? 'leg' : rule;
-      const ends = bones.map((_, i) => i).filter(i => own(i, 'end')).sort((a, b) => depth(a) - depth(b));
+      // helpers of the ankle and the wrist stand beside the foot and the hand, as deep as they are: the end is the one that carries toes or fingers
+      const holds = i => Number(bones.some((_, k) => info[k].parent === i && (partOf[k] === `toes${side}` || partOf[k] === `fingers${side}`))), named = i => Number(/\b(foot|hand)\b/.test(info[i].words));
+      const ends = bones.map((_, i) => i).filter(i => own(i, 'end')).sort((a, b) => depth(a) - depth(b) || holds(b) - holds(a) || named(b) - named(a));
       for (const end of ends) {
         let lower = -1, upper = -1;
         for (const carries of [false, true]) for (let k = info[lower < 0 ? end : lower].parent; k >= 0 && upper < 0; k = info[k].parent) {
@@ -196,9 +202,12 @@ export function describeRig(bones) {
         if (upper < 0) continue;
         if (rule !== 'many') [upper, lower] = [firstPiece(info, upper), firstPiece(info, lower)];
         const toes = kind === 'leg' ? bones.map((_, i) => i).filter(i => info[i].parent === end && partOf[i] === `toes${side}`) : [];
-        const toe = toes.find(i => !TOE.test(info[i].words)) ?? toes[0] ?? -1;  // all the toes at once before one of them
+        // what bends at the ball: one bone for all the toes, or every toe by itself; `toe` is where the ball is
+        const bends = toes.flatMap(i => { const next = TOE.test(info[i].words) && METATARSAL.test(info[i].words) ? bones.map((_, k) => k).filter(k => info[k].parent === i && partOf[k] === partOf[i]) : []; return next.length ? next : [i]; });
+        const plainName = i => info[i].words.replace(/\s*\d+/g, ''), numbered = bends.filter(i => !TOE.test(info[i].words) && bends.some(k => k !== i && plainName(k) === plainName(i)));  // Toe0 … Toe4
+        const all = bends.find(i => !TOE.test(info[i].words) && !numbered.includes(i)), toe = all ?? bends.find(i => /\bmiddle\b/.test(info[i].words)) ?? numbered[numbered.length >> 1] ?? bends[0] ?? -1;
         const paw = kind === 'arm' ? bones.findIndex((_, i) => info[i].parent === end && partOf[i] === `fingers${side}`) : -1;
-        limbs[id + side] = { kind, side, upper, lower, end, toe, stands: kind === 'leg', ...(paw >= 0 ? { paw } : {}) };
+        limbs[id + side] = { kind, side, upper, lower, end, toe, toes: all === undefined ? bends : [all], stands: kind === 'leg', ...(paw >= 0 ? { paw } : {}) };
         break;
       }
     }
@@ -232,7 +241,7 @@ export function standOnFour(rig, heightOf, height) {
   if (hands.length < 2 || !feet.length) return false;
   const floor = Math.min(...feet.map(l => heightOf(l.end)));
   if (hands.some(l => heightOf(l.end) - floor > 0.2 * height)) return false;
-  hands.forEach(l => { l.stands = true; l.toe = l.paw ?? -1; });  // a front paw stands on its toes as a hind one does
+  hands.forEach(l => { l.stands = true; l.toe = l.paw ?? -1; l.toes = l.toe < 0 ? [] : [l.toe]; });  // a front paw stands on its toes as a hind one does
   rig.parts.forEach(p => { if (FOUR[p.id]) p.title = FOUR[p.id]; });
   return true;
 }

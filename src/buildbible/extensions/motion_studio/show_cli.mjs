@@ -162,10 +162,11 @@ function nearer({ perf, reel, things, film }) {
   roomIn(T, clock, way, points, facing, { aspect: SHAPES[film.format] }).forEach((room, k) => { if (film.shots[k].camera === 'wide') film.shots[k].framing = round(Math.min(CLOSER, Math.max(1, room)), 3); });
 }
 
-export async function staged(path) {
+export async function staged(path, joints = null) {
   say(0.01, 'Составляю смотр');
   const file = await open(path), perf = new Performer(T, file.root), it = { file, perf };
   if (perf.rig.hips < 0) throw new Error('У модели не нашёлся скелет: показать нечего');
+  perf.setJoints(joints);
   const reel = new Reel(perf), chapters = [], shots = [], notes = [], things = [], { idle, moves } = chosen(file.clips), hasFace = Boolean(perf.faceSpot());
   /** One part: ``put(t)`` stands the figure ``t`` seconds after its beginning. ``pics`` — shares of it that go to the sheet. */
   const chapter = (id, title, seconds, view, put, pics = [0.25, 0.5, 0.75]) => {
@@ -283,7 +284,7 @@ export async function staged(path) {
 }
 
 if (process.argv[1]?.endsWith('show_cli.mjs')) working(async () => {
-  const ask = JSON.parse(readFileSync(process.argv[2], 'utf8')), { bytes, plan } = await staged(ask.model);
+  const ask = JSON.parse(readFileSync(process.argv[2], 'utf8')), { bytes, plan } = await staged(ask.model, ask);
   writeFileSync(join(ask.out, 'show.glb'), Buffer.from(bytes));
   writeFileSync(join(ask.out, 'plan.json'), JSON.stringify(plan));
 });

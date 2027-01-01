@@ -216,7 +216,7 @@ test('where a person has moved the arm that leads, the other hand comes after it
   const near = () => { perf.pose(1, it.doc, it.sources, false); return Math.min(...gaps(perf, prop, [armL.end])); }, close = () => Math.abs(near()) < 0.012;
   holdAgain(it, prop, 2, FPS, parts);
   assert.ok(close(), `${near()}`);
-  it.doc.layers.push({ ...newLayer('Правки поверх хвата'), bones: { [perf.names[armR.upper]]: { r: [{ t: 0, v: [0, 0, 12], e: 'line' }] } } });
+  it.doc.layers.push({ ...newLayer('Правки поверх хвата'), bones: { [perf.names[armR.upper]]: { r: [{ t: 0, v: [0, 0, 25], e: 'line' }] } } });  // far enough whichever side of the handle the other palm lies on
   assert.ok(!close(), `the handle went away from the other hand: ${near()}`);
   perf.pose(1, it.doc, it.sources, false);
   const lead = perf.bones[armR.end].getWorldPosition(new T.Vector3());

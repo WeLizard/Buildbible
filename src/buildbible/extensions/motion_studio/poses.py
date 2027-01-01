@@ -63,13 +63,14 @@ def prove(model: Path, out: Path, node: str, run: Callable[[List[str]], None]) -
     return _told(out, {**report, "sheet": {"tile": list(TILE), "rows": sheet["rows"], "poses": sheet["poses"]}})
 
 
-def tried(model: Path, out: Path, node: str, run: Callable[[List[str]], None], lend: str = "auto", motions: Sequence[Path] = (), progress: Optional[Callable[[float, str], None]] = None) -> dict:
-    """``lend``: whose movements the character takes, ``auto`` — by its body and only when it has none of its own; ``motions``: files with others."""
+def tried(model: Path, out: Path, node: str, run: Callable[[List[str]], None], lend: str = "auto", motions: Sequence[Path] = (), progress: Optional[Callable[[float, str], None]] = None, joints: Optional[dict] = None) -> dict:
+    """``lend``: whose movements the character takes, ``auto`` — by its body and only when it has none of its own; ``motions``: files with others;
+    ``joints``: how its joints bend (``character_rules.joints_of``)."""
     out.mkdir(parents=True, exist_ok=True)
     sets = {k: {"title": title, "path": str(FIGURES / f"{k}.glb"), "clips": clips} for k, (title, clips) in LENT.items()}
     with tempfile.TemporaryDirectory(prefix="bb-moves-") as tmp:
         work = Path(tmp)
-        report, sheet = _count("moves_cli.mjs", work, {"model": str(model), "glb": str(out / "moves.glb"), "lend": lend, "sets": sets, "motions": [str(m) for m in motions]}, node, run)
+        report, sheet = _count("moves_cli.mjs", work, {"model": str(model), "glb": str(out / "moves.glb"), "lend": lend, "sets": sets, "motions": [str(m) for m in motions], **(joints or {})}, node, run)
         if progress:
             progress(0.93, "Собираю лист кадров")
         _page(work, sheet, model, sheet["columns"], sheet["rows"], False).save(out / "sheet.jpg", quality=90)

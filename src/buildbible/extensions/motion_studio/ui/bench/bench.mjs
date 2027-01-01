@@ -18,7 +18,10 @@ import { canStep, stepOver } from './steps.mjs';
 import { HAND_WAYS, handWays, handle } from './hands.mjs';
 import { bake, bear, clipTitle, crooked, fileOf, holdFeet, inMetres, inVideo, inspect, lay, lengthOf, looseFeet, looseWeight, MAYBE_MEANT, pinFeet, putUpright, settleWeight, sourceOf, stillClip, stretch as stretchOut, takePart, wearFace } from './take.mjs';
 import { smoothArc } from './arc.mjs';
+import { isHuman } from './anatomy.mjs';
 import { correctAnatomy } from './joint-limits.mjs';
+import { saysLimits } from './limits.mjs';
+import { saidReference } from './reference.mjs';
 import { autoBalance } from './auto-balance.mjs';
 import { addVolume, disposeVolume, restoreVolumeSettings, volumeBlocked, volumeReport, volumeZones } from './volume.mjs';
 import { MotionTrail } from './motion-trail.mjs';
@@ -47,9 +50,11 @@ import { mountReady } from './ready.mjs';
 import { mountRigs } from './rigs.mjs';
 import { mountRuns } from './runs.mjs';
 import { mountLook } from './look.mjs';
+import { mountNaming } from './naming.mjs';
 import { mountPhysics } from './physics.mjs';
 import { mostlyRuns, saysBody } from './mechanics.mjs';
 import { saysStance } from './stance.mjs';
+import { standOf } from './stand.mjs';
 import { offVideo, onVideo, outTime, paceAt, setPace, setWhole } from './tempo.mjs';
 import { clipKey, floorUnder, saidSpeed, setSpeed, wayLayer } from './floor.mjs';
 import { mountFloor } from './floorshow.mjs';
@@ -1090,8 +1095,8 @@ export function mountBench(host, env) {
     B.perf.pose(t0, B.doc, B.sources);
     const bone = B.perf.bones[limb.end], fade = 0.1;
     const a = Math.max(0, from - fade), b = Math.min(duration(), to + fade), at = bone.getWorldPosition(new THREE.Vector3());
-    // a foot is never put inside the floor: it rises until neither the ankle nor the toe is below where they stand at rest
-    if (limb.stands) at.y += Math.max(0, ...[limb.end, limb.toe].filter(i => i >= 0).map(i => B.perf.restWorld[i].y - B.perf.bones[i].getWorldPosition(new THREE.Vector3()).y));
+    // a foot is never put inside the floor: it rises until neither the ankle nor the toe is below where they stand
+    if (limb.stands) at.y += Math.max(0, ...[limb.end, limb.toe].filter(i => i >= 0).map(i => standOf(B.perf).world[i].y - B.perf.bones[i].getWorldPosition(new THREE.Vector3()).y));
     const item = { id: newId('pin'), limb: limbId, at: a, len: b - a, fadeIn: from - a, fadeOut: b - to,
       pos: at.toArray(), quat: bone.getWorldQuaternion(new THREE.Quaternion()).toArray() };
     if (limb.stands && B.pace > 0) Object.assign(item, { drift: [...(B.grounds?.find(g => g.limb === limbId && g.from <= t0 && g.to >= t0)?.goes || B.floor)], since: t0 });
@@ -1511,16 +1516,18 @@ export function mountBench(host, env) {
     } catch (e) { toast(`Клип не вынесен: ${e.message}`, 'bad'); }
   }
 
-  /** The rules by which the corrective shapes of a character set themselves lie beside its file. */
+  /** The rules by which the corrective shapes of a character set themselves and how far its joints go lie beside its file. */
   async function readRules(file, perf) {
     if (!file.skinned || file.place === 'figures') return;  // helper bones have rules of their own, also on a figure without shapes
     try {
       const { rules } = await env.studio('face_rules', { project: env.pid(), character: file.key });
       if (!rules) return;
+      for (const text of rules.troubles || []) toast(`${text}. Вместо них действуют общие`, 'bad');
       perf.setCorrectives(rules);
+      perf.setJoints(rules);
       file.rules = rules;
-      if (perf === B.perf && B.ws !== 'rig') { if (B.doc) perf.pose(B.t, B.doc, B.sources); paintLeft(); }
-    } catch (e) { toast(`Коррективы идут по именам форм: ${e.message || e}`, 'bad'); }
+      if (perf === B.perf && B.ws !== 'rig') { if (B.doc) perf.pose(B.t, B.doc, B.sources); if ((rules.limits || rules.reference) && B.looked) runCheck(); else paintLeft(); }
+    } catch (e) { toast(`Правила персонажа не взяты, он двигается по общим: ${e.message || e}`, 'bad'); }
   }
 
   /** The first face put on a character: its own face is shown to the reader of the video with every shape, and from its
@@ -1983,10 +1990,10 @@ export function mountBench(host, env) {
         box.push(el('div', { class: `bn-part${open ? ' is-open' : ''}` },
           el('button', { type: 'button', class: 'bn-part-name', 'aria-expanded': String(open), on: { click: () => { if (open && B.sel >= 0) { choose(-1); return; } B.part = p.id; choose(mainBone(p.id)); } } },
             el('span', {}, p.title), from ? el('em', { title: 'Движение взято из этого клипа' }, from) : null, bad ? el('b', { title: 'Есть замечания проверки' }, String(bad)) : null, el('small', {}, String(p.bones.length))),
-          open ? el('ul', {}, p.bones.map(i => el('li', {}, el('button', { type: 'button', style: `--depth:${depthIn(p, i)}`, 'aria-current': i === B.sel ? 'true' : null, on: { click: () => choose(i) } }, boneName(i))))) : null));
+          open ? el('ul', {}, p.bones.map(i => el('li', {}, el('button', { type: 'button', style: `--depth:${depthIn(p, i)}`, 'aria-current': i === B.sel ? 'true' : null, on: { click: () => choose(i) } }, boneName(i), naming.title(i) ? el('small', {}, naming.title(i)) : null)))) : null));
       });
     }
-    return el('div', { class: 'bn-parts' }, box);
+    return el('div', { class: 'bn-parts' }, naming.word(), box);
   }
 
   const depthIn = (part, i) => { let n = 0; for (let k = B.perf.parentOf[i]; k >= 0 && part.bones.includes(k) && n < 8; k = B.perf.parentOf[k]) n += 1; return n; };
@@ -2133,7 +2140,10 @@ export function mountBench(host, env) {
     finally { pointsOpening = false; }
   }
 
-  function limitJoints() {
+  async function limitJoints() {
+    const { file, doc } = B;
+    await file?.rulesReady;  // its own limits may still be on their way
+    if (B.file !== file || B.doc !== doc) return;
     const blocked = anatomyBlocked();
     if (blocked) { toast(blocked); return; }
     play(false);
@@ -2181,6 +2191,17 @@ export function mountBench(host, env) {
     if (!output) return;
     const text = volumeReportText();
     if (output.textContent !== text) output.textContent = text;
+  }
+
+  /** How far the joints of this character go and who has said so. */
+  function jointsPanel() {
+    const rows = saysLimits(B.perf.limits), own = rows.some(r => r.own), human = isHuman(B.perf), from = B.file.rules?.files?.limits, rig = saidReference(B.perf.reference);
+    return el('details', { class: 'bn-more', open: B.folds.joints || null, on: { toggle: ev => { if ((B.folds.joints ?? false) !== ev.target.open) { B.folds.joints = ev.target.open; keepLook(); } } } },
+      el('summary', {}, `Пределы суставов: ${own ? 'свои у этой модели' : human ? 'как у людей' : 'только излом назад'}`),
+      el('ul', { class: 'bn-left-out' }, rows.map(r => el('li', {}, el('b', {}, r.joint), `: ${r.text}${own && !r.own ? ' — как у людей' : ''}`))),
+      rig ? el('p', { class: 'bn-muted' }, rig) : null,
+      el('p', { class: 'bn-muted' }, own ? `Взяты из файла ${from || 'joint_limits'} рядом с моделью.${human ? ' Чего в нём нет, взято у здоровых взрослых людей.' : ''}`
+        : `${human ? 'Это измерения здоровых взрослых людей, только поворот стопы — оценка.' : 'Для такого тела измерений нет.'} Свои пределы модель приносит файлом joint_limits_<имя модели>.json рядом с собой.`));
   }
 
   function volumePanel() {
@@ -2270,6 +2291,7 @@ export function mountBench(host, env) {
         press('Автобаланс', balanceClip, { hint: 'Проверить равновесие и добавить отдельный слой, если правка помогает' }),
         press('Ограничить суставы', limitJoints, { disabled: limitsBlocked, hint: limitsBlocked || 'Проверить весь клип и исправить выход суставов за допустимые углы отдельным слоем' }),
         el('span', { class: 'bn-muted' }, limitsBlocked || 'Проверяет весь клип. Исправления сохраняются отдельным слоем.')) : null,
+      B.sources.base && !B.watch ? jointsPanel() : null,
       B.sources.base && !B.watch ? volumePanel() : null,
       does.length ? el('div', { class: 'bn-does' }, ...does.slice(0, 40).map(s => el('button', { type: 'button', title: s.law, on: { click: () => { B.range = null; seek(s.from); paintTime(); } } }, s.says, el('small', {}, framesOf(s))))) : null,
       inPlace ? el('p', { class: 'bn-muted' }, `Клип идёт на месте: пол едет под ногами со скоростью ${num(B.doc.speed || B.pace, B.doc.speed ? 2 : 1)} м/с, это учтено.${B.doc.speed ? ' Скорость задана вручную.' : ''}`) : null,
@@ -2339,7 +2361,7 @@ export function mountBench(host, env) {
     D.angles = ['X', 'Y', 'Z'].map((axis, k) => el('input', { type: 'number', step: 1, 'aria-label': `Правка поворота ${axis}`, on: { change: ev => setAngle(k, Number(ev.target.value) || 0) } }));
     const limb = limbOf(B.sel), name = boneName(B.sel);
     const clear = () => { const l = layer(), c = l.bones[name]; if (!c) return; dropKeys(l, layerKeys(l).filter(k => k.bone === name && Math.abs(k.t - B.t) < 0.5 / fps())); changed(); };
-    return section(name, el('p', { class: 'bn-muted' }, `${partTitle(B.part)}. Правка в слое «${layer().name}» на этом кадре, градусы:`),
+    return section(name, naming.row(B.sel), el('p', { class: 'bn-muted' }, `${partTitle(B.part)}. Правка в слое «${layer().name}» на этом кадре, градусы:`),
       el('div', { class: 'bn-xyz' }, D.angles.map((input, k) => el('label', {}, 'XYZ'[k], input))),
       el('div', { class: 'bn-acts' }, press('Ключ', () => { B.perf.pose(B.t, B.doc, B.sources); B.perf.keep([B.sel], B.t, B.doc, B.sources, layer(), 0, duration()); changed(); }, { hint: 'Запомнить позу кости на этом кадре (K)' }),
         press('Убрать ключ', clear), press('Убрать все правки кости', () => { delete layer().bones[name]; changed(); }, { disabled: !layer().bones[name] })),
@@ -2812,6 +2834,13 @@ export function mountBench(host, env) {
   const rig = mountRigBench({ host, env, B, moves, relay, stage, press, load, THREE, OrbitControls, look, hitAt });
   const ground = mountFloor({ ...common, stage, three: THREE, host: D.floor, apart: inSet, busy: () => physics.trying, changed, layout: () => layout(), keepLook, repaint: () => { paintTools(); },
     kept: key => moves.speedOf(key), written: key => { const it = moves.item(); return it?.key === key ? it.written ?? null : null; }, keep: floorKept });
+  const naming = mountNaming({ ...common, renamed: () => {
+    if (B.sel >= 0) B.part = B.perf.rig.partOf[B.sel];
+    refreshHandles();
+    if (B.doc) B.perf.pose(B.t, B.doc, B.sources);
+    paintAll();
+    if (B.looked) runCheck();
+  } });
   const physics = mountPhysics({ ...common, cloth, stage, three: THREE, changed, relive, settle, repaint: () => { paintLeft(); paintRight(); hold(); } });
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKeyUp);

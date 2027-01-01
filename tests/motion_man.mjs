@@ -14,8 +14,27 @@ export { T };
 export const FPS = 30, G = 9.81;
 const MAN = readFileSync(new URL('../src/buildbible/extensions/motion_studio/ui/figures/man.glb', import.meta.url)).toString('base64');
 
-export async function figure() {
+/** `tiptoe` — degrees his heels are up at rest, the toes flat on the floor: so stands a model made for high heels. `hang` — the toes go down with the
+ *  foot, as of a figure that hangs; `one` — only his left heel is up, over a bent knee. */
+export async function figure({ tiptoe = 0, hang = false, one = false } = {}) {
   const { root } = await loadModel(`data:application/octet-stream;base64,${MAN}`, '.glb', () => 'data:,');
+  if (!tiptoe) return new Performer(T, root);
+  const flat = new Performer(T, root), { legL, legR } = flat.rig.limbs;
+  const up = l => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0).cross(flat.restWorld[l.toe].clone().sub(flat.restWorld[l.end]).setY(0)).normalize(), tiptoe * Math.PI / 180);  // each foot round its own side
+  const put = (i, q) => { const b = flat.bones[i]; b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q)); b.updateMatrixWorld(true); };
+  const rise = l => { put(l.end, up(l).multiply(flat.restTurn[l.end])); if (!hang) put(l.toe, flat.restTurn[l.toe]); };
+  for (const l of one ? [legL] : [legL, legR]) rise(l);
+  const risen = flat.restWorld[legL.toe].y - flat.bones[legL.toe].getWorldPosition(new T.Vector3()).y, hips = flat.bones[flat.rig.hips];
+  if (one) { flat.solveLimb(legL, flat.restWorld[legL.end].clone().setY(flat.restWorld[legL.end].y + risen)); rise(legL); }
+  else hips.position.copy(hips.parent.worldToLocal(flat.restWorld[flat.rig.hips].clone().setY(flat.restWorld[flat.rig.hips].y + risen)));
+  root.updateMatrixWorld(true);
+  // the skin stands so too, and this is the rest of the new figure
+  root.traverse(m => {
+    if (!m.isSkinnedMesh) return;
+    const at = m.geometry.getAttribute('position'), v = new T.Vector3(), all = Array.from({ length: at.count }, (_, k) => m.worldToLocal(m.localToWorld(m.getVertexPosition(k, v))).toArray());
+    all.forEach((p, k) => at.setXYZ(k, ...p));
+    m.skeleton.calculateInverses(); m.bind(m.skeleton, m.matrixWorld);
+  });
   return new Performer(T, root);
 }
 
@@ -71,7 +90,15 @@ export async function walker({ speed = 1.3, cycle = 32 / FPS, on = 0.62, steps =
       // the foot from the middle of its stand: still on the floor, or carried over to the next stand
       const z = down ? (share / 2 - p) * stride : -share / 2 * stride + share * stride * wave(q);
       const at = perf.restWorld[l.end].clone().addScaledVector(front, went + z).addScaledVector(up, of(hang)(t) + (down ? 0 : lift * Math.sin(Math.PI * q)));
-      perf.solveLimb(l, at, perf.restTurn[l.end]);
+      // an ankle goes only so far: where the shin leans over the foot more, the heel comes up and the foot rolls over its toes
+      const toe = perf.restWorld[l.toe].clone().sub(perf.restWorld[l.end]);
+      for (let roll = 0, n = 0; n < 8; n += 1) {
+        const turn = about(left, roll);
+        perf.solveLimb(l, at.clone().add(toe).sub(toe.clone().applyQuaternion(turn)), turn.clone().multiply(perf.restTurn[l.end]));
+        const up = perf.bones[l.lower].getWorldPosition(new T.Vector3()).sub(perf.bones[l.end].getWorldPosition(new T.Vector3())), next = Math.max(0, Math.atan2(up.dot(front), up.y) - rad(50));
+        if (Math.abs(next - roll) < 1e-4) break;
+        roll = next;
+      }
       const a = [armL, armR][k], swing = 0.42 * Math.cos(2 * Math.PI * (p - share / 2 + 0.25)) * -arms, drop = new T.Quaternion().setFromUnitVectors(perf.restWorld[a.end].clone().sub(perf.restWorld[a.upper]).normalize(), up.clone().negate().addScaledVector(left, k ? -0.3 : 0.3).normalize());
       turned(a.upper, about(left, swing).multiply(drop).multiply(perf.restTurn[a.upper]));
     });

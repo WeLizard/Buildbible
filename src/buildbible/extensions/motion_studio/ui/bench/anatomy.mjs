@@ -1,21 +1,28 @@
 // How far a body bends: signs of a pose a living figure cannot take, whatever the surface looks like. A knee turned
-// back, a shoulder at the ear, a wrist wound round itself — with the frames, the angle and the usual limit.
+// back, a shoulder at the ear, a wrist wound round itself — with the frames, the angle and how far the joint goes: as the
+// model has told or as of people (`limits.mjs`). A cartoon may break them, but on purpose.
+import { between, upTo } from './limits.mjs';
+import { isHuman } from './rig.mjs';
+import { flatFoot } from './stand.mjs';
+
+export { isHuman };
 
 const DEG = 180 / Math.PI;
-// usual limits of a healthy adult, degrees, with a little to spare: a cartoon may break them, but on purpose
-export const HUMAN = { elbow: 160, knee: 162, back: 12, wrist: 95, palm: 110, collar: 32, neck: 95, nod: 90, spine: 75, ankle: 75 };
 
 /** How many bones are over this one. */
 export const depthOf = (perf, i) => { let n = 0; for (let k = perf.parentOf[i]; k >= 0; k = perf.parentOf[k]) n += 1; return n; };
 
+/** The name a bone is known by: its own, or the one it has got by the build of the body and from the file of its rig (`build.mjs`). */
+export const called = (perf, i) => (perf.called || perf.names)[i] || '';
+
 /** A bone of the body itself, not a helper beside it. */
-export const plain = (perf, i) => !/twist|roll|bend|helper|mch|org|end$|top/i.test(perf.names[i]);
+export const plain = (perf, i) => !/twist|roll|bend|helper|mch|org|end$|top/i.test(called(perf, i));
 
 /** The bone of the head, -1 when there is none. The back of some rigs goes up into the head under one name, «spine.006»: the head is then the
  *  bone most of its skin is on. */
 export function headOf(perf) {
   const own = perf.names.map((_, i) => i).filter(i => perf.rig.partOf[i] === 'head' && plain(perf, i)), skin = i => perf.skin?.get(i)?.length || 0;
-  return own.filter(i => /head/i.test(perf.names[i])).sort((a, b) => depthOf(perf, a) - depthOf(perf, b))[0] ?? own.filter(skin).sort((a, b) => skin(b) - skin(a))[0] ?? -1;
+  return own.filter(i => /head/i.test(called(perf, i))).sort((a, b) => depthOf(perf, a) - depthOf(perf, b))[0] ?? own.filter(skin).sort((a, b) => skin(b) - skin(a))[0] ?? -1;
 }
 
 /** The way a bone goes from its joint, in its own axes at rest. */
@@ -28,7 +35,7 @@ export function along(T, perf, i) {
   else if (limb?.kind === 'arm') {
     // Metacarpal bases and helper bones may precede the middle knuckle in an exported hand.
     const middle = perf.rig.fingers?.[limb.side]?.middle || [];
-    child = middle.find(j => !/base|metacarp/i.test(perf.names[j])) ?? middle[0];
+    child = middle.find(j => !/base|metacarp/i.test(called(perf, j))) ?? middle[0];
   }
   child ??= perf.parentOf.findIndex(p => p === i);
   const from = perf.restWorld[i];
@@ -45,6 +52,62 @@ export function twistOf(T, perf, i) {
   return w > 180 ? w - 360 : w < -180 ? w + 360 : w;
 }
 
+/** The palm of a hand at rest, in the scene: `along` from the wrist to the knuckles, `across` to the side of the thumb, `out` from the
+ *  palm; `reach`: how far the knuckles are, `wide`: how far the first of them is from the last. */
+export function palmAxes(T, perf, side) {
+  const limb = perf.rig.limbs[`arm${side}`], F = perf.rig.fingers[side] || {}, wrist = perf.restWorld[limb.end], first = F.index || F.middle, last = F.pinky || F.ring;
+  let along, across, wide, reach;
+  if (first && last && first !== last) {
+    const [a, b] = [first, last].map(list => perf.restWorld[list[0]]);
+    along = a.clone().add(b).multiplyScalar(0.5).sub(wrist); reach = along.length(); across = a.clone().sub(b); wide = across.length();
+  } else {  // a hand without fingers: it goes on along the forearm, its thumb looks ahead
+    along = wrist.clone().sub(perf.restWorld[limb.lower]); across = perf.front.clone(); wide = reach = 0;
+  }
+  along.normalize(); across.addScaledVector(along, -across.dot(along)).normalize();
+  return { along, across, out: along.clone().cross(across).multiplyScalar(side === 'L' ? 1 : -1).normalize(), wide, reach };
+}
+
+// the ways a joint goes aside, in pairs of opposite ones
+const WAYS = { wrist: [['palm', 'back'], ['thumb', 'little']], ankle: [['up', 'down'], ['in', 'out']], neck: [['forward', 'back'], ['side', 'side']] };
+
+/** How a joint is inclined when it is turned by `own` from straight: { angle, way: the nearest of its ways, limit: how far it goes just
+ *  that way, turn: how far round `along` }. `axes` — of the straight joint: the length of what it hangs on, and where that leans to when
+ *  the joint goes the first way of each pair. It is seen from the joint itself: a hand wound round with its forearm still bends to its own palm. */
+function leanOf(T, limits, joint, own, [along, ahead, near]) {
+  const seen = along.clone().applyQuaternion(own.clone().invert()), x = seen.dot(ahead), y = seen.dot(near), [one, two] = WAYS[joint], has = limits[joint];
+  const w = 2 * Math.atan2(own.x * along.x + own.y * along.y + own.z * along.z, own.w) * DEG;
+  return { angle: seen.angleTo(along) * DEG, limit: between(x, y, one.map(k => has[k]), two.map(k => has[k])), way: Math.abs(x) >= Math.abs(y) ? one[Number(x < 0)] : two[Number(y < 0)],
+    turn: w > 180 ? w - 360 : w < -180 ? w + 360 : w };
+}
+
+/** The straight hand or foot of a limb, which its limits are told from: a hand in line with its forearm, a foot flat on the floor. A model
+ *  may rest otherwise, on its toes or with its hands bent; the file of its rig tells where the joint has its zero (`reference.mjs`).
+ *  { turn: from rest to straight, in the scene; home: how the bone then stands in it; q: the bone under its parent; axes: as `leanOf` takes them }. */
+export function straightOf(T, perf, limb) {
+  const known = perf._ends || (perf._ends = new Map()), i = limb.end, at = k => perf.restWorld[k], rest = perf.restTurn[i], turn = new T.Quaternion();
+  if (known.has(i)) return known.get(i);
+  let axes;
+  if (limb.kind === 'leg') {
+    const up = new T.Vector3(0, 1, 0), { turn: flat, way: toe } = flatFoot(perf, limb), side = toe.clone().cross(up);
+    turn.copy(flat);
+    axes = [up, toe, side.multiplyScalar(limb.side === 'R' ? -1 : 1).normalize()];
+  } else {
+    const { along, across, out } = palmAxes(T, perf, limb.side), fore = at(i).clone().sub(at(limb.lower)).normalize();
+    const zero = perf.reference?.zero.get(i);
+    if (zero) turn.copy(zero); else if (isHuman(perf)) turn.setFromUnitVectors(along, fore);
+    axes = [along, out.negate(), across.negate()].map(v => v.applyQuaternion(turn));
+  }
+  const home = turn.clone().multiply(rest), straight = { turn, home, q: perf.rest[i].q.clone().multiply(rest.clone().invert()).multiply(home), axes };
+  known.set(i, straight);
+  return straight;
+}
+
+/** How far the hand or the foot of a limb is turned from straight and how far it goes: as `leanOf` tells. */
+export function endOf(T, perf, limb) {
+  const { q, home, axes } = straightOf(T, perf, limb);
+  return leanOf(T, perf.limits, limb.kind === 'leg' ? 'ankle' : 'wrist', home.clone().multiply(q.clone().invert()).multiply(perf.bones[limb.end].quaternion).multiply(home.clone().invert()), axes);
+}
+
 /** Angle between the present and the rest direction of a bone as its parent sees it. */
 export function swingOf(T, perf, i) {
   const a = along(T, perf, i);
@@ -58,25 +121,31 @@ export function hingeOf(T, perf, limb) {
   if (!own) {
     const p = i => perf.restWorld[i], ab = p(limb.lower).clone().sub(p(limb.upper)), bc = p(limb.end).clone().sub(p(limb.lower));
     const bend = ab.angleTo(bc) * DEG, seen = ab.clone().cross(bc).normalize();
-    // a knee goes forward, an elbow back; a limb well bent at rest shows its way itself, a slight bend aside is nothing
+    // a knee goes forward, an elbow back; a limb well bent at rest shows its way itself. A slight bend tells as much of where
+    // the joints were put by hand as of their axis: two arms of one even body differed by 50° so. It counts the more, the more it is bent
     const usual = perf.front.clone().multiplyScalar(limb.kind === 'arm' ? -1 : 1).cross(ab.normalize());
-    const plain = usual.length() > 0.2, trust = bend > 25 || (bend > 3 && (!plain || seen.angleTo(usual) * DEG < 60));
-    own = trust ? seen : plain ? usual.normalize() : new T.Vector3(1, 0, 0);
+    const plain = usual.length() > 0.2, shown = bend > 25 || (bend > 3 && !plain) ? 1 : seen.angleTo(usual) * DEG < 60 ? Math.max(0, (bend - 10) / 15) : 0;
+    own = (plain ? usual.normalize() : new T.Vector3(1, 0, 0)).lerp(seen, shown).normalize();
     own.applyQuaternion(perf.restTurn[limb.upper].clone().invert());
     (perf._hinge = perf._hinge || new Map()).set(limb, own);
   }
   return own.clone().applyQuaternion(perf.bones[limb.upper].getWorldQuaternion(new T.Quaternion()));
 }
 
-/** How a limb bends now: the angle at its middle joint and how far the plane of the bend has turned from the usual one. */
+/** How a limb bends now: the angle at its middle joint and how far the plane of the bend has turned from the usual one. A limb as good as straight has no plane. */
 export function bendOf(T, perf, limb) {
   const at = i => perf.bones[i].getWorldPosition(new T.Vector3());
   const a = at(limb.upper), b = at(limb.lower), c = at(limb.end), ab = b.clone().sub(a), bc = c.sub(b);
   const angle = ab.angleTo(bc) * DEG;
-  return { angle, back: angle < 8 ? 0 : ab.cross(bc).normalize().angleTo(hingeOf(T, perf, limb)) * DEG };
+  return { angle, back: angle < 2 ? 0 : ab.cross(bc).normalize().angleTo(hingeOf(T, perf, limb)) * DEG };
 }
 
-export const isHuman = perf => Boolean(perf.rig.limbs.legL && perf.rig.limbs.armL && !perf.onFour);
+/** How far a knee or an elbow is bent against its joint, degrees, 0 when it is not. The arm turns in its shoulder, so only a bend clearly
+ *  against the joint is called so; a part of it that goes aside is not back. */
+export function againstOf(T, perf, limb) {
+  const { angle, back } = bendOf(T, perf, limb);
+  return back > (limb.kind === 'leg' ? 100 : 125) ? -angle * Math.cos(back / DEG) : 0;
+}
 
 /** Where a shoulder would be if its collar bone stood as at rest: the line of the back goes to it. A shoulder thrust forward or
  *  lifted by its collar bone says nothing of how the back is bent. */
@@ -87,46 +156,61 @@ export function shoulderOnChest(T, perf, i) {
 }
 
 /** The bone a shoulder is lifted by, or -1. */
-export const collarOf = (perf, limb) => { const i = perf.parentOf[limb.upper]; return i >= 0 && /clav|collar|shoulder/i.test(perf.names[i]) ? i : -1; };
+export const collarOf = (perf, limb) => { const i = perf.parentOf[limb.upper]; return i >= 0 && /clav|collar|shoulder/i.test(called(perf, i)) ? i : -1; };
 
-/** A bone turned too far from its rest comes back towards it, never past `from + room` degrees. Softly: from a turn that is
- *  still usual the rest is pressed together, so nothing jerks where the limit begins. */
+/** A turn of a joint that has gone `angle` comes back softly: from `from` on, which is still usual, it is pressed together, so nothing
+ *  jerks where the limit begins, and it never gets past `from + room`. */
+const pressed = (angle, from, room) => angle <= from ? angle : from + room * Math.tanh((angle - from) / room);
+
+/** A bone turned too far from its rest comes back towards it, never past `from + room` degrees. */
 export function pressBack(T, perf, i, from, room) {
   const bone = perf.bones[i], a = along(T, perf, i), now = a.clone().applyQuaternion(bone.quaternion), rest = a.applyQuaternion(perf.rest[i].q);
-  const angle = rest.angleTo(now) * DEG, axis = rest.cross(now);
-  if (angle <= from) return;
+  const angle = rest.angleTo(now) * DEG;
+  if (angle > from) pullBack(T, bone, rest, now, pressed(angle, from, room) - angle);
+}
+
+/** Turns a bone by `by` degrees on the way from one direction to another, both as its parent sees them. */
+function pullBack(T, bone, from, to, by) {
+  const axis = from.clone().cross(to);
   if (axis.lengthSq() < 1e-12) {
-    const turn = new T.Quaternion().setFromUnitVectors(a.normalize(), now.normalize());
+    const turn = new T.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
     axis.set(turn.x, turn.y, turn.z);
   }
-  bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis.normalize(), (from + room * Math.tanh((angle - from) / room) - angle) / DEG));
+  bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis.normalize(), by / DEG));
   bone.updateMatrixWorld(true);
 }
 
-/** A bone wound round its own length past `free` degrees unwinds: the further it went the less of it is left, and nothing
- *  of half a turn, so a hand that goes on round does not jump from one side to the other. */
-export function unwind(T, perf, i, free) {
-  const w = twistOf(T, perf, i), far = Math.abs(w);
-  if (far <= free) return;
-  perf.bones[i].quaternion.multiply(new T.Quaternion().setFromAxisAngle(along(T, perf, i), (Math.sign(w) * free * (180 - far) / (180 - free) - w) / DEG));
-  perf.bones[i].updateMatrixWorld(true);
+/** A wrist turned past what it can do comes back inside its limit, which begins to hold at the share `from` of it and never lets it past the share `to`. First it unwinds, for a
+ *  hand turned round its own length bends another way: the further past `free` degrees it went the less of it is left, and nothing of half
+ *  a turn, so a hand that goes on round does not jump from one side to the other. */
+export function easeWrist(T, perf, limb, [from, to], free) {
+  const { q, home, axes: [length] } = straightOf(T, perf, limb), bone = perf.bones[limb.end], own = length.clone().applyQuaternion(home.clone().invert());
+  const { turn } = endOf(T, perf, limb), far = Math.abs(turn);
+  if (far > free) {
+    bone.quaternion.multiply(new T.Quaternion().setFromAxisAngle(own, (Math.sign(turn) * free * (180 - far) / (180 - free) - turn) / DEG));
+    bone.updateMatrixWorld(true);
+  }
+  const { angle, limit } = endOf(T, perf, limb);
+  if (Number.isFinite(limit) && angle > from * limit) pullBack(T, bone, own.clone().applyQuaternion(q), own.applyQuaternion(bone.quaternion), pressed(angle, from * limit, (to - from) * limit) - angle);
 }
 
-/** Wrists and shoulders a model has turned past what they can do come back to their limit, in the pose the figure is in.
- *  The arm under an eased shoulder stays turned as it was. */
+/** A shoulder thrust up or forward by its collar bone comes back inside its limit; the arm under it stays turned as it was. */
+export function easeCollar(T, perf, limb, [from, to]) {
+  const collar = collarOf(perf, limb), arm = perf.bones[limb.upper], limit = perf.limits.collar.any;
+  if (collar < 0 || !Number.isFinite(limit)) return;
+  const held = arm.getWorldQuaternion(new T.Quaternion());
+  pressBack(T, perf, collar, from * limit, (to - from) * limit);
+  arm.quaternion.copy(arm.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(held)).normalize();
+  arm.updateMatrixWorld(true);
+}
+
+/** Wrists and shoulders a model has turned past what they can do come back to their limit, in the pose the figure is in. */
 export function easeArms(T, perf) {
   if (!isHuman(perf)) return;
   for (const l of Object.values(perf.rig.limbs)) {
     if (l.kind !== 'arm') continue;
-    const collar = collarOf(perf, l), arm = perf.bones[l.upper];
-    if (collar >= 0) {
-      const held = arm.getWorldQuaternion(new T.Quaternion());
-      pressBack(T, perf, collar, HUMAN.collar - 17, 15);
-      arm.quaternion.copy(arm.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(held)).normalize();
-      arm.updateMatrixWorld(true);
-    }
-    pressBack(T, perf, l.end, HUMAN.wrist - 30, 20);
-    unwind(T, perf, l.end, HUMAN.palm - 30);
+    easeCollar(T, perf, l, [0.47, 0.94]);
+    easeWrist(T, perf, l, [0.68, 0.9], 0.73 * perf.limits.wrist.turn);
   }
 }
 
@@ -154,7 +238,7 @@ export function easeHinges(T, perf, limbs = Object.values(perf.rig.limbs)) {
 /** Follow only the neck and head on the way from the chest. Hair, eyes and jaws do not turn the neck. */
 export function neckChain(perf) {
   const part = perf.rig.parts.find(p => p.id === 'head')?.bones || [];
-  const top = part.find(i => /head|голов/i.test(perf.names[i])) ?? part.at(-1), chain = [];
+  const top = part.find(i => /head|голов/i.test(called(perf, i))) ?? part.at(-1), chain = [];
   for (let i = top; i >= 0 && part.includes(i); i = perf.parentOf[i]) chain.unshift(i);
   return chain;
 }
@@ -163,49 +247,40 @@ export function headAngles(T, perf, chain) {
   const chest = perf.parentOf[chain[0]], top = chain.at(-1);
   const turn = perf.turnOf(top);
   if (chest >= 0) turn.premultiply(perf.turnOf(chest).invert());
-  const up = new T.Vector3(0, 1, 0);
-  const yaw = 2 * Math.atan2(Math.abs(turn.y), Math.abs(turn.w)) * DEG;
-  const bow = up.angleTo(up.clone().applyQuaternion(turn)) * DEG;
+  const up = new T.Vector3(0, 1, 0), { angle, limit, way, turn: yaw } = leanOf(T, perf.limits, 'neck', turn, [up, perf.front.clone().negate(), up.clone().cross(perf.front)]);
   const local = Math.max(...chain.map(i => perf.bones[i].quaternion.angleTo(perf.rest[i].q) * DEG));
-  return { yaw, bow, local };
+  return { yaw: Math.abs(yaw), bow: angle, limit, way, local };
 }
 
-/** What is out of measure in the pose the figure is in: [{ part, bone, value, limit, text }]. */
+const HAND = { palm: 'согнута к ладони', back: 'отогнута к тылу', thumb: 'отклонена к большому пальцу', little: 'отклонена к мизинцу' };
+const FOOT = { up: 'поднята носком вверх', down: 'вытянута носком вниз', in: 'подвёрнута подошвой внутрь', out: 'вывернута подошвой наружу' };
+const HEAD = { forward: 'опущена вперёд', back: 'запрокинута назад', side: 'наклонена вбок' };
+
+/** What is out of measure in the pose the figure is in: [{ part, bone, joint, value, limit, text }]. */
 export function posture(T, perf) {
-  const out = [], { rig } = perf, add = (part, i, value, limit, text) => { if (value > limit) out.push({ part, bone: perf.names[i], value, limit, text }); };
-  const human = isHuman(perf);
+  const out = [], { rig, limits } = perf, add = (part, i, joint, value, limit, text) => { if (value > limit) out.push({ part, bone: perf.names[i], joint, value, limit, text: text() }); };
   for (const [id, l] of Object.entries(rig.limbs)) {
     if (!['arm', 'leg'].includes(l.kind)) continue;
-    const side = l.side === 'L' ? 'Лев' : 'Прав', leg = l.kind === 'leg', { angle, back } = bendOf(T, perf, l);
-    const joint = leg ? (l.side === 'L' ? 'Левое колено' : 'Правое колено') : `${side}ый локоть`;
-    // The arm turns in its shoulder, so only a bend clearly against the joint is called wrong; a part of it that goes aside is not back.
-    const against = back > (leg ? 100 : 125) ? -angle * Math.cos(back / DEG) : 0;
-    add(id, l.lower, against, HUMAN.back, `${joint} согнут${leg ? 'о' : ''} в обратную сторону на ${Math.round(against)}°`);
-    if (!human) continue;
-    add(id, l.lower, angle, leg ? HUMAN.knee : HUMAN.elbow, `${joint} сложен${leg ? 'о' : ''} на ${Math.round(angle)}°, обычно до ${(leg ? HUMAN.knee : HUMAN.elbow) - 10}°`);
-    if (leg) {
-      // The local angle to bind is independent of the order of the toe and helper bones.
-      const ankle = perf.rest[l.end].q.angleTo(perf.bones[l.end].quaternion) * DEG;
-      add(id, l.end, ankle, HUMAN.ankle, `${side}ая стопа отклонена от нейтрального положения на ${Math.round(ankle)}°, предел ${HUMAN.ankle}°`);
-      continue;
-    }
-    const wrist = swingOf(T, perf, l.end), turn = Math.abs(twistOf(T, perf, l.end));
-    add(id, l.end, wrist, HUMAN.wrist, `${side}ая кисть согнута на ${Math.round(wrist)}°, обычно до 80°`);
-    add(id, l.end, turn, HUMAN.palm, `${side}ая кисть скручена в запястье на ${Math.round(turn)}°, обычно до 90° вместе с предплечьем`);
-    const collar = collarOf(perf, l);
+    const side = l.side === 'L' ? 'Лев' : 'Прав', leg = l.kind === 'leg', { angle } = bendOf(T, perf, l), against = againstOf(T, perf, l), fold = leg ? 'knee' : 'elbow';
+    const name = leg ? (l.side === 'L' ? 'Левое колено' : 'Правое колено') : `${side}ый локоть`;
+    add(id, l.lower, 'back', against, limits[fold].back, () => `${name} согнут${leg ? 'о' : ''} в обратную сторону на ${Math.round(against)}°`);
+    add(id, l.lower, 'bend', angle, limits[fold].bend, () => `${name} сложен${leg ? 'о' : ''} на ${Math.round(angle)}°, ${upTo(limits, fold, 'bend')}`);
+    const end = endOf(T, perf, l), joint = leg ? 'ankle' : 'wrist', turn = Math.abs(end.turn);
+    add(id, l.end, 'lean', end.angle, end.limit, () => `${side}ая ${leg ? `стопа ${FOOT[end.way]}` : `кисть ${HAND[end.way]}`} на ${Math.round(end.angle)}°, ${upTo(limits, joint, end.way, end.limit)}`);
+    add(id, l.end, 'turn', turn, limits[joint].turn, () => (leg ? `${side}ая стопа повёрнута относительно голени на ${Math.round(turn)}°, ${upTo(limits, joint, 'turn')}`
+      : `${side}ая кисть скручена в запястье на ${Math.round(turn)}°, ${upTo(limits, joint, 'turn')} вместе с предплечьем`));
+    const collar = leg ? -1 : collarOf(perf, l);
     if (collar >= 0) {
       const v = swingOf(T, perf, collar);
-      add(id, collar, v, HUMAN.collar, `${side}ое плечо вздёрнуто: ключица повёрнута на ${Math.round(v)}°, обычно до 30°`);
+      add(id, collar, 'collar', v, limits.collar.any, () => `${side}ое плечо вздёрнуто: ключица повёрнута на ${Math.round(v)}°, ${upTo(limits, 'collar', 'any')}`);
     }
   }
-  if (human) {
-    const head = neckChain(perf);
-    if (head.length) {
-      const { yaw, bow, local } = headAngles(T, perf, head);
-      add('head', head[0], yaw, HUMAN.neck, `Голова повёрнута на ${Math.round(yaw)}° от плеч, обычно до 80°`);
-      add('head', head[0], bow, HUMAN.nod, `Голова отклонена на ${Math.round(bow)}° от оси плеч, обычно до 75°${bow > 135 ? ': висит вверх ногами' : ''}`);
-      if (yaw <= HUMAN.neck && bow <= HUMAN.nod) add('head', head[0], local, HUMAN.neck, `Часть шеи повёрнута на ${Math.round(local)}° относительно соседней кости`);
-    }
+  const head = neckChain(perf), most = limits.neck.turn;
+  if (head.length && Object.values(limits.neck).some(Number.isFinite)) {
+    const { yaw, bow, limit, way, local } = headAngles(T, perf, head);
+    add('head', head[0], 'turn', yaw, most, () => `Голова повёрнута на ${Math.round(yaw)}° от плеч, ${upTo(limits, 'neck', 'turn')}`);
+    add('head', head[0], 'lean', bow, limit, () => `Голова ${HEAD[way]} на ${Math.round(bow)}° от оси плеч, ${upTo(limits, 'neck', way, limit)}${bow > 135 ? ': висит вверх ногами' : ''}`);
+    if (yaw <= most && bow <= limit) add('head', head[0], 'local', local, most, () => `Часть шеи повёрнута на ${Math.round(local)}° относительно соседней кости`);
   }
   return out;
 }
@@ -216,10 +291,10 @@ export function postureMarks(rows, fps) {
   rows.forEach((list, f) => {
     const here = new Set();
     list.forEach(p => {
-      const key = `${p.part}:${p.bone}:${p.text.replace(/\d+/g, '#')}`;
+      const key = `${p.part}:${p.bone}:${p.joint}`;
       here.add(key);
       const m = open.get(key);
-      if (!m) open.set(key, { ...p, kind: 'limit', unit: '°', from: f / fps, to: f / fps, when: f / fps }); else { m.to = f / fps; if (p.value > m.value) Object.assign(m, { value: p.value, text: p.text, when: f / fps }); }
+      if (!m) open.set(key, { ...p, kind: 'limit', unit: '°', from: f / fps, to: f / fps, when: f / fps }); else { m.to = f / fps; if (p.value - p.limit > m.value - m.limit) Object.assign(m, { value: p.value, limit: p.limit, text: p.text, when: f / fps }); }
     });
     for (const [key, m] of open) if (!here.has(key)) { out.push(m); open.delete(key); }
   });

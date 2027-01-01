@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FPS, T, figure, laid, man } from './motion_man.mjs';
-import { HUMAN, along, hingeOf, posture, swingOf, twistOf } from '../src/buildbible/extensions/motion_studio/ui/bench/anatomy.mjs';
+import { along, endOf, hingeOf, posture, twistOf } from '../src/buildbible/extensions/motion_studio/ui/bench/anatomy.mjs';
 import { correctAnatomy } from '../src/buildbible/extensions/motion_studio/ui/bench/joint-limits.mjs';
 
 const RAD = Math.PI / 180;
@@ -63,7 +63,8 @@ test('the backwards knee and both wrist violations are fixed outside the export 
   for (const t of [0.2, 0.5, 0.8]) {
     const corrected = marks(it, t);
     assert.ok(required.every(name => !corrected.includes(name)), `remaining at ${t}: ${corrected}`);
-    assert.ok(swingOf(T, perf, armL.end) <= HUMAN.wrist && Math.abs(twistOf(T, perf, armR.end)) <= HUMAN.palm);
+    const left = endOf(T, perf, armL);
+    assert.ok(left.angle <= left.limit && Math.abs(twistOf(T, perf, armR.end)) <= perf.limits.wrist.turn);
   }
   layer.on = false;
   assert.deepEqual(perf.bake(doc, sources, 0, 1, FPS), original);
@@ -142,7 +143,7 @@ test('the floor keeps the toe of a naturally planted twisted foot while the wris
   pose(it, middle);
   assert.ok(perf.rest[legL.end].q.angleTo(perf.bones[legL.end].quaternion) >= 100 * RAD);
   assert.ok(Math.abs(expected[0].y - perf.restWorld[legL.toe].y) < 0.0005);
-  assert.ok(Math.abs(twistOf(T, perf, armR.end)) > HUMAN.palm);
+  assert.ok(Math.abs(twistOf(T, perf, armR.end)) > perf.limits.wrist.turn);
 
   const { layer, changed } = correctAnatomy(it);
   assert.ok(layer && changed > 0);
@@ -150,7 +151,7 @@ test('the floor keeps the toe of a naturally planted twisted foot while the wris
   const drift = Math.max(...times.map((t, i) => toeAt(t).distanceTo(expected[i])));
   assert.ok(drift <= 0.0005, `the supporting toe moved ${(drift * 1000).toFixed(3)} mm`);
   pose(it, middle);
-  assert.ok(Math.abs(twistOf(T, perf, armR.end)) <= HUMAN.palm);
+  assert.ok(Math.abs(twistOf(T, perf, armR.end)) <= perf.limits.wrist.turn);
 });
 
 test('a sudden wrist turn is spread over time even when both endpoint poses are healthy', async () => {

@@ -1,22 +1,26 @@
 // Puts an assembly (doc.mjs) on a real skeleton: base clip → parts from other clips → corrections → held feet
 // and hands. three.js comes from the caller, so node tests run the same code as the bench.
 import { hasVoiceHandoff } from './voice-handoff.mjs';
-import { describeRig, spoken, standOnFour } from './rig.mjs';
+import { spoken, standOnFour } from './rig.mjs';
+import { bonesOf, knowRig } from './build.mjs';
 import { applyVolume, resetVolume, volumeOf, volumeTrack } from './volume.mjs';
 import { activeLayers, correct, envelope, freed, heldAt, evalCurve } from './doc.mjs';
 import { settle, swingAt } from './springs.mjs';
 import { compile } from './autos.mjs';
 import { girthOf, skinPoints } from './girth.mjs';
-import { headOf, hingeOf, posture, postureMarks } from './anatomy.mjs';
+import { headOf, hingeOf, isHuman, posture, postureMarks } from './anatomy.mjs';
 import { askewStands, NEAR, standsOf } from './ground.mjs';
 import { readThrough, solids } from './through.mjs';
 import { gauge, readMechanics } from './mechanics.mjs';
+import { standOf } from './stand.mjs';
 import { readWeight, scales } from './weight.mjs';
 import { FACE_SHAPES, believable, fitFace, measureShapes } from './facefit.mjs';
 import { asVisemes, byKeys, shapeKey, visemesIn } from './facelang.mjs';
 import { faceSpotOf } from './facespot.mjs';
 import { correctives } from './correctives.mjs';
 import { boneLaws } from './bonelaws.mjs';
+import { limitsFrom } from './limits.mjs';
+import { referenceOf } from './reference.mjs';
 import { Wrinkles } from './wrinkles.mjs';
 import { outTime, paceAt } from './tempo.mjs';
 
@@ -36,7 +40,6 @@ export class Performer {
     const index = new Map(bones.map((b, i) => [b, i]));
     const parent = b => { for (let p = b.parent; p; p = p.parent) if (index.has(p)) return index.get(p); return -1; };
     this.names = bones.map(nameOf);
-    this.rig = describeRig(bones.map((b, i) => ({ name: this.names[i], parent: parent(b) })));
     this.byName = new Map(this.names.map((n, i) => [n, i]));
     this.byNode = new Map(bones.map((b, i) => [b.name, i]));
     this.parentOf = bones.map(parent);
@@ -44,11 +47,6 @@ export class Performer {
     root.traverse(o => { if (o.isSkinnedMesh) this.skinned = true; });
     this._stand();
     this.rest = bones.map(b => ({ p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() }));
-    // Bones whose parents never move may be shifted in metres of the scene: the pelvis and the root.
-    this.toLocal = bones.map((b, i) => (this.parentOf[i] < 0 || this.rig.partOf[i] === 'root'
-      ? new THREE.Matrix3().setFromMatrix4(b.parent.matrixWorld).invert() : null));
-    this.partBones = Object.fromEntries(this.rig.parts.map(p => [p.id, p.bones.map(i => this.names[i])]));
-    this.limbBones = Object.fromEntries(Object.entries(this.rig.limbs).map(([id, l]) => [id, [l.upper, l.lower, l.end].map(i => this.names[i])]));
     this.shapes = new Map();  // name → [{ mesh, index }]
     root.traverse(o => {
       if (!o.morphTargetDictionary || !o.morphTargetInfluences) return;
@@ -68,7 +66,29 @@ export class Performer {
     this.cyclic = false;  // the clip repeats: its last frame is its first one
     const ys = this.restWorld.map(p => p.y);
     this.height = Math.max(0.05, Math.max(...ys) - Math.min(...ys, 0));
-    this.onFour = standOnFour(this.rig, i => ys[i], this.height);
+    this._know();
+    this._q = new THREE.Quaternion();
+    this._p = new THREE.Vector3();
+    this._s = new THREE.Quaternion();
+    this._s2 = new THREE.Quaternion();
+    this._met = new Map();  // how pieces made anew meet the movement around them
+    this.setCorrectives(null);
+    this.setJoints(null);
+  }
+
+  /** Which bone is what (`build.mjs`), and all that follows from it. `told`: { name in the standard VRM: name of the bone }, from the file of the rig. */
+  _know(told = null) {
+    const key = JSON.stringify(told || {});
+    if (key === this._told) return;
+    this._told = key;
+    const T = this.T, bones = this.bones, where = new Map(Object.entries(told || {}).map(([slot, name]) => [this.names.indexOf(name), slot]).filter(([i]) => i >= 0));
+    const { rig, called, by, guessed } = knowRig(bonesOf(this), where);
+    Object.assign(this, { rig, called, known: { by, guessed } });
+    // Bones whose parents never move may be shifted in metres of the scene: the pelvis and the root.
+    this.toLocal = bones.map((b, i) => (this.parentOf[i] < 0 || this.rig.partOf[i] === 'root' ? new T.Matrix3().setFromMatrix4(b.parent.matrixWorld).invert() : null));
+    this.partBones = Object.fromEntries(this.rig.parts.map(p => [p.id, p.bones.map(i => this.names[i])]));
+    this.limbBones = Object.fromEntries(Object.entries(this.rig.limbs).map(([id, l]) => [id, [l.upper, l.lower, l.end].map(i => this.names[i])]));
+    this.onFour = standOnFour(this.rig, i => this.restWorld[i].y, this.height);
     this.front = this._front();
     // one on four is longer than he is tall, and his hips are his end: he is shown by the middle of his back and by his length
     const head = this.onFour ? this.rig.parts.find(p => p.id === 'head')?.bones || [] : [];
@@ -76,12 +96,6 @@ export class Performer {
     const mid = this.withers < 0 ? null : this.middle();
     this.long = mid ? 2 * Math.max(...this.restWorld.map(p => Math.hypot(p.x - mid.x, p.z - mid.z))) : 0;
     this.fingerAxes = this._fingerAxes();
-    this._q = new THREE.Quaternion();
-    this._p = new THREE.Vector3();
-    this._s = new THREE.Quaternion();
-    this._s2 = new THREE.Quaternion();
-    this._met = new Map();  // how pieces made anew meet the movement around them
-    this.setCorrectives(null);
   }
 
   /** A bare skeleton of an FBX file is read in the pose of its first frame: put it in the rest pose the file keeps. */
@@ -96,8 +110,8 @@ export class Performer {
     });
   }
 
-  /** Where the figure looks over the floor: the way its toes point, +Z when it has none. The paws of one on four hang down
-   *  from the heel and point nowhere: it looks from the hips to the head. */
+  /** Where the figure looks over the floor: the way its toes point, without them — so that its left side is on the left. The paws of one
+   *  on four hang down from the heel and point nowhere: it looks from the hips to the head. */
   _front() {
     const T = this.T, to = new T.Vector3(), hips = this.restWorld[this.rig.hips];
     if (this.onFour && hips) {
@@ -107,6 +121,10 @@ export class Performer {
     }
     for (const l of Object.values(this.rig.limbs)) if (l.toe >= 0) to.add(this.restWorld[l.toe]).sub(this.restWorld[l.end]);
     to.y = 0;
+    for (const id of ['arm', 'leg']) {
+      const l = this.rig.limbs[`${id}L`], r = this.rig.limbs[`${id}R`];
+      if (to.length() <= 1e-4 && l && r) to.subVectors(this.restWorld[l.upper], this.restWorld[r.upper]).cross(new T.Vector3(0, 1, 0));
+    }
     return to.length() > 1e-4 ? to.normalize() : new T.Vector3(0, 0, 1);
   }
 
@@ -443,9 +461,9 @@ export class Performer {
       if (laps && pin.over) at.addScaledVector(new this.T.Vector3(...pin.over), -laps);
       if (pin.ground) {  // the point it stands on is held; how the foot rolls over that point stays from the clip
         const tip = limb.toe >= 0 ? limb.toe : limb.end, of = i => this.bones[i].getWorldPosition(new this.T.Vector3()), toe = of(tip);
-        at.y = Math.max(toe.y, this.restWorld[tip].y);
+        at.y = Math.max(toe.y, standOf(this).world[tip].y);
         at.sub(toe).add(of(limb.end));
-        at.y = Math.max(at.y, this.restWorld[limb.end].y);
+        at.y = Math.max(at.y, standOf(this).world[limb.end].y);
       }
       this.solveLimb(limb, at, pin.quat ? new this.T.Quaternion(...pin.quat) : null, w);
     }
@@ -502,12 +520,12 @@ export class Performer {
     for (const i of chain) this._spin(this.bones[i], part);
   }
 
-  /** Legs that go through the floor are bent until neither the ankle nor the toe is lower than at rest. */
+  /** Legs that go through the floor are bent until neither the ankle nor the toe is lower than when it stands. */
   _keepAbove() {
     for (const limb of Object.values(this.rig.limbs)) {
       if (!limb.stands) continue;
       const of = i => this.bones[i].getWorldPosition(new this.T.Vector3()), end = of(limb.end);
-      const deep = Math.max(...[limb.end, limb.toe].filter(i => i >= 0).map(i => this.restWorld[i].y - (i === limb.end ? end : of(i)).y));
+      const deep = Math.max(...[limb.end, limb.toe].filter(i => i >= 0).map(i => standOf(this).world[i].y - (i === limb.end ? end : of(i)).y));
       if (deep > 1e-5) this.solveLimb(limb, end.setY(end.y + deep));
     }
   }
@@ -533,6 +551,18 @@ export class Performer {
     this.fixes = correctives(this.T, this, rules?.rules ? rules : null);
     this.between = this.fixes.shapes;
   }
+
+  /** How its joints bend: as the files beside the model tell. `limits` — how far they go, people's for what is not told; `reference` —
+   *  the rig it follows: which bone is what, the axes of its elbows and knees and the zero of its hands and feet, read off its rest without the file. */
+  setJoints(told) {
+    this._know(told?.reference?.bones);
+    this.reference = referenceOf(this.T, this, told?.reference);
+    if (this.reference?.other) this._know(told.named);  // the names of another rig tell nothing of this one, those a person has given do
+    this._hinge = this.reference?.hinges.size ? new Map(this.reference.hinges) : null;
+    this._ends = this._stood = this._scales = this._gauge = undefined;  // what has been told from the old zeros
+    this.setLimits(told?.limits);
+  }
+  setLimits(told) { this.limits = limitsFrom(told, isHuman(this)); }
 
   /** How strong a shape of the model is on the face now, by its own name. */
   shapeNow(name) { const s = this.shapes.get(name)?.[0]; return s ? s.asked ?? s.mesh.morphTargetInfluences[s.index] : 0; }
@@ -842,7 +872,7 @@ export class Performer {
    * Returns marks { kind, part, bone, from, to, value, limit, unit, text } sorted by time.
    */
   check(doc, sources, duration, fps, brief = false, at = null) {
-    const T = this.T, n = Math.max(2, Math.round(duration * fps) + 1), marks = [];
+    const T = this.T, n = Math.max(2, Math.round(duration * fps) + 1), marks = [], { world: stood, turn: stoodTurn } = standOf(this);
     const feet = Object.entries(this.rig.limbs).filter(([, l]) => l.stands).map(([id, l]) => ({ id, l, rows: [] }));
     const hips = [], turns = this.bones.map(() => []), stands = [], weigh = this.scales, weighed = [], bears = this.gauge, borne = [], solid = brief ? null : this.solid, inside = [];
     for (let f = 0; f < n; f += 1) {
@@ -852,10 +882,10 @@ export class Performer {
       feet.forEach(foot => {
         const ankle = this.bones[foot.l.end].getWorldPosition(new T.Vector3());
         const toe = foot.l.toe >= 0 ? this.bones[foot.l.toe].getWorldPosition(new T.Vector3()) : ankle;
-        const lift = foot.l.toe >= 0 ? toe.y - this.restWorld[foot.l.toe].y : ankle.y - this.restWorld[foot.l.end].y;
-        const turn = this.turnOf(foot.l.end), home = this.restWorld[foot.l.end], tip = (foot.l.toe >= 0 ? this.restWorld[foot.l.toe].clone().sub(home) : this.front.clone().multiplyScalar(0.1 * this.height)), back = tip.clone().setY(0).multiplyScalar(-0.35).setY(tip.y);
+        const lift = foot.l.toe >= 0 ? toe.y - stood[foot.l.toe].y : ankle.y - stood[foot.l.end].y;
+        const turn = this.bones[foot.l.end].getWorldQuaternion(new T.Quaternion()).multiply(stoodTurn[foot.l.end].clone().invert()), home = stood[foot.l.end], tip = (foot.l.toe >= 0 ? stood[foot.l.toe].clone().sub(home) : this.front.clone().multiplyScalar(0.1 * this.height)), back = tip.clone().setY(0).multiplyScalar(-0.35).setY(tip.y);
         foot.rows.push({ point: toe, ankle, lift, heel: ankle.y - home.y, turn, low: Math.min(...[tip, back].map(v => ankle.y - home.y + v.clone().applyQuaternion(turn).y - v.y)),
-          shin: (this.bones[foot.l.lower].getWorldPosition(new T.Vector3()).y - ankle.y) / this.restWorld[foot.l.lower].distanceTo(home) });
+          shin: (this.bones[foot.l.lower].getWorldPosition(new T.Vector3()).y - ankle.y) / this.restWorld[foot.l.lower].distanceTo(this.restWorld[foot.l.end]) });
       });
       if (!brief) { this.bones.forEach((b, i) => turns[i].push(b.quaternion.clone())); stands.push(posture(T, this)); }
         if (weigh) weighed.push(weigh.now());

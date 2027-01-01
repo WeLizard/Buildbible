@@ -30,6 +30,6 @@ def executor(state: Callable[[], Optional[Path]]) -> engines.Executor:
             return engine_exec.ask(str(merged["python"]), "cloth_piece.py", {"context": str(around), "out": str(made), "work": str(work), "fabric": fabric}, engine, env, .1, .6)
 
         return motion_piece.lay(inputs, params, out, {"at": 0, "to": 0, "kind": "cloth", "parts": ["cloth"], "body": None,
-                                                      "note": {"says": f"Ткань: {FABRICS[fabric]}", "fabric": fabric, "engine": engine.id}}, count, "Ткань посчитана")
+                                                      "note": {"says": f"Ткань: {FABRICS[fabric]}", "fabric": fabric, "engine": engine.id}}, count, "Ткань посчитана", home)
 
     return engines.Executor(CLOTH, run, problem)
