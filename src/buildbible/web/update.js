@@ -39,6 +39,21 @@
       el('progress', { class: 'up-bar', max: size || 1, value: Math.min(got, size || 1), 'aria-label': 'Скачано' })];
   }
 
+  const page = (href, words) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, words);
+
+  /** A copy of the sources is brought to the new version by the person: the steps are for this very copy. */
+  function byHand(now, { way, commands, archive }) {
+    if (way !== 'git') {
+      return el('div', { class: 'up-hand' }, el('h4', {}, 'Как обновить'), el('p', {}, 'Эта копия скачана архивом. Закройте Студию, скачайте ', page(archive, `архив версии ${now.version} ↗`), ', распакуйте его в новую папку и запустите так же, как эту. Проекты и настройки лежат отдельно: они останутся.'),
+        el('p', { class: 'tp-care' }, page(now.page, 'Страница выпуска ↗')));
+    }
+    const text = commands.join('\n'), copy = el.action({ class: 'secondary', on: { click: async () => {
+      try { await navigator.clipboard.writeText(text); copy.textContent = 'Скопировано'; } catch (e) { copy.textContent = 'Не скопировалось: выделите команды сами'; }
+    } } }, 'Скопировать команды');
+    return el('div', { class: 'up-hand' }, el('h4', {}, 'Как обновить'), el('p', {}, 'Эта копия скачана через git. Закройте Студию, выполните эти команды в терминале и запустите её снова. Проекты и настройки останутся.'), el('pre', { tabindex: '0', 'aria-label': 'Команды обновления' }, text), copy,
+      el('p', { class: 'tp-care' }, 'Если вы меняли код BuildBible, сначала сохраните свои правки в git: иначе он может отказаться обновлять. ', page(now.page, 'Страница выпуска ↗')));
+  }
+
   function about() {
     const now = data.newer;
     const head = now ? `Вышла версия ${now.version}. У вас ${data.version}.` : data.asked_at ? `У вас последняя версия, ${data.version}.` : `У вас версия ${data.version}.`;
@@ -47,7 +62,8 @@
       data.failed ? el('p', { class: 'cx-warn', role: 'alert' }, data.failed) : null,
       now && now.news ? el('div', { class: 'up-news', tabindex: '0', role: 'region', 'aria-label': 'Что нового' }, globalThis.BBMarkdown.render(now.news, { lines: false }).node) : null,
       now && data.can ? el('p', { class: 'tp-care' }, 'Студия закроется, поставит новую версию и откроется сама. Проекты, оценки и настройки останутся. Агенты, подключённые к BuildBible сейчас, потеряют связь: перезапустите их после обновления.') : null,
-      now && !data.can ? el('p', { class: 'tp-care' }, data.itself ? 'Установщика у этой версии нет. ' : 'Эта копия запущена из исходников, поэтому сама себя не обновляет. ', el('a', { href: now.page, target: '_blank', rel: 'noopener noreferrer' }, 'Страница выпуска ↗')) : null,
+      now && data.itself && !data.can ? el('p', { class: 'tp-care' }, 'Установщика у этой версии нет. ', page(now.page, 'Страница выпуска ↗')) : null,
+      now && data.by_hand ? byHand(now, data.by_hand) : null,
       el('p', { class: 'tp-care', role: 'status' }, says || data.silent || (data.asked_at ? `Проверено ${day(data.asked_at)}.` : data.first_at ? `Первый раз проверю ${day(data.first_at)}.` : ''))];
   }
 

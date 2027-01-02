@@ -1,8 +1,8 @@
 """A newer BuildBible: seen on its public home, brought here, checked and put in place of this one.
 
-Only the program put by its Windows installer replaces itself. A copy of the sources and a server only say that a newer version is out. The
-question to the public home carries nothing about the person or this computer, not even the version; the installed program asks once a day,
-until the owner turns that off. The first day it does not ask: it has just been brought, and there is time to turn the question off. The installer is taken only from the releases of the repository named in ``catalog/community.json`` and is
+Only the program put by its Windows installer replaces itself. A copy of the sources says that a newer version is out and how to bring this
+very copy to it. The question to the public home carries nothing about the person or this computer, not even the version; the program asks
+once a day, however it was brought, until the owner turns that off. The first day it does not ask: it has just been brought, and there is time to turn the question off. The installer is taken only from the releases of the repository named in ``catalog/community.json`` and is
 started only when its checksum is the one the release names.
 """
 from __future__ import annotations
@@ -13,6 +13,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -63,6 +64,21 @@ def number(version: str) -> tuple:
 def installed() -> bool:
     from ..desktop import installed as home
     return os.name == "nt" and home() is not None
+
+
+def sources() -> Optional[Path]:
+    """The folder of the sources this program runs from; None for the installed program and for a package without its sources."""
+    root = Path(__file__).resolve().parents[3]
+    return root if not installed() and (root / "pyproject.toml").is_file() else None
+
+
+def by_hand(version: str) -> Dict[str, Any]:
+    """How a copy that does not replace itself comes to the new version: a clone by two commands, an unpacked archive by a new archive."""
+    root, repository = sources(), community()["repository"]
+    if root and (root / ".git").exists():
+        call = "& " if os.name == "nt" else ""
+        return {"way": "git", "commands": [f'git -C "{root}" pull', f'{call}"{sys.executable}" -m pip install -e "{root}[workbench]"']}
+    return {"way": "archive", "archive": f"{repository}/archive/refs/tags/v{version}.zip"}
 
 
 # ---- What is out there -------------------------------------------------------------------------------------
@@ -149,7 +165,7 @@ def overview(state: Path, *, look: bool = True) -> Dict[str, Any]:
     with _guard:
         saved, work = _settle(state, _saved(state)), dict(_work)
     itself = installed()
-    auto = bool(saved.get("auto", itself))
+    auto = bool(saved.get("auto", True))
     if look and auto:
         _ask_if_time(state, saved)
     first = auto and not saved.get("asked_at") and not saved.get("silent")
@@ -158,7 +174,7 @@ def overview(state: Path, *, look: bool = True) -> Dict[str, Any]:
     return {"version": __version__, "itself": itself, "auto": auto, "asked_at": saved.get("asked_at"),
             "first_at": float(saved.get("tried_at") or time.time()) + ASK_EVERY if first else None, "silent": UNKNOWN if saved.get("silent") else "",
             "newer": {key: latest.get(key) for key in ("version", "page", "news", "at")} | {"size": (latest.get("setup") or {}).get("size", 0)} if newer else None,
-            "can": newer and itself and bool(latest.get("setup")), "failed": saved.get("failed", ""), "updated": saved.get("updated"), "work": work}
+            "can": newer and itself and bool(latest.get("setup")), "by_hand": by_hand(latest["version"]) if newer and not itself else None, "failed": saved.get("failed", ""), "updated": saved.get("updated"), "work": work}
 
 
 def set_auto(state: Path, on: bool) -> None:

@@ -78,6 +78,9 @@
       }));
     }
 
+    const offer = el('input', { type: 'checkbox', checked: about.offer, on: { change: async () => {
+      try { await ask('/api/about/sharing', { offer: offer.checked }); } catch (e) { offer.checked = !offer.checked; says.textContent = e.message; }
+    } } });
     const ways = el('div', { class: 'segmented tp-kinds', role: 'group', 'aria-label': 'О чём сообщить' }, kinds.map(k => el.action({ 'data-kind': k.id, on: { click: () => choose(k.id) } }, k.title)));
     function choose(id) {
       typed.kind = id;
@@ -89,7 +92,8 @@
     }
     body.replaceChildren(
       el('p', { class: 'tg-lead' }, 'BuildBible сам ничего не отправляет. Он уберёт личное, покажет текст и откроет форму на GitHub, а отправите её вы. Заявку там увидят все, нужен вход на GitHub.'),
-      ways, el('div', { class: 'tp-sides' }, form, seen));
+      ways, el('div', { class: 'tp-sides' }, form, seen),
+      el('label', { class: 'up-auto tp-offer' }, offer, el('span', {}, 'Агент может один раз спросить, не поделиться ли со всеми удачной правкой, инструментом или навыком. Без вашего согласия ничего не уходит.')));
     choose(typed.kind);
     form.querySelector('textarea').focus();
   }

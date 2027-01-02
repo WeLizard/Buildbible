@@ -16,6 +16,8 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 from urllib.parse import urlencode
 
 from .. import __version__
+from ..storage.db import get_default_db_path
+from .changes import _read_json, _write_json
 from .observe import _git
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -44,6 +46,24 @@ def facts() -> List[str]:
         system += f" (сборка {platform.version().rsplit('.', 1)[-1]})"
     return [f"BuildBible {__version__}, " + (f"из исходников, коммит {commit}" if commit else "установленная программа"),
             f"{system}, {platform.machine()}", f"Python {platform.python_version()}"]
+
+
+# ---- may an agent ask whether to share ---------------------------------------------------------------------------------
+
+SHARING = "sharing.json"
+
+
+def _sharing(state_dir: Optional[Path]) -> Path:
+    return Path(state_dir or get_default_db_path().parent) / SHARING
+
+
+def may_offer(state_dir: Optional[Path] = None) -> bool:
+    """Whether agents may ask the person, once about a thing, to offer it to everybody. The person turns that off for good."""
+    return bool((_read_json(_sharing(state_dir), {}) or {}).get("offer", True))
+
+
+def set_offer(on: bool, state_dir: Optional[Path] = None) -> None:
+    _write_json(_sharing(state_dir), {"offer": bool(on)})
 
 
 # ---- what is private ----------------------------------------------------------------------------------------------------

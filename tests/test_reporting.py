@@ -110,6 +110,25 @@ def test_projects_of_the_studio_are_known_as_private(tmp_path):
     assert refused.status_code == 422 and "Нет такого вида" in refused.json()["detail"]
 
 
+def test_an_agent_may_offer_to_share_until_the_person_turns_it_off(tmp_path, monkeypatch):
+    from buildbible.cli import main
+    from buildbible.onboarding.agent_entry import project_entry
+    monkeypatch.setenv("BUILDBIBLE_STATE_DIR", str(tmp_path / "state"))
+    product, companion = tmp_path / "product", tmp_path / "companion"
+    product.mkdir()
+    (product / "README.md").write_text("# A project", encoding="utf-8")
+    assert main(["adopt", str(product), "--companion", str(companion)]) in (0, None)
+    steps = lambda: [s["step"] for s in project_entry(companion, "codex")["workflow"]]
+    assert steps().count("share") == 1
+    assert main(["sharing", "off"]) == 0 and "share" not in steps()
+    app = create_app(tmp_path / "state" / "buildbible.db")
+    client = TestClient(app, base_url="http://127.0.0.1")
+    client.get("/auth/bootstrap?code=" + app.state.session_mgr.issue_bootstrap_code())
+    assert client.get("/api/about").json()["offer"] is False
+    assert client.post("/api/about/sharing", json={"offer": True}, headers={"Origin": "http://127.0.0.1"}).json() == {"offer": True}
+    assert "share" in steps()
+
+
 def test_an_agent_gets_the_same_draft_from_the_command_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("BUILDBIBLE_STATE_DIR", str(tmp_path / "state"))
     said = tmp_path / "said.json"

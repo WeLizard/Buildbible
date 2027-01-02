@@ -252,6 +252,8 @@ def main(argv=None) -> int:
     issue.add_argument("--title", default="", help="Without it the first line of the report becomes the title")
     issue.add_argument("--body", default="", help="Also write the text alone to this file, to be read, corrected and sent")
     issue.add_argument("--json", action="store_true", help="The same as JSON")
+    sharing = sub.add_parser("sharing", help="May agents ask the person, once about a thing, whether to offer it to everybody")
+    sharing.add_argument("state", nargs="?", choices=["on", "off"], help="Without it the present state is shown")
     checked = sub.add_parser("tool-check", help="Is a tool made for BuildBible whole: loads its folder aside from the Studio and says what is missing")
     checked.add_argument("folder", help="Folder of the tool, with its pyproject.toml")
     checked.add_argument("--memo", action="store_true", help="Also show what an agent reads before it works with the tool")
@@ -499,6 +501,12 @@ def main(argv=None) -> int:
         told = tool_check.check(Path(args.folder))
         print(json.dumps(told, ensure_ascii=False, indent=2) if args.json else tool_check.text(told, args.memo))
         return 1 if told["problems"] else 0
+    if args.command == "sharing":
+        from .onboarding import reporting
+        if args.state:
+            reporting.set_offer(args.state == "on")
+        print("Агент может один раз спросить, не поделиться ли удачной вещью." if reporting.may_offer() else "Агенты не спрашивают, не поделиться ли: человек это выключил.")
+        return 0
     if args.command == "issue-draft":
         from .onboarding import reporting
         from .storage.db import get_default_db_path

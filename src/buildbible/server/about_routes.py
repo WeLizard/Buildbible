@@ -17,13 +17,24 @@ class ReportDraftRequest(BaseModel):
     fields: Dict[str, Annotated[str, Field(max_length=reporting.MOST)]] = Field(default_factory=dict, max_length=20)
 
 
+class SharingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    offer: bool
+
+
 def register_about_routes(app: FastAPI, state_dir: Optional[Path]) -> None:
     @app.get("/api/about")
     def about():
         """The version, the system and where BuildBible lives for everybody."""
         known = reporting.community()
-        return {"facts": reporting.facts(), "repository": known["repository"], "kinds": known["kinds"],
+        return {"facts": reporting.facts(), "repository": known["repository"], "kinds": known["kinds"], "offer": reporting.may_offer(state_dir),
                 "guides": {name: f"{known['repository']}/blob/HEAD/{path}" for name, path in known["guides"].items()}}
+
+    @app.post("/api/about/sharing")
+    def sharing(req: SharingRequest):
+        """May agents ask, once about a thing, whether to offer it to everybody."""
+        reporting.set_offer(req.offer, state_dir)
+        return {"offer": reporting.may_offer(state_dir)}
 
     @app.post("/api/about/draft")
     def draft(req: ReportDraftRequest):

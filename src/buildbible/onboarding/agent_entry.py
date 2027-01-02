@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import changes as ch
+from .reporting import may_offer
 
 SCHEMA = "buildbible.agent_entry/1"
 PURPOSE = ("BuildBible is the owner's local production studio for any project. "
@@ -48,6 +49,7 @@ WORKFLOW = [
     ("verify", "list_checks", "call <companion> list_checks", "Use owner-approved checks with your claim_id; run_check binds evidence to the code state and claim only if the state is known and unchanged; process exit alone is not proof."),
     ("submit", "report_result", "report", "Answer the owner with claim_id: «было → стало» in shows, what changed, what was checked, what is left. He accepts it or sends it back; owner acceptance is separate."),
     ("feedback", "feedback_report", "feedback add", "Optional: record a concrete obstacle or suggestion in the scoped inbox, continue current work. Never change task order or assignment from feedback. It stays on this computer. To tell the authors of BuildBible or send them a change, use the skill buildbible-contribute: nothing is published without the person's yes to the exact text."),
+    ("share", "read_skill", "call <companion> read_skill name=buildbible-contribute", "Optional, after the result is handed in. If this work made something others could use (a fix of BuildBible itself, a tool, a skill, a recipe), you may ask the person once, in one sentence, whether to offer it to everybody: BuildBible is made by the people who use it. Never in the middle of work, never twice about one thing, never for private material; silence or no is a no. They ask to stop such questions: «buildbible sharing off»."),
 ]
 
 def _tool_guide(scope: str) -> dict[str, Any]:
@@ -353,7 +355,7 @@ def project_entry(companion: Path, agent: str, *, discovery_only: bool = False,
                 approved_checks=[{"id": c["id"], "cwd": c.get("cwd") or "."} for c in approved[:12]],
                 approved_check_count=len(approved), approved_checks_inspect_with="list_checks",
                 workflow=[{"step": step, "tool": tool, "cli": cli, "why": why}
-                          for step, tool, cli, why in WORKFLOW],
+                          for step, tool, cli, why in WORKFLOW if step != "share" or may_offer()],
                 next_action=next_action,
                 required_before_work={"tool": "pending_changes", "reason": "Always refresh direct queue edits, even when the journal has no pending changes."},
                 resume={"supported": "inspect existing task_status and owner changes",

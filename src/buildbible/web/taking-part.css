@@ -52,6 +52,8 @@ nav.studio-nav .nav-update.is-new:hover { background: var(--sheet-up); color: va
 .up-news { max-height: 42vh; overflow: auto; padding: 4px 16px; border: 1px solid var(--line-soft); border-radius: var(--round); }
 .up-news :is(h2, h3, h4) { font-size: 1.05rem; margin: 12px 0 4px; }
 .up-bar { width: min(420px, 100%); height: 8px; accent-color: var(--link); }
+.up-hand { display: grid; gap: 8px; justify-items: start; } .up-hand :is(h4, p, pre) { margin: 0; } .up-hand h4 { font-size: 1.05rem; }
+.up-hand pre { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--round); background: var(--ink-bg); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .up-auto { display: flex; align-items: flex-start; gap: 10px; color: var(--paper-dim); }
 .up-auto input { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--link); } /* the size of the other ticks of the Studio */
 .up-waits { margin: 0; padding-left: 20px; }

@@ -91,7 +91,9 @@ def test_the_first_day_nothing_is_asked(tmp_path, web, itself):
     assert len(web.asked) == 1 and updates.overview(tmp_path)["first_at"] is None
 
 
-def test_the_installed_program_asks_once_a_day_until_told_not_to(tmp_path, web, itself, monkeypatch):
+@pytest.mark.parametrize("way", ["setup", "sources"])
+def test_the_program_asks_once_a_day_until_told_not_to(tmp_path, web, itself, monkeypatch, way):
+    monkeypatch.setattr(updates, "installed", lambda: way == "setup")     # who took the sources hears of a new version as well
     updates._put(tmp_path, tried_at=time.time() - 2 * updates.ASK_EVERY)
     for _ in range(3):
         updates.overview(tmp_path)
@@ -102,10 +104,23 @@ def test_the_installed_program_asks_once_a_day_until_told_not_to(tmp_path, web, 
     updates.overview(tmp_path)
     time.sleep(0.1)
     assert len(web.asked) == 1
-    monkeypatch.setattr(updates, "installed", lambda: False)     # a copy of the sources asks only by the button
-    updates.overview(tmp_path / "other")
-    time.sleep(0.1)
-    assert len(web.asked) == 1
+
+
+@pytest.mark.parametrize("way", ["git", "archive"])
+def test_a_copy_of_the_sources_is_told_how_to_come_to_the_new_version(tmp_path, web, monkeypatch, way):
+    root = tmp_path / "my copy"
+    (root / ".git" if way == "git" else root).mkdir(parents=True)
+    monkeypatch.setattr(updates, "sources", lambda: root)
+    updates.ask(tmp_path)
+    now = updates.overview(tmp_path, look=False)
+    assert now["newer"]["version"] == "99.1.0" and not now["can"] and now["by_hand"]["way"] == way
+    if way == "git":
+        pull, put = now["by_hand"]["commands"]
+        assert pull == f'git -C "{root}" pull' and put.endswith(f'-m pip install -e "{root}[workbench]"')
+    else:
+        assert now["by_hand"]["archive"] == f"{REPOSITORY}/archive/refs/tags/v99.1.0.zip"
+    with pytest.raises(updates.Refused):
+        updates.begin(tmp_path, 8801, lambda: [])
 
 
 def test_no_network_is_said_and_what_was_known_stays(tmp_path, web, itself):
