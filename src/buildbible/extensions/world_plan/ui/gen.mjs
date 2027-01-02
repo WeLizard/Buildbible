@@ -172,7 +172,7 @@ export function gen(app) {
     const words = making?.kind === kind ? `Готово ${making.done} из ${making.all}` : pinned.length ? `${count(pinned.length, 'вариант закреплён', 'варианта закреплено', 'вариантов закреплено')}: ${pinned.map(c => c.n).join(', ')}` : 'Ничего не закреплено';
     return el('div', { class: `wp-gen-foot is-short${making?.kind === kind ? ' is-making' : ''}` }, el('span', { class: 'wp-pinned', role: 'status' }, icon(pinned.length ? 'lock' : 'unlock', 16), words),
       steps ? button('Вернуть прежние', { class: 'wp-before', disabled: Boolean(making), title: 'Варианты до последней генерации', on: before }, 'undo') : null,
-      button(rest ? ['Перегенерировать ', el('i', {}, 'остальные '), rest] : 'Закреплено всё', { class: 'wp-gold', disabled: Boolean(making) || !rest || of().drawing && !drawn(), on: make }, 'refresh'),
+      button(rest ? [el('i', {}, 'Перегенерировать остальные '), el('b', { class: 'wp-narrow' }, 'Другие '), rest] : 'Закреплено всё', { class: 'wp-gold', title: rest ? 'Сделать новые варианты вместо незакреплённых' : '', disabled: Boolean(making) || !rest || of().drawing && !drawn(), on: make }, 'refresh'),
       button(['Применить', el('i', {}, ' выбранный в проект')], { class: 'is-yes', disabled: Boolean(making) || !chosen[kind], title: chosen[kind] ? '' : 'Сначала выбери вариант', on: apply }, 'done'));
   }
 

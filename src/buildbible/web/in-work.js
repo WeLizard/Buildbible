@@ -111,17 +111,18 @@
   const paint = (root = document) => root.querySelectorAll('[data-in-work]').forEach(fill);
 
   // Somebody who went to GitHub comes back to see it here; a page left open for long asks again when it is looked at.
+  const inSight = () => [...document.querySelectorAll('[data-in-work]')].some(node => (node.hidden ? node.parentElement : node).checkVisibility());
   function back() {
-    if (document.visibilityState !== 'visible' || how === 'reading' || how === 'off' || !document.querySelector('[data-in-work]')) return;
+    if (document.visibilityState !== 'visible' || how === 'reading' || how === 'off' || !inSight()) return;
     if (left || Date.now() - at > AGAIN * 10) { const now = left; left = false; ask(now); }
   }
   document.addEventListener('visibilitychange', back);
   addEventListener('focus', back);
 
-  // ``list`` — the stubs, ``open`` — what opens one of them. The question goes out when something of it is shown for the first time.
+  // ``list`` — the stubs, ``open`` — what opens one of them. To be called when a person opens the section of future tools: here GitHub is asked.
   function begin(list, open) {
     data = list; opener = open || opener;
-    if (!at || (how === 'silent' && Date.now() - at > AGAIN)) ask();
+    if (!at || (how === 'silent' && Date.now() - at > AGAIN)) ask(); else paint();
   }
 
   window.BBInWork = { begin, claim, of, place, state, taking };

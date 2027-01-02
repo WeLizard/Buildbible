@@ -207,7 +207,6 @@
 
   function sheet(stub, options = {}) {
     const data = options.data || { stubs: [] }, outside = options.outside === true;
-    if (!outside) work.begin(data);   // the page on the web has its own buttons around the sheet
     const width = stub.layout[0].split(/\s+/).length;
     const legendRows = [];
     const zones = stub.zones.map((z, i) => {
@@ -246,10 +245,12 @@
     turn(drawn ? 'picture' : 'sketch');
 
     const list = (title, items) => el('div', { class: 'sb-col' }, el('h4', {}, title), el('ul', {}, items.map(t => el('li', {}, t))));
+    // A tab of a project shows its sheet too, but there the person is busy with the project: GitHub is not asked from it.
+    if (!outside && !options.embedded) work.begin(data);
     return el('article', { class: `sb${options.embedded ? ' sb-embedded' : ''}`, 'data-stub': stub.id },
       options.embedded ? el('header', { class: 'sb-head' }, el('h3', {}, stub.title), badge(outside)) : null,
       el('p', { class: 'sb-about' }, stub.about),
-      outside ? null : work.place('talk', stub.id),
+      outside || options.embedded ? null : work.place('talk', stub.id),
       sheetBox,
       hint,
       el('div', { class: 'sb-body' },
