@@ -5,10 +5,11 @@ import { pictureOf } from './gen-draw.mjs';
 import { choice, facts, tick } from './parts.mjs';
 
 const AT_ONCE = 2, KEEP_AFTER = 500, STEPS_BACK = 5;
+const BY_DRAWING = 'Нарисуй карту: высоты цветом, воду, дороги, лес и дома. Или загрузи снимок. Программа построит по ней девять вариантов.';
 const seedOf = () => Math.floor(Math.random() * 2 ** 31);
 
 export function gen(app) {
-  const kept = app.kept.gen || {}, pictures = new Map(), back = new Map(), chosen = {};
+  const kept = app.kept.gen || {}, pictures = new Map(), back = new Map(), chosen = {}, halted = new Set();
   let kinds = [], settings = [], kind = kept.kind || '', rules = kept.rules || {}, text = kept.text || {}, drawing = kept.drawing || '', told = {}, cards = [], sha = '', asked = null, wrong = '', turn = 0, making = null, reading = null, saving = 0, big = null, starting = null, drawings = [];
 
   const of = () => kinds.find(k => k.id === kind), mine = () => cards.filter(c => c.kind === kind), nameOf = c => `Вариант ${c.n} · ${c.title}`;
@@ -37,7 +38,7 @@ export function gen(app) {
       await look();
       for (const k of kinds) { rules[k.id] = { ...usual(k), ...rules[k.id] }; chosen[k.id] = cards.find(c => c.kind === k.id && c.chosen)?.id || ''; }
     } catch (e) { wrong = e.message; asked = null; }
-    app.show();
+    app.show(); fill();
   }
   let writing = Promise.resolve();
   function store() {
@@ -62,15 +63,16 @@ export function gen(app) {
     return reading;
   }
   /** Every card has a layout of its own; one that is locked as a whole is left alone, of one locked in parts the locked parts stay. */
-  async function make() {
+  async function make({ missing = false } = {}) {
+    if (!missing) halted.delete(kind);
     await read(); if (of().drawing) await look();
     if (of().drawing && !drawn()) return;
     const k = of(), here = mine(), mark = turn += 1;
-    const jobs = k.layouts.map(([layout], i) => ({ n: i + 1, layout, was: here.find(c => c.n === i + 1) })).filter(j => !(j.was && whole(j.was)))
+    const jobs = k.layouts.map(([layout], i) => ({ n: i + 1, layout, was: here.find(c => c.n === i + 1) })).filter(j => !(j.was && (missing || whole(j.was))))
       .map(j => (j.was?.pinned ? { ...j, hold: k.parts.map(([id]) => id).filter(id => j.was.locks[id]) } : j));
     if (!jobs.length) return;
-    if (here.length) { const steps = back.get(kind) || []; back.set(kind, [...steps, here.map(c => ({ ...c, locks: { ...c.locks } }))].slice(-STEPS_BACK)); }
-    making = { kind, all: jobs.length, done: 0, at: new Set(jobs.map(j => j.n)) }; app.show();
+    if (here.length && !missing) { const steps = back.get(kind) || []; back.set(kind, [...steps, here.map(c => ({ ...c, locks: { ...c.locks } }))].slice(-STEPS_BACK)); }
+    making = { kind, missing, all: jobs.length, done: 0, at: new Set(jobs.map(j => j.n)) }; app.show();
     const about = { kind, rules: { ...mineRules() }, ...(k.drawing ? { drawing } : {}) };
     const one = async () => {
       for (let j = jobs.shift(); j && mark === turn; j = jobs.shift()) {
@@ -80,13 +82,21 @@ export function gen(app) {
           const card = { ...got, n: j.n, id: j.was?.id || `${about.kind}-${j.n}`, pinned: Boolean(j.was?.pinned), locks: j.was?.pinned ? j.was.locks : {} };
           cards = [...cards.filter(c => !(c.kind === about.kind && c.n === j.n)), card].sort((a, b) => a.n - b.n);
           making.done += 1; making.at.delete(j.n); app.show();
-        } catch (e) { if (mark === turn) { stop(); toast(e.message, true); } return; }
+        } catch (e) { if (mark === turn) { halt(); toast(e.message, true); } return; }
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, one));
-    if (mark === turn) { making = null; store(); app.show(); }
+    if (mark === turn) { making = null; store(); app.show(); fill(); }
+  }
+  /** Places are seen at once, without a button: what is missing of the kind in view is made by itself. Not after the person has stopped it, and not after a failure. */
+  function fill() {
+    if (app.mode !== mode || !kinds.length || halted.has(kind) || of().drawing && !drawn() || mine().length === of().layouts.length) return;
+    if (making && !(making.missing && making.kind !== kind)) return;      // what was asked for by hand is finished first
+    if (making) stop();
+    make({ missing: true });
   }
   function stop() { turn += 1; making = null; store(); app.show(); }
+  function halt() { halted.add(making?.kind || kind); stop(); }
   function before() {
     const steps = back.get(kind), was = steps?.pop();
     if (!was) return;
@@ -148,13 +158,13 @@ export function gen(app) {
     const words = el('textarea', { class: 'k-input wp-words', maxlength: 600, 'aria-label': 'Описание', placeholder: k.example, value: text[kind] || '', on: { input: () => { text[kind] = words.value; remember(); }, change: read } });
     const understood = told[kind]?.of ? (told[kind].told.length ? `Понято: ${told[kind].told.join(', ')}.` : 'Из описания ничего не понято: выбери всё нужное выше.') : '';
     return el('aside', { class: 'k-panel wp-gen-left', 'aria-label': 'Правила места' },
-      el('h2', {}, 'Тип локации'), el('div', { class: 'wp-kinds', role: 'group', 'aria-label': 'Тип локации' }, kinds.map(x => el.action({ class: 'wp-kind-of', 'aria-pressed': String(x.id === kind), on: () => { kind = x.id; remember(); app.show(); } }, icon(x.sign, 19), x.title))),
-      k.drawing ? el('div', { class: 'wp-by' }, el('h2', {}, 'Рисунок'), drawings.length ? el('div', { class: 'wp-by-row' }, choice('Рисунок', drawings.map(d => [d.id, d.title]), drawing, v => { drawing = v; remember(); app.show(); }), button('Открыть', { class: 'is-small', title: 'Открыть рисунок и поправить', on: () => { app.go('sketch'); pages().open(drawing); } }, 'pencil')) : [el('p', { class: 'wp-about' }, 'Нарисуй карту: высоты цветом, воду, дороги, лес и дома. Или загрузи снимок. Программа построит по ней девять вариантов.'), button('Нарисовать карту', { on: () => app.go('sketch') }, 'brush')]) : null,
+      el('h2', {}, 'Тип локации'), el('div', { class: 'wp-kinds', role: 'group', 'aria-label': 'Тип локации' }, kinds.map(x => el.action({ class: 'wp-kind-of', 'aria-pressed': String(x.id === kind), on: () => { kind = x.id; remember(); app.show(); fill(); } }, icon(x.sign, 19), x.title))),
+      k.drawing ? el('div', { class: 'wp-by' }, el('h2', {}, 'Рисунок'), drawings.length ? el('div', { class: 'wp-by-row' }, choice('Рисунок', drawings.map(d => [d.id, d.title]), drawing, v => { drawing = v; remember(); app.show(); fill(); }), button('Открыть', { class: 'is-small', title: 'Открыть рисунок и поправить', on: () => { app.go('sketch'); pages().open(drawing); } }, 'pencil')) : el('p', { class: 'wp-about' }, 'Рисунков пока нет.')) : null,
       el('h2', {}, 'Параметры генерации'), k.numbers.map(n => slider(n.title, { ...n, value: r[n.id], say: v => `${v}${n.unit === '%' ? '' : '\u00a0'}${n.unit}`.trim(), change: v => set(n.id, v) })),
       el('label', { class: 'k-field' }, el('span', { class: 'k-label' }, 'Обстановка'), choice('Обстановка', settings, r.setting, v => set('setting', v))),
       el('fieldset', { class: 'wp-needs' }, el('legend', { class: 'k-label' }, 'Обязательные элементы'), k.needs.map(([id, title]) => tick(title, r.needs.includes(id), on => set('needs', on ? [...r.needs, id] : r.needs.filter(x => x !== id))))),
       el('label', { class: 'k-field' }, el('span', { class: 'k-label' }, 'Описание'), words), understood ? el('p', { class: 'wp-about', role: 'status' }, understood) : null,
-      el('div', { class: 'wp-gen-go' }, making?.kind === kind ? button('Остановить', { on: stop }, 'pause') : button('Предложить варианты', { class: 'is-go', disabled: Boolean(making) || (mine().length === k.layouts.length && !stale().length) || k.drawing && !drawn(), on: make }, 'spark')));
+      el('div', { class: 'wp-gen-go' }, making?.kind === kind ? button('Остановить', { on: halt }, 'pause') : button('Предложить варианты', { class: 'is-go', disabled: Boolean(making) || (mine().length === k.layouts.length && !stale().length) || k.drawing && !drawn(), on: make }, 'spark')));
   }
   function foot() {
     const here = mine(), pinned = here.filter(c => c.pinned), rest = stale().length, steps = back.get(kind)?.length;
@@ -168,11 +178,11 @@ export function gen(app) {
 
   const mode = {
     id: 'gen', title: 'Генератор карт', alone: true, quiet: true, rail: [], tool: '', step: 1, paint: () => {}, head: () => null, strip: () => [], left: () => [], right: () => [],
-    in() { if (asked !== app.project.id) start(); else look(); },
+    in() { if (asked !== app.project.id) start(); else look().then(fill); },
     fit() {},
     /** Places by a drawing the person has just made. */
     async byDrawing(id) {
-      kind = 'drawn'; drawing = id; remember(); app.go('gen'); await starting;
+      kind = 'drawn'; drawing = id; remember(); halted.add(kind); app.go('gen'); await starting;      // made below, all nine anew
       if (making) stop();
       drawing = id; await make();
     },
@@ -180,12 +190,13 @@ export function gen(app) {
       const setPage = rows => host.replaceChildren(...rows);
       big?.paint();
       if (!kinds.length) { setPage(wrong ? [el('p', { class: 'k-bad' }, wrong), button('Прочитать ещё раз', { on: start }, 'refresh')] : [el('p', { class: 'wp-note' }, 'Открываю генератор…')]); return; }
+      const bare = of().drawing && !drawings.length && !mine().length;
       const size = mine()[0]?.size ? `, ${mine()[0].size.replaceAll(' ', '\u00a0')}` : '';
       setPage([el('div', { class: 'wp-gen' }, controls(), el('section', { class: 'k-panel wp-gen-right', 'aria-label': 'Варианты' },
-        el('header', { class: 'wp-head' }, el('h2', {}, `${count(of().layouts.length, 'вариант', 'варианта', 'вариантов')} планировки (${of().title}${size})`), el('p', { class: 'wp-note' }, mine().length ? 'Закрепи понравившийся вариант целиком или по частям, остальное сделай заново.' : 'Задай правила слева и нажми «Предложить варианты».')),
-        el('ul', { class: 'wp-cards' }, of().layouts.map((_, i) => card(i + 1))), foot()))]);
+        el('header', { class: 'wp-head' }, el('h2', {}, bare ? 'Место по рисунку' : `${count(of().layouts.length, 'вариант', 'варианта', 'вариантов')} планировки (${of().title}${size})`), el('p', { class: 'wp-note' }, bare ? 'Здесь появятся девять мест, построенных по твоему рисунку.' : making?.kind === kind ? 'Делаю варианты по правилам слева…' : mine().length ? 'Закрепи понравившийся вариант целиком или по частям, остальное сделай заново.' : 'Задай правила слева и нажми «Предложить варианты».')),
+        bare ? el('div', { class: 'wp-gen-bare' }, icon(of().sign, 44), el('h3', {}, 'Сначала нужен рисунок карты'), el('p', {}, BY_DRAWING), button('Нарисовать карту', { class: 'is-go', on: () => app.go('sketch') }, 'brush')) : el('ul', { class: 'wp-cards' }, of().layouts.map((_, i) => card(i + 1))), foot()))]);
     },
-    get cards() { return cards; }, get making() { return making; }, get rules() { return rules[kind]; }, make, chosenOf: () => chosen[kind],
+    get kind() { return kind; }, get cards() { return cards; }, get making() { return making; }, get rules() { return rules[kind]; }, make, chosenOf: () => chosen[kind],
   };
   return mode;
 }

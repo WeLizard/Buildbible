@@ -107,10 +107,12 @@ class Stand:
         return [e for e in self.inner.evaluate("() => window.BBWorld.work.edits") if e["op"] == "place"]
 
     def generator(self, kind="Посёлок", **rules):
-        """The nine plans of small places: they are made in a moment."""
+        """The nine plans of small places: they are made in a moment. The first nine come by themselves, without a button."""
         self.mode("Генератор карт")
         self.inner.wait_for_function("() => window.BBWorld.mode.id === 'gen' && window.BBWorld.mode.rules")
         self.frame.get_by_role("group", name="Тип локации").get_by_role("button", name=kind, exact=True).click()
+        self.made()
+        expect(self.frame.locator(".wp-card canvas")).to_have_count(9)
         self.inner.evaluate("r => { Object.assign(window.BBWorld.mode.rules, r); window.BBWorld.show(); }", rules or {"size": 90, "houses": 3})
         self.settled()
         self.button("Предложить варианты").click()
@@ -118,11 +120,11 @@ class Stand:
 
     def made(self):
         self.settled()
-        self.inner.wait_for_function("() => !window.BBWorld.mode.making && window.BBWorld.mode.cards.length === 9", timeout=60000)
+        self.inner.wait_for_function("() => { const m = window.BBWorld.mode; return !m.making && m.cards.filter(c => c.kind === m.kind).length === 9; }", timeout=60000)
         return self.plans()
 
     def plans(self):
-        return self.inner.evaluate("() => window.BBWorld.mode.cards.map(c => c.plan)")
+        return self.inner.evaluate("() => { const m = window.BBWorld.mode; return m.cards.filter(c => c.kind === m.kind).map(c => c.plan); }")
 
     def card(self, words):
         return self.frame.locator(".wp-card").filter(has=self.frame.get_by_role("heading", name=words))
@@ -812,18 +814,25 @@ def test_a_dungeon_opens_as_a_plan_and_its_key_is_before_its_door(stand):
 
 
 def test_a_description_sets_the_rules_and_a_long_making_can_be_stopped(stand):
+    stand.page.route("**/actions/make*", lambda route: (stand.page.wait_for_timeout(300), route.continue_()))
     stand.mode("Генератор карт")
+    stand.button("Остановить").click()
+    expect(stand.button("Предложить варианты")).to_be_enabled()
+    assert len(stand.plans()) < 9, "what the person has stopped does not begin again by itself"
     words = stand.frame.get_by_label("Описание")
     words.fill("хутор: 5 домов у пруда, дворы за забором")
     words.blur()
     expect(stand.frame.locator(".wp-gen-left [role=status]")).to_contain_text("дворы за забором")
     assert stand.inner.evaluate("() => { const { houses, needs } = window.BBWorld.mode.rules; return [houses, ...needs]; }") == [5, "water", "fence"]
     expect(stand.frame.get_by_label("Дворы за забором")).to_be_checked()
-    stand.page.route("**/actions/make*", lambda route: (stand.page.wait_for_timeout(300), route.continue_()))
     stand.button("Предложить варианты").click()
     stand.button("Остановить").click()
     expect(stand.button("Предложить варианты")).to_be_enabled()
     assert len(stand.plans()) < 9
+    stand.frame.get_by_role("group", name="Тип локации").get_by_role("button", name="По рисунку", exact=True).click()
+    expect(stand.frame.locator(".wp-card")).to_have_count(0)
+    stand.button("Нарисовать карту").click()
+    expect(stand.frame.locator(".wp-heat-map")).to_be_visible(timeout=15000)
 
 
 def test_what_is_ticked_goes_to_the_engine_and_comes_back(stand):
@@ -977,7 +986,7 @@ def test_on_a_phone_the_plan_is_in_sight_and_every_control_is_for_a_finger(stand
 def test_a_mode_looks_the_same_whatever_was_open_before_it(stand, width, height):
     """What one mode leaves in the page after itself does not stretch the others."""
     stand.page.set_viewport_size({"width": width, "height": height})
-    modes = [("district", lambda: stand.mode("Редактор района")), ("house", stand.inside), ("gen", lambda: stand.mode("Генератор карт")), ("fill", stand.filling),
+    modes = [("district", lambda: stand.mode("Редактор района")), ("house", stand.inside), ("gen", lambda: (stand.mode("Генератор карт"), stand.made())), ("fill", stand.filling),
              ("check", stand.checked), ("send", stand.sending)]
 
     def looks(mode):
