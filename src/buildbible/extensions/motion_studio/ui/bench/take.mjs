@@ -14,6 +14,7 @@ import { ownRolls } from './ownroll.mjs';
 import { rolledIn } from './rolls.mjs';
 import { compare, differences, filmedInside, leaveOut, likeness, speedInside, timesInside, videoStart } from './match.mjs';
 import { drivenBones, livelyParts, physicsOn, wornCloth } from './springs.mjs';
+import { spread, STIFF } from './stiff.mjs';
 import { putClip, skeletonGlb } from './glb.mjs';
 import { ALL_UPRIGHT, readStance, straighten, UPRIGHT, wants } from './stance.mjs';
 import { standBy } from './stand.mjs';
@@ -211,7 +212,7 @@ export function inspect(it) {
   const quick = it.doc.tempo?.length ? atItsPace(it) : null, r = it.perf.check(it.doc, it.sources, lengthOf(it), rateOf(it));
   if (quick) r.marks = quick(r.marks);
   const meant = new Set(it.doc.fine || []);
-  Object.assign(it, { bodyMarks: r.marks.filter(m => !meant.has(m.kind)), meant: r.marks.filter(m => meant.has(m.kind)), pace: r.pace, made: r.made, floor: r.floor, route: r.route, grounds: r.grounds, over: r.over, weight: r.weight, laws: r.laws });
+  Object.assign(it, { bodyMarks: r.marks.filter(m => !meant.has(m.kind)), hints: r.hints.filter(m => !meant.has(m.kind)), meant: [...r.marks, ...r.hints].filter(m => meant.has(m.kind)), pace: r.pace, made: r.made, floor: r.floor, route: r.route, grounds: r.grounds, over: r.over, weight: r.weight, laws: r.laws });
   it.like = it.film ? compare(it.perf, t => it.perf.pose(t, it.doc, it.sources, false), it.film, it.raw?.clip?.userData?.moved) : null;
   if (it.like) leaveOut(it.like, it.doc.strips);
   it.filmMarks = it.like ? differences(it.like) : [];
@@ -255,8 +256,20 @@ export function holdFeet(it, spare = 0.005) {
 /** What the weight says and the tool can put right. */
 export const looseWeight = found => found.filter(m => ['balance', 'arc', 'hang', 'float', 'lies', 'aside'].includes(m.kind) && (m.kind !== 'hang' || m.flight));
 
+/** Let the parts of the body go one after another where these hints say they go as one. Returns { done, kept }: what was laid,
+ *  and the hints that were left as they are with the reason. */
+export function setApart(it, hints) {
+  const look = () => { inspect(it); return { marks: it.bodyMarks, hints: it.hints }; }, done = [], kept = [];
+  const same = (a, b) => a.kind === b.kind && a.limb === b.limb && a.from < b.to && a.to > b.from;
+  for (const hint of hints.filter(h => h.kind === 'block')) try {
+    if (done.some(d => d.parts.some(p => same(p, hint)))) continue;  // the other end of a movement that goes over the seam
+    done.push({ hint, ...spread(it, hint, rateOf(it), lengthOf(it), look) });
+  } catch (e) { kept.push({ hint, why: e.message }); }
+  return { done, kept };
+}
+
 /** What may be the style of a figure and not a mistake: a person may say so (`doc.fine`), and it is told of no more. */
-export const MAYBE_MEANT = new Set(['tilt', 'list', 'stoop', 'nod', 'chin', 'aside', 'squat', 'hurry', 'amble', 'limp', 'float', 'hang', 'lies', 'heel', 'toe', 'edge']);
+export const MAYBE_MEANT = new Set(['tilt', 'list', 'stoop', 'nod', 'chin', 'aside', 'squat', 'hurry', 'amble', 'limp', 'float', 'hang', 'lies', 'heel', 'toe', 'edge', ...STIFF]);
 
 /** An assembly made before the axes and the units of a file were read → its places where the figure stands now. */
 export function inMetres(T, doc, root) {

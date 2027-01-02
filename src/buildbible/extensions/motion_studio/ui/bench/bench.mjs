@@ -16,7 +16,7 @@ import { sameRig } from './carry.mjs';
 import { hipsOf } from './gait.mjs';
 import { canStep, stepOver } from './steps.mjs';
 import { HAND_WAYS, handWays, handle } from './hands.mjs';
-import { bake, bear, clipTitle, crooked, fileOf, holdFeet, inMetres, inVideo, inspect, lay, lengthOf, looseFeet, looseWeight, MAYBE_MEANT, pinFeet, putUpright, settleWeight, sourceOf, stillClip, stretch as stretchOut, takePart, wearFace } from './take.mjs';
+import { bake, bear, clipTitle, crooked, fileOf, holdFeet, inMetres, inVideo, inspect, lay, lengthOf, looseFeet, looseWeight, MAYBE_MEANT, pinFeet, putUpright, setApart, settleWeight, sourceOf, stillClip, stretch as stretchOut, takePart, wearFace } from './take.mjs';
 import { smoothArc } from './arc.mjs';
 import { isHuman } from './anatomy.mjs';
 import { correctAnatomy } from './joint-limits.mjs';
@@ -109,7 +109,7 @@ export function mountBench(host, env) {
     watch: null, at: null, draftWaits: false,
     file: null, perf: null, clipName: '', sources: { base: null, strips: new Map(), face: null }, doc: newDoc(), history: new History(),
     files: new Map(), t: 0, playing: false, loop: true, speed: 1, sel: -1, part: '', tool: 'turn', local: true, spread: 0.2,
-    keys: new Set(), item: '', range: null, marks: [], bodyMarks: [], filmMarks: [], film: null, like: null, pace: 0, layer: '', four: false, hands: false, faces: true, bones: null, follow: true, ground: '', ruler: false, trail: false, arcStrength: 65, heft: false, notes: true,
+    keys: new Set(), item: '', range: null, marks: [], bodyMarks: [], hints: [], filmMarks: [], film: null, like: null, pace: 0, layer: '', four: false, hands: false, faces: true, bones: null, follow: true, ground: '', ruler: false, trail: false, arcStrength: 65, heft: false, notes: true,
     shut: { edit: true }, tracks: false, tall: 'rows', folds: { layers: false }, free: { l: 0, r: 1, t: 0, b: 1 }, open: { l: 0, r: 1, t: 0, b: 1 },
     video: 'off', ghost: null, ghostOn: false, axes: [true, true, true], query: '', kind: 'clip', load: 0, showing: 0, opening: 0, turn: 0, era: 0, begun: false, first: null, waiting: null, filmKey: '', dirty: false, kept: '', saved: [], prop: null, resourceProp: null,
   };
@@ -425,7 +425,7 @@ export function mountBench(host, env) {
     if (B.sources.face) { B.faceFrom = `${file.place}|${file.path}`; studyFace(); }
     B.layer = B.doc.layers[0].id;
     B.history.reset(B.doc);
-    Object.assign(B, { t: 0, keys: new Set(), item: '', range: null, marks: [], bodyMarks: [], filmMarks: [], like: null, weight: null, looked: false, route: null, grounds: [], pace: 0, dirty: false, kept: '' });
+    Object.assign(B, { t: 0, keys: new Set(), item: '', range: null, marks: [], bodyMarks: [], hints: [], filmMarks: [], like: null, weight: null, looked: false, route: null, grounds: [], pace: 0, dirty: false, kept: '' });
     ground.tell();  // the panel of the floor leaves together with the clip it spoke of: a speed typed into it now would be lost
     setVideo(null);
     settle();
@@ -999,7 +999,7 @@ export function mountBench(host, env) {
   }
 
   /** The movement first, then the skin: a stretched armpit is the figure's, not the clip's. */
-  const marksNow = () => (reviewing() && B.guest ? [] : [...B.filmMarks, ...B.bodyMarks, ...look.marks]);
+  const marksNow = () => (reviewing() && B.guest ? [] : [...B.hints, ...B.filmMarks, ...B.bodyMarks, ...look.marks]);  // a mistake is drawn over a hint
 
   function foundMarks() {
     B.marks = marksNow();
@@ -1117,6 +1117,28 @@ export function mountBench(host, env) {
       toast(found.every(m => m.kind === 'balance') ? 'Не выровнялось: похоже, здесь персонаж падает на самом деле. Поправить можно тазом и стопами.' : 'Само не выровнялось. Поправить можно тазом и стопами на этих кадрах.', 'bad');
       return;
     }
+    changed();
+  }
+
+  /** The body goes as one here: let its parts go one after another, and show at once how it was. */
+  function spreadOut(hints) {
+    if (spots.armed) { toast('Заверши пометку на кадре.'); return; }
+    play(false);
+    let made;
+    try { made = setApart(B, hints); } finally { B.perf.pose(B.t, B.doc, B.sources); }
+    if (made.kept.length) toast(hints.length > 1 ? `Не развелось мест: ${made.kept.length}. ${made.kept[0].why}` : made.kept[0].why, 'bad');
+    if (!made.done.length) return;
+    B.layer = made.done.at(-1).layer.id;
+    B.keys.clear();
+    changed();
+    goMark(made.done[0].hint);
+    choose(-1);  // the rings of a bone would lie over what has changed
+    if (!B.ghostOn) showGhost(true).catch(e => toast(e.message, 'bad'));
+  }
+  function dropLayer(l) {
+    B.doc.layers = B.doc.layers.filter(x => x.id !== l.id);
+    if (B.doc.layers.every(x => x.way)) B.doc.layers.push(newLayer('Правки'));
+    B.layer = B.doc.layers.at(-1).id;
     changed();
   }
 
@@ -1741,7 +1763,7 @@ export function mountBench(host, env) {
     const seen = p => { p.project(cam); return [(p.x + 1) * w / 2, (1 - p.y) * h / 2]; }, place = i => seen(v.setFromMatrixPosition(B.perf.bones[i].matrixWorld));
     const list = [], used = new Set(), add = (id, i, note) => { if (i === undefined || i < 0 || list.length >= 6) return; used.add(i); list.push({ id, at: place(i), ...note }); };
     const half = 0.5 / fps();
-    B.marks.filter(m => !m.guess && B.t >= m.from - half && B.t <= m.to + half && (!m.surface || look.state.map)).slice(0, 3)
+    B.marks.filter(m => !m.guess && !m.hint && B.t >= m.from - half && B.t <= m.to + half && (!m.surface || look.state.map)).slice(0, 3)
       .forEach(m => add(`mark:${m.kind}:${m.bone}`, B.perf.byName.get(m.bone) ?? mainBone(m.part), { title: m.text.replace(/, чем в ролике$/, ''), tone: m.surface ? 'skin' : 'bad', on: B.ws === 'edit' ? () => goMark(m) : null }));
     B.doc.pins.filter(p => heldAt(p, B.t).w > 0).forEach(p => add(`pin:${p.id}`, B.perf.rig.limbs[p.limb]?.end, { title: p.limb.startsWith('leg') ? 'Стопа прибита' : 'Кисть держится', tone: 'pin' }));
     if (physics.open) physics.notes().forEach(n => add(n.id, n.bone, { title: n.title, sub: n.sub, tone: 'extra' }));
@@ -2280,6 +2302,9 @@ export function mountBench(host, env) {
     const step = m => (canStep(B, [m]).length ? press('Переступить', () => { stepOver(B, [m], duration()); changed(); }, { hint: 'Стопа правда меняет место: пусть поднимется и сделает шаг, а не едет по полу' }) : null);
     const meant = m => (MAYBE_MEANT.has(m.kind) ? press('Так и надо', () => callMeant(m.kind), { cls: 'is-quiet', hint: 'Это стиль персонажа, а не ошибка: в этом клипе больше не показывать' }) : null);
     const row = m => { const acts = [right(m), step(m), meant(m)].filter(Boolean); return el('div', { class: `bn-mark is-${m.kind}` }, says(m), acts.length ? el('div', { class: 'bn-mark-acts' }, ...acts) : null); };
+    const loose = B.sources.base && !B.watch ? B.doc.layers.filter(l => l.on && l.spread) : [], whole = B.watch ? [] : B.hints.filter(m => m.kind === 'block');
+    const hinted = m => el('div', { class: 'bn-mark is-hint' }, el('button', { type: 'button', on: { click: () => goMark(m) } }, el('span', {}, m.text), el('small', {}, `${framesOf(m)}. ${m.helps}`)),
+      el('div', { class: 'bn-mark-acts' }, m.kind === 'block' && !B.watch ? press('Развести', () => spreadOut([m]), { hint: 'Грудь, голова, плечи, локти и кисти пойдут за тазом с задержкой до 0,15 секунды. Ноги и занятые руки останутся как есть. Правка ляжет отдельным слоем' }) : null, meant(m)));
     return el('div', { class: 'bn-check' },
       B.like ? el('h3', {}, likeTitle()) : null,
       B.like ? el('p', { class: 'bn-muted' }, B.filmMarks.length ? 'Программа сравнила руки, ноги, корпус и голову с роликом на каждом кадре. Худшие места сверху.' : 'Руки, ноги, корпус и голова на каждом кадре там же, где в ролике.') : null,
@@ -2301,8 +2326,13 @@ export function mountBench(host, env) {
       B.doc.seam ? el('div', { class: 'bn-acts' }, el('span', { class: 'bn-muted' }, 'Шов цикла сомкнут.'), press('Вернуть как в клипе', () => { B.doc.seam = false; changed(); })) : null,
       B.doc.floor ? el('div', { class: 'bn-acts' }, el('span', { class: 'bn-muted' }, 'Стопы не уходят ниже пола.'), press('Вернуть как в клипе', () => { B.doc.floor = false; changed(); })) : null,
       ...B.bodyMarks.slice(0, 200).map(row),
+      B.hints.length ? el('h3', {}, `Похоже на деревянное: ${B.hints.length}`) : null,
+      B.hints.length ? el('p', { class: 'bn-muted' }, 'Это подсказки, не ошибки: у живых людей на съёмке такого почти не бывает. Скучную позу и слабую игру программа не видит.') : null,
+      whole.length > 1 ? press('Развести везде', () => spreadOut(whole), { cls: 'is-main', hint: 'Части тела пойдут друг за другом на всех отрезках, где они двигаются разом' }) : null,
+      ...B.hints.slice(0, 60).map(hinted),
+      ...loose.map(l => el('div', { class: 'bn-acts' }, el('span', { class: 'bn-muted' }, `Части разведены: ${l.spread.at.map(([from, to]) => framesOf({ from, to })).join(' и ')}, последняя отстаёт на ${l.spread.delay} ${globalThis.BBWords.plural(l.spread.delay, 'кадр', 'кадра', 'кадров')}.`), press('Вернуть как было', () => dropLayer(l)))),
       B.meant?.length ? el('p', { class: 'bn-muted' }, 'Отмечено «так и надо»:') : null,
-      ...[...new Map((B.meant || []).map(m => [m.kind, m])).values()].map(m => el('div', { class: 'bn-mark is-meant' }, says(m), press('Считать ошибкой', () => callMeant(m.kind, false), { cls: 'is-quiet' }))),
+      ...[...new Map((B.meant || []).map(m => [m.kind, m])).values()].map(m => el('div', { class: 'bn-mark is-meant' }, says(m), press(m.hint ? 'Показывать снова' : 'Считать ошибкой', () => callMeant(m.kind, false), { cls: 'is-quiet' }))),
       B.sources.base && B.perf.skinned ? el('h3', {}, look.busy || !B.looked ? 'Поверхность: смотрю…' : skin.length ? `Поверхность: ${skin.length}` : 'Поверхность цела') : null,
       skin.length ? el('p', { class: 'bn-muted' }, 'Где кожа и одежда растянуты, сжаты или заломлены сильнее обычного. Чаще всего это веса персонажа, а не клип. Нажмите — включится карта, худшие места сверху.') : null,
       ...skin.map(row),
@@ -2343,13 +2373,13 @@ export function mountBench(host, env) {
   /** What the machine sees in the movement that is being judged: a hint, not a verdict. */
   function marksBox() {
     if (!B.sources.base || !moves.item()?.model) return null;
-    const row = m => el('div', { class: `bn-mark is-${m.kind}` }, el('button', { type: 'button', on: { click: () => { goMark(m); paintRight(); } } },
+    const row = m => el('div', { class: `bn-mark is-${m.hint ? 'hint' : m.kind}` }, el('button', { type: 'button', on: { click: () => { goMark(m); paintRight(); } } },
       el('span', {}, m.text), el('small', {}, framesOf(m))), press('В замечания', () => moves.take(m), { hint: 'Записать замечанием к этим кадрам: его увидит агент' }));
     const list = (title, all, id, ...head) => (all.length || head.length ? section(title, ...head, ...(B.allMarks === id ? all : all.slice(0, 4)).map(row),
       all.length > 4 ? press(B.allMarks === id ? 'Свернуть' : `Ещё ${all.length - 4}`, () => { B.allMarks = B.allMarks === id ? '' : id; paintRight(); }) : null) : null);
-    const others = B.marks.filter(m => m.kind !== 'video');
+    const others = B.marks.filter(m => m.kind !== 'video' && !m.hint), stiff = B.marks.filter(m => m.hint);
     return [B.like ? list(likeTitle(), B.filmMarks, 'video', B.filmMarks.length ? null : el('p', { class: 'bn-muted' }, 'Руки, ноги, корпус и голова на каждом кадре там же, где в ролике.')) : null,
-      others.length ? list(`Программа заметила: ${others.length}`, others, 'own') : null];
+      others.length ? list(`Программа заметила: ${others.length}`, others, 'own') : null, stiff.length ? list(`Похоже на деревянное: ${stiff.length}`, stiff, 'stiff') : null];
   }
 
   /** How like the video the character moves, in one line. */
@@ -2435,7 +2465,7 @@ export function mountBench(host, env) {
       el('label', { class: 'bn-weight' }, el('input', { type: 'range', min: 0, max: 1, step: 0.01, value: l.weight, 'aria-label': `Вес слоя ${l.name}`, on: { input: ev => { l.weight = Number(ev.target.value); ev.target.nextSibling.textContent = `${Math.round(l.weight * 100)}%`; }, change: () => changed() } }), el('span', {}, `${Math.round(l.weight * 100)}%`)))),
       el('div', { class: 'bn-layer is-base' }, el('span', { class: 'bn-layer-name' }, clipTitle(B.clipName) || 'Без движения', el('small', {}, B.sources.base?.carried ? ' перенесён с другого скелета, исходник не меняется' : ' исходный клип, не меняется'))),
       el('div', { class: 'bn-acts' }, press('Новый слой', () => { const l = newLayer(`Правки ${B.doc.layers.length + 1}`); B.doc.layers.push(l); B.layer = l.id; changed(); }),
-        press('Удалить слой', () => { B.doc.layers = B.doc.layers.filter(l => l.id !== layer().id); if (B.doc.layers.every(l => l.way)) B.doc.layers.push(newLayer('Правки')); B.layer = B.doc.layers[B.doc.layers.length - 1].id; changed(); }, { disabled: B.doc.layers.filter(l => !l.way).length < 2 && !layer().volume && !layerKeys(layer()).length })));
+        press('Удалить слой', () => dropLayer(layer()), { disabled: B.doc.layers.filter(l => !l.way).length < 2 && !layer().volume && !layerKeys(layer()).length })));
   }
 
   /** A stretch without a mouse on the line of time: a second around the frame that is shown. */

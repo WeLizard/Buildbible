@@ -189,7 +189,7 @@ def test_the_frame_knows_every_section_and_sign_it_names(monkeypatch):
     assert set(stub_frame.CARDS) <= {stub["id"] for stub in data["stubs"]}
     icons, sections = (WEB / "icons.js").read_text(encoding="utf-8"), (WEB / "tool-cards.js").read_text(encoding="utf-8")
     for section, sign in [*stub_frame.GROUPS.values(), *stub_frame.CARDS.values()]:
-        assert f", '{section}', '" in sections, section
+        assert f", '{section}', {{ " in sections, section
         assert re.search(rf"[\s']{re.escape(sign)}'?: 'M", icons), sign
     wide = Image.new("RGB", (1000, 400), (20, 30, 40))
     shown = stub_frame.for_the_list(wide)   # the list shows 16:9: a wide drawing is not cut, its ground goes on above and under it

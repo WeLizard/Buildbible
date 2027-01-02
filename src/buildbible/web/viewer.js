@@ -101,6 +101,7 @@ const S = {
   look: { shading: 'pbr', overlay: false, skeleton: false, turntable: true, imageMode: 'side', tile: false },
   lastFocus: null,
   trail: [],                // the pages a link has led through in this window: { file, top }
+  works: { of: null, at: 0, list: [], asked: null }, work: null, done: new Map(),   // small works on the open file (the operations with a button), the one that goes, and what came of the last one of each file
 };
 
 function renderRoots(sources = null) {
@@ -336,7 +337,7 @@ async function goBack() {
   browse(file.root, dirOf(file.path));
 }
 
-async function openFile({ root, path }, compared) {
+async function openFile({ root, path, name }, compared) {
   const token = ++S.opening;
   message('Открываю…');
   let file;
@@ -347,6 +348,7 @@ async function openFile({ root, path }, compared) {
     return;
   }
   if (token !== S.opening) return;
+  if (name) file.name = name;
   S.files = [file, null];
   S.dom.root.querySelector('.vw-body').classList.toggle('is-reading', file.kind === 'text');
   if (NARROW.matches) toggleFiles(false); // the list covers the file there (studio.css)
@@ -363,12 +365,15 @@ async function openFile({ root, path }, compared) {
     paintTools();
     paintLabels();
     if (compared) await compareWith(compared);
+    await readWorks();
+    if (token === S.opening) paintTools();
   } catch (e) {
     if (token === S.opening) message(`Файл не показан: ${e.message || e}`, true);
   }
 }
 
-async function compareWith({ root, path }) {
+/** ``name`` — what the file is called here when it lies under a name of its own (what a job has made). */
+async function compareWith({ root, path, name }) {
   const main = S.files[0];
   if (!main) return;
   const token = ++S.opening;
@@ -385,6 +390,7 @@ async function compareWith({ root, path }) {
     message('Сравнивать можно только файлы одного вида', true);
     return;
   }
+  if (name) file.name = name;
   S.files[1] = file;
   paintHead();
   paintFacts();
@@ -415,7 +421,7 @@ function uncompare() {
 async function swap() {
   const [a, b] = S.files;
   if (!a || !b) return;
-  await openFile({ root: b.root, path: b.path }, { root: a.root, path: a.path });
+  await openFile({ root: b.root, path: b.path, name: b.name }, { root: a.root, path: a.path, name: a.name });
 }
 
 function paintHead() {
@@ -499,7 +505,73 @@ function toggle(text, on, flip, title) {
     on: { click: ev => { const next = ev.currentTarget.getAttribute('aria-pressed') !== 'true'; ev.currentTarget.setAttribute('aria-pressed', String(next)); flip(next); } } }, text);
 }
 function paintTools() {
-  S.dom.tools.replaceChildren(...(S.stage && S.stage.tools ? S.stage.tools() : []));
+  const row = S.stage && S.stage.tools ? S.stage.tools() : [], hint = row.findIndex(n => n.classList.contains('vw-note'));
+  row.splice(hint < 0 ? row.length : hint, 0, ...workTools());   // what is pressed stands before what is only read
+  S.dom.tools.replaceChildren(...row);
+}
+
+// ---- small works on the open file ------------------------------------------------------------------
+// An operation that says the words of its button (onboarding/jobs.py) is offered over a file of the kind its one input is named by. What
+// comes of it is a new file: it opens beside the one it was made of.
+const ownPlace = f => f && (f.root === 'product' || f.root === 'companion');
+const workKey = (f, project = S.projectId) => `${project}|${f.root}|${f.path}`;
+function readWorks() {
+  const project = S.projectId, had = S.works;
+  if (had.of === project && Date.now() - had.at < 60000) return had.asked;   // whoever comes while they are being asked for waits for the same answer
+  const works = S.works = { of: project, at: Date.now(), list: had.of === project ? had.list : [], asked: null };
+  return works.asked = getJson(`${api(project)}/workbench`)
+    .then(({ operations = [] }) => { works.list = operations.filter(o => o.button && o.inputs.length === 1); }, () => { works.at = 0; });
+}
+const enginesOf = o => Object.entries(o.params?.properties?.engine?.enum_titles || {}).filter(([id]) => !o.params.properties.engine.enum_paid?.[id]);
+const showMade = work => compareWith({ root: 'companion', path: work.made[0].path, name: work.made[0].title });
+function workTools() {
+  const [main, other] = S.files;
+  if (!ownPlace(main)) return [];
+  const key = workKey(main), now = S.work, done = S.done.get(key);
+  const say = (text, bad) => el('span', { class: `vw-note${bad ? ' bad' : ''}`, role: bad ? 'alert' : 'status' }, text), press = (words, act, title) => el.action({ class: 'vw-toggle', title: title || null, on: { click: act } }, words);
+  const row = (...parts) => [el('span', { class: 'vw-work' }, ...parts)];
+  if (now?.key === key) return row(say(now.said), now.job ? press('Остановить', ev => { ev.currentTarget.disabled = true; now.project.cancel(now.job).catch(() => {}); }) : null);
+  const others = () => enginesOf(done.what).filter(([id]) => id !== done.engine).map(([id, title]) => { const b = press(`Иначе: ${title}`, () => runWork(done.what, id), done.what.params.properties.engine.enum_about?.[id]); b.disabled = Boolean(now); return b; });
+  if (done?.error) return row(say(done.error, true), ...others(), press('Закрыть', () => { S.done.delete(key); paintTools(); }));
+  if (done && other?.root === 'companion' && other.path === done.made[0].path) {
+    return row(
+      ...done.made.map((m, i) => el('a', { class: 'vw-toggle', href: `${m.url}&save=${encodeURIComponent(m.title)}`, download: m.title }, i ? `Скачать: ${m.words}` : 'Скачать')),
+      done.kept ? say(`В проекте: ${done.kept}`) : press('Оставить в проекте', async ev => {
+        ev.currentTarget.disabled = true; done.unkept = '';
+        try { done.kept = await done.project.keep(done.job, done.made[0].output, done.made[0].title); } catch (e) { done.unkept = `Не сохранилось: ${e.message}`; }
+        paintTools();
+      }), ...others(), done.unkept ? say(done.unkept, true) : null);
+  }
+  const ready = done ? [press('Показать готовое', () => showMade(done), `${done.what.title}: ${done.made[0].title}`)] : [];
+  if (other) return ready;
+  return [...S.works.list.filter(o => o.inputs[0] === GROUP[main.kind]).map(o => {
+    const b = press(o.button, () => runWork(o), o.problem || (now ? `Сначала закончится другая работа: ${now.name}` : o.about));
+    b.disabled = Boolean(o.problem || now); b.classList.add('is-work');
+    return b;
+  }), ...ready];
+}
+async function runWork(what, engine = enginesOf(what)[0]?.[0]) {
+  if (S.work) return;
+  const file = S.files[0], key = workKey(file), work = { what, engine, key, name: file.name, said: 'Отдаю в работу…', job: '', error: '', made: [] };
+  const here = () => !S.dom.root.hidden && S.files[0] && workKey(S.files[0]) === key;
+  S.work = work;
+  S.done.delete(key);
+  if (S.files[1]) uncompare(); else paintTools();
+  const view = S.opening;   // another file asked for since then is what the person wants to see
+  try {
+    const { projectOf } = await import('./kit/kit.mjs');
+    const project = work.project = projectOf(key.split('|')[0], new URLSearchParams());
+    const job = await project.start({ operation: what.id, inputs: { [what.inputs[0]]: await project.ref({ root: file.root, path: file.path, title: file.name }) }, params: engine ? { engine } : {}, key: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}` });
+    work.job = job.id;
+    const end = await project.watch(job.id, now => { const said = `${what.title}: ${now.progress?.text || 'жду очереди'}`; if (work.said !== said) { work.said = said; if (here()) paintTools(); } });
+    if (end.status === 'cancelled') { S.work = null; if (S.files[0]) paintTools(); return; }
+    if (end.status !== 'preview') throw new Error(end.error || 'Работа не дошла до конца: запустите её ещё раз');
+    const bare = file.name.replace(/\.[^.]+$/, '');
+    work.made = what.outputs.map((output, i) => { const words = (what.labels?.[output] || output).split(':')[0], path = end.outputs[output].file; return { ...project.made(end, output, `${bare}-${i ? output : what.id.split('-').pop()}${extOf(path)}`), output, words }; });
+  } catch (e) { work.error = e.message; }
+  S.work = null;
+  S.done.set(key, work);
+  if (here() && !work.error && S.opening === view) await showMade(work); else if (S.files[0]) paintTools();
 }
 
 // ---- 3D ---------------------------------------------------------------------------------------------
@@ -602,6 +674,8 @@ function imageStage(host) {
     const k = look.tile ? 3 : 1;
     return { w: img.naturalWidth * k, h: img.naturalHeight * k };
   };
+  // The same picture with more or fewer pixels is laid over the first one size to size; of another shape — pixel to pixel.
+  const scaleOf = img => { const [a] = imgs, wide = a.naturalWidth / img.naturalWidth; return Math.abs(wide * img.naturalHeight / a.naturalHeight - 1) < .02 ? wide : 1; };
   const side = () => compare && imgs[1] && look.imageMode === 'side';
   const panes = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -617,14 +691,16 @@ function imageStage(host) {
     draw();
   }
   function drawImage(img, pane) {
-    const { w: cw, h: ch } = content();
+    const { w: cw, h: ch } = content(), k = scaleOf(img);
     ctx.save();
     ctx.translate(pane.x + pane.w / 2, pane.y + pane.h / 2);
     ctx.scale(view.zoom, view.zoom);
     ctx.translate(-view.cx, -view.cy);
     ctx.fillStyle = checker;
     ctx.fillRect(0, 0, cw, ch);
-    ctx.imageSmoothingEnabled = view.zoom < 2;
+    ctx.scale(k, k);
+    ctx.imageSmoothingEnabled = view.zoom * k < 2;
+    ctx.imageSmoothingQuality = 'medium';
     if (look.tile) {
       // One repeating pattern, not nine drawImage calls: separate tiles leave hairlines at fractional
       // zoom that look like seams the texture does not have.

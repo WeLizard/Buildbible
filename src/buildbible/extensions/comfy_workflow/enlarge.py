@@ -2,55 +2,78 @@
 
 An engine whose body has ``enlarge`` takes a picture and gives the same picture with more pixels: ``by`` — how many
 times its model enlarges, ``pixels`` — the largest input, ``wrap`` — how many pixels of the opposite side are laid
-around a picture that repeats, so the model sees what lies across the border and the seam stays closed. A see-through
+around a picture that repeats, so the model sees what lies across the border and the seam stays closed. A larger picture
+goes in parts: each sees a strip of its neighbours, and the strip is cut off, so no border shows. A see-through
 picture is enlarged without its holes; they come back from the picture itself.
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
 
 MAX_SIDE = 8192
+STRIP = 48   # pixels of the neighbours a part sees: farther than that a model of enlarging hardly looks
 
 
-def prepare(source: Path, rule: Dict[str, Any], params: Dict[str, Any], folder: Path) -> Tuple[Path, Dict[str, Any]]:
+def _spans(length: int, step: int) -> List[Tuple[int, int]]:
+    """A side cut into equal spans no longer than ``step``."""
+    count = math.ceil(length / step)
+    return [(length * i // count, length * (i + 1) // count) for i in range(count)]
+
+
+def prepare(source: Path, rule: Dict[str, Any], params: Dict[str, Any], folder: Path) -> Tuple[List[Path], Dict[str, Any]]:
+    """The files for the model and what is needed to put its answers together."""
     import numpy as np
-    from PIL import Image, ImageOps
+    from PIL import Image
 
-    with Image.open(source) as opened:
-        picture = ImageOps.exif_transpose(opened)
-        alpha = picture.convert("RGBA").getchannel("A") if "A" in picture.getbands() or "transparency" in picture.info else None
-        picture = picture.convert("RGB")
+    from ..picture_cutout.files import read
+
+    picture, alpha, icc = read(source)
     w, h = picture.size
-    by, times = int(rule.get("by", 4)), int(str(params.get("times") or rule.get("by", 4)).split()[0])
+    by, asked = int(rule.get("by", 4)), str(params.get("times") or "").split()[:1]
+    times = int(asked[0]) if asked and asked[0].isdigit() else by if max(w, h) * by <= MAX_SIDE else 2   # not a number: as many as fit
     most = int(rule.get("pixels", 4_194_304))
-    if w * h > most or max(w, h) * times > MAX_SIDE:
-        raise ValueError(f"Картинка {w}×{h} уже большая: увеличиваю до {most // 1_000_000} Мп на входе и {MAX_SIDE} пикселей по стороне на выходе")
+    if max(w, h) * times > MAX_SIDE:
+        raise ValueError(f"Картинка {w}×{h} уже большая: в {times} раза — до {MAX_SIDE // times} пикселей по длинной стороне")
     pad = min(int(rule.get("wrap", 32)), w, h) if params.get("seamless") else 0
     if pad:
         picture = Image.fromarray(np.pad(np.asarray(picture), ((pad, pad), (pad, pad), (0, 0)), mode="wrap"))
-    sent = folder / ".sent.png"
-    picture.save(sent)
-    return sent, {"width": w, "height": h, "by": by, "times": times, "pad": pad, "alpha": alpha}
+    wide, high = picture.size
+    step = max(64, math.isqrt(most) - 2 * STRIP)
+    parts = [(0, 0, wide, high)] if wide * high <= most else [(left, top, right, bottom) for top, bottom in _spans(high, step) for left, right in _spans(wide, step)]
+    sent = []
+    for i, (left, top, right, bottom) in enumerate(parts):
+        sent.append(folder / f".sent-{i}.png")
+        picture.crop(_seen(left, top, right, bottom, wide, high)).save(sent[-1], compress_level=1)
+    return sent, {"width": w, "height": h, "by": by, "times": times, "pad": pad, "alpha": alpha, "icc": icc, "parts": parts}
 
 
-def finish(made: Path, plan: Dict[str, Any]) -> Tuple[int, int]:
-    """The enlarged picture over the file ComfyUI gave: without the borders laid around it, in the size asked for."""
+def _seen(left: int, top: int, right: int, bottom: int, wide: int, high: int) -> Tuple[int, int, int, int]:
+    return max(0, left - STRIP), max(0, top - STRIP), min(wide, right + STRIP), min(high, bottom + STRIP)
+
+
+def finish(made: List[Path], plan: Dict[str, Any], out: Path, output: str) -> Tuple[Dict[str, Path], Dict[str, Any]]:
+    """The enlarged picture of what ComfyUI gave: without the strips and the borders laid around it, in the size asked for."""
     from PIL import Image
 
-    by, pad = plan["by"], plan["pad"]
-    whole = ((plan["width"] + 2 * pad) * by, (plan["height"] + 2 * pad) * by)
-    with Image.open(made) as opened:
-        picture = opened.convert("RGB")
-    if picture.size != whole:
-        raise ValueError(f"Модель увеличила картинку не в {by} раза: вышло {picture.width}×{picture.height}, ждали {whole[0]}×{whole[1]}. Выберите в настройках модель ×{by}.")
-    size = (plan["width"] * plan["times"], plan["height"] * plan["times"])
-    box = (pad * by, pad * by, whole[0] - pad * by, whole[1] - pad * by)
-    if (box[2] - box[0], box[3] - box[1]) == size:
-        picture = picture.crop(box)
-    else:
-        picture = picture.resize(size, Image.Resampling.BOX, box=box)
+    by, times, pad = plan["by"], plan["times"], plan["pad"]
+    wide, high = plan["width"] + 2 * pad, plan["height"] + 2 * pad
+    whole = Image.new("RGB", (wide * times, high * times))
+    for file, (left, top, right, bottom) in zip(made, plan["parts"]):
+        x0, y0, x1, y1 = _seen(left, top, right, bottom, wide, high)
+        with Image.open(file) as opened:
+            part = opened.convert("RGB")
+        if part.size != ((x1 - x0) * by, (y1 - y0) * by):
+            raise ValueError(f"Модель увеличила картинку не в {by} раза: вышло {part.width}×{part.height}, ждали {(x1 - x0) * by}×{(y1 - y0) * by}. Выберите в настройках модель ×{by}.")
+        box = ((left - x0) * by, (top - y0) * by, (right - x0) * by, (bottom - y0) * by)
+        size = ((right - left) * times, (bottom - top) * times)
+        whole.paste(part.crop(box) if times == by else part.resize(size, Image.Resampling.BOX, box=box), (left * times, top * times))
+    size = (plan["width"] * times, plan["height"] * times)
+    if pad:
+        whole = whole.crop((pad * times, pad * times, pad * times + size[0], pad * times + size[1]))
     if plan["alpha"] is not None:
-        picture.putalpha(plan["alpha"].resize(size, Image.Resampling.BICUBIC))
-    picture.save(made)
-    return size
+        whole.putalpha(plan["alpha"].resize(size, Image.Resampling.BICUBIC))
+    target = out / f"{output}.png"
+    whole.save(target, icc_profile=plan["icc"])
+    return {output: target}, {"from": [plan["width"], plan["height"]], "width": size[0], "height": size[1], "seamless": bool(pad)}

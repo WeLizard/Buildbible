@@ -694,12 +694,12 @@ def test_a_character_drawn_from_every_side_begins_with_its_drawings(stand, monke
     expect(frame.locator(".bd-head .bd-note")).to_have_text("В карточке есть рисунки: спереди, сзади. Модель сделается по ним")
     stand.button("Собрать по готовым рисункам").click()
     expect(stand.button("Собрать до конца")).to_be_visible(timeout=LONG)
-    assert {c: [t["status"] for t in stand.takes(c)] for c in ("body-front", "body-left", "body-right", "body-back")} == {"body-front": ["approved"], "body-left": [], "body-right": [], "body-back": ["approved"]}
     for _ in range(100):   # the drawings are taken first, and only then the build is told to go
         if begun:
             break
         stand.page.wait_for_timeout(100)
     assert begun == [("owner", True)]
+    assert {c: [t["status"] for t in stand.takes(c)] for c in ("body-front", "body-left", "body-right", "body-back")} == {"body-front": ["approved"], "body-left": [], "body-right": [], "body-back": ["approved"]}
 
     # a head apart is what a character is made of unless he says otherwise
     apart = frame.get_by_label("Подробная голова отдельно")

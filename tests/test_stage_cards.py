@@ -34,7 +34,7 @@ def test_unknown_card_is_refused():
         stage_cards.merge(COMMITTED, WORKING, ["V-9"])
 
 
-def test_stages_the_index_and_leaves_the_working_copy(tmp_path, monkeypatch):
+def test_stages_the_index_and_leaves_the_working_copy(tmp_path, monkeypatch, capsys):
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout
     git("init", "-q")
@@ -50,3 +50,14 @@ def test_stages_the_index_and_leaves_the_working_copy(tmp_path, monkeypatch):
     staged = subprocess.run(["git", "show", ":TASKS.md"], cwd=tmp_path, check=True, capture_output=True).stdout
     assert staged == COMMITTED.replace("- [ ] **V-2 Two.** b", "- [x] **V-2 Two.** done").encode()
     assert (tmp_path / "TASKS.md").read_bytes() == WORKING.encode()
+
+    # somebody's work in the shared index would leave with this commit: nothing is added to it without a word
+    (tmp_path / "other.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", "other.py")
+    capsys.readouterr()
+    assert stage_cards.main(["TASKS.md", "V-6"]) == 3
+    assert "other.py" in capsys.readouterr().err
+    assert "V-6" not in git("show", ":TASKS.md")
+    assert stage_cards.main(["TASKS.md", "V-6", "--mine"]) == 0
+    both = git("show", ":TASKS.md")
+    assert "V-6" in both and "- [x] **V-2 Two.** done" in both

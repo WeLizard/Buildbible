@@ -49,6 +49,7 @@ class Slot:
     extra_outputs: List[str] = field(default_factory=list)
     roles: Dict[str, str] = field(default_factory=dict)  # output → its role in the package of a thing (packages.py)
     ai: bool = False  # its engines are neural networks
+    button: str = ""  # jobs.Operation.button
 
 
 @dataclass
@@ -153,7 +154,7 @@ def parse_slot(data: Dict[str, Any], source: str = "") -> Slot:
                 optional=optional, outputs=outputs, labels=dict(labels),
                 params={k: _param_spec(k, v, where) for k, v in params.items()},
                 gpu=bool(data.get("gpu")), remote=bool(data.get("remote")), source=source, extra_outputs=extra,
-                roles=dict(roles), ai=bool(data.get("ai")))
+                roles=dict(roles), ai=bool(data.get("ai")), button=str(data.get("button") or ""))
 
 
 def parse_engine(data: Dict[str, Any], folder: Optional[Path] = None, source: str = "") -> Engine:
@@ -447,7 +448,7 @@ def _register_operation(slot: Slot) -> None:
         slot.id, slot.title, slot.inputs, params_model(slot, found), _runner(slot.id), slot.outputs,
         gpu=slot.gpu, needs=_needs(slot), remote=slot.remote, about=slot.about, labels=slot.labels, derives=True,
         problem=_slot_problem(slot.id), optional=slot.optional, extra_outputs=slot.extra_outputs,
-        roles=slot.roles, ai=slot.ai))
+        roles=slot.roles, ai=slot.ai, button=slot.button))
 
 
 def register_pack(folder: Path) -> Dict[str, List[str]]:

@@ -2159,7 +2159,9 @@ nav.studio-nav .nav-section-title { font-family: var(--font-ui); text-transform:
 nav.studio-nav > .nav-daily:not([hidden]) ~ .nav-section-title:not(.nav-section-title ~ .nav-section-title) { margin-top: 0; border-top: 0; }
 nav.studio-nav .nav-item, .nav-project { font-family: var(--font-ui); font-size: 1rem; font-weight: 400; color: var(--paper-dim);
   border: 0; border-radius: var(--round); padding: 7px 10px; }
-nav.studio-nav .nav-item { white-space: normal; }  /* a long name goes on to a second line, it is never cut */
+/* Every row of the menu stands on the same two lines: the sign at 10px, the words after it. A long name goes on to a second line, it is never cut. */
+nav.studio-nav :is(.nav-item, .nav-tool) { min-height: 32px; padding: 6px 10px; gap: 10px; line-height: 1.2; white-space: normal; }
+nav.studio-nav > .nav-item > .bb-icon { color: var(--link); }
 nav.studio-nav .nav-item:hover, .nav-project:hover { background: var(--sheet-up); color: var(--paper); }
 nav.studio-nav .nav-item.active, .nav-project.active { background: var(--chosen); box-shadow: inset 0 0 0 1px var(--chosen-edge); color: var(--paper); }
 .nav-projects { display: flex; flex-direction: column; gap: 2px; }
@@ -2177,10 +2179,6 @@ nav.studio-nav .nav-item.active, .nav-project.active { background: var(--chosen)
 .nav-empty { padding: 6px 12px; color: var(--graphite); font-size: 0.9rem; }
 .nav-empty.nav-error { color: #ffd9d1; border-left: 3px solid var(--stop); }
 .nav-empty .nav-retry { margin-top: 6px; }
-.nav-legacy > summary { cursor: pointer; list-style: none; pointer-events: auto; }
-.nav-legacy > summary::-webkit-details-marker { display: none; }
-.nav-legacy > summary::after { content: ' ▸'; }
-.nav-legacy[open] > summary::after { content: ' ▾'; }
 .nav-badge { margin-left: auto; min-width: 24px; padding: 0 7px; border-radius: 3px; background: var(--signal); color: var(--ink-deep);
   font-family: var(--font-ui); font-size: 0.85rem; font-weight: 700; line-height: 22px; text-align: center;
   font-variant-numeric: tabular-nums; }
@@ -2521,15 +2519,19 @@ button.tv-mode[aria-pressed="true"] { background: var(--chosen); border-color: v
 .nav-tool:hover { background: var(--sheet-up); color: var(--paper); }
 .nav-tool.active { background: var(--chosen); box-shadow: inset 0 0 0 1px var(--chosen-edge); color: var(--paper); }
 nav.studio-nav .nav-item[hidden], .nav-projects[hidden] { display: none; }
-.nav-tgroup > summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px 4px; cursor: pointer; list-style: none;
-  font-family: var(--font-ui); font-size: 0.82rem; color: var(--graphite); user-select: none; }
+.nav-tgroup > summary { display: flex; align-items: center; gap: 8px; padding: 12px 10px 4px; cursor: pointer; list-style: none;
+  font-family: var(--font-ui); font-size: 0.85rem; line-height: 1.2; color: var(--graphite); border-radius: var(--round); user-select: none; }
 .nav-tgroup > summary::-webkit-details-marker { display: none; }
-.nav-tgroup > summary::before { content: '▸'; font-size: 0.7rem; }
-.nav-tgroup[open] > summary::before { content: '▾'; }
+.nav-tgroup > summary::after { content: '▸'; margin-left: auto; font-size: 0.85rem; line-height: 1; color: var(--graphite); }
+.nav-tgroup[open] > summary::after { content: '▾'; }
 .nav-tgroup > summary:hover { color: var(--paper); }
-.nav-tgroup-n { margin-left: auto; font-size: 0.78rem; }
-.nav-tool-page { padding-left: 34px; font-size: 0.93rem; }
-.nav-tool-page::before { content: ''; flex: none; width: 6px; height: 1px; background: var(--line-strong); }
+.nav-tgroup-n { font-size: 0.8rem; color: var(--graphite); }
+.nav-tgroup[open] > summary > .nav-tgroup-n { display: none; }  /* how many are there is worth saying while they are out of sight */
+/* A group that stands among the rows is a row itself, what it holds goes under its words. */
+.nav-tgroup.is-row > summary { min-height: 32px; padding: 6px 10px; gap: 10px; font-size: 1rem; color: var(--paper-dim); }
+.nav-tgroup.is-row > summary:hover { background: var(--sheet-up); color: var(--paper); }
+.nav-tgroup.is-row > summary > .bb-icon { color: var(--link); }
+nav.studio-nav .nav-tgroup.is-row > .nav-tool { padding-left: 33px; }
 /* Line icons (icons.js) take the colour of the words they stand with; a tool's icon also tells its state. */
 .bb-icon { flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .bb-icon .is-solid { fill: currentColor; }
@@ -2537,7 +2539,7 @@ nav.studio-nav .nav-item[hidden], .nav-projects[hidden] { display: none; }
 .nav-tool[data-state="stopped"] .bb-icon { color: var(--graphite); }
 .nav-tool[data-state="starting"] .bb-icon { color: var(--signal); }
 .nav-tool[data-state="blocked"] .bb-icon { color: var(--stop); }
-.nav-tool-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--graphite); }
+.nav-tool-dot { flex: none; width: 8px; height: 8px; margin: 0 5px; border-radius: 50%; border: 1px solid var(--graphite); }
 .nav-tool[data-state="running"] .nav-tool-dot, .nav-tool[data-state="ready"] .nav-tool-dot { background: var(--ok); border-color: var(--ok); }
 .nav-tool[data-state="starting"] .nav-tool-dot { background: var(--signal); border-color: var(--signal); }
 .nav-tool[data-state="blocked"] .nav-tool-dot { background: var(--stop); border-color: var(--stop); }
@@ -3461,8 +3463,7 @@ button.ta-no { border: 1px solid var(--signal); background: rgba(240, 178, 74, .
 .pj-tab-dot.is-on { background: var(--ok); border-color: var(--ok); }
 .tl-run { margin: 0 0 26px; }
 .tl-run-title { margin: 0 0 12px; font-family: var(--font-ui); font-size: 1.15rem; font-weight: 600; color: var(--paper); }
-.tl-run-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px 20px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.tl-run-list { list-style: none; padding: 0; }
 .tl-run-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; min-height: 64px; padding: 10px 18px; background: var(--sheet);
   border: 1px solid var(--line); border-radius: var(--round); }
 .tl-run-row[data-state="running"] { box-shadow: inset 3px 0 0 var(--ok); }
@@ -3489,9 +3490,11 @@ button.ta-no { border: 1px solid var(--signal); background: rgba(240, 178, 74, .
 /* Tools of BuildBible: a drawing on the drafting sheet, a name and one sentence; the whole card opens the tool. */
 .tc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
 .tc-head .tl-run-title { margin: 0; }
-.tc-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; margin-bottom: 24px; }
+.tc-groups { display: grid; gap: 20px; margin-bottom: 28px; }
 .tc-group { min-width: 0; }
-.tc-group .tc-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; }
+/* All the cards of the page, shelf after shelf and the programs below, stand in the same columns. */
+.tc-group .tc-grid, .tl-run-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px 12px; margin: 0; }
+.tc-group.is-first .tc-grid { grid-template-columns: minmax(0, 1fr); }
 .tc-group .tc-card { flex-direction: row; }
 .tc-group .tc-pic { flex: 0 0 92px; display: grid; place-items: center; padding: 8px; border: 0; border-right: 1px solid var(--line); }
 .tc-group .tc-pic > .bb-icon { width: 48px; height: 48px; margin: 0; }
@@ -3532,6 +3535,8 @@ button.ta-no { border: 1px solid var(--signal); background: rgba(240, 178, 74, .
 .tl-run-name { flex: 1 1 11em; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-family: var(--font-ui);
   font-size: 1.05rem; font-weight: 600; color: var(--paper); overflow-wrap: break-word; }
 .tl-run-name small { font-size: .88rem; font-weight: 400; color: var(--graphite); }
+/* A long description does not make the whole row of cards tall: the rest of it is in the hint. */
+.tl-run-gives { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .tl-run-acts { flex: 0 1 auto; margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .tl-run-list > .tl-run-row { display: grid; grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: 1fr auto; align-items: start; }
@@ -3936,7 +3941,11 @@ button.vw-crumb:hover { background: var(--sheet-up); border-color: var(--line); 
 .vw-toggle { padding: 4px 12px; font-size: .85rem; color: var(--paper-dim); background: transparent; border: 1px solid var(--line-strong); }
 .vw-toggle:hover { color: var(--paper); background: var(--sheet-up); }
 .vw-toggle[aria-pressed="true"] { color: var(--paper); background: rgba(111, 211, 220, .16); border-color: var(--link); }
-.vw-note { font-family: var(--font-text); font-size: .8rem; color: var(--graphite); }
+.vw-note { font-family: var(--font-text); font-size: .8rem; color: var(--graphite); } .vw-note.bad { color: var(--stop); }
+/* a small work on the open file and what came of it */
+.vw-toggle.is-work { color: var(--link); border-color: var(--chosen-edge); } .vw-toggle:disabled { opacity: .5; }
+a.vw-toggle { border-radius: var(--round); font-family: var(--font-ui); font-weight: 500; line-height: normal; text-decoration: none; }
+.vw-work { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-left: 10px; border-left: 1px solid var(--line); }
 .vw-time { min-width: 104px; font-size: .85rem; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
 .vw-clip { display: flex; align-items: center; gap: 8px; padding-left: 10px; border-left: 1px solid var(--line); }
 .vw-select { max-width: 180px; padding: 4px 8px; font-family: var(--font-ui); font-size: .85rem; color: var(--paper); background: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: 3px; }
@@ -3998,7 +4007,9 @@ button.vw-crumb:hover { background: var(--sheet-up); border-color: var(--line); 
 /* A narrow window holds one thing at a time: the file with its numbers under it, or the list of files over them. */
 @media (max-width: 860px) {
   .vw { padding: 0; }
-  .vw-head { gap: 8px; padding: 8px 6px 8px 14px; }
+  .vw-head { flex-wrap: wrap; gap: 8px; padding: 8px 6px 8px 14px; }
+  .vw-head-name { flex: 1000 1 210px; }
+  .vw-head-actions { flex: 1 0 auto; } .vw-x { margin-left: auto; }   /* with a second file the buttons go under the name, the cross stays at the edge */
   .vw-body, .vw-body.no-files { position: relative; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
   .vw-files { position: absolute; inset: 0; z-index: 2; background: var(--ink-bg); border-right: 0; }
   .vw-facts { max-height: 26vh; padding: 10px 14px; border-left: 0; border-top: 1px solid var(--line); }
@@ -4276,7 +4287,8 @@ button.mb-danger { border-color: var(--stop); color: #ffd9d1; }
 .nav-badge.mb-nav { display: inline-flex; align-items: center; justify-content: center; gap: 3px; background: transparent; color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
 #nav-attention:not([hidden]) + .mb-nav { margin-left: 0; }
 /* «Главная» with both numbers fits the menu. */
-.nav-item[data-view="attention"] { gap: 4px; padding-inline: 7px; }
+nav.studio-nav .nav-item[data-view="attention"] { gap: 4px; }
+.nav-item[data-view="attention"] > .bb-icon { margin-right: 6px; }
 .nav-item[data-view="attention"] .nav-attention-label { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
 .nav-item[data-view="attention"] .nav-badge { flex: 0 0 auto; min-width: 20px; width: max-content; padding: 0 4px; white-space: nowrap; }
 .nav-badge.mb-nav[hidden] { display: none; }
@@ -4706,12 +4718,10 @@ a.mt-act:hover { background: #fff; }
   .pg-take { flex-basis: 100%; max-width: none; }
 }
 /* The open project's daily work under «Ждут меня» (toolview.js paintDaily): first screen, no scrolling. */
-.nav-daily { margin: 4px 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.nav-daily { margin: 6px 0; padding: 6px 0 8px; border: 1px solid var(--line-soft); border-width: 1px 0; }
 .nav-daily[hidden] { display: none; }
 .nav-daily-title { display: flex; align-items: baseline; gap: 8px; padding: 10px 4px 4px 12px; font-family: var(--font-ui); font-size: 0.95rem;
   font-weight: 600; color: var(--paper); }
-.nav-daily .nav-tool { padding-top: 5px; padding-bottom: 5px; gap: 10px; }
-.nav-daily .nav-tgroup > summary { padding: 7px 12px 2px; }
 
 /* «Ждут меня»: notifications on this device (V-111, part 1) */
 .push-panel { margin: 18px 0 0; font-family: var(--font-ui); }

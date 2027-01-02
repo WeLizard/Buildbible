@@ -61,6 +61,8 @@ class FakeComfy:
                 if path.path == "/object_info/UpscaleModelLoader":
                     return self._send({"UpscaleModelLoader": {"input": {"required": {"model_name": [
                         "COMBO", {"options": ["4x-Other.pth", "Faces\\realesr-general-x4v3.pth"]}]}}}})
+                if path.path == "/object_info/LoadBackgroundRemovalModel":
+                    return self._send({"LoadBackgroundRemovalModel": {"input": {"required": {"bg_removal_name": [["Cut\\birefnet.safetensors"]]}}}})
                 self.send_error(404)
 
             def do_POST(self):

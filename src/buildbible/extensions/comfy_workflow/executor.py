@@ -17,7 +17,8 @@ The engine's ``body`` says everything that differs between engines:
   shared translator, the value says what the text describes; ``free_after`` — unload the models after the job when
   nothing else waits for them (so by default on this computer; ``false`` — leave them loaded); ``views`` — for each choice of the job's field ``view``, the words added to the prompt
   and to the negative prompt;
-- ``enlarge`` — the engine gives the input picture back with more pixels (enlarge.py); ``listed`` — settings that name a
+- ``enlarge`` — the engine gives the input picture back with more pixels (enlarge.py), ``cutout`` — with its thing cut out of the
+  background (picture_cutout/cutout.py): the graph gives the mask; ``listed`` — settings that name a
   file as this ComfyUI lists it, ``{setting: "Node.input"}``: the bare name of the file is enough, whatever folder it lies in.
 
 The file comes out under the slot's first output: ``video`` as .mp4, any other (``picture``) as .png.
@@ -45,6 +46,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from ...onboarding import engines, jobs
+from ..picture_cutout import cutout
 from . import enlarge
 
 KIND = "comfy-workflow"
@@ -179,7 +181,8 @@ def _drop(base: str, prompt_id: str) -> None:
         _post_quiet(f"{base}/interrupt", {"prompt_id": prompt_id})
 
 
-def _queue(base: str, graph: Dict[str, Any], target: Path, timeout: float, stage: str) -> Path:
+def _queue(base: str, graph: Dict[str, Any], target: Path, timeout: float, stage: str, share: Tuple[float, float] = (0.0, 1.0)) -> Path:
+    """``share``: which part of the whole work this graph is, for the line of progress."""
     queued = _json(f"{base}/prompt", data=json.dumps({"prompt": graph, "client_id": uuid.uuid4().hex}).encode(),
                    headers={"Content-Type": "application/json"}, timeout=60.0)
     if queued.get("node_errors"):
@@ -198,8 +201,9 @@ def _queue(base: str, graph: Dict[str, Any], target: Path, timeout: float, stage
             history = _json(f"{base}/history/{prompt_id}", timeout=30.0)
             entry = history.get(prompt_id)
             if entry is None:
-                jobs.report_progress(min(0.88, 0.2 + elapsed / max(60.0, timeout) * 0.65), f"{stage} ({int(elapsed)} с)")
-                time.sleep(4.0)
+                done = min(1.0, elapsed / max(60.0, timeout))
+                jobs.report_progress(0.2 + 0.65 * (share[0] + (share[1] - share[0]) * done), f"{stage} ({int(elapsed)} с)")
+                time.sleep(1.0 if elapsed < 15 else 4.0)  # a picture is ready in seconds, a film in minutes
     except jobs.JobCancelled:
         _drop(base, prompt_id)
         raise
@@ -466,6 +470,48 @@ def _listed(base: str, wanted: Any, place: str) -> str:
     raise ValueError(f"В ComfyUI нет модели {wanted}. Есть: {', '.join(map(str, options[:12])) or 'ни одной'}. Выберите другую в настройках движка.")
 
 
+def _ready(engine: engines.Engine, runtime: Dict[str, Any], known: Dict[str, Any]) -> str:
+    """The address of a ComfyUI that answers; the files the settings name get the names it calls them by."""
+    jobs.report_progress(0.03, f"{engine.title}: подключение к ComfyUI")
+    base = _wake(runtime, float(engine.body.get("startup_timeout", 60)))
+    for key, place in (engine.body.get("listed") or {}).items():
+        known[f"runtime.{key}"] = _listed(base, known.get(f"runtime.{key}"), place)
+    return base
+
+
+CHANGES = {"enlarge": enlarge, "cutout": cutout}   # what an engine does with the input picture itself: its rule in the body -> who prepares and finishes
+
+
+def _changed(name: str, engine: engines.Engine, settings: Dict[str, Any], given: Optional[Path], params: Dict[str, Any], out: Path, output: str) -> Dict[str, Path]:
+    """The input picture given back changed: it goes in as its module prepares it, in one piece or in several, and the module puts the answers together."""
+    if given is None:
+        raise ValueError("Нужна картинка")
+    body, runtime, work = engine.body, engines.merged_settings(engine, settings), CHANGES[name]
+    jobs.report_progress(0.02, "Готовлю картинку")
+    sent, plan = work.prepare(given, body[name], params, out)
+    made: list = []
+    try:
+        known = values(engine, settings, params)
+        template = _graph(engine)
+        base = _ready(engine, runtime, known)
+        stage, timeout = str(body.get("stage") or engine.title), float(body.get("timeout", 2400))
+        try:
+            for i, part in enumerate(sent):
+                known["image"] = _upload(base, part)
+                made.append(_queue(base, fill(copy.deepcopy(template), known), out / f".made-{i}.png", timeout,
+                                   f"{stage}: часть {i + 1} из {len(sent)}" if len(sent) > 1 else stage, (i / len(sent), (i + 1) / len(sent))))
+        finally:
+            free(engine, settings, base)
+        jobs.report_progress(0.9, "Собираю картинку")
+        outputs, told = work.finish(made, plan, out, output)
+    finally:
+        for file in (*sent, *made):
+            file.unlink(missing_ok=True)
+    (out / "request.json").write_text(json.dumps({"engine": engine.id, "model": known.get("runtime.model"), **told}, ensure_ascii=False, indent=1), encoding="utf-8")
+    jobs.report_progress(1.0, f"Готово: {told['width']}×{told['height']}")
+    return outputs
+
+
 def run(engine: engines.Engine, settings: Dict[str, Any], inputs: Dict[str, Path], params: Dict[str, Any],
         out: Path) -> Dict[str, Path]:
     body = engine.body
@@ -478,24 +524,18 @@ def run(engine: engines.Engine, settings: Dict[str, Any], inputs: Dict[str, Path
     if written is not None:
         # a complete prompt goes as written: a recipe keeps its source descriptions in their own language on purpose
         params = {**params, "prompt": written if params.get("own_framing") else _english(engine, written)}
-    plan = None
-    if body.get("enlarge"):
-        if given is None:
-            raise ValueError("Нужна картинка")
-        jobs.report_progress(0.02, "Готовлю картинку")
-        image, plan = enlarge.prepare(given, body["enlarge"], params, out)
+    change = next((name for name in CHANGES if body.get(name)), None)
+    if change:
+        return _changed(change, engine, settings, given, params, out, output)
     known = values(engine, settings, params, image_size(image) if image is not None and image.is_file() else None)
     # an engine may keep a second graph for a job that brings a reference picture
     template = _graph(engine, "graph_with_image" if given is not None and body.get("graph_with_image") else "graph")
     needs_image = "{{image}}" in json.dumps(template)
     if needs_image and (image is None or not image.is_file()):
         raise ValueError("Нужен опорный кадр: вход image или first_frame в настройках движка")
-    jobs.report_progress(0.03, f"{engine.title}: подключение к ComfyUI")
-    base = _wake(runtime, float(body.get("startup_timeout", 60)))
-    for key, place in (body.get("listed") or {}).items():
-        known[f"runtime.{key}"] = _listed(base, known.get(f"runtime.{key}"), place)
+    base = _ready(engine, runtime, known)
     if needs_image:
-        jobs.report_progress(0.12, "Отдаю картинку в ComfyUI" if plan else "Загрузка опорной картинки")
+        jobs.report_progress(0.12, "Загрузка опорной картинки")
         known["image"] = _upload(base, image)  # type: ignore[arg-type]
     graph = fill(copy.deepcopy(template), known)
     stage = str(body.get("stage") or engine.title)
@@ -504,15 +544,6 @@ def run(engine: engines.Engine, settings: Dict[str, Any], inputs: Dict[str, Path
         saved = _queue(base, graph, target, float(body.get("timeout", 2400)), stage)
     finally:
         free(engine, settings, base)
-        if plan:
-            image.unlink(missing_ok=True)  # type: ignore[union-attr]
-    if plan:
-        jobs.report_progress(0.95, "Собираю картинку")
-        width, height = enlarge.finish(saved, plan)
-        (out / "request.json").write_text(json.dumps({"engine": engine.id, "model": known.get("runtime.model"), "from": [plan["width"], plan["height"]],
-                                                      "width": width, "height": height, "seamless": bool(plan["pad"])}, ensure_ascii=False, indent=1), encoding="utf-8")
-        jobs.report_progress(1.0, f"Готово: {width}×{height}")
-        return {output: saved}
     request = {"engine": engine.id, "prompt": known["prompt"], "seed": known.get("seed"),
                "width": known["width"], "height": known["height"]}
     if written != params.get("prompt"):

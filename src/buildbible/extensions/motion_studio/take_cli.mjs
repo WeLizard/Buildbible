@@ -10,7 +10,7 @@ import { basename, extname, join } from 'node:path';
 
 const { T, clipOf, open, read, round, say, toBytes, told, working } = await import('./bench_node.mjs');
 const { Performer } = await import('./ui/bench/performer.mjs'), { Deform } = await import('./ui/bench/deform.mjs');
-const { bake, bear, crooked, fileOf, guessRate, holdFeet, inMetres, inVideo, inspect, lay, lengthOf, livelyDoc, looseWeight, putUpright, rateOf, settleWeight, sourceOf, stillClip, stretch, takePart, wearFace } = await import('./ui/bench/take.mjs');
+const { bake, bear, crooked, fileOf, guessRate, holdFeet, inMetres, inVideo, inspect, lay, lengthOf, livelyDoc, looseWeight, putUpright, rateOf, setApart, settleWeight, sourceOf, stillClip, stretch, takePart, wearFace } = await import('./ui/bench/take.mjs');
 const { poses, seenShapes } = await import('./ui/bench/facecards.mjs');
 const { likeness } = await import('./ui/bench/match.mjs'), { saysStance } = await import('./ui/bench/stance.mjs'), { saysBody } = await import('./ui/bench/mechanics.mjs'), { goodTrack } = await import('./ui/bench/faces.mjs');
 const { FEELINGS, fromCode, shapeKey } = await import('./ui/bench/facelang.mjs'), { layFeel, newFeel, speaksIn } = await import('./ui/bench/facefeel.mjs');
@@ -142,12 +142,15 @@ async function drape(it, ask) {
   return { from_frame: 0, to_frame: Math.round(laid.to * fps), at: round(laid.at), to: round(laid.to), says: ask.note.says, engine: ask.note.engine, parts: laid.parts };
 }
 
+/** Where the movement is lifeless, and what helps: a hint, not a finding. */
+const toldHint = (m, it) => ({ ...told(m, it), helps: m.helps });
+
 /** What is wrong with a clip as it is, on its own skeleton; frames are counted at the rate the asker counts them. */
 function look(it, motion, clip, ask) {
   lay(T, it, motion, clip);
   if (ask.fps) it.doc.fps = ask.fps;
-  const findings = inspect(it).map(m => told(m, it));
-  return { clip: { name: it.doc.title, seconds: round(lengthOf(it)), fps: rateOf(it), repeats: Boolean(it.perf.cyclic) }, body: does(it), like_video: it.like ? round(likeness(it.like)) : null, findings };
+  const findings = inspect(it).map(m => told(m, it)), hints = it.hints.map(m => toldHint(m, it));
+  return { clip: { name: it.doc.title, seconds: round(lengthOf(it)), fps: rateOf(it), repeats: Boolean(it.perf.cyclic) }, body: does(it), like_video: it.like ? round(likeness(it.like)) : null, findings, hints };
 }
 
 async function main() {
@@ -173,9 +176,10 @@ async function main() {
   if (ask.assembly) await assemble(it, inMetres(T, JSON.parse(readFileSync(ask.assembly, 'utf8')), it.file.root), ask.files);
   upright();
   const worn = ask.track ? wear(it, ask.track) : null;
-  const { hands = [], arcs = [], blends = [], limits = false, auto_balance = false, volume = false, speed, ...edits } = ask.edits || {};
+  const { hands = [], arcs = [], blends = [], limits = false, auto_balance = false, set_apart = false, volume = false, speed, ...edits } = ask.edits || {};
   if (typeof limits !== 'boolean') throw new Error('limits в правках — true или false');
   if (typeof auto_balance !== 'boolean') throw new Error('auto_balance в правках — true или false');
+  if (typeof set_apart !== 'boolean') throw new Error('set_apart в правках — true или false');
   if (typeof volume !== 'boolean' && (!volume || typeof volume !== 'object' || Array.isArray(volume))) {
     throw new Error('volume в правках — true, false или объект с lift, compression, spread, zone и psd');
   }
@@ -255,9 +259,17 @@ async function main() {
     balanceEdits = { changed, before, after, peakBefore, peakAfter, reason };
     if (changed) enliven();
   }
+  let apart = null;
+  if (set_apart) {
+    inspect(it);
+    const { done, kept } = setApart(it, it.hints), frame = t => Math.round(t * rateOf(it));
+    apart = { laid: done.map(d => ({ frames: d.layer.spread.at.map(p => p.map(frame)), last_part_later_by: d.layer.spread.delay, ...(d.held.length ? { left_as_is: d.held } : {}) })),
+      not_laid: kept.map(k => ({ from_frame: frame(k.hint.from), to_frame: frame(k.hint.to), why: k.why })) };
+    if (done.length) enliven();
+  }
   const volumeLayer = volume ? addVolume(it, volume === true ? {} : volume) : activeLayers(it.doc).find(l => l.volume);
   const volumeEdits = volumeLayer ? { settings: volumeLayer.volume } : null;
-  const found = (arcEdits.length || blendEdits.length || limits || balanceEdits?.changed ? inspect(it) : all).filter(m => m.to >= from && m.from <= to);
+  const found = (arcEdits.length || blendEdits.length || limits || balanceEdits?.changed || apart?.laid.length ? inspect(it) : all).filter(m => m.to >= from && m.from <= to);
   say(0.6, 'Смотрю, как гнётся поверхность');
   const pose = t => perf.pose(t, it.doc, it.sources), skin = perf.skinned ? await new Deform(T, perf).scan(pose, lengthOf(it), rateOf(it), async () => true) : [];
   const long = outTime(it.doc, from, to).long;
@@ -269,9 +281,9 @@ async function main() {
     carried: Boolean(it.sources.base.carried),
     ...(paces(it, from, to)), body: does(it),
     like_video: it.like ? round(likeness(it.like)) : null,
-    done: { stance, feet_held: standing.map(p => ({ limb: p.limb, from_frame: Math.round((p.at + p.fadeIn) * rateOf(it)), to_frame: Math.round((p.at + p.len - p.fadeOut) * rateOf(it)) })), ...(ask.steps ? { steps_made: steps.map(s => ({ limb: s.limb, from_frame: Math.round(s.from * rateOf(it)), to_frame: Math.round(s.to * rateOf(it)), high_cm: round(s.high * 100, 1) })) } : {}), ...(ask.weight ? { weight_set_right: [...askew, ...heavy].map(m => told(m, it)).map(m => ({ what: m.what, from_frame: m.from_frame, to_frame: m.to_frame })) } : {}), ...(arcEdits.length ? { arcs: arcEdits } : {}), ...(blendEdits.length ? { blends: blendEdits } : {}), ...(limitEdits ? { limits: limitEdits } : {}), ...(balanceEdits ? { auto_balance: balanceEdits } : {}), ...(volumeEdits ? { volume: volumeEdits } : {}), above_floor: Boolean(it.doc.floor), face_channels: face ? perf.canPlay(face) : 0, ...(worn ? { face: worn } : {}), ...(face ? { face_measured: seen ? 'как видит распознаватель, так же на экране' : 'по поверхности; точнее станет, когда персонажа с лицом один раз откроют на экране' } : {}), by_hand: Boolean(ask.assembly || ask.edits), ...(borrowed.length ? { from_other_clip: borrowed } : {}) },
+    done: { stance, feet_held: standing.map(p => ({ limb: p.limb, from_frame: Math.round((p.at + p.fadeIn) * rateOf(it)), to_frame: Math.round((p.at + p.len - p.fadeOut) * rateOf(it)) })), ...(ask.steps ? { steps_made: steps.map(s => ({ limb: s.limb, from_frame: Math.round(s.from * rateOf(it)), to_frame: Math.round(s.to * rateOf(it)), high_cm: round(s.high * 100, 1) })) } : {}), ...(ask.weight ? { weight_set_right: [...askew, ...heavy].map(m => told(m, it)).map(m => ({ what: m.what, from_frame: m.from_frame, to_frame: m.to_frame })) } : {}), ...(arcEdits.length ? { arcs: arcEdits } : {}), ...(blendEdits.length ? { blends: blendEdits } : {}), ...(limitEdits ? { limits: limitEdits } : {}), ...(balanceEdits ? { auto_balance: balanceEdits } : {}), ...(apart ? { set_apart: apart } : {}), ...(volumeEdits ? { volume: volumeEdits } : {}), above_floor: Boolean(it.doc.floor), face_channels: face ? perf.canPlay(face) : 0, ...(worn ? { face: worn } : {}), ...(face ? { face_measured: seen ? 'как видит распознаватель, так же на экране' : 'по поверхности; точнее станет, когда персонажа с лицом один раз откроют на экране' } : {}), by_hand: Boolean(ask.assembly || ask.edits), ...(borrowed.length ? { from_other_clip: borrowed } : {}) },
     ...(piece ? { piece } : {}), ...(thing ? { prop: { file: basename(ask.prop.path), ...thing.report } } : {}), ...(thing?.target ? { target: { file: basename(ask.target.path), ...thing.target.report } } : {}),
-    findings: found.map(m => told(m, it)), ...(it.meant?.length ? { called_meant: it.meant.map(m => told(m, it)) } : {}), surface: skin.filter(m => m.to >= from && m.from <= to).map(m => told(m, it)),
+    findings: found.map(m => told(m, it)), hints: it.hints.filter(m => m.to >= from && m.from <= to).map(m => toldHint(m, it)), ...(it.meant?.length ? { called_meant: it.meant.map(m => told(m, it)) } : {}), surface: skin.filter(m => m.to >= from && m.from <= to).map(m => told(m, it)),
     // last, for whoever writes corrections: the names of the bones by the parts of the body
     character: { name: who.name, height: round(perf.height), skin: perf.skinned, shapes: perf.shapes.size, by_itself: autosFor(perf).map(a => a.id), ...(perf.shapes.size ? { feelings: FEELINGS.map(f => f.id) } : {}), bones: Object.fromEntries(perf.rig.parts.map(p => [p.id, p.bones.map(i => perf.names[i]).join(' ')])) },
   };

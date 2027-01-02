@@ -246,7 +246,7 @@ export function libraryMode(app) {
     box: larger, mode: () => 'library', mark: () => S.chosen,
     of: () => {
       const e = chosen(), op = app.ops[R.UPSCALE], k = e?.width ? R.timesOf(e) : 4;
-      return { words: k === 2 ? 'Увеличить вдвое' : 'Увеличить вчетверо', sign: 'spark', problem: op ? op.problem || '' : '', refusal: !op ? 'Читаю, что умеет компьютер…' : k ? '' : 'Картинка уже больше 4 Мп: увеличивать нечего',
+      return { words: k === 2 ? 'Увеличить вдвое' : 'Увеличить вчетверо', sign: 'spark', problem: op ? op.problem || '' : '', refusal: !op ? 'Читаю, что умеет компьютер…' : k ? '' : 'Картинка уже большая: вдвое больше 4096 пикселей по стороне не увеличить',
         order: async () => ({ operation: R.UPSCALE, inputs: { image: await project.ref(app.source(e)) }, params: { times: String(k), seamless: e.meta.seamless === true } }) };
     },
     done: async (mode, job, key) => { await app.load(); const from = app.find(key); if (app.mode === 'library' && !document.querySelector('dialog[open]')) finished(job, from); else toast('Увеличенная картинка готова: она ждёт в библиотеке слева'); },

@@ -1556,7 +1556,7 @@
       acts.push(el('button', { class: 'tl-run-unbind', type: 'button', 'data-act': 'unbind', title: 'Убрать из этого проекта', 'aria-label': `Убрать «${p.title}» из этого проекта`, on: { click: () => programUnbind(id, p) } }, 'убрать'));
     const state = gone ? 'не найдена на этом компьютере' : off && !p.can_start ? 'открывается только вручную'
       : p.attached ? 'работает, запущена не отсюда' : off ? '' : PROGRAM_STATE[p.state] || p.state;
-    const name = [el('b', {}, p.title), givesOf(id, p) ? el('small', {}, givesOf(id, p)) : null, state ? el('small', { class: 'tl-run-state', title: p.missing || null }, state) : null];
+    const name = [el('b', {}, p.title), givesOf(id, p) ? el('small', { class: 'tl-run-gives', title: givesOf(id, p) }, givesOf(id, p)) : null, state ? el('small', { class: 'tl-run-state', title: p.missing || null }, state) : null];
     return el('li', { class: 'tl-run-row' + (main ? ' is-live' : ''), 'data-state': p.state, 'data-id': p.id },
       el('span', { class: 'tl-run-dot', 'aria-hidden': 'true' }),
       main ? el.action({ class: 'tl-run-name tl-run-main', 'data-act': main[0], 'aria-label': `${main[1]} «${p.title}»`, title: main[1], on: { click: main[2] } }, name)
@@ -1719,7 +1719,7 @@
     const named = (known, node, rows = true) => Object.assign(node, { known, rows });   // painted twice as the page opens: what is the same stays (kit/controls.js repaint)
     return [
       named('head', el('div', { class: 'tc-head' }, el('h3', { class: 'tl-run-title' }, 'Инструменты'), ...(isRemote() ? [] : [again, own])), false),
-      named('groups', el('div', { class: 'tc-groups' }, ...groups.map(g => named(`group ${g.id}`, el('div', { class: 'tc-group' },
+      named('groups', el('div', { class: 'tc-groups' }, ...groups.map(g => named(`group ${g.id}`, el('div', { class: `tc-group${g.title ? '' : ' is-first'}` },
         g.title ? named('title', el('h4', { class: 'tt-group' }, g.title), false) : null, named('cards', cards(g.tools))))))),
       // the owner has a better one for the same work: this one left the menu, but not the project
       away.length ? el('details', { class: 'tc-away' }, el('summary', {}, `Запасные: ${away.map(t => t.title).join(', ')}`), cards(away)) : null].filter(Boolean);

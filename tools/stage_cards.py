@@ -7,6 +7,9 @@ named card line is taken from the working copy (replaced in place, or inserted a
 earlier card that is already committed), the committed line endings are kept, and the index entry is
 written. The working copy is not touched.
 
+The index is shared too: what a neighbour has staged would leave with the next commit, whoever makes it. So with
+anything staged already the tool names the files and stages nothing; ``--mine`` says that they are one's own.
+
     python tools/stage_cards.py TASKS.md V-82 V-88
 """
 from __future__ import annotations
@@ -67,10 +70,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Stage chosen cards of a queue file without the rest of the working copy.")
     ap.add_argument("file", help="файл очереди, путь от корня репозитория (обычно TASKS.md)")
     ap.add_argument("cards", nargs="+", help="id карточек, например V-82")
+    ap.add_argument("--mine", action="store_true", help="в индексе уже лежит своё: добавить карточки к нему")
     args = ap.parse_args(argv)
     root = Path(_git("rev-parse", "--show-toplevel", cwd=Path.cwd()).strip())
     rel = Path(args.file).as_posix()
-    committed = _git("show", f"HEAD:{rel}", cwd=root)
+    there = [p for p in _git("diff", "--cached", "--name-only", "-z", cwd=root).split("\0") if p]
+    if there and not args.mine:
+        print(f"В индексе уже лежат файлы ({len(there)}), карточки не добавлены:", *(f"  {p}" for p in there), sep="\n", file=sys.stderr)
+        print("Это ваши файлы — повторите с --mine. Чужие — дождитесь, пока их закоммитит хозяин: иначе они уйдут в ваш коммит.", file=sys.stderr)
+        return 3
+    committed = _git("show", f":{rel}", cwd=root)  # what is staged, and that is the committed file when nothing is
     working = (root / rel).read_text(encoding="utf-8")
     try:
         text = merge(committed, working, args.cards)

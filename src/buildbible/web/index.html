@@ -60,25 +60,25 @@
 
   <div class="studio-body">
     <nav class="studio-nav" id="studio-nav">
-      <div class="nav-item" data-view="attention"><span class="nav-attention-label">Главная</span><span id="nav-attention" class="nav-badge" title="ждут вас" hidden></span></div>
-      <div class="nav-item" data-view="start" hidden>Первые шаги</div>
-      <div class="nav-item" data-view="feedback">Курилка</div>
+      <div class="nav-item" data-view="attention" data-sign="home"><span class="nav-attention-label">Главная</span><span id="nav-attention" class="nav-badge" title="ждут вас" hidden></span></div>
+      <div class="nav-item" data-view="start" data-sign="stairs" hidden>Первые шаги</div>
+      <div class="nav-item" data-view="feedback" data-sign="cup">Курилка</div>
       <!-- Every tool of the open project by what it is for: the owner's own first, then those of BuildBible (toolview.js) -->
       <div id="nav-daily" class="nav-daily" aria-label="Инструменты проекта" hidden></div>
       <div id="nav-actions" class="nav-mobile-slot"></div>
       <div class="nav-section-title">Ещё инструменты</div>
-      <!-- Tools of the other projects and the sketches of future ones; those of the open project are at the top (toolview.js) -->
-      <div id="nav-tools" class="nav-projects" aria-label="Ещё инструменты" hidden></div>
       <div class="nav-item" data-view="tool" hidden></div>
-      <div class="nav-item" data-view="catalog">Готовые инструменты</div>
-      <div class="nav-item" data-view="machine-tools">Инструменты машины</div>
+      <div class="nav-item" data-view="catalog" data-sign="tools">Готовые инструменты</div>
+      <div class="nav-item" data-view="machine-tools" data-sign="gear">Инструменты машины</div>
 
       <!-- Programs open separately; a program of one project is on that project's page -->
       <div id="nav-programs" class="nav-projects" aria-label="Программы" hidden></div>
+      <!-- Tools of the other projects and the sketches of future ones; those of the open project are at the top (toolview.js) -->
+      <div id="nav-tools" class="nav-projects" aria-label="Ещё инструменты" hidden></div>
 
       <!-- Screens of the earlier project model; kept until they work with connected projects. -->
-      <details class="nav-legacy">
-        <summary class="nav-section-title">Прежние экраны</summary>
+      <details class="nav-tgroup is-row nav-legacy">
+        <summary data-sign="layers">Прежние экраны</summary>
         <select id="project-select" class="project-select" aria-label="Проект прежних экранов">
           <option value="">Загрузка проектов...</option>
         </select>

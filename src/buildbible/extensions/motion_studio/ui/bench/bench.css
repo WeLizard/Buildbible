@@ -299,6 +299,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bench .bn-mark > button:first-child { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 3px 0; color: var(--paper-dim); display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .bench .bn-mark > button:first-child:hover { color: #fff; }
 .bn-mark small { color: var(--graphite); }
+.bn-mark.is-hint { border-left-color: #b79cf0; }
 .bn-mark.is-meant { border-left-color: var(--line); }
 .bn-mark-acts { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
 .bench .bn-btn.is-quiet { background: none; border-color: transparent; color: var(--graphite); }

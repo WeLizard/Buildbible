@@ -12,6 +12,7 @@ import { headOf, hingeOf, isHuman, offHinge, posture, postureMarks, sideOf } fro
 import { askewStands, NEAR, standsOf } from './ground.mjs';
 import { readThrough, solids } from './through.mjs';
 import { gauge, readMechanics } from './mechanics.mjs';
+import { readLife, watchLife } from './stiff.mjs';
 import { standOf } from './stand.mjs';
 import { readWeight, scales } from './weight.mjs';
 import { FACE_SHAPES, believable, fitFace, measureShapes } from './facefit.mjs';
@@ -905,12 +906,13 @@ export class Performer {
    * Look at every frame of the result: feet that slide or sink while they stand, joints that jump or bend too far.
    * `brief`: only the weight and the laws of movement, for one who has yet to put the clip upright.
    * `at`: the moment of the movement shown at a second of what is looked at, for a clip whose pace is changed (take.mjs).
-   * Returns marks { kind, part, bone, from, to, value, limit, unit, text } sorted by time.
+   * Returns marks { kind, part, bone, from, to, value, limit, unit, text } sorted by time, and apart from them `hints` of the
+   * same form: where the movement is lifeless though nothing in it is wrong (stiff.mjs).
    */
   check(doc, sources, duration, fps, brief = false, at = null) {
     const T = this.T, n = Math.max(2, Math.round(duration * fps) + 1), marks = [], { world: stood, turn: stoodTurn } = standOf(this);
     const feet = Object.entries(this.rig.limbs).filter(([, l]) => l.stands).map(([id, l]) => ({ id, l, rows: [] }));
-    const hips = [], turns = this.bones.map(() => []), stands = [], weigh = this.scales, weighed = [], bears = this.gauge, borne = [], solid = brief ? null : this.solid, inside = [];
+    const hips = [], turns = this.bones.map(() => []), stands = [], weigh = this.scales, weighed = [], bears = this.gauge, borne = [], solid = brief ? null : this.solid, inside = [], life = brief ? null : watchLife(this);
     for (let f = 0; f < n; f += 1) {
       const t = Math.min(duration, f / fps);
       this.pose(at ? at(t) : t, doc, sources);
@@ -927,6 +929,7 @@ export class Performer {
         if (weigh) weighed.push(weigh.now());
         if (bears) borne.push(bears.now(weighed[f]));
         if (solid) inside.push(solid.now());
+        if (life) life.now();
     }
     // how much of the figure moves at every frame, for the line of time
     if (!brief) {
@@ -996,7 +999,7 @@ export class Performer {
     if (weight) marks.push(...weight.marks);
     const laws = bears ? readMechanics(this, bears, borne, fps, { cyclic: this.cyclic, weight, pace: [pace.x, pace.z] }) : null;
     if (laws) marks.push(...laws.marks);
-    return { weight, laws, marks: marks.sort((a, b) => a.from - b.from), pace: pace.length(), made: made.length(), floor: pace.toArray(), route: hips.map(p => [p.x, p.z]), grounds, over: over.length() > 1e-3 ? over.toArray() : null, frames: n };
+    return { weight, laws, marks: marks.sort((a, b) => a.from - b.from), hints: life ? readLife(this, life, turns, fps, this.cyclic, weight?.flights) : [], pace: pace.length(), made: made.length(), floor: pace.toArray(), route: hips.map(p => [p.x, p.z]), grounds, over: over.length() > 1e-3 ? over.toArray() : null, frames: n };
   }
 }
 

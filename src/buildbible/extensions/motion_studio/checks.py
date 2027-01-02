@@ -46,5 +46,7 @@ def report(positions: Any, looked: Dict[str, Any]) -> Dict[str, Any]:
         out["why"] = looked["why"]
     if looked.get("like_video") is not None:
         out["like_video"] = looked["like_video"]
+    if looked.get("hints"):  # where it is lifeless though nothing is wrong: apart from the findings, or a clean clip would count as a bad one
+        out["hints"] = looked["hints"]
     return {**out, "findings": findings, "markers": [_marker(f) for f in findings],
             "loop_seam_m": round(apart, 3), "loop_ok": apart <= SEAM_M}

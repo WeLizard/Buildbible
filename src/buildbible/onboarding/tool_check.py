@@ -27,8 +27,9 @@ RULES: Tuple[Tuple[str, str, str], ...] = (
 
 
 def groups() -> List[str]:
-    text = (WEB / "tool-cards.js").read_text(encoding="utf-8")
-    return re.findall(r"\['([a-z]+)', '[^']*', '[a-z-]+'\]", text.partition("const GROUPS")[2].partition(";")[0])
+    """What a tool may say its place is: the kinds that lie on the shelves of the menu."""
+    text = (WEB / "tool-cards.js").read_text(encoding="utf-8").partition("const SHELVES")[2].partition(";")[0]
+    return [kind for shelf in re.findall(r"\{([^}]*)\}", text) for kind in re.findall(r"([a-z]+): '", shelf)]
 
 
 def icons() -> List[str]:

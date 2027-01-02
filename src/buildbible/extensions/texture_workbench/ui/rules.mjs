@@ -168,8 +168,8 @@ export const COUNTED = 16_777_216;
 
 // ---- larger ----------------------------------------------------------------------------------------------------------------------------------------
 
-/** How many times a picture can be enlarged: the engine takes 4 megapixels and gives 8192 a side (comfy_workflow/enlarge.py). */
-export const timesOf = ({ width, height }) => (width * height > 4_194_304 ? 0 : [4, 2].find(k => Math.max(width, height) * k <= 8192) || 0);
+/** How many times a picture can be enlarged: the engine gives up to 8192 a side (comfy_workflow/enlarge.py). */
+export const timesOf = ({ width, height }) => [4, 2].find(k => Math.max(width, height) * k <= 8192) || 0;
 
 /** Finished work of the tool nobody has kept: made while the page was closed, or by an agent. ``held`` — ids of the jobs whose results lie in the library. */
 export function unkept(jobs, entries, now = Date.now()) {

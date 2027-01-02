@@ -264,7 +264,7 @@ def test_an_open_menu_of_the_project_is_not_drawn_anew_under_the_hand(tmp_path):
     with running(tmp_path / "state") as studio, sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--disable-gpu"])
         with owner_page(browser, studio, tmp_path / "Cat", tmp_path / "Cat-bb", {"README.md": b"# Cat"}) as (page, _project):
-            page.route("**/registers", held.append, times=1)
+            page.route("**/registers", lambda route: held.append(route), times=1)
             choose(page, "Cat")
             more = page.locator("#cx-detail .tb-more")
             more.click()

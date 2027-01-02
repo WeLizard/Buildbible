@@ -29,13 +29,15 @@ from buildbible.onboarding import stubs  # noqa: E402
 
 WIDTH = 1600
 # Section of the menu and the sign of the row: by the group of the card, and for the cards that stand elsewhere.
-GROUPS = {"Игры": ("Другое", "dice"), "Кино и видео": ("Видео и картинки", "film"), "Звук и музыка": ("Звук", "note"), "Персонажи и анимация": ("Персонажи", "walk"),
-          "Материалы и графика": ("Видео и картинки", "material"), "Нейросети и данные": ("Другое", "stages"), "Тексты и документы": ("Другое", "letters"),
+GROUPS = {"Игры": ("Другое", "dice"), "Кино и видео": ("Звук и картинка", "film"), "Звук и музыка": ("Звук и картинка", "note"), "Персонажи и анимация": ("Персонажи", "walk"),
+          "Материалы и графика": ("Звук и картинка", "material"), "Нейросети и данные": ("Другое", "stages"), "Тексты и документы": ("Другое", "letters"),
           "Программы и сервисы": ("Другое", "tools"), "Устройства, CAD и печать": ("Другое", "gear"), "Плагины": ("Другое", "layers")}
-CARDS = {"textures": ("Текстуры", "brush"), "tiles": ("Текстуры", "bricks"), "shaders": ("Текстуры", "curves"), "vfx": ("Эффекты", "spark"), "wardrobe": ("Персонажи", "scissors"),
-         "fonts": ("Видео и картинки", "letters"), "cutout": ("Видео и картинки", "scissors"), "level-editor": ("Мир", "map"), "npc-behavior": ("Мир", "walk"),
-         "game-audio": ("Звук", "speaker"), "sprites": ("Видео и картинки", "tiles"), "image-3d": ("Модели", "make"), "mesh-check": ("Модели", "check"), "cad-view": ("Модели", "cube"),
-         "live-character": ("Персонажи", "face"), "motion-library": ("Персонажи", "shelf"), "ui-editor": ("Видео и картинки", "cursor")}
+CARDS = {"textures": ("Модели и текстуры", "brush"), "tiles": ("Модели и текстуры", "bricks"), "shaders": ("Модели и текстуры", "curves"), "vfx": ("Мир и эффекты", "spark"), "wardrobe": ("Персонажи", "scissors"),
+         "fonts": ("Звук и картинка", "letters"), "level-editor": ("Мир и эффекты", "map"), "npc-behavior": ("Мир и эффекты", "walk"),
+         "game-audio": ("Звук и картинка", "speaker"), "sprites": ("Звук и картинка", "tiles"), "image-3d": ("Модели и текстуры", "make"), "mesh-check": ("Модели и текстуры", "check"), "cad-view": ("Модели и текстуры", "cube"),
+         "live-character": ("Персонажи", "face"), "motion-library": ("Персонажи", "shelf"), "ui-editor": ("Звук и картинка", "cursor"),
+         "code-motion": ("Звук и картинка", "keyframe"), "video-shots": ("Звук и картинка", "camera"), "hair": ("Персонажи", "scissors"), "people": ("Персонажи", "person"), "plants": ("Мир и эффекты", "tree"),
+         "sketch-3d": ("Модели и текстуры", "make"), "posts": ("Звук и картинка", "send")}
 
 DRESS = """({ title, section, icon, src }) => {
   for (const old of document.querySelectorAll('.is-drawn')) old.remove();
@@ -45,6 +47,7 @@ DRESS = """({ title, section, icon, src }) => {
   const bar = document.querySelector('.tv-bar'), host = document.querySelector('.tv-host');
   bar.querySelector('.tv-title').textContent = title;
   for (const theirs of bar.querySelectorAll('.tv-modes, .tv-state')) theirs.remove();
+  bar.className = 'tv-bar';   // it was folded to make room for what has just gone
   for (const inside of host.children) inside.style.display = 'none';
   host.append(Object.assign(new Image(), { className: 'is-drawn', src, style: 'display:block;width:100%;height:auto;flex:none' }));
   let row, after;
@@ -92,9 +95,9 @@ DRESS = """({ title, section, icon, src }) => {
 # What the top of the Studio says of the computer: of a made-up one, the same on every picture.
 COMPUTER = {"gpu_load": [{"name": "Видеокарта", "util_percent": 4}], "gpu": [{"name": "Видеокарта", "used_gb": 3, "total_gb": 16}],
             "memory": {"used_gb": 14, "total_gb": 32}, "disk": {"drive": "D:", "free_gb": 420, "total_gb": 1000}, "agents": []}
-STANDS = """() => {
-  const lit = [...document.querySelectorAll('#studio-nav .active')];
-  return !!document.querySelector('.tv-host > .is-drawn') && lit.length === 1 && lit[0].classList.contains('is-drawn');
+STANDS = """title => {
+  const lit = [...document.querySelectorAll('#studio-nav .active')], bar = document.querySelector('.tv-bar');
+  return bar.querySelector('.tv-title').textContent === title && !bar.querySelector('.tv-modes, .tv-state') && !!document.querySelector('.tv-host > .is-drawn') && lit.length === 1 && lit[0].classList.contains('is-drawn');
 }"""
 
 
@@ -167,10 +170,10 @@ def shoot(cards: list, folder: Path, look: Path) -> None:
                 for _ in range(5):   # the Studio paints its menu anew now and then
                     page.evaluate(DRESS, what)
                     page.screenshot(path=look / f"{name}.png", animations="disabled")   # a row that was lit before is not caught fading
-                    if page.evaluate(STANDS):
+                    if page.evaluate(STANDS, card["title"]):
                         break
                 else:
-                    raise RuntimeError(f"{name}: the menu does not keep the row of the tool")
+                    raise RuntimeError(f"{name}: the Studio does not keep the name of the tool in its menu and bar")
                 for_the_list(inside).save(look / f"{name}-small.png")
                 for made in make(look / f"{name}.png", name, small=look / f"{name}-small.png"):
                     print(f"{made}  {made.stat().st_size // 1000} KB")

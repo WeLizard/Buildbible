@@ -114,6 +114,8 @@ class Operation:
     # Input suggestions for the card and the operations panel. Each entry is local to this operation.
     input_roles: Dict[str, Tuple[str, ...]] = field(default_factory=dict)
     input_formats: Dict[str, Tuple[str, ...]] = field(default_factory=dict)
+    # A small work on one file needs no tool of its own: words of its button in the viewer, over a file of the kind its one input is named by (viewer.js).
+    button: str = ""
 
 
 @dataclass(frozen=True)
@@ -753,6 +755,8 @@ def describe_operation(o: Operation) -> Dict[str, Any]:
         result["extra_outputs"] = list(o.extra_outputs)
     if o.roles:
         result["roles"] = dict(o.roles)
+    if o.button:
+        result["button"] = o.button
     if o.version is not None:
         result["version"] = o.version
     return result

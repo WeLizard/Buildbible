@@ -290,7 +290,7 @@ def test_tools_programs_and_project_programs_are_three_different_places():
     assert "function waitForPage" in view and "Страница грузится долго" in view
     page = (WEB / "index.html").read_text(encoding="utf-8")
     assert 'id="nav-tools"' in page and 'id="nav-programs"' in page
-    assert "group('Программы', rows, 'Открываются отдельно, своим окном', true)" in view, "long lists are folded by default"
+    assert "group('Программы', rows, 'Открываются отдельно, своим окном', true, " in view, "long lists are folded by default"
     css = (WEB / "studio.css").read_text(encoding="utf-8")
     assert ".tv-host { position: relative; flex: 1 1 auto; min-height: 0; background: var(--ink-bg); }" in css, "no white rectangle"
     # «Инструменты» need the open project, its list and a thing's page; the notes page adds the way to a task, the name

@@ -97,11 +97,13 @@
 
   async function readTools() {
     const read = (url, take) => api(url).then(take, () => { /* the menu keeps what it had */ });  // together: none waits for another
+    let services = tools;
     await Promise.all([
-      read('/api/services', r => { tools = r.services || []; }),
+      read('/api/services', r => { services = r.services || []; }),
       read('/api/workbench/tools', r => { shops = r.tools || []; })]);
-    // Shipped replacements own both the menu entry and links saved under the former service ID.
-    tools = tools.filter(t => !replacement(t.id));
+    // Shipped replacements own both the menu entry and links saved under the former service ID. Until both lists are here the old one
+    // stands: painted in between, a tool would be seen twice, as the former service and as what replaced it.
+    tools = services.filter(t => !replacement(t.id));
     keepMenu();
     paintNav();
     askEmbeds();
@@ -136,12 +138,12 @@
   const isActive = (id, page) => !!active && isShown() && active.id === id && (active.page || null) === (page || null);
 
   // Long lists stay folded until the owner opens them, so the rest of the menu is not pushed out of sight;
-  // a group that holds what is open now is shown open.
-  function group(title, rows, hint, folded) {
+  // a group that holds what is open now is shown open. With ``icon`` its name is a row like the others: it stands among them.
+  function group(title, rows, hint, folded, icon) {
     if (!rows.length) return null;
     const open = title in groupOpen ? groupOpen[title] : (!folded || rows.some(r => r.classList.contains('active')));
-    const box = el('details', { class: 'nav-tgroup', open },
-      Object.assign(el('summary', { title: hint || null }, title, el('span', { class: 'nav-tgroup-n' }, String(rows.length))), { known: 'title' }), rows);
+    const box = el('details', { class: `nav-tgroup${icon ? ' is-row' : ''}`, open },
+      Object.assign(el('summary', { title: hint || null }, icon ? window.BBIcons.icon(icon) : null, title, el('span', { class: 'nav-tgroup-n' }, String(rows.length))), { known: 'title' }), rows);
     box.addEventListener('toggle', () => { groupOpen[title] = box.open; persistGroups(); });
     Object.assign(box, { known: `group ${title}`, rows: true });
     return box;
@@ -186,14 +188,13 @@
   const belongs = (t, projectId) => !projectId || !(t.projects || []).length || t.projects.includes(projectId);
   const pinnedTo = (t, projectId) => !!projectId && (t.projects || []).includes(projectId);
 
-  /** Everything the project works with: { groups: [{ id, title, tools }], away }. In a group the owner's own tools stand
-   *  first. ``away``: tools of BuildBible that gave their place to a better one of the owner (``instead`` in his registry).
+  /** Everything the project works with: { groups: [{ id, title, tools }], away }, shelf by shelf (tool-cards.js). ``away``: tools of BuildBible that gave their place to a better one of the owner (``instead`` in his registry).
    *  On Home (no projectId) every available tool is shown; inside a project, tools are filtered by its route tracks unless
    *  explicitly pinned to that project. */
   function places(projectId) {
     const C = window.BBToolCards;
     const tracks = projectId ? ((window.BBConnected && window.BBConnected.row(projectId)?.tracks) || []) : [];
-    const mine = tools.filter(t => belongs(t, projectId)).flatMap(t => ownTools(t).map(item => ({ ...item, _pinned: pinnedTo(t, projectId) })));
+    const mine = tools.filter(t => belongs(t, projectId)).flatMap(t => ownTools(t).map(item => ({ ...item, own: true, _pinned: pinnedTo(t, projectId) })));
     const gone = new Set(mine.flatMap(t => t.instead));
     const theirs = (item, more) => ({ ...item, ...standing(item), state: item.problem ? 'blocked' : 'ready',
       hint: item.problem ? `${item.title} — сейчас не запустить: ${item.problem}` : [item.title, C.line(item)].filter(Boolean).join(' — '), ...more });
@@ -214,8 +215,7 @@
         data: { 'data-tool': t.id }, active: isActive(t.id, null), open: () => open(t.id, projectId) }))];
     const fitted = all.filter(t => !projectId || t._pinned || C.allows(tracks, t.group));
     const shown = fitted.filter(t => mine.some(m => m.id === t.id) || !gone.has(t.id));
-    return { groups: C.groups.map(([id, title]) => ({ id, title, tools: shown.filter(t => t.group === id) })).filter(g => g.tools.length),
-      away: fitted.filter(t => !shown.includes(t)) };
+    return { groups: C.shelves(shown), away: fitted.filter(t => !shown.includes(t)) };
   }
 
   const toolRow = (t, title = t.title) => row(t.active ? 'active' : '', t.data, t.state, t.outside ? `${title} ↗` : title, t.hint, t.open, t.badge);
@@ -235,10 +235,10 @@
         ...stubData.groups.map(g => {
           const n = stubData.stubs.filter(s => s.group === g).length;
           const mine = shownStub && (shownStub.id === `stubs:${g}` || shownStub.group === g);
-          return row('nav-tool-page' + (mine ? ' active' : ''), { 'data-stubs': g }, 'stub', g, `${g}: ${n} ${window.BBWords.plural(n, 'заглушка', 'заглушки', 'заглушек')}`, () => openStubs(g));
+          return row(mine ? 'active' : '', { 'data-stubs': g }, 'stub', g, `${g}: ${n} ${window.BBWords.plural(n, 'заглушка', 'заглушки', 'заглушек')}`, () => openStubs(g));
         })] : [];
-      const groups = [group('Инструменты других проектов', others, 'Ваши инструменты, которые подключены не к открытому проекту', true),
-        group('Будущие', future, 'Заглушки: что BuildBible будет уметь — макет экрана и карточки на реализацию', true)].filter(Boolean);
+      const groups = [group('Инструменты других проектов', others, 'Ваши инструменты, которые подключены не к открытому проекту', true, 'folder'),
+        group('Будущие', future, 'Заглушки: что BuildBible будет уметь — макет экрана и карточки на реализацию', true, 'flask')].filter(Boolean);
       repaint(nav, groups);
       nav.hidden = !groups.length;
     }
@@ -247,7 +247,7 @@
     if (list) {
       const rows = tools.filter(t => t.kind !== 'page' && !t.tool && !t.per_project).sort(byTitle).map(t => row(isActive(t.id, null) ? 'active' : '',
         { 'data-program': t.id }, t.state, t.title, `${t.title} — программа: открывается отдельно`, () => open(t.id, null)));
-      const box = group('Программы', rows, 'Открываются отдельно, своим окном', true);
+      const box = group('Программы', rows, 'Открываются отдельно, своим окном', true, 'window');
       repaint(list, box ? [box] : []);
       list.hidden = !rows.length;
     }
@@ -1189,6 +1189,7 @@
         f.src = f.getAttribute('src');
       }
     });
+    for (const row of document.querySelectorAll('#studio-nav [data-sign]')) row.prepend(window.BBIcons.icon(row.dataset.sign));
     standAsLast();
     paintNav();
     readTools().then(restoreSavedPlace);

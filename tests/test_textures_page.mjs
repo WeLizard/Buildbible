@@ -61,7 +61,7 @@ test('where the file of an entry lies and what a surface without maps looks like
 });
 
 test('how many times a picture can be enlarged', () => {
-  assert.deepEqual([[512, 512], [2048, 2048], [2048, 1024], [3000, 1000], [3000, 3000]].map(([width, height]) => R.timesOf({ width, height })), [4, 4, 4, 2, 0]);
+  assert.deepEqual([[512, 512], [2048, 2048], [2048, 1024], [3000, 1000], [3000, 3000], [5000, 400]].map(([width, height]) => R.timesOf({ width, height })), [4, 4, 4, 2, 2, 0]);
 });
 
 test('finished work nobody has kept is shown for two days', () => {

@@ -3,7 +3,7 @@
 
 const C = {
   ground: '#1b242b', row: 'rgba(255,255,255,.018)', alt: 'rgba(255,255,255,.04)', chosen: 'rgba(98,205,218,.16)', line: 'rgba(170,200,214,.10)', strong: 'rgba(170,200,214,.22)', text: '#d3dde2', dim: '#93a5af',
-  skin: '#c98a3c', base: 'rgba(120,170,196,.24)', baseKey: 'rgba(170,205,222,.6)', strip: '#7cc4ee', pin: '#57d490', key: '#f4b54a', bad: '#f0705c', paper: '#eef4f6', video: 'rgba(140,150,220,.42)', drop: '#f0705c', keep: '#57d490',
+  skin: '#c98a3c', base: 'rgba(120,170,196,.24)', baseKey: 'rgba(170,205,222,.6)', strip: '#7cc4ee', pin: '#57d490', key: '#f4b54a', bad: '#f0705c', hint: '#b79cf0', paper: '#eef4f6', video: 'rgba(140,150,220,.42)', drop: '#f0705c', keep: '#57d490',
   wave: '#5cc6d3', waveDim: 'rgba(92,198,211,.30)',
 };
 export const AXES = ['#f0806e', '#6fdc9c', '#7cc4ee'];
@@ -109,7 +109,7 @@ export class Timeline {
           g.fillStyle = item.type === 'pin' ? C.pin : C.strip; g.fillRect(x(from), lane, Math.max(2, x(to) - x(from)), 2);
         }
       }
-      for (const m of row.marks || []) if (!m.surface && !m.guess) { g.fillStyle = C.bad; g.beginPath(); g.roundRect(x(m.from) - 1, 8, Math.max(4, x(m.to) - x(m.from)), 3, 1.5); g.fill(); }
+      for (const m of row.marks || []) if (!m.surface && !m.guess) { g.fillStyle = m.hint ? C.hint : C.bad; g.beginPath(); g.roundRect(x(m.from) - 1, 8, Math.max(4, x(m.to) - x(m.from)), 3, 1.5); g.fill(); }
       if (row.type === 'part') for (const k of row.keys || []) this.diamond(g, x(k.t), lane + 1, model.chosenKeys.has(k.id));
     }
     g.fillStyle = C.paper; g.beginPath(); g.roundRect(now - 1, 4, 2, h - 8, 1); g.fill();
@@ -179,7 +179,7 @@ export class Timeline {
         for (const item of row.items || []) this.paintItem(g, item, y, item.chosen || item.id === model.chosenItem);
         for (const m of row.marks || []) {
           const from = this.x(m.from), to = Math.max(from + 3, this.x(m.to));
-          g.fillStyle = m.surface ? C.skin : C.bad; g.fillRect(from, y + 1, to - from, m.surface ? 2 : 3);
+          g.fillStyle = m.surface ? C.skin : m.hint ? C.hint : C.bad; g.fillRect(from, y + 1, to - from, m.surface ? 2 : 3);
         }
         for (const k of row.keys || []) this.diamond(g, this.x(k.t), mid, model.chosenKeys.has(k.id));
       }
@@ -193,7 +193,7 @@ export class Timeline {
       g.save(); g.beginPath(); g.rect(0, y, this.gutter - 6, ROW); g.clip();
       g.fillText(row.title, row.type === 'bone' ? 22 : 10, mid + 0.5);
       g.restore();
-      if (row.marks?.some(m => !m.surface)) { g.fillStyle = C.bad; g.beginPath(); g.arc(this.gutter - 11, mid, 3.5, 0, 7); g.fill(); }
+      if (row.marks?.some(m => !m.surface)) { g.fillStyle = row.marks.some(m => !m.surface && !m.hint) ? C.bad : C.hint; g.beginPath(); g.arc(this.gutter - 11, mid, 3.5, 0, 7); g.fill(); }
     });
     g.strokeStyle = C.strong; g.beginPath(); g.moveTo(this.gutter + 0.5, RULER); g.lineTo(this.gutter + 0.5, h); g.stroke();
     this.clipBody(g);
