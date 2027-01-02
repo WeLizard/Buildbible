@@ -95,7 +95,7 @@ def build(out: Path) -> Path:
     data, everybody = catalog(), json.loads((ROOT / "catalog" / "community.json").read_text(encoding="utf-8"))
     home, here = everybody["repository"], everybody["future"]
     taken_by = {**everybody["in_work"], "template": next(kind["template"] for kind in everybody["kinds"] if kind["id"] == everybody["in_work"]["kind"]),
-                "repository": home, "future": here}
+                "repository": home, "future": here, "first": everybody["first"]}
     for stub in data["stubs"]:
         for picture in stub.get("pictures", []):
             for name in (picture["file"], f"small/{picture['file']}"):

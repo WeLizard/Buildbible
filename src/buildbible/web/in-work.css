@@ -21,6 +21,7 @@ button.iw-name { justify-self: start; max-width: 100%; padding: 3px 0; border: 0
 button.iw-name:hover { background: none; color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
 .iw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .iw-foot p { max-width: 75ch; margin: 0; color: var(--paper-dim); line-height: 1.5; }
+.iw-first { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .iw-more { margin-bottom: 10px; }
 @media (max-width: 620px) {
   .iw-list { grid-template-columns: minmax(0, 1fr) auto; }

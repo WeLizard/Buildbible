@@ -25,6 +25,7 @@ from playwright.sync_api import Error, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src")]
 
+from buildbible.onboarding import updates  # noqa: E402
 from studio_nav import open_tab  # noqa: E402
 from studio_stand import edge_flaws, running  # noqa: E402
 
@@ -56,7 +57,8 @@ LATE = """{ const ask = window.fetch; window.fetch = async (what, ...how) => {
 
 @pytest.fixture(scope="module")
 def alone(tmp_path_factory):
-    """A computer without agents and without the internet, whatever the real one has."""
+    """A computer without agents and without the internet, whatever the real one has. The one thing the Studio may ask for outside
+    is who makes what of the future tools, and only when their section is opened (onboarding/in_work.py)."""
     here = tmp_path_factory.mktemp("alone")
     (here / "no-clients").mkdir()
     was, connect, outside = dict(os.environ), socket.socket.connect, []
@@ -67,13 +69,19 @@ def alone(tmp_path_factory):
             raise OSError("no internet here")
         return connect(sock, address)
 
+    def github(url, timeout=0):
+        if "/issues?state=open" not in url:
+            outside.append(f"the Studio: {url}")
+        raise OSError("no internet here")
+
+    asks, updates._open = updates._open, github
     for key in [k for k in os.environ if k.endswith("API_KEY")]:
         del os.environ[key]
     os.environ.update(BUILDBIBLE_AGENT_HOME=str(here / "agent-home"), BUILDBIBLE_CLIENT_BIN_DIR=str(here / "no-clients"),
                       CODEX_HOME=str(here / "agent-home" / ".codex"))
     socket.socket.connect = local_only
     yield outside
-    socket.socket.connect = connect
+    socket.socket.connect, updates._open = connect, asks
     os.environ.clear()
     os.environ.update(was)
 
@@ -338,7 +346,8 @@ def test_a_new_person_goes_the_whole_way(person, tmp_path):
     press(page.locator("#nav-tools [data-stubs]").first)
     expect(page.locator("#tool-view")).to_contain_text("Будущие инструменты и функции")
     person.look("future")
-    press(page.locator("#tool-view").get_by_role("button").filter(has_text=re.compile(".{12,}")).first)
+    expect(page.locator("#tool-view .iw-board")).to_contain_text("GitHub не ответил")   # it was asked, and the page is whole without it
+    press(page.locator("#tool-view .sb-ov-row").first)
     person.look("future-one")
 
     # The first task of his own.

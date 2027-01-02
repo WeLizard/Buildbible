@@ -72,6 +72,7 @@ def test_the_form_sets_the_label_and_the_title_the_list_looks_for():
     form = (ROOT / ".github" / "ISSUE_TEMPLATE" / rules["template"]).read_text(encoding="utf-8")
     assert f'labels: ["{rules["label"]}"]' in form and re.search(rf'^title: "{rules["prefix"]}"$', form, re.M)
     assert rules["future"] in form
+    assert rules["first"].startswith(rules["repository"] + "/issues?q=")
 
 
 def test_the_studio_answers_it_from_outside_too(tmp_path, github):

@@ -81,17 +81,18 @@
     },
     board: () => {
       const own = rules && out('', form('', []), 'Взять своё дело');
+      const small = rules && el('div', { class: 'iw-foot iw-first' }, el('p', {}, 'Хотите помочь, но не знаете чем? Есть небольшие дела для первого раза. В каждом написано, что сделать и как проверить.'), out('', rules.first, 'Выбрать дело'));
       const head = n => el('h2', { class: 'iw-head' }, 'Сейчас делают', n ? el('span', { class: 'cx-muted' }, String(n)) : null);
       const button = title => el.action({ class: 'secondary', on: { click: ev => { ev.currentTarget.disabled = true; ask(true); } } }, title);
       if (how === 'reading') return [];
-      if (how === 'off') return [head(), el('div', { class: 'iw-foot' }, el('p', {}, 'Вопросы к GitHub выключены вместе с проверкой новой версии.'), button('Узнать, кто что делает'))];
-      if (how === 'silent') return [head(), el('div', { class: 'iw-foot' }, el('p', {}, 'GitHub не ответил, поэтому не видно, кто что делает.'), button('Спросить ещё раз'))];
+      if (how === 'off') return [head(), el('div', { class: 'iw-foot' }, el('p', {}, 'Вопросы к GitHub выключены вместе с проверкой новой версии.'), button('Узнать, кто что делает')), small];
+      if (how === 'silent') return [head(), el('div', { class: 'iw-foot' }, el('p', {}, 'GitHub не ответил, поэтому не видно, кто что делает.'), button('Спросить ещё раз')), small];
       const shown = whole ? claims : claims.slice(0, SHOWN);
       return [head(claims.length), claims.length ? el('ul', { class: 'iw-list' }, shown.map(one => el('li', { class: one.quiet ? 'is-quiet' : '' },
         one.stub && opener ? el.action({ class: 'iw-name', 'aria-label': `Открыть: ${one.stub.title}`, on: { click: () => opener(one.stub.id) } }, one.stub.title) : el('b', { class: 'iw-name' }, one.title || `Заявка ${one.number}`),
         el('span', { class: 'iw-state' }, state(one)), action(one, one.stub ? one.stub.title : one.title)))) : null,
       claims.length > shown.length ? el.action({ class: 'secondary iw-more', on: { click: () => { whole = true; paint(); } } }, `Показать все ${claims.length}`) : null,
-      el('div', { class: 'iw-foot' }, el('p', {}, claims.length ? 'Делаете то, чего здесь нет?' : 'Пока никто ничего не взял. Откройте карточку и нажмите «Беру в работу»: остальные увидят, что дело занято. Можно взять и то, чего в списке нет.'), own)];
+      el('div', { class: 'iw-foot' }, el('p', {}, claims.length ? 'Делаете то, чего здесь нет?' : 'Пока никто ничего не взял. Откройте карточку и нажмите «Беру в работу»: остальные увидят, что дело занято. Можно взять и то, чего в списке нет.'), own), small];
     },
   };
   function fill(node) {

@@ -207,6 +207,7 @@ def test_a_thing_is_taken_seen_by_everybody_let_go_and_picked_up(page):
     board = page.locator(".iw-board")
     expect(board).to_contain_text("Пока никто ничего не взял")
     expect(card.locator(".iw-line")).to_be_hidden()
+    assert "good%20first%20issue" in board.get_by_role("link", name="Выбрать дело").get_attribute("href")   # for those who do not know what to take
     # The button leads to the form with the card in it; what the person sends there is what comes back to the page.
     take = card.get_by_role("link", name="Беру в работу")
     asked = parse_qs(urlsplit(take.get_attribute("href")).query)

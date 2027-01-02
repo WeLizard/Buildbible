@@ -818,7 +818,7 @@ startWhenVisible();
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-const V={gl:null,prog:null,mesh:{},tex:{},rx:0.42,ry:0.55,dist:2.6,auto:true,drag:null,raf:0,shape:'sphere',t0:performance.now(),ready:false};
+const V={gl:null,prog:null,mesh:{},tex:{},rx:0.42,ry:0.55,dist:2.6,auto:true,drag:null,raf:0,shape:'sphere',t0:performance.now(),ready:false,pace:BBPace.pacer(),rest:0,drawn:null,took:0};
 const VS=`#version 300 es
 precision highp float;
 in vec3 aP;in vec3 aN;in vec3 aT;in vec2 aU;in float aE;
@@ -888,7 +888,7 @@ function init(){const c=$('gl');const gl=c.getContext('webgl2',{antialias:true,p
  for(const k of ['v3shape','v3rep','v3relief','v3print','v3auto'])$(k).addEventListener('input',save);
  c.addEventListener('pointerdown',e=>{V.drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)});
  c.addEventListener('pointermove',e=>{if(!V.drag)return;V.ry+=(e.clientX-V.drag[0])*0.008;V.rx=Math.max(-1.5,Math.min(1.5,V.rx+(e.clientY-V.drag[1])*0.008));V.drag=[e.clientX,e.clientY];kick()});
- c.addEventListener('pointerup',()=>{V.drag=null});
+ c.addEventListener('pointerup',()=>{V.drag=null;kick()});
  c.addEventListener('wheel',e=>{e.preventDefault();V.dist=Math.max(1.3,Math.min(6,V.dist*Math.exp(e.deltaY*0.001)));kick()},{passive:false});
  c.addEventListener('dblclick',()=>{V.rx=0.42;V.ry=0.55;V.dist=2.6;kick()});
  for(const k of ['laz','lel'])$(k).addEventListener('input',kick);
@@ -918,14 +918,22 @@ function drawScene(w,h,P,clear){const gl=V.gl;if(!V.mesh[P.shape])V.mesh[P.shape
  [['tC','COL'],['tN','NRM'],['tA','AO'],['tR','ROUGH'],['tH','HEIGHT']].forEach(([u,k],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,V.tex[k]);gl.uniform1i(U(u),i)});
  const m=V.mesh[P.shape];gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_INT,0);gl.bindVertexArray(null)}
 function canvasVisible(){const c=$('gl');if(paused||document.hidden||document.visibilityState!=='visible'||!c)return false;const box=c.getBoundingClientRect(),style=getComputedStyle(c);return box.width>0&&box.height>0&&style.display!=='none'&&style.visibility!=='hidden'}
-function frame(now){V.raf=0;const gl=V.gl;if(!gl||!V.ready||!canvasVisible())return;const c=$('gl');const dpr=Math.min(2,window.devicePixelRatio||1);
- const w=Math.max(1,Math.round(c.clientWidth*dpr)),h=Math.max(1,Math.round(c.clientHeight*dpr));if(c.width!==w||c.height!==h){c.width=w;c.height=h}
- const P=params();if($('v3auto').checked&&!V.drag){V.ry+=Math.min(now-V.t0,50)*0.00025}V.t0=now;
+// The page can send frames faster than a machine without a video card draws them: they pile up, and everything on the screen waits for
+// them longer and longer. So the next frame is sent when the one before it is drawn, and that is how long a frame takes.
+function drawing(now){const gl=V.gl;if(!V.drawn)return false;if(gl.clientWaitSync(V.drawn.sync,0,0)===gl.TIMEOUT_EXPIRED)return true;
+ V.took=now-V.drawn.at;gl.deleteSync(V.drawn.sync);V.drawn=null;return false}
+function frame(now){V.raf=0;const gl=V.gl;if(!gl||!V.ready||!canvasVisible())return;if(drawing(now)){V.raf=requestAnimationFrame(frame);return}const c=$('gl');const dpr=Math.min(2,window.devicePixelRatio||1);
+ const turning=$('v3auto').checked,wait=turning?V.pace.frame(V.took):0;const k=turning||V.drag?dpr*V.pace.fine:dpr;
+ const w=Math.max(1,Math.round(c.clientWidth*k)),h=Math.max(1,Math.round(c.clientHeight*k));if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+ const P=params();if(turning&&!V.drag){V.ry+=Math.min(now-V.t0,50)*0.00025}V.t0=now;
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  try{drawScene(w,h,P,[0.047,0.07,0.09,1])}catch(e){$('v3msg').textContent='3D: не вышло показать «'+P.shape+'»: '+e.message;console.error(e);return}
+ V.drawn={sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),at:now};gl.flush();
  $('v3msg').textContent=P.note;
- if($('v3auto').checked&&canvasVisible())V.raf=requestAnimationFrame(frame)}
-function kick(){if(!V.raf&&V.gl&&canvasVisible())V.raf=requestAnimationFrame(frame)}
+ if(!turning||!canvasVisible())return;
+ const next=()=>{V.rest=0;if(!V.raf)V.raf=requestAnimationFrame(frame)};
+ if(wait)V.rest=setTimeout(next,wait);else next()}
+function kick(){if(!V.raf&&!V.rest&&V.gl&&canvasVisible()){V.pace.start();V.raf=requestAnimationFrame(frame)}}
 let pendingMaps = null, activeMaps = null, attempted = false;
 async function applyMaps() {
   if (!pendingMaps || pendingMaps === activeMaps || !canvasVisible()) return;
@@ -954,7 +962,8 @@ window.v3Kick=kick;
 window.v3Pause = hidden => {
   if (hidden) {
     cancelAnimationFrame(V.raf);
-    V.raf = 0;
+    clearTimeout(V.rest);
+    V.raf = V.rest = 0;
   } else update3D();
 };
 document.addEventListener('visibilitychange',update3D);

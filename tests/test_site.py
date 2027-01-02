@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from buildbible.onboarding import in_work
+
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("build_site", ROOT / "tools" / "build_site.py")
 site = importlib.util.module_from_spec(_spec)
@@ -44,6 +46,7 @@ def test_the_page_is_whole_and_asks_github_alone(page):
     assert set(re.findall(r"https?://[\w.]+", asked)) == {"https://github.com", "https://api.github.com"} and asked.count("fetch(") == 1
     rules = json.loads((page / "stubs.json").read_text(encoding="utf-8"))["in_work"]
     assert rules["future"] in text and rules["repository"] in text and (ROOT / ".github" / "ISSUE_TEMPLATE" / rules["template"]).is_file()
+    assert rules == in_work.rules(), "the page and the Studio ask the same and lead to the same places"
 
 
 def test_the_rules_of_the_studio_are_taken_whole():

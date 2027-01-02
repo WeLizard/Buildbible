@@ -215,7 +215,10 @@ def test_embedded_editor(browser, tmp_path, editor):
                 expect(frame.locator("html")).to_have_attribute("data-unsaved", "false")
                 frame.get_by_role("button", name="Материал", exact=True).click()
                 page.set_viewport_size({"width": 1600, "height": 900})
-                frame.locator("#gl").scroll_into_view_if_needed()
+                page.wait_for_timeout(360)
+                # not scroll_into_view_if_needed: it waits for two frames in a row, and without a video card one turn of the plate may take seconds
+                frame.locator("#gl").evaluate("el => el.scrollIntoView({ block: 'center' })")
+                expect(frame.locator("#gl")).to_be_in_viewport()
                 page.wait_for_timeout(500)
                 expect(frame.locator("#v3msg")).not_to_contain_text("недоступен")
                 page.screenshot(path=evidence / "tileforge-3d.jpg", quality=88)

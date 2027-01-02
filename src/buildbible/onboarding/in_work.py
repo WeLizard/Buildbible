@@ -27,7 +27,8 @@ _asking = threading.Lock()
 def rules() -> Dict[str, Any]:
     """What a page needs to know: where to ask, what to look for and the form that takes a thing."""
     known = community()
-    return {**known["in_work"], "template": kind_of(known["in_work"]["kind"])["template"], "repository": known["repository"], "future": known["future"]}
+    return {**known["in_work"], "template": kind_of(known["in_work"]["kind"])["template"], "repository": known["repository"], "future": known["future"],
+            "first": known["first"]}
 
 
 def _claim(issue: Dict[str, Any], known: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -80,4 +81,4 @@ def text(told: Dict[str, Any]) -> str:
         days = quiet_days(claim)
         state = f"без вестей {days} дн., можно подхватить" if days >= told["rules"]["quiet_days"] else "занято"
         lines.append(f"- {claim['title']}: {state}. Делает {claim['by']} с {claim['since'][:10]}, {claim['page']}")
-    return "\n".join(["Сейчас делают:", *lines] if lines else ["Сейчас никто ничего не взял."]) + "\n\nЗанять дело: buildbible issue-draft --kind take. Отправляет человек или агент после его «да»."
+    return "\n".join(["Сейчас делают:", *lines] if lines else ["Сейчас никто ничего не взял."]) + "\n\nЗанять дело: buildbible issue-draft --kind take. Отправляет человек или агент после его «да».\nНебольшие дела для первого раза: " + told["rules"]["first"]

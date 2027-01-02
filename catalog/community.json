@@ -4,6 +4,7 @@
   "repository": "https://github.com/WeLizard/Buildbible",
   "ideas": "https://github.com/WeLizard/Buildbible/discussions/new?category=ideas",
   "future": "https://welizard.github.io/Buildbible/",
+  "first": "https://github.com/WeLizard/Buildbible/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22",
   "in_work": { "kind": "take", "label": "in work", "prefix": "Беру: ", "quiet_days": 14 },
   "guides": {
     "tool": "docs/MAKE_A_TOOL.md",
