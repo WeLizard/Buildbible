@@ -700,6 +700,100 @@ def test_a_land_keeps_its_relief_and_is_walked_from_place_to_place(stand):
     assert stand.inner.evaluate("() => window.BBWorld.mode.answer.bodies[0].route.to") == "camp"
 
 
+def test_a_map_is_drawn_by_hand_and_nine_places_are_made_by_it(stand):
+    stand.mode("Рисунок карты")
+    sheet = stand.frame.locator(".wp-heat-map")
+    expect(sheet).to_be_visible(timeout=15000)
+    expect(stand.button("Построить по рисунку")).to_be_disabled()
+
+    def draw(*points):
+        b = sheet.bounding_box()
+        at = [(b["x"] + u * b["width"], b["y"] + (1 - v) * b["height"]) for u, v in points]
+        stand.page.mouse.move(*at[0])
+        stand.page.mouse.down()
+        for p in at[1:]:
+            stand.page.mouse.move(*p, steps=8)
+        stand.page.mouse.up()
+    layer = lambda name: stand.frame.locator(f'.wp-sk-layers [data-id="{name}"]').click()
+    draw((0.2, 0.8), (0.3, 0.85))
+    layer("water")
+    draw((0.01, 0.45), (0.5, 0.5), (0.99, 0.55))
+    layer("roads")
+    draw((0.45, 0.01), (0.5, 0.5), (0.55, 0.99))
+    layer("homes")
+    draw((0.7, 0.7), (0.85, 0.75))
+    expect(stand.frame.locator(".wp-heat-state")).to_have_text("Сохранено", timeout=5000)
+    stand.button("Назад").click()
+    assert stand.inner.evaluate("() => window.BBWorld.mode.drawing.homes.every(v => !v)"), "a step back takes the houses away"
+    stand.button("Вперёд").click()
+    stand.button("Построить по рисунку").click()
+    stand.inner.wait_for_function("() => { const m = window.BBWorld.mode; return m.id === 'gen' && !m.making && m.cards.filter(c => c.kind === 'drawn').length === 9; }", timeout=90000)
+    expect(stand.frame.locator(".wp-card canvas")).to_have_count(9)
+    assert len(list((stand.companion / "world" / "sketches").glob("*.json"))) == 1
+
+
+def test_a_drawing_goes_back_step_by_step_and_two_windows_do_not_spoil_it(stand):
+    save = "([id, title, base, water]) => window.BBWorld.act('sketch_save', { id, base, sketch: { title, water: Array(128).fill((water ? '1' : '0').repeat(128)), homes: Array(128).fill('1'.repeat(8) + '0'.repeat(120)) } })"
+    old, last = (stand.inner.evaluate(save, ["", title, "", False]) for title in ("Долина", "Берег"))
+    wet, state = lambda: stand.inner.evaluate("() => window.BBWorld.mode.drawing.water.some(Boolean)"), stand.frame.locator(".wp-heat-state")
+    stand.mode("Генератор карт")
+    stand.frame.get_by_role("button", name="По рисунку").click()
+    stand.frame.get_by_role("combobox", name="Рисунок").select_option(label="Долина")
+    stand.button("Открыть").click()
+    names = stand.frame.get_by_role("combobox", name="Рисунок")
+    expect(names.locator("option:checked")).to_have_text("Долина", timeout=15000)
+
+    top = stand.frame.get_by_role("spinbutton", name="Самое высокое")
+    top.fill("80")
+    top.press("Tab")
+    stand.frame.locator('.wp-sk-layers [data-id="water"]').click()
+    stand.button("Заливка").click()
+    stand.frame.locator(".wp-heat-map").click()
+    assert wet()
+    stand.button("Назад").click()
+    assert not wet()
+    stand.button("Назад").click()
+    assert not wet() and stand.inner.evaluate("() => window.BBWorld.mode.drawing.scale[1]") == 40, "what was taken back does not return with the step before it"
+    expect(state).to_have_text("Сохранено", timeout=5000)
+
+    base = stand.inner.evaluate("id => window.BBWorld.act('sketch', { id }).then(r => r.sha256)", old["id"])
+    stand.inner.evaluate(save, [old["id"], "Долина", base, True])      # another window
+    stand.frame.locator(".wp-heat-map").click()
+    stand.button("Отмена").click(timeout=5000)
+    expect(state).to_contain_text("изменён в другом окне")
+    names.select_option(label="Берег")
+    stand.button("Сохранить отдельно").click()
+    expect(names.locator("option")).to_have_count(3, timeout=5000)
+    assert sorted(names.locator("option").all_inner_texts()) == ["Берег", "Долина", "Долина (второй)"]
+    stand.inner.wait_for_function("id => window.BBWorld.kept.sketch.id === id", arg=last["id"])      # and the one he was going to is open
+
+
+def test_a_picture_and_a_heat_map_become_a_drawing(stand, tmp_path):
+    from PIL import Image, ImageDraw
+
+    plain = Image.new("RGB", (600, 600), "#b9c98a")
+    d = ImageDraw.Draw(plain)
+    d.ellipse((30, 380, 230, 570), fill="#3c6b35")
+    d.rectangle((0, 280, 600, 325), fill="#4a86b8")
+    d.line((300, 0, 300, 600), fill="#d9c9a0", width=14)
+    plain.save(tmp_path / "map.png")
+    Image.linear_gradient("L").rotate(90).resize((600, 600)).save(tmp_path / "heights.png")
+    stand.mode("Рисунок карты")
+    stand.button("Из картинки").click()
+    files = stand.frame.locator(".wp-read-slot input[type=file]")
+    files.nth(0).set_input_files(tmp_path / "map.png")
+    expect(stand.frame.get_by_text("Дорог найдено: 1.")).to_be_visible(timeout=20000)
+    expect(stand.button("Найти предметы")).to_be_visible()
+    files.nth(1).set_input_files(tmp_path / "heights.png")
+    expect(stand.frame.get_by_text("Высота понята везде.")).to_be_visible(timeout=20000)
+    stand.frame.get_by_role("spinbutton", name="Сторона карты").fill("400")
+    stand.frame.get_by_role("spinbutton", name="Сторона карты").press("Tab")
+    stand.button("Перенести на рисунок").click()
+    got = stand.inner.evaluate("() => { const d = window.BBWorld.mode.drawing, at = (rows, u, v) => rows[Math.floor(v * 128) * 128 + Math.floor(u * 128)]; return { size: d.size, roads: d.roads.length, water: at(d.water, .1, .5), wood: at(d.woods, .2, .2), low: at(d.heights, .05, .9), high: at(d.heights, .95, .9) }; }")
+    assert got["size"] == 400 and got["roads"] == 1 and got["water"] == 1 and got["wood"] == 1 and abs(got["high"] - got["low"]) > 30
+    expect(stand.frame.locator(".wp-heat-state")).to_have_text("Сохранено", timeout=5000)
+
+
 def test_a_dungeon_opens_as_a_plan_and_its_key_is_before_its_door(stand):
     first = stand.generator("Подземелье", size=60, rooms=7)
     stand.card("Кольцо").get_by_role("button", name="Выбрать для проекта").click()

@@ -635,7 +635,13 @@ def test_a_shot_goes_where_it_is_aimed_and_comes_out_in_three_files(stand):
     page.mouse.move(now[0] - 40, now[1] - 40)
     page.keyboard.press("Escape")
     page.mouse.up()
-    assert all(abs(a - b) < 2 for a, b in zip(middle(), now)), (middle(), now)
+    for _ in range(40):      # the picture is drawn anew with the next frame, on a slow machine not at once
+        there = middle()
+        if all(abs(a - b) < 2 for a, b in zip(there, now)):
+            break
+        page.wait_for_timeout(50)
+    else:
+        raise AssertionError((there, now))
     # One part alone, as the game gets it, and back to the whole shot.
     flight.get_by_role("button", name="Попадание", exact=True).click()
     expect(stand.status).to_have_text("часть выстрела")

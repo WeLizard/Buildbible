@@ -9,21 +9,32 @@ const seedOf = () => Math.floor(Math.random() * 2 ** 31);
 
 export function gen(app) {
   const kept = app.kept.gen || {}, pictures = new Map(), back = new Map(), chosen = {};
-  let kinds = [], settings = [], kind = kept.kind || '', rules = kept.rules || {}, text = kept.text || {}, told = {}, cards = [], sha = '', asked = null, wrong = '', turn = 0, making = null, reading = null, saving = 0, big = null;
+  let kinds = [], settings = [], kind = kept.kind || '', rules = kept.rules || {}, text = kept.text || {}, drawing = kept.drawing || '', told = {}, cards = [], sha = '', asked = null, wrong = '', turn = 0, making = null, reading = null, saving = 0, big = null, starting = null, drawings = [];
 
   const of = () => kinds.find(k => k.id === kind), mine = () => cards.filter(c => c.kind === kind), nameOf = c => `Вариант ${c.n} · ${c.title}`;
   const open = c => of().parts.filter(([id]) => !c.locks[id]).map(([id]) => id), whole = c => c.pinned && !open(c).length, stale = () => mine().filter(c => !whole(c));
-  const remember = () => app.keep('gen', { kind, rules, text });
+  const remember = () => app.keep('gen', { kind, rules, text, drawing });
   const usual = k => ({ ...Object.fromEntries(k.numbers.map(n => [n.id, n.value])), needs: [...k.usual], setting: settings[0]?.[0] });
   const mineRules = () => (rules[kind] ||= usual(of()));
 
+  // ---- the drawing a place is made by ----
+  const pages = () => app.modes.get('sketch'), drawn = () => drawings.find(r => r.id === drawing);
+  const byOld = c => (!of().drawing || !c.drawing ? '' : c.drawing.id !== drawing ? 'По другому рисунку' : drawn() && c.drawing.sha !== drawn().drawn ? 'Рисунок с тех пор изменён' : '');
+  async function look() {
+    try { await pages().saved; drawings = await pages().load(); } catch (e) { toast(e.message, true); }
+    if (!drawn()) drawing = drawings[0]?.id || '';
+    app.show();
+  }
+
   // ---- what lies in the project ----
-  async function start() {
+  function start() { return starting = begin(); }
+  async function begin() {
     asked = app.project.id; wrong = '';
     try {
       const [what, was] = await Promise.all([app.act('make_kinds'), app.act('make_kept')]);
       ({ kinds, settings } = what); cards = was.cards; sha = was.sha256;
       if (!of()) kind = kinds[0].id;
+      await look();
       for (const k of kinds) { rules[k.id] = { ...usual(k), ...rules[k.id] }; chosen[k.id] = cards.find(c => c.kind === k.id && c.chosen)?.id || ''; }
     } catch (e) { wrong = e.message; asked = null; }
     app.show();
@@ -52,14 +63,15 @@ export function gen(app) {
   }
   /** Every card has a layout of its own; one that is locked as a whole is left alone, of one locked in parts the locked parts stay. */
   async function make() {
-    await read();
+    await read(); if (of().drawing) await look();
+    if (of().drawing && !drawn()) return;
     const k = of(), here = mine(), mark = turn += 1;
     const jobs = k.layouts.map(([layout], i) => ({ n: i + 1, layout, was: here.find(c => c.n === i + 1) })).filter(j => !(j.was && whole(j.was)))
       .map(j => (j.was?.pinned ? { ...j, hold: k.parts.map(([id]) => id).filter(id => j.was.locks[id]) } : j));
     if (!jobs.length) return;
     if (here.length) { const steps = back.get(kind) || []; back.set(kind, [...steps, here.map(c => ({ ...c, locks: { ...c.locks } }))].slice(-STEPS_BACK)); }
     making = { kind, all: jobs.length, done: 0, at: new Set(jobs.map(j => j.n)) }; app.show();
-    const about = { kind, rules: { ...mineRules() } };
+    const about = { kind, rules: { ...mineRules() }, ...(k.drawing ? { drawing } : {}) };
     const one = async () => {
       for (let j = jobs.shift(); j && mark === turn; j = jobs.shift()) {
         try {
@@ -120,7 +132,7 @@ export function gen(app) {
     return el('li', { class: `wp-card${c.pinned ? ' is-pinned' : ''}${chosen[kind] === c.id ? ' is-chosen' : ''}${busy ? ' is-busy' : ''}`, role: 'group', 'aria-label': nameOf(c) },
       el('div', { class: 'wp-card-head' }, el('h3', {}, el('small', {}, `Вариант ${c.n}`), c.title), pinButton(c)), c.pinned ? locksOf(c) : null,
       el.action({ class: 'wp-card-pic', 'aria-label': `Крупно: ${nameOf(c)}`, title: 'Показать крупно', disabled: busy, on: () => show(c) }, picture(c)),
-      el('div', { class: 'wp-card-foot' }, trouble(c) || el('span', { class: 'wp-note' }, `${c.facts[0][0]}: ${c.facts[0][1]}`), pickButton(c)));
+      el('div', { class: 'wp-card-foot' }, trouble(c) || el('span', { class: 'wp-note' }, byOld(c) || `${c.facts[0][0]}: ${c.facts[0][1]}`), pickButton(c)));
   }
   function show(c) {
     const side = el('div', { class: 'wp-big-side' }), paint = () => {
@@ -137,11 +149,12 @@ export function gen(app) {
     const understood = told[kind]?.of ? (told[kind].told.length ? `Понято: ${told[kind].told.join(', ')}.` : 'Из описания ничего не понято: выбери всё нужное выше.') : '';
     return el('aside', { class: 'k-panel wp-gen-left', 'aria-label': 'Правила места' },
       el('h2', {}, 'Тип локации'), el('div', { class: 'wp-kinds', role: 'group', 'aria-label': 'Тип локации' }, kinds.map(x => el.action({ class: 'wp-kind-of', 'aria-pressed': String(x.id === kind), on: () => { kind = x.id; remember(); app.show(); } }, icon(x.sign, 19), x.title))),
-      el('h2', {}, 'Параметры генерации'), k.numbers.map(n => slider(n.title, { ...n, value: r[n.id], say: v => `${v}${n.unit === '%' ? '' : ' '}${n.unit}`.trim(), change: v => set(n.id, v) })),
+      k.drawing ? el('div', { class: 'wp-by' }, el('h2', {}, 'Рисунок'), drawings.length ? el('div', { class: 'wp-by-row' }, choice('Рисунок', drawings.map(d => [d.id, d.title]), drawing, v => { drawing = v; remember(); app.show(); }), button('Открыть', { class: 'is-small', title: 'Открыть рисунок и поправить', on: () => { app.go('sketch'); pages().open(drawing); } }, 'pencil')) : [el('p', { class: 'wp-about' }, 'Нарисуй карту: высоты цветом, воду, дороги, лес и дома. Или загрузи снимок. Программа построит по ней девять вариантов.'), button('Нарисовать карту', { on: () => app.go('sketch') }, 'brush')]) : null,
+      el('h2', {}, 'Параметры генерации'), k.numbers.map(n => slider(n.title, { ...n, value: r[n.id], say: v => `${v}${n.unit === '%' ? '' : '\u00a0'}${n.unit}`.trim(), change: v => set(n.id, v) })),
       el('label', { class: 'k-field' }, el('span', { class: 'k-label' }, 'Обстановка'), choice('Обстановка', settings, r.setting, v => set('setting', v))),
       el('fieldset', { class: 'wp-needs' }, el('legend', { class: 'k-label' }, 'Обязательные элементы'), k.needs.map(([id, title]) => tick(title, r.needs.includes(id), on => set('needs', on ? [...r.needs, id] : r.needs.filter(x => x !== id))))),
       el('label', { class: 'k-field' }, el('span', { class: 'k-label' }, 'Описание'), words), understood ? el('p', { class: 'wp-about', role: 'status' }, understood) : null,
-      el('div', { class: 'wp-gen-go' }, making?.kind === kind ? button('Остановить', { on: stop }, 'pause') : button('Предложить варианты', { class: 'is-go', disabled: Boolean(making) || (mine().length === k.layouts.length && !stale().length), on: make }, 'spark')));
+      el('div', { class: 'wp-gen-go' }, making?.kind === kind ? button('Остановить', { on: stop }, 'pause') : button('Предложить варианты', { class: 'is-go', disabled: Boolean(making) || (mine().length === k.layouts.length && !stale().length) || k.drawing && !drawn(), on: make }, 'spark')));
   }
   function foot() {
     const here = mine(), pinned = here.filter(c => c.pinned), rest = stale().length, steps = back.get(kind)?.length;
@@ -149,14 +162,20 @@ export function gen(app) {
     const words = making?.kind === kind ? `Готово ${making.done} из ${making.all}` : pinned.length ? `${count(pinned.length, 'вариант закреплён', 'варианта закреплено', 'вариантов закреплено')}: ${pinned.map(c => c.n).join(', ')}` : 'Ничего не закреплено';
     return el('div', { class: `wp-gen-foot is-short${making?.kind === kind ? ' is-making' : ''}` }, el('span', { class: 'wp-pinned', role: 'status' }, icon(pinned.length ? 'lock' : 'unlock', 16), words),
       steps ? button('Вернуть прежние', { class: 'wp-before', disabled: Boolean(making), title: 'Варианты до последней генерации', on: before }, 'undo') : null,
-      button(rest ? ['Перегенерировать ', el('i', {}, 'остальные '), rest] : 'Закреплено всё', { class: 'wp-gold', disabled: Boolean(making) || !rest, on: make }, 'refresh'),
+      button(rest ? ['Перегенерировать ', el('i', {}, 'остальные '), rest] : 'Закреплено всё', { class: 'wp-gold', disabled: Boolean(making) || !rest || of().drawing && !drawn(), on: make }, 'refresh'),
       button(['Применить', el('i', {}, ' выбранный в проект')], { class: 'is-yes', disabled: Boolean(making) || !chosen[kind], title: chosen[kind] ? '' : 'Сначала выбери вариант', on: apply }, 'done'));
   }
 
   const mode = {
     id: 'gen', title: 'Генератор карт', alone: true, quiet: true, rail: [], tool: '', step: 1, paint: () => {}, head: () => null, strip: () => [], left: () => [], right: () => [],
-    in() { if (asked !== app.project.id) start(); },
+    in() { if (asked !== app.project.id) start(); else look(); },
     fit() {},
+    /** Places by a drawing the person has just made. */
+    async byDrawing(id) {
+      kind = 'drawn'; drawing = id; remember(); app.go('gen'); await starting;
+      if (making) stop();
+      drawing = id; await make();
+    },
     page(host) {
       const setPage = rows => host.replaceChildren(...rows);
       big?.paint();

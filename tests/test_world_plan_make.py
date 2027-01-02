@@ -2,6 +2,8 @@
 to every house, and what the person has chosen becomes a map that every part of «План мира» opens."""
 from __future__ import annotations
 
+import base64
+import io
 import json
 import random
 import math
@@ -11,7 +13,7 @@ import pytest
 
 from buildbible.extensions.workbench import world as tool
 from buildbible.extensions.world_plan import check, make, plan as wp, things
-from buildbible.extensions.world_plan.make import depths, homes, land as ld, settle, wilds
+from buildbible.extensions.world_plan.make import depths, drawn, homes, land as ld, picture, settle, sketch, wilds
 from buildbible.onboarding import jobs, world_map as wm
 
 RULES = {"size": 110, "density": 60, "houses": 6, "needs": ["plaza", "water"], "setting": "suburb"}
@@ -329,6 +331,79 @@ def test_a_project_has_settings_of_its_own(tmp_path):
     assert make.words(tmp_path, "settlement", "хуторок в степи")["rules"]["setting"] == "farm"
 
 
+# ---- a place by a drawing ----
+
+def drawing(**over):
+    """A river from the west to the east, a hill in the north-west, a road across it, houses in the south-east, a wood in the south-west."""
+    n = sketch.SIDE
+    rows = lambda test, yes="1": ["".join(yes if test((i + 0.5) / n, (j + 0.5) / n) else "0" for i in range(n)) for j in range(n)]
+    high = [[34.0 if u < 0.3 and v > 0.7 else 12.0 if v < 0.4 else None for u in [(i + 0.5) / n for i in range(n)]] for v in [(j + 0.5) / n for j in range(n)]]
+    return {**sketch.blank("Проба", 240), "heights": high, "water": rows(lambda u, v: abs(v - 0.5) < 0.03), "homes": rows(lambda u, v: 0.62 < u < 0.92 and 0.1 < v < 0.34),
+            "woods": rows(lambda u, v: u < 0.35 and v < 0.35), "roads": [{"kind": "main", "points": [[0.5, 0], [0.5, 1]]}], "places": [{"kind": "lookout", "at": [0.15, 0.85]}], **over}
+
+
+@pytest.mark.parametrize("layout", drawn.LAYOUTS)
+def test_what_is_drawn_stays_where_it_was_drawn(layout):
+    v = make.make(None, "drawn", {}, layout, 4, drawing=drawing())
+    p = v["plan"]
+    land = wilds.Land(p["size"], p["heights"], p["level"])
+    at = lambda u, v_: land.at(u * 240, v_ * 240)
+    assert v["lost"] == [] and len(p["houses"]) >= 4
+    assert at(0.15, 0.85) > at(0.8, 0.2) + 12 and abs(at(0.8, 0.2) - 12) < 3, "the hill and the plain are as high as they were painted"
+    wet = lambda u, v_: p["top"][round(v_ * (len(p["top"]) - 1))][round(u * (len(p["top"][0]) - 1))] is not None
+    assert all(wet(u, 0.5) and at(u, 0.5) < min(at(u, 0.42), at(u, 0.58)) for u in (0.1, 0.3, 0.75, 0.9)), "the river lies in its bed"
+    assert all(0.55 < h["x"] / 240 < 0.99 and 0.04 < h["z"] / 240 < 0.41 for h in p["houses"]), "houses stand where a quarter was painted"
+    assert sum(t[0] < 84 and t[1] < 84 for t in p["trees"]) > 20
+    assert any(all(abs(x - 120) < 3 for x, _ in r["points"]) and {round(r["points"][0][1]), round(r["points"][-1][1])} == {0, 240} for r in p["roads"]), "the road crosses the map"
+    assert v == make.make(None, "drawn", {}, layout, 4, drawing=drawing())
+
+
+def shown(image, kind="PNG"):
+    data = io.BytesIO()
+    image.save(data, kind)
+    return "data:image/png;base64," + base64.b64encode(data.getvalue()).decode()
+
+
+def painted(colours):
+    """The same place as on ``drawing``, painted in these colours."""
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (800, 800), colours["land"])
+    d = ImageDraw.Draw(image)
+    d.ellipse((40, 500, 300, 760), fill=colours["woods"])
+    d.rectangle((0, 370, 800, 430), fill=colours["water"])
+    d.line((400, 0, 400, 800), fill=colours["road"], width=18)
+    for x in range(520, 720, 50):
+        for y in range(540, 700, 50):
+            d.rectangle((x, y, x + 30, y + 30), fill=colours["homes"])
+    return image
+
+
+@pytest.mark.parametrize("marked", [False, True])
+def test_a_picture_of_a_map_becomes_layers(marked):
+    colours = picture.MARKS if marked else {"land": "#b9c98a", "woods": "#3c6b35", "water": "#4a86b8", "road": "#d9c9a0", "homes": "#a8452f"}
+    got = picture.layers(shown(painted(colours)), marked=marked)
+    layers, n = got["layers"], sketch.SIDE
+    on = lambda name, u, v: layers[name][int(v * n)][int(u * n)] == "1"
+    assert on("water", 0.1, 0.5) and on("water", 0.5, 0.5) and not on("water", 0.5, 0.7), "the river goes on under the bridge"
+    assert on("woods", 0.2, 0.2) and not on("woods", 0.8, 0.8) and on("homes", 0.67, 0.3) and not on("homes", 0.2, 0.8)
+    assert len(layers["roads"]) == 1 and sorted(round(p[1]) for p in (layers["roads"][0]["points"][0], layers["roads"][0]["points"][-1])) == [0, 1]
+    ids = {c["means"]: c["id"] for c in got["colours"]}
+    other = picture.layers(shown(painted(colours)), {ids["water"]: "land"}, marked=marked)
+    assert not any("1" in row for row in other["layers"]["water"]), "a colour means what the person says"
+
+
+def test_a_heat_map_becomes_heights():
+    from PIL import Image
+
+    line = picture._scale(picture.SCALES["heat"][1]).round().astype("uint8")
+    image = Image.fromarray(line[None].repeat(64, 0)).resize((640, 640), Image.Resampling.BILINEAR)
+    got = picture.heights(shown(image), 10, 50)
+    row = got["heights"][60]
+    assert got["scale"] == "heat" and got["known"] == 1 and abs(row[2] - 10) < 2 and abs(row[64] - 30) < 2 and abs(row[-3] - 50) < 2
+    assert abs(picture.heights(shown(image), 10, 50, turned=True)["heights"][60][2] - 50) < 2
+
+
 # ---- the tool ----
 
 @pytest.fixture
@@ -465,6 +540,39 @@ def test_an_agent_makes_a_map_by_rules_and_number(act):
 
 
 # ---- the ground it stands on ----
+
+def test_an_agent_makes_a_drawing_of_pictures_and_a_place_by_it(act, tmp_path, monkeypatch):
+    product = tmp_path / "game"
+    product.mkdir()
+    monkeypatch.setattr(tool, "project_folders", lambda state, project: (product, act.companion))
+    painted({"land": "#b9c98a", "woods": "#3c6b35", "water": "#4a86b8", "road": "#d9c9a0", "homes": "#a8452f"}).save(product / "map.png")
+    made_ = act("sketch_of", title="Долина", picture="map.png", size=240)
+    assert [s["title"] for s in act("sketches")["sketches"]] == ["Долина"] and {c["means"] for c in made_["colours"]} >= {"water", "woods", "homes", "road"}
+    seen = tool.AGENT_ACTIONS["sketch"].view(act("sketch", id=made_["id"]), {})
+    assert seen["water"] > 0.05 and len(seen["roads"]) == 1 and seen["heights"]["drawn"] == 0
+    assert act("make", kind="drawn", layout="calm", seed=2, drawing=made_["id"])["lost"] == []
+    with pytest.raises(ValueError, match="в проекте нет"):
+        act("sketch_of", picture="lost.png")
+    (tmp_path / "secret.png").write_bytes((product / "map.png").read_bytes())
+    with pytest.raises(ValueError):
+        act("sketch_of", picture="../secret.png")
+
+
+def test_a_drawing_is_written_over_only_by_who_has_seen_it(act):
+    first, second = (act("sketch_save", sketch=drawing(title=t), base="") for t in ("Первый", "Второй"))
+    assert first["id"] != second["id"]
+    assert act("sketch_save", id=first["id"], sketch=drawing(title="Первый", size=300), base=first["sha256"])["sha256"] == act("sketch", id=first["id"])["sha256"] != first["sha256"]
+    with pytest.raises(jobs.Conflict):
+        act("sketch_save", id=first["id"], sketch=drawing(), base=first["sha256"])
+    assert act("sketch", id=first["id"])["sketch"]["size"] == 300
+
+
+@pytest.mark.parametrize("dry", [0, 1])
+def test_a_drawing_with_nowhere_to_walk_is_refused_in_words(dry):
+    sea = ["1" * sketch.SIDE] * (sketch.SIDE - dry) + ["0" * sketch.SIDE] * dry
+    with pytest.raises(ValueError, match="негде ходить"):
+        make.make(None, "drawn", {}, "calm", 1, drawing={**sketch.blank("Море", 240), "water": sea})
+
 
 def test_a_line_is_cut_by_a_square():
     square = ld.box(-5, -5, 5, 5)

@@ -13,6 +13,7 @@ import { choice, give } from './parts.mjs';
 import { outlineOf, topOf } from './plan.mjs';
 import { send } from './send.mjs';
 import { makeSheet } from './sheet.mjs';
+import { sketch } from './sketch.mjs';
 import { store } from './store.mjs';
 
 export const TOOL = 'world';
@@ -202,7 +203,9 @@ function key(ev) {
 }
 document.addEventListener('keydown', ev => {
   // the keys of the plan work after a press on a tool too, not only while the plan itself is in focus; Enter and Space stay with the button they are on
-  if (ev.defaultPrevented || ev.target.closest('input, textarea, select, dialog') || ev.target === app.sheet.canvas || !app.data || app.mode.page || document.querySelector('dialog[open]')) return;
+  if (ev.defaultPrevented || ev.target.closest('input, textarea, select, dialog') || ev.target === app.sheet.canvas || document.querySelector('dialog[open]')) return;
+  if (app.mode.page) { if (app.mode.keys?.(ev)) ev.preventDefault(); return; }
+  if (!app.data) return;
   if (ev.target.closest('button, summary, a') && (ev.key === 'Enter' || ev.key === ' ')) return;
   if (key(ev)) ev.preventDefault();
 });
@@ -275,7 +278,7 @@ function noMap() {
 // ---- the start ---------------------------------------------------------------------------------------------
 
 app.store = store(app);
-for (const make of [district, house, gen, fill, check, send]) { const mode = make(app); app.modes.set(mode.id, mode); }
+for (const make of [district, house, gen, sketch, fill, check, send]) { const mode = make(app); app.modes.set(mode.id, mode); }
 const first = [asked.get('mode'), app.kept.mode].find(id => app.modes.has(id)) || 'district';
 
 function go(id) {
@@ -292,7 +295,7 @@ app.go = go;
 const tools = bar({ chip: 'Редактор карт', modes: app.modes.size > 1 ? [...app.modes.values()].map(m => [m.id, m.title]) : [], active: first, pick: go, refresh: again });
 go(first);
 fromStudio({ 'bb-tool-project': () => app.show() });
-pageTakes(f => /\.(glb|gltf|json)$/i.test(f.name), f => bring(f));
+pageTakes(f => app.mode.fits?.(f) || /\.(glb|gltf|json)$/i.test(f.name), f => (app.mode.fits?.(f) ? app.mode.bring(f) : bring(f)));
 addEventListener('beforeunload', ev => { if (app.work.dirty) ev.preventDefault(); });
 globalThis.BBWorld = app;   // the check in the browser reads it
 loadMaps();

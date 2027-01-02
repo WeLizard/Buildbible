@@ -14,7 +14,6 @@ except ModuleNotFoundError:  # Python 3.9, 3.10
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = {".gitignore", "README.md", "ANIMATION_DEPS.md"}
-SAMPLES = ("extensions/city_generator/",)      # pictures for the person who reads the code: no screen opens them
 
 
 @lru_cache(maxsize=None)
@@ -38,7 +37,7 @@ def test_every_file_the_program_opens_goes_into_the_package():
     lost = []
     for name in listed:
         rel = PurePosixPath(name).relative_to("src/buildbible")
-        if rel.suffix == ".py" or rel.name in WORDS or str(rel).startswith(SAMPLES) or not (ROOT / name).is_file():
+        if rel.suffix == ".py" or rel.name in WORDS or not (ROOT / name).is_file():
             continue
         homes = rel.parents       # setuptools takes every folder for a package, with __init__.py or without
         inside = [(rel.relative_to(home), glob) for home in homes for glob in (*named.get(".".join(("buildbible", *home.parts)), ()), *named["*"])]

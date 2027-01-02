@@ -68,15 +68,18 @@ def _noise(dice: random.Random, wave: float, times: int = 4) -> Field:
 
 
 class Land:
-    """The net of heights. ``rows[j][i]`` - centimetres at the corner of a square; ``level`` - of the water, or None."""
+    """The net of heights. ``rows[j][i]`` - centimetres at the corner of a square; ``level`` - of the water, or None.
+    Where waters lie at heights of their own, ``top`` says for every corner how high its water stands, in centimetres, or None."""
 
-    def __init__(self, size: float, rows: List[List[int]], level: Optional[float]):
-        self.size, self.rows, self.level = size, rows, level
+    def __init__(self, size: float, rows: List[List[int]], level: Optional[float], top: Optional[List[List[Optional[int]]]] = None):
+        self.size, self.rows, self.level, self.top = size, rows, level, top
         self.n = len(rows) - 1
         self.cell = size / self.n
         c = self.cell * 100
         self.slope = [[max(math.hypot(a[i + 1] - a[i], b[i] - a[i]), math.hypot(b[i + 1] - b[i], b[i + 1] - a[i + 1])) / c for i in range(self.n)] for a, b in zip(rows, rows[1:])]
         self.low = [[min(a[i], a[i + 1], b[i], b[i + 1]) / 100 for i in range(self.n)] for a, b in zip(rows, rows[1:])]
+        under = lambda i, j: -99.0 if top[j][i] is None else (top[j][i] - rows[j][i]) / 100
+        self.deep = [[max(under(i, j), under(i + 1, j), under(i, j + 1), under(i + 1, j + 1)) for i in range(self.n)] for j in range(self.n)] if top else None
 
     def at(self, x: float, z: float) -> float:
         """By the same two triangles the ground is built of."""
@@ -93,7 +96,7 @@ class Land:
         return (c[0] + 0.5) * self.cell, (c[1] + 0.5) * self.cell
 
     def wet(self, i: int, j: int, deep: float = 0.02) -> bool:
-        return self.level is not None and self.low[j][i] < self.level - deep
+        return self.deep[j][i] > deep if self.deep else self.level is not None and self.low[j][i] < self.level - deep
 
     def pieces(self) -> List[List[Cell]]:
         """The parts of the land one can walk over, the largest first."""
@@ -112,8 +115,8 @@ class Land:
 
 # ---- the lie of the land -----------------------------------------------------------------------------------------------
 
-def _raise(layout: str, size: float, relief: float, water: bool, dice: random.Random) -> Tuple[List[List[int]], Optional[float]]:
-    n = int(min(84, max(44, round(size / 4))))
+def _raise(layout: str, size: float, relief: float, water: bool, dice: random.Random, n: int = 0) -> Tuple[List[List[int]], Optional[float]]:
+    n = n or int(min(84, max(44, round(size / 4))))
     turn, bend, shift = dice.uniform(0, math.tau), dice.uniform(0.12, 0.28), dice.uniform(0, math.tau)
     c, s = math.cos(turn), math.sin(turn)
     slow, quick = _noise(dice, size * 0.42), _noise(dice, size * 0.16, 3)
@@ -197,9 +200,9 @@ def _soften(rows: List[List[int]], level: Optional[float]) -> List[List[int]]:
 
 # ---- the places and the trails between them -------------------------------------------------------------------------------
 
-def _places(land: Land, needs: Sequence[str], dice: random.Random, said: List[str]) -> List[Dict[str, Any]]:
-    """The places stand on one piece of the land, apart from one another, each where it belongs."""
-    piece = land.pieces()[0]
+def _places(land: Land, needs: Sequence[str], dice: random.Random, said: List[str], have: Sequence[Dict[str, Any]] = (), free: Optional[Callable[[Cell], bool]] = None) -> List[Dict[str, Any]]:
+    """The places stand on one piece of the land, apart from one another, each where it belongs. ``have`` - those that are there already; ``free`` - where there may be new ones."""
+    piece = [c for c in land.pieces()[0] if not free or free(c)] or land.pieces()[0]
     n, size = land.n, land.size
     border = max(1, int(8 / land.cell))
     slope = lambda c: max(land.slope[j][i] for i in range(max(0, c[0] - 1), min(n, c[0] + 2)) for j in range(max(0, c[1] - 1), min(n, c[1] + 2)))
@@ -209,7 +212,8 @@ def _places(land: Land, needs: Sequence[str], dice: random.Random, said: List[st
     wet = lambda c: min((math.dist(c, w) for w in shore), default=99) * land.cell
     high = lambda c: land.at(*land.middle(c))
     wall = lambda c: max((high(q) - high(c)) / land.cell for q in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)))      # how steeply it goes up beside
-    out: List[Dict[str, Any]] = []
+    out: List[Dict[str, Any]] = [*have]
+    there = {p["kind"] for p in have}
 
     def put(kind: str, rows: List[Cell], worth: Callable[[Cell], float], apart: float = 0.17) -> bool:
         rows = dice.sample(rows, min(len(rows), 500))
@@ -221,9 +225,12 @@ def _places(land: Land, needs: Sequence[str], dice: random.Random, said: List[st
                 return True
         return False
     edge = [c for c in piece if min(c[0], c[1], n - 1 - c[0], n - 1 - c[1]) <= 1] or [c for c in piece if wet(c) < 2.5 * land.cell]     # an island is come to by boat
-    put("start", edge or piece, lambda c: -4 * slope(c) + dice.uniform(0, 2))
+    if "start" not in there:
+        if put("start", edge or piece, lambda c: -4 * slope(c) + dice.uniform(0, 2)):
+            out.insert(0, out.pop())
     first = out[0]
-    put("exit", edge or piece, lambda c: math.dist(land.middle(c), (first["x"], first["z"])) / size - slope(c), 0.4)
+    if "exit" not in there:
+        put("exit", edge or piece, lambda c: math.dist(land.middle(c), (first["x"], first["z"])) / size - slope(c), 0.4)
     wants: Dict[str, Tuple[List[Cell], Callable[[Cell], float]]] = {
         "hut": (inner, lambda c: -9 * slope(c) + dice.uniform(0, 0.8) - (2 if wet(c) < 12 else 0)),
         "camp": (inner, lambda c: -6 * slope(c) - abs(wet(c) - 16) / 30 + dice.uniform(0, 0.4)),
@@ -232,15 +239,15 @@ def _places(land: Land, needs: Sequence[str], dice: random.Random, said: List[st
         "cave": ([c for c in inner if wall(c) > 0.24], lambda c: min(wall(c), 1.2) + dice.uniform(0, 0.3)),
     }
     for kind in ("hut", "lookout", "cave", "camp", "ruins"):
-        if kind in needs and not put(kind, *wants[kind]):
+        if kind in needs and kind not in there and not put(kind, *wants[kind]):
             said.append("Для входа в пещеру нет крутого склона. Прибавь перепад высот." if kind == "cave" else f"{TITLES[kind]}: не нашлось свободного места. Прибавь размер.")
     if dice.random() < 0.5 and "lookout" in needs:
         out.sort(key=lambda p: p["kind"] == "lookout")
     return out
 
 
-def _trail(land: Land, a: Dict[str, Any], b: Dict[str, Any], worn: Dict[Cell, int], block: set, whim: Field) -> List[List[float]]:
-    """The way from a place to a place: along the slope and not up it; where a trail is there already, by it."""
+def _trail(land: Land, a: Dict[str, Any], b: Dict[str, Any], worn: Dict[Cell, int], block: set, whim: Field, build: bool = False) -> List[List[float]]:
+    """The way from a place to a place: along the slope and not up it; where a trail is there already, by it. ``build`` - a bridge and a cutting are made where there is no other way."""
     n, first, last = land.n, land.cell_of(a["x"], a["z"]), land.cell_of(b["x"], b["z"])
     heap, cost, came = [(0.0, first)], {first: 0.0}, {first: None}
     while heap:
@@ -250,11 +257,14 @@ def _trail(land: Land, a: Dict[str, Any], b: Dict[str, Any], worn: Dict[Cell, in
         gone, high = cost[at], land.at(*land.middle(at))
         for p, q in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
             i, j = at[0] + p, at[1] + q
-            if not (0 <= i < n and 0 <= j < n) or land.slope[j][i] >= STEEP or land.wet(i, j, WADE) or p and q and any(land.slope[y][x] >= STEEP or land.wet(x, y, WADE) for x, y in ((i, at[1]), (at[0], j))):
+            if not (0 <= i < n and 0 <= j < n):
+                continue
+            hard = land.slope[j][i] >= STEEP or land.wet(i, j, WADE) or p and q and any(land.slope[y][x] >= STEEP or land.wet(x, y, WADE) for x, y in ((i, at[1]), (at[0], j)))
+            if hard and not build:
                 continue
             run = land.cell * math.hypot(p, q)
             rise = abs(land.at(*land.middle((i, j))) - high) / run
-            now = gone + run * (max(0.4, 2 + 3 * whim(*land.middle((i, j)))) + 14 * rise * rise + 2 * land.slope[j][i]) * (0.55 if (i, j) in worn else 1.0) * (6 if (i, j) in block else 1) * (1.5 if land.wet(i, j, -0.35) else 1)
+            now = gone + run * (max(0.4, 2 + 3 * whim(*land.middle((i, j)))) + 14 * rise * rise + 2 * land.slope[j][i]) * (0.55 if (i, j) in worn else 1.0) * (6 if (i, j) in block else 1) * (1.5 if land.wet(i, j, -0.35) else 1) * (7 if hard else 1)
             if now < cost.get((i, j), math.inf):
                 cost[i, j], came[i, j] = now, at
                 heapq.heappush(heap, (now + 0.55 * land.cell * math.dist((i, j), last), (i, j)))
@@ -266,7 +276,7 @@ def _trail(land: Land, a: Dict[str, Any], b: Dict[str, Any], worn: Dict[Cell, in
         at = came[at]
     row.reverse()
     points = [[a["x"], a["z"]], *(list(land.middle(c)) for c in row[1:-1]), [b["x"], b["z"]]]
-    good = lambda line: all(land.slope[(c := land.cell_of(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))[1]][c[0]] < STEEP and not land.wet(*c, WADE) for p, q in zip(line, line[1:]) for t in (0, 0.5))
+    good = lambda line: build or all(land.slope[(c := land.cell_of(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))[1]][c[0]] < STEEP and not land.wet(*c, WADE) for p, q in zip(line, line[1:]) for t in (0, 0.5))
     for c in row:
         worn[c] = worn.get(c, 0) + 1
     # the steps of the net are not to be seen in a trail: fewer of its points, rounded, as long as it stays where one can walk
@@ -293,25 +303,27 @@ def _trails(land: Land, places: List[Dict[str, Any]], block: set, dice: random.R
 
 # ---- the woods ---------------------------------------------------------------------------------------------------------------
 
-def _woods(land: Land, share: float, wild: float, places: List[Dict[str, Any]], trails: List[Dict[str, Any]], dice: random.Random) -> Dict[str, List[List[float]]]:
+def _woods(land: Land, share: float, wild: float, places: List[Dict[str, Any]], trails: List[Dict[str, Any]], dice: random.Random, want: Optional[Callable[[float, float], int]] = None, busy: Optional[Callable[[float, float], bool]] = None, most_of: float = 0.0) -> Dict[str, List[List[float]]]:
+    """``want`` - what is drawn here: 1 a wood, 2 none, 0 as it comes; ``busy`` - where nothing grows; ``most_of`` - the part of the land that is drawn as a wood."""
     trees: List[List[float]] = []
     bushes: List[List[float]] = []
     rocks: List[List[float]] = []
     thick, size = _noise(dice, land.size * 0.2, 3), land.size
-    step = max(4.2, math.sqrt(size * size * max(share, 0.02) / MOST_TREES) * 0.9)
-    near: Dict[Cell, List[Tuple[Sequence[float], Sequence[float]]]] = {}
+    step = max(4.2, math.sqrt(size * size * max(share, most_of, 0.02) / MOST_TREES) * 0.9)
+    near: Dict[Cell, List[Tuple[Sequence[float], Sequence[float], float]]] = {}
     for t in trails:
+        more = max(0.0, t["width"] / 2 - 0.8)
         for a, b in zip(t["points"], t["points"][1:]):
-            for i in range(int((min(a[0], b[0]) - 3) // 8), int((max(a[0], b[0]) + 3) // 8) + 1):
-                for j in range(int((min(a[1], b[1]) - 3) // 8), int((max(a[1], b[1]) + 3) // 8) + 1):
-                    near.setdefault((i, j), []).append((a, b))
+            for i in range(int((min(a[0], b[0]) - 3 - more) // 8), int((max(a[0], b[0]) + 3 + more) // 8) + 1):
+                for j in range(int((min(a[1], b[1]) - 3 - more) // 8), int((max(a[1], b[1]) + 3 + more) // 8) + 1):
+                    near.setdefault((i, j), []).append((a, b, more))
 
     def off(x: float, z: float) -> float:
         best = 9.0
-        for (ax, az), (bx, bz) in near.get((int(x // 8), int(z // 8)), ()):
+        for (ax, az), (bx, bz), more in near.get((int(x // 8), int(z // 8)), ()):
             run = (bx - ax) ** 2 + (bz - az) ** 2
             t = min(1.0, max(0.0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / run)) if run else 0.0
-            best = min(best, math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t))
+            best = min(best, math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) - more)
         return best
     n = int(size / step)
     marks = sorted((thick((i + 0.5) * step, (j + 0.5) * step), i, j) for i in range(n) for j in range(n))
@@ -320,13 +332,16 @@ def _woods(land: Land, share: float, wild: float, places: List[Dict[str, Any]], 
         x, z = (i + dice.uniform(0.1, 0.9)) * step, (j + dice.uniform(0.1, 0.9)) * step
         roll, tall = dice.random(), dice.uniform(0.8, 1.35)
         a, b = land.cell_of(x, z)
-        if land.wet(a, b, -0.15) or min(x, z, size - x, size - z) < 2 or off(x, z) < 1.9 or any(math.dist((x, z), (p["x"], p["z"])) < GLADE[p["kind"]] for p in places):
+        if land.wet(a, b, -0.15) or min(x, z, size - x, size - z) < 2 or off(x, z) < 1.9 or any(math.dist((x, z), (p["x"], p["z"])) < GLADE[p["kind"]] for p in places) or busy and busy(x, z):
+            continue
+        drawn = want(x, z) if want else 0
+        if drawn == 2:
             continue
         slope = land.slope[b][a]
         if slope > FACE * 0.8 or roll < 0.018 + 0.05 * min(1.0, slope / FACE):
             if roll < 0.35:
                 rocks.append([r2(x), r2(z), r2(dice.uniform(0.6, 2.2)), dice.randrange(360)])
-        elif v >= line and roll < 0.92:
+        elif (v >= line or drawn) and roll < 0.92:
             trees.append([r2(x), r2(z), r2(1.75 * tall)])
         elif share > 0 and (v > line - 0.12 and roll < 0.35 or roll < 0.1 * wild):
             bushes.append([r2(x), r2(z), r2(0.75 * tall)])
@@ -413,15 +428,15 @@ def size(plan: Dict[str, Any]) -> str:
     return f"{plan['size']:.0f} × {plan['size']:.0f} м"
 
 
-def _under(tri: Sequence[Sequence[float]], level: float) -> List[Tuple[List[float], List[float], List[float]]]:
-    """The part of a triangle of the ground that is under water, as the surface of that water: the shore goes where the ground comes out."""
+def _under(tri: Sequence[Sequence[float]], level: Sequence[float]) -> List[Tuple[List[float], List[float], List[float]]]:
+    """The part of a triangle of the ground that is under water, as the surface of that water: the shore goes where the ground comes out. ``level`` - how high the water stands over every corner."""
     out: List[List[float]] = []
-    for a, b in zip(tri, (*tri[1:], tri[0])):
-        if a[1] < level:
-            out.append([a[0], level, a[2]])
-        if (a[1] < level) != (b[1] < level):
-            t = (level - a[1]) / (b[1] - a[1])
-            out.append([a[0] + (b[0] - a[0]) * t, level, a[2] + (b[2] - a[2]) * t])
+    for a, b, p, q in zip(tri, (*tri[1:], tri[0]), level, (*level[1:], level[0])):
+        if a[1] < p:
+            out.append([a[0], p, a[2]])
+        if (a[1] < p) != (b[1] < q):
+            t = (p - a[1]) / (b[1] - a[1] - q + p)
+            out.append([a[0] + (b[0] - a[0]) * t, p + (q - p) * t, a[2] + (b[2] - a[2]) * t])
     return [(out[0], out[k], out[k + 1]) for k in range(1, len(out) - 1)]
 
 
@@ -443,13 +458,15 @@ def _draped(land: Land, points: Sequence[Sequence[float]], width: float, lift: f
 
 
 def build(plan: Dict[str, Any], setting: Dict[str, Any], scene: Scene, inside: bool = True) -> Dict[str, Any]:
-    half, land = plan["size"] / 2, Land(plan["size"], plan["heights"], plan["level"])
+    half, land = plan["size"] / 2, Land(plan["size"], plan["heights"], plan["level"], plan.get("top"))
     c, rows = land.cell, land.rows
     corner = lambda i, j: [i * c - half, rows[j][i] / 100, j * c - half]
     away = lambda p: [p[0] - half, p[1], p[2] - half]
-    scene.surface("ground", "Ground", "Terrain", [t for j in range(land.n) for i in range(land.n) for t in ((corner(i, j), corner(i + 1, j), corner(i, j + 1)), (corner(i + 1, j + 1), corner(i, j + 1), corner(i + 1, j)))], "grass")
-    if land.level is not None:
-        wet = [t for j in range(land.n) for i in range(land.n) if land.low[j][i] < land.level for tri in ((corner(i, j), corner(i + 1, j), corner(i, j + 1)), (corner(i + 1, j + 1), corner(i, j + 1), corner(i + 1, j))) for t in _under(tri, land.level)]
+    halves = lambda i, j: (((i, j), (i + 1, j), (i, j + 1)), ((i + 1, j + 1), (i, j + 1), (i + 1, j)))      # a square of the net is two triangles
+    scene.surface("ground", "Ground", "Terrain", [[corner(*q) for q in t] for j in range(land.n) for i in range(land.n) for t in halves(i, j)], "grass")
+    if land.level is not None or land.top:
+        high = (lambda i, j: None if land.top[j][i] is None else land.top[j][i] / 100) if land.top else (lambda i, j: land.level)
+        wet = [t for j in range(land.n) for i in range(land.n) if land.wet(i, j, 0) for tri in halves(i, j) if None not in (tops := [high(*q) for q in tri]) for t in _under([corner(*q) for q in tri], tops)]
         scene.surface("water", "Water", "Water_1", wet, "water")
     for t in plan["trails"]:
         scene.surface(t["id"], "Trails", f"Path_{t['id'].split('-')[1]}", [tuple(away(p) for p in tri) for tri in _draped(land, t["points"], t["width"], LEVELS["path"] + 0.03)], "path")
@@ -465,7 +482,7 @@ def build(plan: Dict[str, Any], setting: Dict[str, Any], scene: Scene, inside: b
         fx, fz = math.sin(look), math.cos(look)
         yaw = round(math.degrees(look)) % 360
         if p["kind"] == "hut":
-            plans.update(_hut(scene, land, p, half, yaw, setting, inside))
+            plans.update(_hut(scene, land, p, half, yaw, setting, inside, 1 + len(plan.get("houses") or ())))
         elif p["kind"] == "camp":
             scene.thing("camp-fire", "Camp", "Campfire", "campfire", x, z, 0, [1.0, 0.4, 1.0], y)
             for k, (a, kind, name, box, far) in enumerate(((100, "bench", "Bench_1", [1.5, 0.45, 0.4], 2.2), (180, "bench", "Bench_2", [1.5, 0.45, 0.4], 2.2), (235, "tent", "Tent", [2.2, 1.7, 2.8], 4.8)), 1):
@@ -488,15 +505,15 @@ def build(plan: Dict[str, Any], setting: Dict[str, Any], scene: Scene, inside: b
     return plans
 
 
-def _hut(scene: Scene, land: Land, p: Dict[str, Any], half: float, yaw: int, setting: Dict[str, Any], inside: bool) -> Dict[str, Any]:
-    """A house on a slope stands on a base: its floor is over the highest corner, a step from the ground at the most."""
+def _hut(scene: Scene, land: Land, p: Dict[str, Any], half: float, yaw: int, setting: Dict[str, Any], inside: bool, n: int = 1) -> Dict[str, Any]:
+    """A house on a slope stands on a base: its floor is over the highest corner, a step from the ground at the most. ``n`` - its number among the houses of the map."""
     yaw = round(yaw / 90) % 4 * 90
     w, d = (7.0, 6.0) if yaw % 180 == 0 else (6.0, 7.0)
     x, z = r2(p["x"] - half), r2(p["z"] - half)
     b = [r2(x - w / 2), r2(z - d / 2), r2(x + w / 2), r2(z + d / 2)]
     every = [land.at(u + half, v + half) for u in (b[0], x, b[2]) for v in (b[1], z, b[3])]
-    group, floor = "House_01", r2(max(every) + 0.05)
-    shell(scene, group, "house-1", "Building", b, r2(floor + homes.STOREY), 1, setting["roof"], yaw, r2(min(every) - 0.3))
+    group, floor = f"House_{n:02d}", r2(max(every) + 0.05)
+    shell(scene, group, f"house-{n}", "Building", b, r2(floor + homes.STOREY), 1, setting["roof"], yaw, r2(min(every) - 0.3))
     plan = homes.furnish(7.0, 6.0, 1, f"{scene.seed}:hut") if inside else None
     if not plan:
         return {}

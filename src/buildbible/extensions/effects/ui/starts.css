@@ -19,7 +19,7 @@
 .ef-chips { flex: none; display: flex; flex-wrap: wrap; gap: 5px; }
 .ef-chips .k-btn { flex: 0 1 auto; padding-inline: 7px; font-size: .82rem; }
 .ef-chips .k-btn[aria-pressed="true"] { border-color: var(--chosen-edge); background: var(--chosen); color: var(--link); }
-.ef-shelf { flex: 1 1 0; min-height: 120px; margin-inline: -4px; padding-inline: 4px; overflow-y: auto; scrollbar-gutter: stable; }
+.ef-shelf { flex: 1 1 0; min-height: 120px; margin-inline: -4px; padding: 0 4px 5px; overflow-y: auto; scrollbar-gutter: stable; }
 .ef-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ef-cards > li { min-width: 0; }
 .ef-cards .ef-start { height: 100%; align-content: start; }

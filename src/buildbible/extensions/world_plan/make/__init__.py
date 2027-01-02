@@ -1,4 +1,4 @@
-"""«Генератор карт»: places made by rules (V-146, К2, К7, К9). A maker is one agreement - rules, a number and what is kept, a plan out.
+"""«Генератор карт»: places made by rules (V-146, К2, К7, К9) and by a drawing (V-209, К10). A maker is one agreement - rules, a number and what is kept, a plan out.
 
 A variant is ``{kind, layout, seed, rules, plan}``. Any of its parts may be held: the maker takes it as it is and makes the rest
 round it. What the person liked lies in ``world/variants.json`` of the companion. An applied variant becomes a map: its folder
@@ -18,7 +18,7 @@ from ....onboarding import world_map as wm
 from ....storage.safe_io import atomic_write_file_cas
 from .. import plan as pl
 from .. import things
-from . import depths, homes, scene, settle, wilds
+from . import depths, drawn, homes, scene, settle, sketch, wilds
 from . import land as ld
 
 OWN, VARIANTS, MADE, REMOVED = "settings.json", "variants.json", "made.json", "_removed"
@@ -29,7 +29,7 @@ MOST_CARDS = 60
 _LATIN = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя", ["a", "b", "v", "g", "d", "e", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "h", "c", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya"]))
 
 # a maker: TITLE, SIGN, EXAMPLE, NUMBERS, LAYOUTS, PARTS, NEEDS, USUAL, OF_WORDS, WITH (what a held part does not live without), INSIDE (what is asked before a map is made), OPENS (the mode that shows it), make(), held(), frame(), lost(), facts(), size(), build() -> the plans inside its houses
-KINDS: Dict[str, Any] = {"settlement": settle, "house": homes, "dungeon": depths, "terrain": wilds}
+KINDS: Dict[str, Any] = {"settlement": settle, "house": homes, "dungeon": depths, "terrain": wilds, "drawn": drawn}
 
 
 def settings(companion: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
@@ -46,7 +46,8 @@ def settings(companion: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
 
 def kinds(companion: Optional[Path]) -> Dict[str, Any]:
     pairs = lambda d: [[k, v] for k, v in d.items()]
-    return {"kinds": [{"id": k, "title": m.TITLE, "sign": m.SIGN, "usual": m.USUAL, "numbers": m.NUMBERS, "layouts": pairs(m.LAYOUTS), "parts": pairs(m.PARTS), "with": m.WITH, "inside": m.INSIDE, "opens": m.OPENS, "needs": pairs(m.NEEDS), "example": m.EXAMPLE} for k, m in KINDS.items()],
+    return {"kinds": [{"id": k, "title": m.TITLE, "sign": m.SIGN, "usual": m.USUAL, "numbers": m.NUMBERS, "layouts": pairs(m.LAYOUTS), "parts": pairs(m.PARTS), "with": m.WITH, "inside": m.INSIDE, "opens": m.OPENS, "needs": pairs(m.NEEDS), "example": m.EXAMPLE, "drawing": m is drawn} for k, m in KINDS.items()],
+            "sketch": {"side": sketch.SIDE, "places": pairs(drawn.PLACES), "roads": pairs(sketch.ROADS), "sizes": list(sketch.SIZES), "heights": [sketch.LOWEST, sketch.HIGHEST], "heat": sketch.HEAT},
             "settings": [[k, v["title"]] for k, v in settings(companion).items()]}
 
 
@@ -72,8 +73,8 @@ def _rules(maker: Any, rules: Any, have: Dict[str, Dict[str, Any]]) -> Dict[str,
     return {**{n["id"]: ld.number(rules, n["id"], n["min"], n["max"], n["value"]) for n in maker.NUMBERS}, "needs": [k for k in maker.NEEDS if k in needs], "setting": name}
 
 
-def make(companion: Optional[Path], kind: str, rules: Any, layout: str, seed: Any, plan: Any = None, hold: Any = None) -> Dict[str, Any]:
-    """One variant. ``hold`` - the parts of ``plan`` that stay as they are. Where someone cannot get to a place, the next number is tried."""
+def make(companion: Optional[Path], kind: str, rules: Any, layout: str, seed: Any, plan: Any = None, hold: Any = None, drawing: Any = None) -> Dict[str, Any]:
+    """One variant. ``hold`` - the parts of ``plan`` that stay as they are. Where someone cannot get to a place, the next number is tried. ``drawing`` - by what a drawn place is made: the name of a saved one, or the drawing itself."""
     maker, have, hold = _kind(kind), settings(companion), hold or []
     rules = _rules(maker, rules or {}, have)
     if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed < 2 ** 53:
@@ -91,12 +92,15 @@ def make(companion: Optional[Path], kind: str, rules: Any, layout: str, seed: An
             rules.update(maker.frame(plan))
         except (KeyError, TypeError) as exc:
             raise ValueError(f"Закреплённое не читается: {exc!r}") from None
+    more: Dict[str, Any] = {}
+    if maker is drawn:
+        keep["sketch"], more["drawing"] = _drawing(companion, drawing)
     best = None
     for n in range(TRIES):
         try:
             plan = maker.make(rules, have[rules["setting"]], layout, seed + n * 100003, keep)
         except (KeyError, TypeError, IndexError) as exc:
-            if not keep:
+            if not hold:
                 raise
             raise ValueError(f"Закреплённое не читается: {exc!r}") from None
         lost = maker.lost(plan)
@@ -105,7 +109,21 @@ def make(companion: Optional[Path], kind: str, rules: Any, layout: str, seed: An
         if not lost:
             break
     plan, lost = best
-    return {"kind": kind, "layout": layout, "title": maker.LAYOUTS[layout], "seed": seed, "rules": rules, "plan": plan, "lost": lost, "facts": maker.facts(plan), "size": maker.size(plan), "said": plan.get("said") or []}
+    return {"kind": kind, "layout": layout, "title": maker.LAYOUTS[layout], "seed": seed, "rules": rules, "plan": plan, "lost": lost, "facts": maker.facts(plan), "size": maker.size(plan), "said": plan.get("said") or [], **more}
+
+
+def _drawing(companion: Optional[Path], what: Any) -> Any:
+    """The drawing itself, and what a variant says of it: its name and the mark by which one sees that it was changed since."""
+    if isinstance(what, str) and what and companion is not None:
+        got = sketch.opened(companion, what, drawn.PLACES, picture=False)
+        ident, s = got["id"], got["sketch"]
+    elif isinstance(what, dict):
+        ident, s = "", sketch.check(what, drawn.PLACES)
+    else:
+        raise ValueError("Место «По рисунку» делается по рисунку: drawing — имя сохранённого рисунка или сам рисунок")
+    if sketch.empty(s):
+        raise ValueError("Рисунок пуст: нарисуй хотя бы высоты, воду, дорогу или место для домов")
+    return s, {"id": ident, "sha": sketch.sha(s)}
 
 
 def words(companion: Optional[Path], kind: str, text: Any) -> Dict[str, Any]:
@@ -252,4 +270,4 @@ def drop(companion: Path, map_id: Any) -> Dict[str, Any]:
     return {"map": folder.name, "where": f"world/{REMOVED}/{away.name}"}
 
 
-__all__ = ["KINDS", "apply", "drop", "keep", "kept", "kinds", "make", "settings", "words"]
+__all__ = ["KINDS", "apply", "drawn", "drop", "keep", "kept", "kinds", "make", "settings", "sketch", "words"]

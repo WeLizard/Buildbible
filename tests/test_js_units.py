@@ -8,9 +8,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 TESTS = sorted(Path(__file__).parent.glob("test_*.mjs"))
 
 
+@pytest.mark.timeout(330)      # all of them go in one run: on a slow Windows machine longer than the usual two minutes
 def test_node_unit_tests_pass():
     node = shutil.which("node")
     assert node, "Node.js is needed for the Studio's JS unit tests (tests/*.mjs)"

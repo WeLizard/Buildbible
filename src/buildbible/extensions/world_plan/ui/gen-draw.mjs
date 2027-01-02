@@ -5,7 +5,7 @@ import { stepsOf } from './plan.mjs';
 import { levelLines, shadeOf, stepOf } from './relief.mjs';
 import { across } from './rooms.mjs';
 
-const C = { grass: '#6f9a58', lawn: '#84b268', yard: '#7fa763', water: '#4f9fbd', deep: '#3f88a6', sand: '#d9c48f', walk: '#b9a98a', plaza: '#c9b893', path: '#cdb58b', road: '#59636c', edge: '#8d7f63', fence: '#5b4a38', roof: ['#a8443f', '#8f3d3a', '#4b545c', '#b0563f'], ink: '#2b2f33', tree: '#3f7040', crown: '#2e5530', bush: '#558a4b', lamp: '#f3b73a', bench: '#5a3b22' };
+const C = { grass: '#6f9a58', lawn: '#84b268', yard: '#7fa763', water: '#4f9fbd', deep: '#3f88a6', sand: '#d9c48f', walk: '#b9a98a', plaza: '#c9b893', path: '#cdb58b', road: '#59636c', edge: '#8d7f63', fence: '#5b4a38', roof: ['#a8443f', '#8f3d3a', '#4b545c', '#b0563f'], ink: '#2b2f33', tree: '#3f7040', crown: '#2e5530', bush: '#558a4b', lamp: '#f3b73a', bench: '#5a3b22', rail: '#5b4330', deck: '#c49a68' };
 
 const ROOM = { hall: '#e4dccb', entry: '#e4dccb', living: '#e9c892', kitchen: '#f0dd8f', bedroom: '#b7cbe8', child: '#c6dba2', bathroom: '#a3dbe0', wc: '#a3dbe0', store: '#cfc4b6', laundry: '#b9d9d2', dressing: '#d9c3e0', office: '#d8cb9c', workshop: '#d0b597', garage: '#c3c9cd', terrace: '#a9ca90' };
 const INK = { paper: '#f7f4ec', wall: '#3a4249', words: '#23292e', window: '#4a9bd8', leaf: '#a4562b', stair: '#7c5a44', rail: '#b8443c' };
@@ -20,7 +20,7 @@ function pen(canvas, wide, tall, px) {
   return {
     g, k, at, ratio, to(x, z) { mx = x; mz = z; },
     area(points, fill, line = '', width = .3) { trace(points, true); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = Math.max(1, width * k); g.stroke(); } },
-    way(points, width, ink) { trace(points, false); g.strokeStyle = ink; g.lineWidth = Math.max(1, width * k); g.lineJoin = g.lineCap = 'round'; g.stroke(); },
+    way(points, width, ink, cap = 'round') { trace(points, false); g.strokeStyle = ink; g.lineWidth = Math.max(1, width * k); g.lineJoin = 'round'; g.lineCap = cap; g.stroke(); },
     dot(x, z, r, fill, line = '') { g.beginPath(); g.arc(...at([x, z]), Math.max(1, r * k), 0, 7); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = line; g.lineWidth = Math.max(.6, .12 * k); g.stroke(); } },
   };
 }
@@ -40,14 +40,33 @@ function settlement(canvas, plan, px) {
   for (const r of [...plan.links, ...plan.park_ways]) p.way(r.points, r.width, C.path);
   for (const r of plan.roads) p.way(r.points, r.width, C.road);
   if (plan.plaza) p.area(plan.plaza.points, C.plaza, C.edge);
-  plan.houses.forEach((h, i) => {
-    const ground = groundOfHouse(h), [x0, z0, x1, z1] = boxOf(ground), long = x1 - x0 >= z1 - z0;
-    p.area(ground, C.roof[i % C.roof.length], C.ink, .25);
-    p.way(long ? [[x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]] : [[(x0 + x1) / 2, z0], [(x0 + x1) / 2, z1]], .25, C.ink);
-  });
+  plan.houses.forEach((h, i) => roof(p, h, i));
   for (const [x, z, r] of plan.bushes) p.dot(x, z, r, C.bush);
   for (const [x, z, r] of plan.trees) p.dot(x, z, r, C.tree, C.crown);
   for (const t of plan.things) p.dot(t.x, t.z, { fountain: 1.4, bench: .7, lamp: .5 }[t.kind] || .5, { fountain: C.water, bench: C.bench, lamp: C.lamp }[t.kind] || C.ink, t.kind === 'fountain' ? C.ink : '');
+}
+
+const roof = (p, h, i) => {
+  const ground = groundOfHouse(h), [x0, z0, x1, z1] = boxOf(ground), long = x1 - x0 >= z1 - z0;
+  p.area(ground, C.roof[i % C.roof.length], C.ink, .25);
+  p.way(long ? [[x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]] : [[(x0 + x1) / 2, z0], [(x0 + x1) / 2, z1]], .25, C.ink);
+};
+/** Roads, bridges, paths and houses in open country. ``over(point)`` - there is water under it. */
+function built(p, plan, over) {
+  const ways = plan.roads.filter(r => r.kind !== 'trail');
+  for (const r of ways) p.way(r.points, r.width + 1.4, C.walk);
+  for (const r of plan.links) p.way(r.points, r.width, C.path);
+  for (const r of ways) p.way(r.points, r.width, C.road);
+  for (const r of plan.roads) {      // where a road goes over water it has boards at its sides
+    const fine = r.points.flatMap((b, i) => { if (!i) return [b]; const a = r.points[i - 1], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5)); return Array.from({ length: m }, (_, k) => [a[0] + (b[0] - a[0]) * (k + 1) / m, a[1] + (b[1] - a[1]) * (k + 1) / m]); });
+    for (let i = 0; i < fine.length; i++) {
+      if (!over(fine[i])) continue;
+      let k = i; while (k + 1 < fine.length && over(fine[k + 1])) k += 1;
+      const deck = fine.slice(Math.max(0, i - 2), k + 3); i = k;
+      if (deck.length > 1) { p.way(deck, r.width + 2.4, C.rail, 'butt'); p.way(deck, r.width + 1, C.deck, 'butt'); if (r.kind !== 'trail') p.way(deck, r.width, C.road, 'butt'); }
+    }
+  }
+  plan.houses.forEach((h, i) => roof(p, h, i));
 }
 
 /** The largest straight piece of a room that no stair stands in: there its name is written. */
@@ -134,30 +153,34 @@ function dungeon(canvas, plan, px) {
 const LAND = { low: [126, 168, 96], mid: [158, 174, 108], high: [203, 189, 148], rock: [150, 138, 124], sand: [217, 196, 143], shoal: [116, 182, 204], deep: [47, 112, 146], stone: '#7d7a76', trail: '#8a5a2b', name: 'rgba(250, 248, 240, .86)' };
 const MARK = { start: '#3f9b55', exit: '#b8443c', camp: '#e08a2c', lookout: '#3b74c4', ruins: '#6d6a70', cave: '#2b2f33' };
 
-/** Open country: the ground by its height and light, water by its depth, lines of equal height on the large picture. */
+/** Open country: the ground by its height and light, water by its depth - of one level or of its own at every corner - lines of equal height on the large picture. What people have built lies over it. */
 function terrain(canvas, plan, px) {
-  const p = pen(canvas, plan.size, plan.size, px), { g } = p, { heights: rows, level } = plan, n = rows.length - 1, cell = plan.size / n, big = px > 500, wide = Math.min(canvas.width, n * (big ? 7 : 4));
+  const p = pen(canvas, plan.size, plan.size, px), { g } = p, { heights: rows } = plan, n = rows.length - 1, tops = plan.top || (plan.level === null ? null : rows.map(row => row.map(() => plan.level * 100))), wet = (i, j) => Boolean(tops) && tops[j][i] !== null && rows[j][i] < tops[j][i], cell = plan.size / n, big = px > 500, wide = Math.min(canvas.width, n * (big ? 7 : 4));
   let low = Infinity, high = -Infinity;
-  for (const row of rows) for (const v of row) { low = Math.min(low, v); high = Math.max(high, v); }
-  const image = el('canvas', { width: wide, height: wide }), pic = image.getContext('2d'), img = pic.createImageData(wide, wide), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.min(1, Math.max(0, t))), dry = level === null ? low / 100 : Math.max(level, low / 100), span = Math.max(4, high / 100 - dry);
+  rows.forEach((row, j) => row.forEach((v, i) => { low = Math.min(low, wet(i, j) ? tops[j][i] : v); high = Math.max(high, v); }));
+  // water goes on to the corner past its last one and the sand fades out there, so the banks have no steps
+  const has = tops && tops.map(row => row.map(v => (v === null ? 0 : 1))), full = tops && tops.map((row, j) => row.map((v, i) => { if (v !== null) return v; let most = null; for (let b = Math.max(0, j - 1); b <= Math.min(n, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n, i + 1); a++) if (tops[b][a] !== null && (most === null || tops[b][a] > most)) most = tops[b][a]; return most; }));
+  const image = el('canvas', { width: wide, height: wide }), pic = image.getContext('2d'), img = pic.createImageData(wide, wide), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.min(1, Math.max(0, t))), dry = low / 100, span = Math.max(4, high / 100 - dry);
   const up = (i, j, x, z) => { const a = Math.max(0, i - x), b = Math.min(n, i + x), c = Math.max(0, j - z), d = Math.min(n, j + z); return (rows[d][b] - rows[c][a]) / 100 / ((b - a + d - c) * cell); }, lean = [[1, 0], [0, 1]].map(([x, z]) => rows.map((row, j) => row.map((_, i) => up(i, j, x, z))));      // the slope at every corner: between them it changes smoothly
   for (let y = 0; y < wide; y++) for (let x = 0; x < wide; x++) {
     const u = (x + .5) / wide * n, v = (wide - y - .5) / wide * n, i = Math.min(n - 1, Math.floor(u)), j = Math.min(n - 1, Math.floor(v)), s = u - i, t = v - j, between = r => (r[j][i] * (1 - s) + r[j][i + 1] * s) * (1 - t) + (r[j + 1][i] * (1 - s) + r[j + 1][i + 1] * s) * t;
-    const h = between(rows) / 100, dx = between(lean[0]), dz = between(lean[1]);
+    const h = between(rows) / 100, dx = between(lean[0]), dz = between(lean[1]), near = tops ? between(has) : 0, top = near ? between(full) / 100 : null;
     let ink;
-    if (level !== null && h < level) ink = mix(LAND.shoal, LAND.deep, (level - h) / 1.5);
+    if (near && h < top) ink = mix(LAND.shoal, LAND.deep, (top - h) / 1.5);
     else {
       const high = (h - dry) / span, light = shadeOf(dx, dz);
       ink = mix(high < .5 ? mix(LAND.low, LAND.mid, high * 2) : mix(LAND.mid, LAND.high, high * 2 - 1), LAND.rock, (Math.hypot(dx, dz) - .5) / .25);
-      if (level !== null) ink = mix(LAND.sand, ink, (h - level) / .5);
-      ink = light < 0 ? mix(ink, [28, 34, 40], -light * .75) : mix(ink, [255, 250, 226], light * .6);
+      if (near) ink = mix(ink, LAND.sand, near * near * (1 - Math.min(1, Math.max(0, (h - top) / .5))));
+      ink = light < 0 ? mix(ink, [28, 34, 40], Math.min(.52, -light * .75)) : mix(ink, [255, 250, 226], light * .6);
     }
     img.data.set([...ink, 255], (y * wide + x) * 4);
   }
   pic.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(image, 0, 0, canvas.width, canvas.height);
   p.to(plan.size / 2, plan.size / 2);
-  if (big) for (const [k, lines] of levelLines(n, n, 0, 0, cell, (i, j) => (level !== null && rows[j][i] / 100 < level ? null : rows[j][i] / 100), stepOf(span))) { g.strokeStyle = `rgba(74, 58, 36, ${k % 5 ? .22 : .42})`; g.lineWidth = p.ratio; g.beginPath(); for (const [ax, az, bx, bz] of lines) { g.moveTo(...p.at([ax, az])); g.lineTo(...p.at([bx, bz])); } g.stroke(); }
-  for (const t of plan.trails) { g.setLineDash(big ? [2.2 * p.k, 1.1 * p.k] : []); p.way(t.points, Math.max(t.width, 1.6 * p.ratio / p.k), LAND.trail); g.setLineDash([]); }
+  if (big) for (const [k, lines] of levelLines(n, n, 0, 0, cell, (i, j) => (wet(i, j) ? null : rows[j][i] / 100), stepOf(span))) { g.strokeStyle = `rgba(74, 58, 36, ${k % 5 ? .22 : .42})`; g.lineWidth = p.ratio; g.beginPath(); for (const [ax, az, bx, bz] of lines) { g.moveTo(...p.at([ax, az])); g.lineTo(...p.at([bx, bz])); } g.stroke(); }
+  for (const h of plan.houses || []) p.area(rect(...h.lot), 'rgba(127, 167, 99, .75)', h.fence ? C.fence : '', .2);
+  for (const t of [...plan.trails, ...(plan.roads || []).filter(r => r.kind === 'trail')]) { g.setLineDash(big ? [2.2 * p.k, 1.1 * p.k] : []); p.way(t.points, Math.max(t.width, 1.6 * p.ratio / p.k), LAND.trail); g.setLineDash([]); }
+  if (plan.roads) built(p, plan, ([x, z]) => wet(Math.min(n, Math.max(0, Math.round(x / cell))), Math.min(n, Math.max(0, Math.round(z / cell)))));
   for (const [x, z, r] of plan.rocks) p.dot(x, z, r * .6, LAND.stone);
   for (const [x, z, r] of plan.bushes) p.dot(x, z, r, C.bush);
   for (const [x, z, r] of plan.trees) p.dot(x, z, r * 1.15, C.tree, C.crown);
@@ -170,7 +193,7 @@ function terrain(canvas, plan, px) {
   }
 }
 
-const DRAW = { settlement, house, dungeon, terrain };
+const DRAW = { settlement, house, dungeon, terrain, drawn: terrain };
 /** The picture of a variant, its longer side of so many points of the screen. */
 export function pictureOf(card, px, attrs = {}) {
   const canvas = el('canvas', { class: 'wp-plan-pic', role: 'img', 'aria-label': `План: ${card.title}`, ...attrs });

@@ -1,0 +1,40 @@
+{
+ "id": "sam3-map",
+ "title": "SAM 3.1 (ComfyUI на этом ПК)",
+ "slot": "picture-to-map",
+ "executor": "comfy-workflow",
+ "about": "Бесплатно и без интернета: модель SAM 3.1 в локальном ComfyUI ищет предметы по словам, 10–40 секунд на картинку. Файл модели лежит в папке checkpoints. Что искать, можно поменять в настройках: слова по-английски через запятую, число после двоеточия — сколько таких предметов самое большее. Если ComfyUI не запущен, запустите его и повторите.",
+ "runtime": "sam3-map",
+ "settings": [
+  {"key": "comfy_url", "label": "URL сервера ComfyUI", "placeholder": "http://127.0.0.1:8188"},
+  {"key": "model", "label": "Модель", "placeholder": "sam3.1_multiplex_fp16.safetensors"},
+  {"key": "threshold", "label": "Насколько уверенной быть (0,1–0,9)", "placeholder": "0.35"},
+  {"key": "water", "label": "Вода", "placeholder": "river:20, lake:20, water:20"},
+  {"key": "road", "label": "Дороги и мосты", "placeholder": "road:40, dirt road:40, bridge:10"},
+  {"key": "homes", "label": "Дома", "placeholder": "house:200, building:200"},
+  {"key": "woods", "label": "Лес", "placeholder": "forest:60, tree:200"},
+  {"key": "rock", "label": "Скалы", "placeholder": "rock:60"}
+ ],
+ "body": {
+  "graph": "graphs/map-parts.json",
+  "required": ["comfy_url"],
+  "defaults": {
+   "comfy_url": "http://127.0.0.1:8188",
+   "model": "sam3.1_multiplex_fp16.safetensors",
+   "threshold": 0.35,
+   "water": "river:20, lake:20, water:20",
+   "road": "road:40, dirt road:40, bridge:10",
+   "homes": "house:200, building:200",
+   "woods": "forest:60, tree:200",
+   "rock": "rock:60"
+  },
+  "numbers": {"threshold": [0.1, 0.9]},
+  "listed": {"model": "CheckpointLoaderSimple.ckpt_name"},
+  "heavy": {"ram_gb": 4, "vram_gb": 3.5},
+  "free_after": true,
+  "startup_timeout": 20,
+  "timeout": 600,
+  "stage": "Ищу предметы",
+  "rank": 10
+ }
+}

@@ -59,6 +59,7 @@ def test_what_is_not_a_picture_of_this_film_is_refused(tmp_path):
     assert not list((tmp_path / "jobs").glob(".upload-*"))
 
 
+@pytest.mark.requires_ffmpeg
 @pytest.mark.skipif(not coder.binaries(), reason="FFmpeg is not on this computer")
 @pytest.mark.parametrize("kind, codec, pixels", [("alpha", "prores", "yuva444p12le"), ("plain", "h264", "yuv420p")])
 def test_a_film_keeps_its_colours_and_what_is_seen_through_it(tmp_path, kind, codec, pixels):

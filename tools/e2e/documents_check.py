@@ -134,7 +134,11 @@ class Stand:
           return gap >= 0 && (gap < 40 || (end && node.getBoundingClientRect().bottom < innerHeight)); }""", arg=words)
 
     def place_of(self, link):
-        return link.evaluate("n => n.getBoundingClientRect().top")
+        """Where the link stands once the page is at rest: what is above it may still be coming."""
+        return link.evaluate("""async n => {
+          let was = NaN, calm = 0;
+          for (let k = 0; k < 60 && calm < 5; k++) { const now = n.getBoundingClientRect().top; calm = now === was ? calm + 1 : 0; was = now; await new Promise(done => setTimeout(done, 50)); }
+          return was; }""")
 
     def shot(self, name):
         if SHOTS:
