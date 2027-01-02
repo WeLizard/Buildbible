@@ -60,6 +60,8 @@ test = [
     "scipy>=1.11",
     # The parts of a character's build look at pictures of the model.
     "opencv-python-headless>=4.11",
+    # Roads on a picture of a map are thinned to lines.
+    "scikit-image>=0.25",
     # test_capability_library builds an example wheel offline with this interpreter's own tools.
     "setuptools>=61.0",
     "wheel"

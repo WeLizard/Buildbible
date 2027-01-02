@@ -30,6 +30,7 @@ BuildBible не включает их в себя и ничего не став�
 | [RGB MoCap](https://github.com/toyxyz/toyxyz_RGBMocap) | движение тела, кистей и лица из ролика | своя лицензия автора; модель тела SMPL-X закрыта для коммерческой работы без договора | бесплатно, на своём компьютере |
 | [PhysFauna](https://github.com/yoharol/PhysFauna) | шаг, бег и стойка зверя на четырёх лапах из ролика | код MIT; веса CC BY-NC-SA 4.0 — только для некоммерческой работы | бесплатно, на своём компьютере |
 | [SAM 3D Body](https://github.com/facebookresearch/sam-3d-body) | поза и движение тела из ролика | SAM License | бесплатно, на своём компьютере |
+| [SAM 3.1](https://github.com/facebookresearch/sam3) | вода, лес, дороги и дома на снимке сверху | SAM License | бесплатно, на своём компьютере |
 | [Newton](https://github.com/newton-physics/newton) | расчёт ткани | Apache-2.0 | бесплатно, на своём компьютере |
 | [Gait Motion](https://github.com/na-bey/gait-motion) | ходьба и бег с нужной скоростью и шагом: углы шага — его, остальное посчитано в BuildBible | MIT | бесплатно, на своём компьютере |
 | [Ajian Motion](https://github.com/Ajian-Motion/ajian-motion) | редактируемые жесты | MIT; у полного комплекта и проигрывателя свои ограничения (NOTICE.md) | бесплатно, на своём компьютере |
