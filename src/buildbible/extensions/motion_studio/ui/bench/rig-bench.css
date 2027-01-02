@@ -2,7 +2,7 @@
 .bench[data-ws="rig"] > :not(.bn-tabs, .bn-middle, .rb),
 .bench[data-ws="rig"] .bn-middle > :not(.bn-scene),
 .bench[data-ws="rig"] .bn-scene > :not(.bn-canvas) { display: none !important; }
-.bench .bn-tabs { overflow-x: auto; scrollbar-width: thin; }
+.bench:is(.is-narrow, .is-tall) .bn-tabs { overflow-x: auto; scrollbar-width: thin; }  /* in a wide place a scrolled row would cut off what is said under a tab */
 .rb { position: absolute; inset: 72px 12px 12px; display: grid; grid-template-columns: clamp(236px, 19.5%, 320px) minmax(0, 1fr) clamp(265px, 23%, 396px);
   grid-template-rows: minmax(0, 1fr); gap: 12px; z-index: 3; container-type: inline-size; }
 .rb :is(.rb-left, .rb-right) { align-self: start; max-height: 100%; overflow: hidden auto; min-width: 0; scrollbar-width: thin; overflow-wrap: anywhere; }

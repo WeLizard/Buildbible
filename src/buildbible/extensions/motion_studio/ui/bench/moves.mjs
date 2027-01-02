@@ -207,7 +207,10 @@ export function mountMoves(ctx) {
     const blocked = m.blocked ? m.blocked.includes(i) : !stageAllowed(m, i);
     const word = skipped ? 'не требуется по выбранному маршруту' : blocked ? `заблокировано до принятия: ${M.data.stages[m.now.stage]}`
       : reviewNote(it) || (!it ? 'ещё нет' : it.verdict ? MARKS[it.verdict].done : it.stale ? 'файл изменён после оценки' : 'ждёт оценки');
-    return { state: skipped || blocked ? 'none' : it?.verdict || (it ? 'wait' : 'none'), word, past: skipped || blocked };
+    // beside the name of the stage there is room for a word or two; the whole sentence is the hint
+    const covered = !skipped && !blocked && it && !it.verdict && it.review_covered_by != null && !it.refusal_pending;
+    const brief = skipped || blocked || !reviewNote(it) ? word : it.refusal_pending ? 'подтвердите версию' : it.review_covered_by == null ? 'нужна новая оценка' : covered ? 'пройден' : MARKS[it.verdict].done;
+    return { state: skipped || blocked ? 'none' : it?.verdict || (it ? 'wait' : 'none'), word, brief, covered: Boolean(covered), past: skipped || blocked };
   }
 
   function dot(m, stage) {
@@ -583,8 +586,8 @@ export function mountMoves(ctx) {
     path() {
       const m = current();
       return m ? m.steps.map((_, i) => {
-        const { state, word } = stageInfo(m, i);
-        return { title: M.data.stages[i], own: M.data.own[i], state, now: i === M.stage, says: word, run: () => open(m.code, i) };
+        const { state, word, brief, covered } = stageInfo(m, i);
+        return { title: M.data.stages[i], own: M.data.own[i], state: covered ? 'covered' : state, now: i === M.stage, says: word, brief, run: () => open(m.code, i) };
       }) : [];
     },
     /** The movement one of whose files this is, opened at that very attempt; false when it is of none. */

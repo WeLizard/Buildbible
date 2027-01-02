@@ -110,11 +110,11 @@ export function mountBench(host, env) {
     file: null, perf: null, clipName: '', sources: { base: null, strips: new Map(), face: null }, doc: newDoc(), history: new History(),
     files: new Map(), t: 0, playing: false, loop: true, speed: 1, sel: -1, part: '', tool: 'turn', local: true, spread: 0.2,
     keys: new Set(), item: '', range: null, marks: [], bodyMarks: [], hints: [], filmMarks: [], film: null, like: null, pace: 0, layer: '', four: false, hands: false, faces: true, bones: null, follow: true, ground: '', ruler: false, trail: false, arcStrength: 65, heft: false, notes: true,
-    shut: { edit: true }, tracks: false, tall: 'rows', folds: { layers: false }, free: { l: 0, r: 1, t: 0, b: 1 }, open: { l: 0, r: 1, t: 0, b: 1 },
+    shut: { edit: true }, shutRight: {}, line: false, tracks: false, tall: 'rows', folds: { layers: false }, free: { l: 0, r: 1, t: 0, b: 1 }, open: { l: 0, r: 1, t: 0, b: 1 },
     video: 'off', ghost: null, ghostOn: false, axes: [true, true, true], query: '', kind: 'clip', load: 0, showing: 0, opening: 0, turn: 0, era: 0, begun: false, first: null, waiting: null, filmKey: '', dirty: false, kept: '', saved: [], prop: null, resourceProp: null,
   };
   try { Object.assign(B, JSON.parse(localStorage.getItem(KEEP_LOOK) || '{}')); } catch (e) { /* no storage */ }
-  const keepLook = () => { try { localStorage.setItem(KEEP_LOOK, JSON.stringify({ bones: B.bones, faces: B.faces, follow: B.follow, ground: B.ground, ruler: B.ruler, notes: B.notes, shut: B.shut, tracks: B.tracks, tall: B.tall, folds: B.folds })); } catch (e) { /* no storage */ } };
+  const keepLook = () => { try { localStorage.setItem(KEEP_LOOK, JSON.stringify({ bones: B.bones, faces: B.faces, follow: B.follow, ground: B.ground, ruler: B.ruler, notes: B.notes, shut: B.shut, shutRight: B.shutRight, line: B.line, tracks: B.tracks, tall: B.tall, folds: B.folds })); } catch (e) { /* no storage */ } };
   const facing = () => B.ws === 'edit' && B.side.edit === 'face' && leftOpen();  // the card of the face is open: the face has to be seen
   const bonesOn = () => B.bones ?? (B.ws === 'edit' && !facing());  // light bones help to correct and hinder to judge
   const D = {};
@@ -182,7 +182,8 @@ export function mountBench(host, env) {
     D.timeHost = el('div', { class: 'bn-time' });
     D.scheme = el('div', { class: 'bn-scheme', role: 'group', 'aria-label': 'Состояния набора и переходы между ними', hidden: true });
     const grip = el('div', { class: 'bn-grip', role: 'separator', 'aria-orientation': 'horizontal', title: 'Потяните: выше или ниже', on: { pointerdown: dragDock } });
-    D.bottom = el('section', { class: 'bn-dock bn-glass', 'aria-label': 'Время' }, grip, D.chips, D.timeHost, D.scheme, D.transport);
+    D.bottom = el('section', { class: 'bn-dock bn-glass', 'aria-label': 'Время' }, grip, D.chips, D.timeHost, D.scheme, D.transport,
+      knob('down', 'Развернуть: этапы, дорожки и кнопки с подписями', () => setLine(false), { cls: 'bn-unline' }));
     setChildren(host, D.middle, D.tabs, D.what, D.caption, D.set, D.rail, D.left, D.looks, D.right, D.bottom);
     B.cardOpen = leftOpen;
     B.calls = new Calls(D.scene);
@@ -247,7 +248,7 @@ export function mountBench(host, env) {
     const card = !narrow && !tall && seen(D.right) ? D.right.offsetWidth + 12 : 0;
     host.style.setProperty('--card-r', `${card}px`);
     // the line of time stands between the cards while it fits there, otherwise it takes the whole bottom
-    host.classList.toggle('is-under', !narrow && !tall && W - (seen(D.left) ? D.left.offsetLeft + D.left.offsetWidth : rail) - card - 36 < 700);
+    host.classList.toggle('is-under', !narrow && !tall && W - (seen(D.left) ? D.left.offsetLeft + D.left.offsetWidth : rail) - card - 36 < (host.classList.contains('is-line') ? 1000 : 700));
     const looks = seen(D.looks) ? D.looks.offsetWidth + 12 : 0;
     const row = tall ? Math.max(0, ...[D.left, D.right].filter(seen).map(n => n.offsetHeight + 12)) : 0;
     // whoever works on a face has to see it: its card takes its place even in a small window, and in a tiny one it goes under the face
@@ -1710,26 +1711,26 @@ export function mountBench(host, env) {
 
   function paintTools() {
     if (B.ws === 'rig') return;
-    const has = Boolean(B.perf) && !B.watch, edit = B.ws === 'edit', sep = () => el('i', { class: 'bn-sep' }), side = B.side[B.ws];
+    const has = Boolean(B.perf) && !B.watch, edit = B.ws === 'edit', sep = () => el('i', { class: 'bn-sep' }), side = B.side[B.ws], narrow = host.classList.contains('is-narrow');
     setChildren(D.rail,
       SIDES[B.ws].map(([id, title, pic]) => knob(pic, title, () => pressSide(id), { label: true, active: leftOpen() && side === id, badge: id === 'check' ? B.filmMarks.length + B.bodyMarks.length : 0 })),
       edit ? [sep(), TOOLS.map(t => knob(t.icon, t.title, () => setTool(t.id), { label: true, key: t.key, active: B.tool === t.id, disabled: !has }))] : null,
       sep(), knob('tools', 'Инструменты', () => toolbox.open(kindNow()), { label: true }), knob('atlas', 'Атлас', () => atlas.open(), { label: true }));
     const toggle = (pic, title, key, after = applyViews) => knob(pic, title, () => { B[key] = !B[key]; keepLook(); after(); paintTools(); }, { active: B[key], disabled: !has });
     setChildren(D.looks,
-      knob('note', reviewing() ? 'Оценка и замечания' : 'Свойства', () => { host.classList.toggle('show-right'); host.classList.remove('show-left'); layout(); }, { cls: 'bn-only-narrow' }),
+      narrow || !rightOpen() ? knob('side', rightOpen() ? 'Убрать карточку' : `Открыть «${RIGHT_NAME()}»`, () => showRight(!rightOpen())) : null,
       B.watch ? null : [
         knob('frame', 'Показать целиком', () => frame(), { key: 'F', disabled: !has }), toggle('follow', 'Камера идёт за персонажем', 'follow', () => {}), knob('ruler', 'Линейка на полу: сколько персонаж прошёл', () => ground.flip(), { active: ground.ruled, disabled: !has || !B.sources.base || inSet() }), sep(),
         knob('bone', 'Кости', () => { B.bones = !bonesOn(); keepLook(); paintTools(); }, { active: bonesOn(), disabled: !has }), toggle('tag', 'Подписи у тела', 'notes', () => {}),
         B.perf?.scales ? toggle('scales', 'Вес и равновесие: где середина тяжести и на чём она стоит', 'heft', () => {}) : null,
         edit ? toggle('trail', 'Путь выбранной кости', 'trail', () => {
           paintTrail(); paintRight();
-          if (B.trail) { D.right.scrollTop = 0; if (host.classList.contains('is-narrow')) { host.classList.add('show-right'); host.classList.remove('show-left'); layout(); } }
+          if (B.trail) { D.right.scrollTop = 0; showRight(); }
         }) : null,
         edit ? knob('ghost', 'Как было до правок', () => showGhost(!B.ghostOn).catch(e => toast(e.message, 'bad')), { active: B.ghostOn, disabled: !has }) : null, sep(),
         toggle('four', 'Четыре вида', 'four'), toggle('hand', 'Кисти крупно', 'hands'), B.perf?.faceSpot() ? toggle('face', 'Лицо крупно: ролик и персонаж', 'faces') : null],
       knob('pie', 'Меню по кругу', ev => { const b = D.scene.getBoundingClientRect(); B.pie.open(b.left + (B.free.l + B.free.r) / 2, b.top + (B.free.t + B.free.b) / 2); ev.stopPropagation(); }, { key: 'правая кнопка мыши' }));
-    D.looks.hidden = Boolean(B.watch) && !host.classList.contains('is-narrow');
+    D.looks.hidden = Boolean(B.watch) && !narrow && rightOpen();
     setChildren(D.set, B.watch ? null : dotted([
       inSet() ? null : el('span', { class: 'bn-muted bn-rate' }, `${fps()} к/с`),
       B.doc.video && !inSet() ? el('label', { class: 'bn-field' }, 'Видео', el('select', { on: { change: ev => { B.video = ev.target.value; applyViews(); } } }, [['off', 'скрыто'], ['pip', 'в углу'], ['side', 'рядом']].map(([v, t]) => el('option', { value: v, selected: B.video === v }, t)))) : null,
@@ -1785,7 +1786,7 @@ export function mountBench(host, env) {
     const clips = !reviewing() && !path.length && (B.baseFile?.clips.length || 0) > 1 ? B.baseFile.clips : [];
     const pics = ['film', 'capture', 'body', 'game'];
     setChildren(D.chips, path.flatMap((s, i) => [i ? el('i', { class: 'bn-arrow' }) : null,
-      el('button', { type: 'button', class: `bn-stage is-${s.state}`, 'aria-current': s.now && reviewing() ? 'step' : null, title: `${s.title}: ${s.says}${s.own && s.own !== s.title ? `. В проекте этот этап называется «${s.own}»` : ''}`, on: { click: s.run } }, icon(pics[Math.min(i, 3)], 16), el('span', {}, s.title), el('small', {}, s.says))]),
+      el('button', { type: 'button', class: `bn-stage is-${s.state}`, 'aria-current': s.now && reviewing() ? 'step' : null, title: `${s.title}: ${s.says}${s.own && s.own !== s.title ? `. В проекте этот этап называется «${s.own}»` : ''}`, on: { click: s.run } }, icon(pics[Math.min(i, 3)], 16), el('span', {}, s.title), el('small', {}, s.brief))]),
     clips.map(c => el('button', { type: 'button', class: 'bn-stage', 'aria-current': c.name === B.clipName ? 'step' : null, on: { click: () => openClip(B.baseFile, c.name) } }, el('span', {}, clipTitle(c.name)), el('small', {}, `${num(c.duration, 1)} с`))));
     D.chips.hidden = !path.length && !clips.length;
     D.chips.classList.toggle('is-clips', clips.length > 0);
@@ -1807,13 +1808,14 @@ export function mountBench(host, env) {
       el('div', { class: 'bn-group' }, el('label', { class: 'bn-field' }, 'Кадр', D.frame), D.clock),
       el('div', { class: 'bn-group' }, k('loop', 'Повторять', () => { B.loop = !B.loop; paintTransport(); }, { active: B.loop }),
         el('select', { class: 'bn-pick', 'aria-label': 'Скорость', on: { change: ev => { B.speed = Number(ev.target.value); } } }, [0.1, 0.25, 0.5, 1, 2].map(v => el('option', { value: v, selected: v === B.speed }, `${num(v, v < 1 ? (v === 0.25 ? 2 : 1) : 0)}×`)))),
-      edit ? el('div', { class: 'bn-group' }, k('undo', 'Отменить', () => step(B.history.undo()), { disabled: !B.history.past?.length, key: 'Ctrl+Z' }), k('redo', 'Вернуть', () => step(B.history.redo()), { disabled: !B.history.future?.length, key: 'Ctrl+Shift+Z' }),
+      edit ? el('div', { class: 'bn-group bn-undo' }, k('undo', 'Отменить', () => step(B.history.undo()), { disabled: !B.history.past?.length, key: 'Ctrl+Z' }), k('redo', 'Вернуть', () => step(B.history.redo()), { disabled: !B.history.future?.length, key: 'Ctrl+Shift+Z' }),
         k('bin', 'Удалить выбранное', removeChosen, { disabled: !(B.keys.size || B.item), key: 'Delete' })) : null,
       el('div', { class: 'bn-group bn-end' },
         B.range ? press('Весь клип', () => { B.range = null; B.timeline.fit(); paintTime(); paintRight(); paintTransport(); }, { icon: 'whole', hint: 'Снять выделенный отрезок' }) : null,
         press('Пометка', () => (spots.armed ? spots.disarm() : moves.mark()), { icon: 'mark', active: spots?.armed, disabled: !has, hint: 'Показать место на персонаже или на видео и написать, что не так. Клавиша M' }),
         press('Дорожки', () => setTimeView('rows'), { icon: 'rows', active: B.tracks && B.timeline.view === 'rows', disabled: !has, hint: 'Дорожки по времени' }),
-        edit ? press('Кривые', () => setTimeView('curves'), { icon: 'curves', active: B.tracks && B.timeline.view === 'curves', disabled: !has, hint: 'Кривые выбранной кости' }) : null));
+        edit ? press('Кривые', () => setTimeView('curves'), { icon: 'curves', active: B.tracks && B.timeline.view === 'curves', disabled: !has, hint: 'Кривые выбранной кости' }) : null,
+        B.line ? null : knob('down', 'Свернуть низ в одну строку', () => setLine(true), { cls: 'bn-to-line' })));
     showTime();
     fitDock();
   }
@@ -1832,16 +1834,28 @@ export function mountBench(host, env) {
     fitDock();
   }
 
-  /** The last buttons of the dock keep only their pictures where their words do not fit. */
+  /** The last buttons of the dock keep only their pictures where their words do not fit. The stages give up what is said of them,
+   *  then their pictures and arrows, before one of them would leave the sight: the colour and the hint still say it. */
   function fitDock() {
+    D.chips.classList.remove('is-names', 'is-bare');
+    if (!D.chips.classList.contains('is-clips') && seen(D.chips)) {
+      if ([...D.chips.querySelectorAll('small')].some(n => n.scrollWidth > n.clientWidth + 1)) D.chips.classList.add('is-names');
+      if (D.chips.scrollWidth > D.chips.clientWidth + 1) D.chips.classList.add('is-names', 'is-bare');
+    }
     D.transport.classList.remove('is-crowded');
     if (!host.classList.contains('is-tight')) D.transport.classList.toggle('is-crowded', D.transport.scrollWidth > D.transport.clientWidth + 1);
   }
 
   /** The line of time opens into rows or curves; a second press folds it back into one line. */
   function setTimeView(v) {
-    const same = B.tracks && B.tall === v;
-    B.tracks = !same; B.tall = v;
+    const same = !B.line && B.tracks && B.tall === v;
+    B.line = false; B.tracks = !same; B.tall = v;
+    keepLook(); paintTime(); paintTransport(); layout();
+  }
+
+  /** The whole bottom in one row: the buttons of time and the line itself; the stages and the tracks come back with it. */
+  function setLine(on) {
+    B.line = on;
     keepLook(); paintTime(); paintTransport(); layout();
   }
 
@@ -1855,10 +1869,11 @@ export function mountBench(host, env) {
   function paintTime() {
     const own = inSet();
     host.classList.toggle('is-set', own);
+    host.classList.toggle('is-line', B.line && !own);  // the scheme of a set is what one works with there: it is not folded
     D.timeHost.hidden = own; D.scheme.hidden = !own;
     if (own) { D.chips.hidden = true; host.classList.remove('is-tracks'); B.wasTall = false; set.scheme(D.scheme); return; }
     const perf = B.perf, review = reviewing();
-    const tall = B.tracks && Boolean(B.watch?.path || (!B.watch && B.sources.base));  // an empty stage has no use for a tall line of time
+    const tall = B.tracks && !B.line && Boolean(B.watch?.path || (!B.watch && B.sources.base));  // an empty stage has no use for a tall line of time
     B.timeline.view = !tall ? 'mini' : review || B.watch ? 'rows' : B.tall;
     if (host.classList.toggle('is-tracks', tall) !== B.wasTall) { B.wasTall = tall; layout(); }
     const remarks = { id: 'remarks', type: 'remarks', title: 'Замечания', items: moves.rows() };
@@ -1975,6 +1990,17 @@ export function mountBench(host, env) {
     const list = D.left.querySelector('.bn-scroll');
     if (list) list.scrollTop = keep;
   }
+
+  /** The card on the right is put away as the left one is, each tab remembers it; what has to be shown there brings it back. */
+  const RIGHT_NAME = () => (reviewing() ? 'Оценка и замечания' : 'Свойства');
+  const rightOpen = () => (host.classList.contains('is-narrow') ? host.classList.contains('show-right') : !B.shutRight[B.ws]);
+  function showRight(on = true) {
+    if (host.classList.contains('is-narrow')) { host.classList.toggle('show-right', on); if (on) host.classList.remove('show-left'); }
+    else if (on !== rightOpen()) { B.shutRight = { ...B.shutRight, [B.ws]: !on }; keepLook(); sideAway(); }
+    paintTools(); layout();
+  }
+  const sideAway = () => host.classList.toggle('no-right', Boolean(B.shutRight[B.ws]) && B.ws !== 'rig');
+  const putRight = (...body) => setChildren(D.right, knob('close', 'Убрать карточку', () => showRight(false), { cls: 'bn-away' }), ...body);
 
   /** A press on the rail: another card comes out, the same one goes away. */
   function pressSide(id) {
@@ -2349,23 +2375,24 @@ export function mountBench(host, env) {
   }
 
   function paintRight() {
+    sideAway();
     if (B.ws === 'rig') return;
     D.right.hidden = false;
-    if (inSet()) { const top = D.right.scrollTop; keepFocus(D.right, () => setChildren(D.right, set.right())); D.right.scrollTop = top; return; }
+    if (inSet()) { const top = D.right.scrollTop; keepFocus(D.right, () => putRight(set.right())); D.right.scrollTop = top; return; }
     if (reviewing()) {
       const top = D.right.scrollTop;
-      keepFocus(D.right, () => setChildren(D.right, moves.panel(), B.watch ? null : [moves.item()?.model ? stanceBox() : null, marksBox()]));
+      keepFocus(D.right, () => putRight(moves.panel(), B.watch ? null : [moves.item()?.model ? stanceBox() : null, marksBox()]));
       D.right.scrollTop = top;
       return;
     }
     if (!B.perf) {
       D.right.hidden = !B.resourceProp;
-      if (B.resourceProp) setChildren(D.right, propBox());
+      if (B.resourceProp) putRight(propBox());
       return;
     }
     const keep = D.right.scrollTop;
-    if (physics.open) { setChildren(D.right, physics.right()); D.right.scrollTop = keep; return; }
-    keepFocus(D.right, () => setChildren(D.right, B.resourceProp ? propBox() : null, anew.news(), cloth.news(), arcBox(), B.item ? itemBox() : null, B.range && !B.item ? rangeBox() : null, anew.laid(), B.sel < 0 ? physics.frozenBox() : null, boneBox(), handBox(), handWaysBox(), shapesBox(), stanceBox(), layersBox(), B.resourceProp ? null : propBox(), clipBox()));
+    if (physics.open) { putRight(physics.right()); D.right.scrollTop = keep; return; }
+    keepFocus(D.right, () => putRight(B.resourceProp ? propBox() : null, anew.news(), cloth.news(), arcBox(), B.item ? itemBox() : null, B.range && !B.item ? rangeBox() : null, anew.laid(), B.sel < 0 ? physics.frozenBox() : null, boneBox(), handBox(), handWaysBox(), shapesBox(), stanceBox(), layersBox(), B.resourceProp ? null : propBox(), clipBox()));
     D.right.scrollTop = keep;
     paintAngles();
   }
@@ -2473,6 +2500,7 @@ export function mountBench(host, env) {
     const long = Math.min(1, duration()), from = snap(Math.min(duration() - long, Math.max(0, B.t - long / 2)));
     B.range = [from, snap(from + long)]; B.rangeRow = '';
     paintTime(); paintRight();
+    if (focusWords) showRight();
     if (focusWords) D.right.querySelector('[data-focus="piece-says"]')?.focus({ preventScroll: true });
   }
 
@@ -2648,7 +2676,7 @@ export function mountBench(host, env) {
     parts: () => (B.watch ? null : B.perf?.rig.parts.map(p => ({ id: p.id, title: p.title }))), part: () => (B.watch || B.sel < 0 ? null : { id: B.part, title: partTitle(B.part) }),
     goto: (t, until, part) => { B.range = until !== null && until !== undefined ? [t, until] : null; if (part && B.perf && !B.watch && B.perf.partBones[part]) B.part = part; seek(t); },
     side: id => { B.side[B.ws] = id; }, begin: () => start.open(), batch: () => [runs.batch(), relay.batch()],
-    focus: key => { const n = [...spots.card.querySelectorAll('[data-focus]'), ...D.right.querySelectorAll('[data-focus]')].find(x => x.dataset.focus === key); if (!n) return; if (D.right.contains(n)) host.classList.add('show-right'); n.focus({ preventScroll: true }); },
+    focus: key => { const n = [...spots.card.querySelectorAll('[data-focus]'), ...D.right.querySelectorAll('[data-focus]')].find(x => x.dataset.focus === key); if (!n) return; if (D.right.contains(n)) showRight(); n.focus({ preventScroll: true }); },
     openKey,
     point: () => spots.arm(), repaintMark: () => paintTransport(),
     /** The camera stands where it stood when the place was shown; the figure may have gone since, so after its step. */
@@ -2730,7 +2758,7 @@ export function mountBench(host, env) {
     B.at = { code, stage: relay.bodyStage(m) };
     if (!(await openClip(B.file, code))) return;
     B.doc.title = idea?.title || code; B.doc.base.still = STILL; settle({ title: B.doc.title, base: B.doc.base });
-    Object.assign(B, { tracks: true }); B.side.edit = 'parts'; B.shut.edit = false;
+    Object.assign(B, { tracks: true, line: false }); B.side.edit = 'parts'; B.shut.edit = false;
     setWorkspace('edit');
   }
 
@@ -2748,7 +2776,7 @@ export function mountBench(host, env) {
     if (t.open === 'agent') { if (m) relay.askAgent(m, t.ask); else env.askAgent(t.ask); } else if (t.open === 'atlas') atlas.open();
     else if (t.open.startsWith('tool:')) env.openTool(t.open.slice(5)); else if (t.open.startsWith('face:')) openFace(t.open.slice(5));
     else if (t.open === 'edit') side('edit', 'parts'); else if (t.open === 'physics') side('edit', 'physics'); else if (t.open === 'check') side('edit', 'check');
-    else if (t.open === 'piece') { side('edit', 'parts'); const at = Math.min(Math.max(0, B.t - 0.5), Math.max(0, duration() - 1)); B.range = [snap(at), snap(at + 1)]; B.tracks = true; paintAll(); host.classList.remove('show-left'); host.classList.add('show-right'); layout(); } else if (t.open === 'set') { B.side.game = 'pack'; side('game', 'pack'); }
+    else if (t.open === 'piece') { side('edit', 'parts'); const at = Math.min(Math.max(0, B.t - 0.5), Math.max(0, duration() - 1)); B.range = [snap(at), snap(at + 1)]; B.tracks = true; B.line = false; paintAll(); showRight(); } else if (t.open === 'set') { B.side.game = 'pack'; side('game', 'pack'); }
     else if (t.open === 'body') side('body', 'make'); else if (t.open === 'rig') { rigs.unfold(); side('body', 'make'); }
     else if (!fits) start.open(m ? { track: m.track } : {});
     else if (makerBy(t.open)) relay.goRecipe(t.open, m.code, m.steps[1]?.find(it => it.key === moves.state.key));

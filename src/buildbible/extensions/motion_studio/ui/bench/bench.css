@@ -41,7 +41,8 @@
 [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transition-delay: .25s; }
 .bn-rail [data-tip]::after { left: calc(100% + 10px); bottom: auto; top: 50%; transform: translateY(-50%); }
 .bn-looks [data-tip]::after { left: auto; right: calc(100% + 10px); bottom: auto; top: 50%; transform: translateY(-50%); }
-.bn-card-head [data-tip]::after { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); transform: none; }
+.bn-dock :is(.bn-to-line, .bn-unline)[data-tip]::after { left: auto; right: 0; transform: none; }
+.bn-card-head [data-tip]::after, .bn-away[data-tip]::after { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); transform: none; }
 
 :is(.bench, .bn-forms) input, :is(.bench, .bn-forms) select, :is(.bench, .bn-forms) textarea { font: inherit; color: var(--paper); background-color: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; min-width: 0; min-height: 0; }
 :is(.bench, .bn-forms) input:hover, :is(.bench, .bn-forms) select:hover, :is(.bench, .bn-forms) textarea:hover { border-color: var(--line-strong); }
@@ -147,7 +148,7 @@
 .bench .bn-tabs .bn-film-entry { margin-left: 3px; border-color: var(--teal-dim); background: var(--teal-fill); color: var(--paper); }
 .bench .bn-tabs .bn-film-entry:hover { border-color: var(--teal); background: var(--teal-fill); color: #fff; }
 .bn-tabs button[aria-current] .bn-icon { color: var(--teal); }
-.bn-tabs button > small { position: absolute; left: 50%; top: calc(100% + 5px); transform: translateX(-50%); padding: 0 7px; border: 1px solid var(--panel-edge); border-radius: 5px; background: var(--panel); color: var(--teal); font-size: 11px; line-height: 16px; white-space: nowrap; }
+.bn-tabs button > small { position: absolute; left: 50%; top: calc(100% - 1px); transform: translateX(-50%); padding: 0 7px; border: 1px solid var(--panel-edge); border-radius: 5px; background: var(--panel); color: var(--teal); font-size: 11px; line-height: 16px; white-space: nowrap; }
 .bn-strip { position: absolute; z-index: 5; top: 68px; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 10px; border-radius: 8px; white-space: nowrap; }
 .bn-what { left: 12px; color: var(--paper); }
 .bn-set { right: 12px; overflow-x: auto; scrollbar-width: none; }
@@ -173,6 +174,12 @@
 .bn-rail > *, .bn-looks > * { flex: none; }
 .bn-card { position: absolute; z-index: 4; display: flex; flex-direction: column; overflow: hidden; top: 130px; max-height: calc(100% - 142px); }
 .bn-left { left: max(100px, calc(var(--rail-r, 0px) + 8px)); width: var(--card-w); }
+.bench .bn-right > .bn-away { position: absolute; z-index: 2; top: 6px; right: 6px; width: 26px; height: 26px; }
+.bn-right > .bn-away + * > :first-child { padding-right: 30px; }
+.bn-right > .bn-away:last-child { display: none; }
+.bench.no-right:not(.is-narrow) .bn-right { display: none; }
+.bench .bn-dock button.bn-unline { display: none; order: 2; margin: 0 8px 0 0; }
+.bench .bn-unline .bn-icon { transform: rotate(180deg); }
 .bn-right { right: 12px; top: 110px; max-height: calc(100% - 122px); width: var(--props-w); overflow: auto; }
 .bn-card-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 7px 7px 7px 13px; border-bottom: 1px solid var(--line); }
 .bn-card-head h2 { font-size: 14px; }
@@ -192,6 +199,12 @@
 .bench button.bn-stage:hover { background: var(--chip-up); }
 .bench button.bn-stage[aria-current] { background: linear-gradient(#2c5361, #274753); border-color: var(--teal); box-shadow: 0 0 14px rgba(111, 211, 220, .26); }
 .bn-stage small { color: var(--graphite); font-size: 12px; }
+.bn-path:not(.is-clips) button.bn-stage { flex: 0 1 auto; min-width: 0; }  /* the names of the stages stay whole, what is said of them yields */
+.bn-path:not(.is-clips) .bn-stage > :not(small) { flex: none; }
+.bn-path:not(.is-clips) .bn-stage small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bn-path.is-names .bn-stage small, .bn-path.is-bare .bn-icon, .bn-path.is-bare .bn-arrow { display: none; }
+.bn-path.is-bare button.bn-stage { padding-inline: 8px; }
+.bn-path.is-bare .is-like { color: var(--green); } .bn-path.is-bare :is(.is-wait, .is-rework) { color: var(--amber); } .bn-path.is-bare .is-dislike { color: var(--red); }
 .bn-stage.is-none { opacity: .72; }
 .bn-stage.is-none small { display: none; }
 .bn-stage.is-wait small { color: var(--amber); }
@@ -387,6 +400,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bench .bn-verdict.is-rework[aria-pressed="true"] { background: rgba(104, 76, 28, .8); border-color: var(--amber); color: #fff4df; }
 .bench .bn-verdict.is-dislike[aria-pressed="true"] { background: rgba(107, 46, 38, .8); border-color: var(--red); color: #ffece8; }
 .bn-warn { color: var(--amber); }
+.bn-warn > .bn-btn { margin-left: 8px; }
 .bn-remark { display: flex; align-items: center; gap: 6px; border-left: 3px solid var(--amber); padding-left: 9px; }
 .bn-remark.is-drop { border-left-color: var(--red); }
 .bn-remark.is-keep { border-left-color: var(--green); }
@@ -440,8 +454,6 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bn-physics-list { display: flex; flex-direction: column; gap: 4px; }
 
 /* A narrow window keeps the scene and the time; the cards open over the scene. */
-.bn-only-narrow { display: none !important; }
-.bench.is-narrow .bn-only-narrow { display: inline-flex !important; }
 .bench.is-narrow .bn-card { display: none; z-index: 8; width: min(420px, calc(100% - 100px)); max-height: min(calc(100% - 142px), max(320px, calc(100% - 130px - var(--dock-h, 0px)))); }
 .bench.is-narrow .bn-right { max-height: min(calc(100% - 122px), max(320px, calc(100% - 110px - var(--dock-h, 0px)))); right: 56px; }
 .bench.is-narrow.show-left .bn-left, .bench.is-narrow.show-right .bn-right { display: flex; }
@@ -492,6 +504,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bench.is-short .bn-rail .bn-knob.has-label { width: 38px; min-width: 0; height: 32px; }
 .bench.is-short .bn-rail .bn-knob.has-label > span { display: none; }
 .bench.is-short .bn-looks { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, auto); }
+.bench.is-short.no-right .bn-looks { grid-template-rows: repeat(7, auto); }
 .bench.is-short .bn-left { left: 68px; }
 .bench.is-tall .bn-tabs button > small { display: none; }
 
@@ -499,7 +512,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bench.is-low .bn-tabs { left: 12px; top: 6px; transform: none; padding: 3px; }
 .bench.is-low .bn-tabs button { height: 30px; padding: 0 10px; font-size: 13px; }
 .bench.is-low .bn-tabs button:not([aria-current]) > span { display: none; }
-.bench.is-low .bn-what, .bench.is-low .bn-caption, .bench.is-low .bn-path { display: none; }
+.bench.is-low .bn-what, .bench.is-low .bn-caption, .bench:is(.is-low, .is-line) .bn-path, .bench.is-low .bn-to-line { display: none; }
 .bench.is-low .bn-set { left: auto; right: 12px; top: 8px; max-width: calc(100% - 330px); }
 .bench.is-low.is-tight .bn-tabs { max-width: calc(100% - 24px); }
 .bench.is-low.is-tight .bn-set { left: 12px; right: 12px; top: 50px; max-width: none; }
@@ -507,14 +520,21 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bench.is-low .bn-rail, .bench.is-low .bn-looks, .bench.is-low .bn-card { top: 50px; }
 .bench.is-low .bn-rail, .bench.is-low .bn-looks { max-height: calc(100% - 60px - var(--in-b)); overflow: hidden auto; scrollbar-width: none; }
 .bench.is-low .bn-card { max-height: calc(100% - 60px); }
-.bench.is-low .bn-dock { bottom: 6px; flex-direction: row; align-items: center; }
-.bench.is-low .bn-time { order: 1; flex: 1 1 120px; min-width: 100px; height: 40px; margin: 2px 10px 2px 0; }
-.bench.is-low .bn-transport { flex: 0 1 auto; flex-wrap: nowrap; gap: 8px; border-top: 0; padding: 4px 8px; }
+.bench.is-low .bn-dock { bottom: 6px; }
+.bench:is(.is-low, .is-line) .bn-dock { flex-direction: row; align-items: center; }
+.bench.is-line:not(.is-low) .bn-dock button.bn-unline { display: inline-flex; flex: none; }
+.bench:is(.is-low, .is-line) .bn-time { order: 1; flex: 1 1 120px; min-width: 100px; height: 40px; margin: 2px 10px 2px 0; }
+.bench:is(.is-low, .is-line) .bn-transport { flex: 0 1 auto; flex-wrap: nowrap; gap: 8px; border-top: 0; padding: 4px 8px; }
 .bench .bn-transport .bn-btn { transition: background-color .15s, border-color .15s; }  /* a word that shrinks slowly would be measured half-way */
 .bench .bn-transport.is-crowded { gap: 8px; }
+/* One row in a small window: the play buttons and the line of time; the rest is a press away. */
+.bench.is-line.is-tight .bn-transport > :is(.bn-undo, .bn-end) { display: none; }
+.bench.is-line.is-tight .bn-transport { flex: none; }
+.bench.is-line.is-tight .bn-time { flex-basis: 60px; min-width: 60px; }
+@media (max-width: 560px) { .bench.is-line .bn-transport > .bn-group:not(:first-child) { display: none; } }
 .bench .bn-transport.is-crowded .bn-end .bn-btn,
-.bench.is-low .bn-transport .bn-field, .bench.is-low .bn-transport .bn-end .bn-btn { font-size: 0; gap: 0; }
-.bench.is-low .bn-transport .bn-field input { font-size: 14px; }
+.bench:is(.is-low, .is-line) .bn-transport .bn-field, .bench:is(.is-low, .is-line) .bn-transport .bn-end .bn-btn { font-size: 0; gap: 0; }
+.bench:is(.is-low, .is-line) .bn-transport .bn-field input { font-size: 14px; }
 .bench.is-low .bn-floor { grid-template-columns: minmax(80px, 1fr) auto auto; padding: 5px 12px; }
 .bench.is-low .bn-floor-speed > span, .bench.is-low .bn-floor > .bn-muted, .bench.is-low .bn-floor-acts:has(> .is-hint) { display: none; }
 .bench.is-low .bn-knob.has-label { width: 38px; min-width: 0; height: 34px; }
@@ -531,7 +551,7 @@ body:has(.is-bench) > .cx-toast.bad { border-color: rgba(240, 112, 92, .7); back
 .bench button.bn-spot-pin.is-done { opacity: .55; }
 /* The camera fits the space above the dock. A prompt must not resize it while a place is being marked. */
 .bench .bn-spot-say { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; margin: 0; padding: 8px 12px 2px; color: var(--paper); line-height: 1.2; pointer-events: none; }
-.bench .bn-spot-say:has(+ .bn-path[hidden]), .bench:is(.is-low, .is-tight) .bn-spot-say { top: auto; bottom: calc(100% + 6px); padding: 6px 12px; background: var(--panel); border-radius: 10px; }
+.bench .bn-spot-say:has(+ .bn-path[hidden]), .bench:is(.is-low, .is-tight, .is-line) .bn-spot-say { top: auto; bottom: calc(100% + 6px); padding: 6px 12px; background: var(--panel); border-radius: 10px; }
 .bench .bn-spot-say button { flex: none; pointer-events: auto; }
 .bn-path.is-away { visibility: hidden; }
 .bn-spot-card { position: absolute; left: 0; top: 0; width: 280px; max-width: calc(100% - 24px); padding: 0; pointer-events: auto; cursor: default; }
