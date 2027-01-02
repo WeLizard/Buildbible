@@ -41,7 +41,7 @@ READ = re.compile(
 )
 READ_GLOBAL = frozenset({
     "/api/health", "/api/session", "/api/connected", "/api/attention", "/api/questions", "/api/catalog",
-    "/api/projects", "/api/kits", "/api/tools", "/api/stubs", "/api/programs/catalog",
+    "/api/projects", "/api/kits", "/api/tools", "/api/stubs", "/api/stubs/in-work", "/api/programs/catalog",
 })
 READ_LEGACY = re.compile(
     r"/api/projects/[^/]+(?:/(?:tasks|documents|graph|objects(?:/[^/]+)?|assets/3d|questions|decisions|canon-sync))?"

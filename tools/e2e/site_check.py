@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import functools
 import http.server
+import json
 import os
 import sys
 import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -27,7 +29,7 @@ FLAWS = """() => { const out = [], wide = document.documentElement.scrollWidth -
   if (wide > 0) out.push(`the page is wider than the window by ${wide}`);
   for (const n of document.querySelectorAll('button, a, input, select, textarea, h1, h2')) {
     if (!n.checkVisibility({ visibilityProperty: true })) continue;
-    const at = n.getBoundingClientRect(), box = n.closest('.st-card, .st-mine, .st-send, dialog') || document.body, inside = box.getBoundingClientRect();
+    const at = n.getBoundingClientRect(), box = n.closest('.st-card, .iw-board, .st-mine, .st-send, dialog') || document.body, inside = box.getBoundingClientRect();
     if (at.right > inside.right + 1 || at.left < inside.left - 1) out.push(`${n.className || n.tagName} «${n.textContent.trim().slice(0, 30)}» is out of its box`);
     if (n.matches('textarea') && !n.value && n.scrollHeight > n.clientHeight + 1) out.push(`the hint of a note is cut off: ${n.clientWidth} px wide`);
     if (n.matches('button, a') && n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline') out.push(`«${n.textContent.trim().slice(0, 30)}» is cut off`);
@@ -35,6 +37,15 @@ FLAWS = """() => { const out = [], wide = document.documentElement.scrollWidth -
   return out; }"""
 
 pytestmark = pytest.mark.timeout(120)
+GITHUB = "https://api.github.com/repos/WeLizard/Buildbible/issues?"
+
+
+def report(number, title, body="", days=0, by="maker", labels=("in work",), **more):
+    """A report as GitHub gives it: opened three days before somebody last wrote in it ``days`` ago."""
+    heard = datetime.now(timezone.utc) - timedelta(days=days)
+    return {"number": number, "title": title, "body": body, "user": {"login": by}, "labels": [{"name": name} for name in labels],
+            "html_url": f"https://github.com/WeLizard/Buildbible/issues/{number}", "created_at": (heard - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "updated_at": heard.strftime("%Y-%m-%dT%H:%M:%SZ"), **more}
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -67,8 +78,10 @@ def page(place):
     context = browser.new_context(viewport={"width": 1440, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
     page, wrong = context.new_page(), []
     page.on("pageerror", lambda e: wrong.append(str(e)))
-    page.on("request", lambda r: wrong.append(f"asked outside: {r.url}") if not r.url.startswith((base, "data:")) else None)
-    page.base, page.wrong = base, wrong
+    page.on("request", lambda r: wrong.append(f"asked outside: {r.url}") if not r.url.startswith((base, "data:", GITHUB)) else None)
+    page.base, page.wrong, page.reports = base, wrong, []   # ``reports``: what GitHub answers, None — it does not
+    page.route(f"{GITHUB}**", lambda route: route.abort() if page.reports is None
+               else route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(page.reports)))
     page.goto(base)
     expect(page.locator(".st-card").first).to_be_visible()
     yield page
@@ -188,6 +201,66 @@ def test_a_narrow_window_has_a_way_down_to_the_sending(page):
     expect(page.locator(".st-tray")).to_be_hidden()
 
 
+def test_a_thing_is_taken_seen_by_everybody_let_go_and_picked_up(page):
+    card = page.locator(".st-card").first
+    name, one = card.locator(".sb-ov-title").inner_text(), card.locator(".st-open").get_attribute("data-open")
+    board = page.locator(".iw-board")
+    expect(board).to_contain_text("Пока никто ничего не взял")
+    expect(card.locator(".iw-line")).to_be_hidden()
+    # The button leads to the form with the card in it; what the person sends there is what comes back to the page.
+    take = card.get_by_role("link", name="Беру в работу")
+    asked = parse_qs(urlsplit(take.get_attribute("href")).query)
+    assert asked["template"] == ["take.yml"] and asked["title"] == [f"Беру: {name}"] and asked["what"][0].endswith(f"/Buildbible/#{one}")
+    page.reports = [report(7, asked["title"][0], f"### Какое дело / What you are making\n\n{asked['what'][0]}"),
+                    report(8, "Кнопка серая", labels=["bug"]), report(9, "Беру: правка", labels=[], pull_request={"url": "…"}),
+                    report(10, "Беру: Сад и трава", "Своё, чего в списке нет", labels=[], by="agent-of-somebody")]
+    page.context.route("https://github.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="form"))
+    with page.context.expect_page() as form:
+        take.click()
+    form.value.close()
+    page.evaluate("() => dispatchEvent(new Event('focus'))")   # the person comes back to the page
+    expect(card.locator(".iw-line")).to_contain_text("Делает maker с")
+    expect(card.get_by_role("link", name="Написать автору")).to_have_attribute("href", "https://github.com/WeLizard/Buildbible/issues/7")
+    expect(board.locator("li")).to_have_count(2)
+    expect(board).to_contain_text("Сад и трава")
+    shot(page, "taken")
+    board.get_by_role("button", name=name).click()
+    sheet = page.locator("dialog.st-sheet")
+    expect(sheet.locator(".iw-talk")).to_contain_text("закройте заявку, и дело снова свободно")
+    shot(page, "taken-sheet")
+    sheet.get_by_role("button", name="Задание агенту").click()
+    expect(sheet.get_by_role("button", name="Скопировано")).to_be_visible()
+    assert "это уже делают. Делает maker" in copied(page) and "issues/7" in copied(page)
+    page.keyboard.press("Escape")
+    expect(page).to_have_url(page.base)   # the sheet closes by a step back, and that is not done at once
+    # Two weeks of silence: the next one may pick it up, and the report says after whom.
+    page.reports = [report(7, f"Беру: {name}", days=15)]   # the card is known by its name too
+    page.reload()
+    expect(card.locator(".iw-line")).to_have_text("maker: без вестей 15 дней")
+    again = parse_qs(urlsplit(card.get_by_role("link", name="Подхватить").get_attribute("href")).query)
+    assert again["what"][0].endswith("Прежняя заявка: https://github.com/WeLizard/Buildbible/issues/7")
+    page.reports.append(report(11, f"Беру: {name}", by="second"))
+    page.reload()
+    expect(card.locator(".iw-line")).to_contain_text("Делает second с")
+    expect(board.locator("li")).to_have_count(1)   # the silent one no longer calls for somebody
+    shot(page, "picked-up")
+    page.reports = []   # closed
+    page.reload()
+    expect(board).to_contain_text("Пока никто ничего не взял")
+    expect(card.get_by_role("link", name="Беру в работу")).to_be_visible()
+
+
+def test_without_an_answer_of_github_the_page_is_the_same(page):
+    page.reports = None
+    page.reload()
+    board = page.locator(".iw-board")
+    expect(board).to_contain_text("GitHub не ответил")
+    expect(page.locator(".st-card .iw-go")).to_have_count(0)
+    page.reports = []
+    board.get_by_role("button", name="Спросить ещё раз").click()
+    expect(page.locator(".st-card .iw-go").first).to_be_visible()
+
+
 @pytest.mark.parametrize("lost", ["words.js", "site.js", "stubs.json"])
 def test_a_file_that_has_not_come_is_said_aloud(page, lost):
     page.route(f"**/{lost}*", lambda route: route.abort())
@@ -202,6 +275,10 @@ def test_a_file_that_has_not_come_is_said_aloud(page, lost):
 
 @pytest.mark.parametrize("font", ["", "Verdana, 'DejaVu Sans'"], ids=["own", "wide"])   # another system has wider letters
 def test_nothing_is_cut_off_at_any_width(page, font):
+    names = page.locator(".sb-ov-title")
+    page.reports = [report(20 + n, f"Беру: {names.nth(n).inner_text()}", by="a-maker-with-quite-a-long-name-39-signs", days=16 if n == 2 else 1) for n in range(8)]
+    page.reload()
+    expect(page.locator(".iw-board li")).to_have_count(6)
     if font:
         page.add_style_tag(content=f":root {{ --font-text: {font} !important; --font-ui: {font} !important; }} * {{ font-family: {font} !important; }}")
     for n in (0, 1, 5):

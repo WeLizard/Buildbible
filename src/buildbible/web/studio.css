@@ -585,7 +585,7 @@ main.studio-content {
 }
 .segmented button.active {
   background: var(--accent-color);
-  color: #fff;
+  color: var(--ink-deep);
   font-weight: 600;
 }
 .status {

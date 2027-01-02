@@ -162,7 +162,7 @@ FORMS = ROOT / ".github" / "ISSUE_TEMPLATE"
 def test_the_form_has_the_fields_the_link_fills(kind):
     form = (FORMS / kind["template"]).read_text(encoding="utf-8")
     ids = re.findall(r"^    id: (\w+)$", form, re.M)
-    assert ids == [f["id"] for f in kind["fields"]] + [reporting.FACTS, "clean"]
+    assert ids == [f["id"] for f in kind["fields"]] + ([] if kind.get("short") else [reporting.FACTS, "clean"])
     for field in kind["fields"]:
         block = form.split(f"id: {field['id']}\n")[1].split("  - type:")[0]
         assert ("required: true" in block) == bool(field.get("required")), field["id"]

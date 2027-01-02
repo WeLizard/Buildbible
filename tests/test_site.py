@@ -32,14 +32,18 @@ def test_who_asked_for_a_tool_and_our_own_numbers_stay_at_home(page):
     assert not [s["id"] for s in data["stubs"] if {"source", "cards", "places"} & set(s)]
 
 
-def test_the_page_is_whole_and_calls_nobody(page):
+def test_the_page_is_whole_and_asks_github_alone(page):
     text = (page / "index.html").read_text(encoding="utf-8")
     assert "{{" not in text
     loaded = re.findall(r'(?:src|<link rel="(?:icon|stylesheet|apple-touch-icon)"[^>]*href)="([^"]+)"', text)
     assert len(loaded) >= 7 and not [name for name in loaded if not (page / name.split("?")[0]).is_file()]
-    code = "".join((page / name).read_text(encoding="utf-8") for name in ("site.js", "stubs.js", "controls.js", "words.js"))
+    code = "".join((page / name).read_text(encoding="utf-8") for name in ("site.js", "stubs.js", "in-work.js", "controls.js", "words.js"))
     assert not re.search(r"https?://(?!www\.w3\.org)", code), "addresses come from the data: a copy of the project leads to its own place"
-    assert code.count("fetch(") == 1
+    assert code.count("fetch(") == 2, "the list of tools and, in the Studio, who makes what"
+    asked = re.findall(r"<script>(.*?)</script>", text, re.S)[0]
+    assert set(re.findall(r"https?://[\w.]+", asked)) == {"https://github.com", "https://api.github.com"} and asked.count("fetch(") == 1
+    rules = json.loads((page / "stubs.json").read_text(encoding="utf-8"))["in_work"]
+    assert rules["future"] in text and rules["repository"] in text and (ROOT / ".github" / "ISSUE_TEMPLATE" / rules["template"]).is_file()
 
 
 def test_the_rules_of_the_studio_are_taken_whole():

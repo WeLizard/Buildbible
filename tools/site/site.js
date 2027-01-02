@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const el = globalThis.BBControls.shell, { plural } = window.BBWords, sheets = window.BBStubs;
+  const el = globalThis.BBControls.shell, { plural } = window.BBWords, sheets = window.BBStubs, work = window.BBInWork;
   const PLACE = 'bb-future-tools/1', HERE = document.body.dataset.here;
   const LONGEST = 6500;   // GitHub takes an address of about 8 000 signs, and a Russian letter is six of them
   const tools = n => `${n} ${plural(n, 'инструмент', 'инструмента', 'инструментов')}`;
@@ -77,6 +77,14 @@
   }
   const discussion = (title, body) => `${data.repository}/discussions/new?${new URLSearchParams({ category: 'general', title, body })}`;
 
+  // Two agents of two people must not make the same thing: the errand says who has it, or how to take it.
+  function taken(stub) {
+    const one = work.of(stub);
+    if (one && !one.quiet) return [`Внимание, это уже делают. ${work.state(one)}: ${one.page}. До начала прочитай заявку, расскажи мне о ней и предложи договориться с автором.`];
+    return [`До начала посмотри, не взял ли его кто-то ещё: ${data.repository}/issues`,
+      `Свободно — предложи мне занять дело, чтобы другие его не начали: ${work.taking(stub, one)}`, 'Отправляю заявку я сам или ты, но только после моего «да». Закончили или передумали — заявку надо закрыть.'];
+  }
+
   function errand(stub) {
     const lines = (title, items) => [`${title}:`, ...items.map(item => `- ${item}`), ''], wish = mine.notes.get(stub.id);
     return [`Сделай для BuildBible инструмент «${stub.title}».`, '', stub.about, '', `Что есть сейчас: ${stub.exists}`, '',
@@ -87,7 +95,7 @@
       ...(wish ? ['Чего хочу я:', wish.trim(), ''] : []),
       `Как устроен инструмент и как его проверить: ${data.repository}/blob/HEAD/docs/MAKE_A_TOOL.md`,
       `Правила участия: ${data.repository}/blob/HEAD/CONTRIBUTING.md`,
-      `До начала посмотри, не делает ли его кто-то ещё: ${data.repository}/issues`].join('\n');
+      ...taken(stub)].join('\n');
   }
 
   async function copy(text) {
@@ -121,7 +129,7 @@
     el.action({ 'data-view': 'mine', on: { click: () => turn('mine') } }, 'Моя подборка ', el('b', { 'data-picked': '' }, '0')));
   const choice = el('select', { class: 'st-choice', 'aria-label': 'Раздел', on: { change: () => { group = choice.value; paint(); } } });
   const groups = el('nav', { class: 'st-groups', 'aria-label': 'Разделы' });
-  const list = el('div', { class: 'st-list' });
+  const list = el('div', { class: 'st-list' }), board = work.place('board', '', 'section');
   const body = el('div', { class: 'st-split' });
   const trayText = el('span', { role: 'status' });
   // In a narrow window the words to send lie under the whole selection: the same button leads down to them.
@@ -134,7 +142,7 @@
   const card = stub => el('li', { class: 'st-card' },
     el.action({ class: 'st-open', 'data-open': stub.id, on: { click: () => open(stub.id) } }, sheets.thumb(stub),
       el('span', { class: 'sb-ov-text' }, el('span', { class: 'sb-ov-title' }, stub.title), el('span', { class: 'sb-ov-about' }, stub.about))),
-    el('div', { class: 'st-acts' }, picker(stub), el('span', { class: 'cx-muted' }, sheets.kind(stub))));
+    el('div', { class: 'st-acts' }, work.place('line', stub.id), picker(stub), work.place('act', stub.id)));
   const drawnFirst = stubs => [...stubs.filter(s => sheets.pictures(s).length), ...stubs.filter(s => !sheets.pictures(s).length)];
 
   function paint() {
@@ -154,6 +162,7 @@
       el('h2', {}, name, el('span', { class: 'st-n' }, String(found.length))), el('ul', { class: 'st-cards' }, drawnFirst(found).map(card)))));
     if (!hits.length) list.replaceChildren(el('div', { class: 'st-nothing' }, el('p', {}, `По запросу «${find.value.trim()}» ничего нет.`),
       el('a', { class: 'st-link', href: `${data.repository}/issues/new?${new URLSearchParams({ template: 'tool.yml', title: find.value.trim() })}`, target: '_blank', rel: 'noopener' }, 'Предложить такой инструмент')));
+    board.classList.toggle('is-away', !!(q || group));   // who looks for a thing looks at the things
     marks();
   }
 
@@ -227,7 +236,7 @@
     const step = (id, title) => el.action({ class: 'secondary', disabled: !id, on: { click: () => open(id) } }, title);
     const top = el('header', { class: 'st-sheet-top' }, el('div', {}, el('p', { class: 'cx-muted' }, `${stub.group}. ${sheets.kind(stub)}`), el('h2', { id: 'st-title', tabindex: '-1' }, stub.title)),
       el('div', { class: 'st-sheet-turn' }, step(before, 'Назад'), step(after, 'Дальше'), el.action({ class: 'secondary', on: { click: () => dialog.close() } }, 'Закрыть')));
-    const own = el('footer', { class: 'st-own' }, el('div', { class: 'st-own-acts' }, picker(stub, 'is-large'), copier('Ссылка', () => linkTo(stub.id), 'Скопировать ссылку на этот инструмент'), copier('Задание агенту', () => errand(stub), 'Скопировать задание: агент сделает этот инструмент')), noteBox(stub));
+    const own = el('footer', { class: 'st-own' }, el('div', { class: 'st-own-acts' }, picker(stub, 'is-large'), copier('Ссылка', () => linkTo(stub.id), 'Скопировать ссылку на этот инструмент'), copier('Задание агенту', () => errand(stub), 'Скопировать задание: агент сделает этот инструмент')), work.place('talk', stub.id), noteBox(stub));
     if (!dialog) {
       dialog = el('dialog', { class: 'st-sheet', 'aria-labelledby': 'st-title' });
       dialog.addEventListener('click', ev => { if (ev.target === dialog) dialog.close(); });
@@ -270,7 +279,8 @@
     data = read;
     choice.replaceChildren();
     shelf.replaceChildren(el('div', { class: 'st-bar' }, find, views, choice), body, tray);
-    body.append(groups, list);
+    body.append(groups, el('div', { class: 'st-main' }, board, list));
+    work.begin(data, open);
     document.getElementById('st-all').textContent = String(data.stubs.length);
     turn('all');
     follow();

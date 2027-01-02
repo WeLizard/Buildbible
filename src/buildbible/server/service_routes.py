@@ -149,6 +149,13 @@ def register_service_routes(app: FastAPI, state_dir: Path, proj_service=None) ->
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
 
+    @app.get("/api/stubs/in-work")
+    def who_makes_what(asked: bool = False):
+        """Which future tools somebody already makes: open reports of the public repository. ``asked``: a person pressed
+        the button, so GitHub is asked even when the owner has turned its regular questions off."""
+        from ..onboarding import in_work
+        return in_work.listing(state_dir, asked)
+
     @app.post("/api/services/from-catalog", status_code=201)
     def add_catalog_program(req: FromCatalog):
         """Put a catalog program on a project's page. The description is the catalog's and the file is

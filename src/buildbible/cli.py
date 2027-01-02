@@ -247,13 +247,15 @@ def main(argv=None) -> int:
     guide = sub.add_parser("guide", help="Agent quick start: list or read built-in tool guides offline, without a project")
     guide.add_argument("tool", nargs="?", default="", help="Tool ID from buildbible guide")
     issue = sub.add_parser("issue-draft", help="A report about BuildBible itself: a draft without anything personal and a link to the form. Sends nothing")
-    issue.add_argument("--kind", default="bug", help="bug, improvement or tool")
+    issue.add_argument("--kind", default="bug", help="bug, improvement, tool, share or take (I am making this)")
     issue.add_argument("--file", required=True, help='Text of the report: JSON {"what": …, "steps": …} or plain text; "-" reads the standard input')
     issue.add_argument("--title", default="", help="Without it the first line of the report becomes the title")
     issue.add_argument("--body", default="", help="Also write the text alone to this file, to be read, corrected and sent")
     issue.add_argument("--json", action="store_true", help="The same as JSON")
     sharing = sub.add_parser("sharing", help="May agents ask the person, once about a thing, whether to offer it to everybody")
     sharing.add_argument("state", nargs="?", choices=["on", "off"], help="Without it the present state is shown")
+    taken = sub.add_parser("in-work", help="Who already makes what of BuildBible itself: look before you begin a thing. Asks GitHub, sends nothing")
+    taken.add_argument("--json", action="store_true", help="The same as JSON")
     checked = sub.add_parser("tool-check", help="Is a tool made for BuildBible whole: loads its folder aside from the Studio and says what is missing")
     checked.add_argument("folder", help="Folder of the tool, with its pyproject.toml")
     checked.add_argument("--memo", action="store_true", help="Also show what an agent reads before it works with the tool")
@@ -507,6 +509,12 @@ def main(argv=None) -> int:
             reporting.set_offer(args.state == "on")
         print("Агент может один раз спросить, не поделиться ли удачной вещью." if reporting.may_offer() else "Агенты не спрашивают, не поделиться ли: человек это выключил.")
         return 0
+    if args.command == "in-work":
+        from .onboarding import in_work
+        from .storage.db import get_default_db_path
+        told = in_work.listing(get_default_db_path().parent, asked=True)
+        print(json.dumps(told, ensure_ascii=False, indent=2) if args.json else in_work.text(told))
+        return 0 if told["how"] == "ok" else 1
     if args.command == "issue-draft":
         from .onboarding import reporting
         from .storage.db import get_default_db_path

@@ -161,10 +161,12 @@ def scrub(text: str, known: Private = Private()) -> Tuple[str, Dict[str, int]]:
 
 def scrub_with_links(text: str, known: Private = Private()) -> Tuple[str, Dict[str, int]]:
     """The same for an answer that is an address to be seen by everybody: public addresses stay as they are, without what
-    follows «?» and «#» (an access key may be there). An address with a login, of this computer or of a home network goes."""
+    follows «?» and «#» (an access key may be there); a card of our own page of future tools keeps its name. An address with a
+    login, of this computer or of a home network goes."""
     parts, counts, at = [], {}, 0
+    card = re.compile(re.escape(community()["future"]) + r"#[a-z0-9-]{1,48}(?![^\s.,;:)\]»])")
     for match in _URL.finditer(text):
-        kept = _PUBLIC_URL.match(match.group())
+        kept = card.match(match.group()) or _PUBLIC_URL.match(match.group())
         if kept:
             parts += [text[at:match.start()], kept.group()]
             at = match.end()
@@ -209,14 +211,17 @@ def draft(kind: str, fields: Dict[str, str], title: str = "", state_dir: Optiona
     missing = [f["title"] for f in form["fields"] if f.get("required") and not said[f["id"]]]
     first = next((line.strip() for line in said[form["fields"][0]["id"]].split("\n") if line.strip()), "")
     head = clean(title) or (first if len(first) <= 80 else first[:79].rsplit(" ", 1)[0] + "…")
-    about = "\n".join(facts())
-    parts = [{"title": names[key]["title"], "text": words} for key, words in said.items() if words] + [{"title": "Версия и система", "text": about}]
+    taking = community()["in_work"]
+    if head and form["id"] == taking["kind"] and not head.startswith(taking["prefix"].strip()):
+        head = taking["prefix"] + head
+    about = "" if form.get("short") else "\n".join(facts())   # who takes a thing says nothing of the computer
+    parts = [{"title": names[key]["title"], "text": words} for key, words in said.items() if words] + ([{"title": "Версия и система", "text": about}] if about else [])
     body = "\n\n".join(f"### {p['title']}\n\n{p['text']}" for p in parts)
-    base = f"{community()['repository']}/issues/new?"
-    url = base + urlencode({"template": form["template"], "title": head, **{k: v for k, v in said.items() if v}, FACTS: about})
+    base, system = f"{community()['repository']}/issues/new?", ({FACTS: about} if about else {})
+    url = base + urlencode({"template": form["template"], "title": head, **{k: v for k, v in said.items() if v}, **system})
     long = len(url) > URL_LIMIT
     if long:
-        url = base + urlencode({"template": form["template"], "title": head, FACTS: about})
+        url = base + urlencode({"template": form["template"], "title": head, **system})
     return {"kind": form["id"], "title": head, "parts": parts, "body": body, "url": url, "by_hand": long, "missing": missing,
             "replaced": [{"what": what, "count": n} for what, n in counts.items()], "key": KEY_SEEN if counts.get(KEY) else "",
             "check": CHECK_YOURSELF}

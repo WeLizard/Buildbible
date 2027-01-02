@@ -1,0 +1,30 @@
+/* Who makes what (in-work.js): the board «Сейчас делают», the line and the buttons of a card and of a sheet. The page of future
+   tools on the web takes this file whole (tools/build_site.py), so only the palette and fonts of the Studio are used here. */
+.iw[hidden] { display: none; }
+a.iw-go { display: inline-block; max-width: 100%; padding: 6px 13px; border: 1px solid var(--line-strong); border-radius: var(--round); color: var(--paper);
+  font: 500 .92rem/1.4 var(--font-ui); text-align: center; text-decoration: none; }
+a.iw-go:hover { border-color: var(--paper-dim); background: var(--sheet-up); color: var(--paper); }
+a.iw-go.is-plain { padding-inline: 4px; border-color: transparent; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+a.iw-go:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.iw-state, .iw-line { color: var(--ok); font: 500 .92rem/1.4 var(--font-ui); overflow-wrap: anywhere; }
+.iw-state.is-quiet, .iw-line.is-quiet, li.is-quiet .iw-state { color: var(--graphite); }
+.iw-line::before { content: "● "; font-size: .7em; vertical-align: .15em; }
+.iw-line.is-quiet::before { content: "○ "; }
+.iw-talk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.iw-says { flex: 1 1 260px; min-width: 0; color: var(--graphite); font-size: .9rem; line-height: 1.45; }
+.iw-board { margin: 0 0 26px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--round-box); background: var(--sheet); }
+.iw-board .iw-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font: 600 1.12rem/1.3 var(--font-ui); }
+.iw-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; column-gap: 16px; margin: 0 0 10px; padding: 0; list-style: none; }
+.iw-list li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: 4px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.iw-name { min-width: 0; font: 600 1rem/1.35 var(--font-ui); overflow-wrap: anywhere; text-align: left; }
+button.iw-name { justify-self: start; max-width: 100%; padding: 3px 0; border: 0; background: none; color: var(--link); }
+button.iw-name:hover { background: none; color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.iw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.iw-foot p { max-width: 75ch; margin: 0; color: var(--paper-dim); line-height: 1.5; }
+.iw-more { margin-bottom: 10px; }
+@media (max-width: 620px) {
+  .iw-list { grid-template-columns: minmax(0, 1fr) auto; }
+  .iw-list .iw-name { grid-column: 1 / -1; }
+  a.iw-go { padding-block: 10px; }
+}
+.sb > .iw-talk { margin: -4px 0 18px; }

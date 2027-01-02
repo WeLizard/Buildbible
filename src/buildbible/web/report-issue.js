@@ -54,7 +54,7 @@
       ready(!draft.missing.length);
       globalThis.BBControls.setChildren(seen, el('h4', {}, 'Что уйдёт на GitHub'), draft.key ? el('p', { class: 'tp-key' }, draft.key) : null, el('p', { class: 'tp-care' }, draft.check),
         el('div', { class: 'tp-text', tabindex: '0', role: 'group', 'aria-label': 'Текст заявки' }, draft.title ? el('b', { class: 'tp-text-title' }, draft.title) : null,
-          draft.parts.map(p => el('div', {}, el('span', { class: 'tp-text-part' }, p.title), el('p', {}, p.text)))),
+          draft.parts.length ? draft.parts.map(p => el('div', {}, el('span', { class: 'tp-text-part' }, p.title), el('p', {}, p.text))) : el('p', { class: 'cx-muted' }, 'Здесь появится текст, когда вы его напишете.')),
         draft.replaced.length ? el('p', { class: 'tp-taken' }, `Убрано личное: ${draft.replaced.map(r => (r.count > 1 ? `${r.what} (${r.count})` : r.what)).join(', ')}.`) : null);
     }
 

@@ -44,7 +44,9 @@ button.st-open:hover { background: var(--sheet-up); }
 button.st-open:focus-visible { outline-offset: -3px; }
 .st-open .sb-thumb { flex: none; aspect-ratio: 16 / 9; border-bottom: 1px solid var(--line); }
 .st-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 0 13px 13px; }
-.st-acts .cx-muted { font-size: .86rem; }
+.st-acts .iw-line { flex: 1 0 100%; }
+.st-main { min-width: 0; }
+.st-split:not([data-view="all"]) .iw-board, .iw-board.is-away { display: none; }
 button.st-pick { border-color: var(--line-strong); background: transparent; color: var(--paper); }
 button.st-pick:hover { border-color: var(--paper-dim); background: var(--sheet-up); }
 button.st-pick[aria-pressed="true"] { border-color: var(--chosen-edge); background: var(--chosen); }

@@ -8,7 +8,7 @@ PROJECT = r"/api/projects/[^/]+"
 READ_METHODS = frozenset({"GET", "HEAD"})
 _READ_GLOBAL = frozenset({
     "/api/session", "/api/health", "/api/connected", "/api/attention", "/api/questions", "/api/catalog", "/api/projects",
-    "/api/kits", "/api/tools", "/api/stubs", "/api/programs/catalog", "/api/services",
+    "/api/kits", "/api/tools", "/api/stubs", "/api/stubs/in-work", "/api/programs/catalog", "/api/services",
     "/api/workbench/tools",
 })
 _WORKBENCH_UI_READ = re.compile(r"/api/workbench/ui/[a-z0-9][a-z0-9._-]*(?:/.*)?")

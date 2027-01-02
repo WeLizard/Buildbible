@@ -16,6 +16,7 @@
   let cache = null;   // the promise of /api/stubs
 
   const el = globalThis.BBControls.shell;
+  const work = window.BBInWork;   // who already makes one of these
   const AT = { list: '/api/stubs', pictures: '/static/stubs/', ...globalThis.BBStubsAt };
 
   function load(again) {
@@ -206,6 +207,7 @@
 
   function sheet(stub, options = {}) {
     const data = options.data || { stubs: [] }, outside = options.outside === true;
+    if (!outside) work.begin(data);   // the page on the web has its own buttons around the sheet
     const width = stub.layout[0].split(/\s+/).length;
     const legendRows = [];
     const zones = stub.zones.map((z, i) => {
@@ -247,6 +249,7 @@
     return el('article', { class: `sb${options.embedded ? ' sb-embedded' : ''}`, 'data-stub': stub.id },
       options.embedded ? el('header', { class: 'sb-head' }, el('h3', {}, stub.title), badge(outside)) : null,
       el('p', { class: 'sb-about' }, stub.about),
+      outside ? null : work.place('talk', stub.id),
       sheetBox,
       hint,
       el('div', { class: 'sb-body' },
@@ -297,6 +300,7 @@
             thumb(s),
             el('span', { class: 'sb-ov-text' },
               el('span', { class: 'sb-ov-title' }, s.title),
+              work.place('line', s.id, 'span'),
               el('span', { class: 'sb-ov-about' }, s.about),
               el('span', { class: 'sb-ov-cards' }, [KIND[s.kind] || s.kind, s.cards.join(', ')].join(', '))))))));
       }).filter(Boolean);
@@ -304,8 +308,10 @@
     }
     find.addEventListener('input', paint);
     paint();
+    work.begin(data, open);
     const page = el('div', { class: 'sb-ov' },
       el('p', { class: 'sb-about' }, `Всё, что BuildBible будет уметь, но пока не умеет: ${data.stubs.length} ${window.BBWords.plural(data.stubs.length, 'заглушка', 'заглушки', 'заглушек')}. Каждая открывается макетом экрана с описанием будущей работы, к каждой есть карточка на реализацию.`),
+      work.place('board', '', 'section'),
       el('div', { class: 'tm-bar' }, el('label', { class: 'tm-find' }, 'Поиск', find)),
       body);
     if (focusGroup) requestAnimationFrame(() => {

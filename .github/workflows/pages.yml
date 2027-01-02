@@ -3,7 +3,7 @@ name: Page of future tools
 on:
   push:
     branches: [main]
-    paths: ["tools/site/**", "tools/build_site.py", "tools/e2e/site_check.py", "catalog/stubs.json", "docs/images/future.jpg", "src/buildbible/web/**", ".github/workflows/pages.yml"]
+    paths: ["tools/site/**", "tools/build_site.py", "tools/e2e/site_check.py", "catalog/stubs.json", "catalog/community.json", "docs/images/future.jpg", "src/buildbible/web/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

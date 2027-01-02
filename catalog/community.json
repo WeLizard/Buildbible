@@ -3,6 +3,8 @@
   "about": "Where BuildBible itself lives for everybody and what a report about it asks. The Studio («Сообщить об ошибке BuildBible») and `buildbible issue-draft` read it; the forms in .github/ISSUE_TEMPLATE have the same field ids, so a link can fill them in.",
   "repository": "https://github.com/WeLizard/Buildbible",
   "ideas": "https://github.com/WeLizard/Buildbible/discussions/new?category=ideas",
+  "future": "https://welizard.github.io/Buildbible/",
+  "in_work": { "kind": "take", "label": "in work", "prefix": "Беру: ", "quiet_days": 14 },
   "guides": {
     "tool": "docs/MAKE_A_TOOL.md",
     "taking_part": "CONTRIBUTING.md"
@@ -55,6 +57,18 @@
         { "id": "license", "title": "Чьё это и на каких условиях", "hint": "Например: моё, лицензия MIT", "required": true, "link": true },
         { "id": "how", "title": "Как применить", "hint": "По шагам, на простом примере" },
         { "id": "checked", "title": "Что проверено и где не работает", "hint": "Система, программы, на скольких работах пробовали" }
+      ]
+    },
+    {
+      "id": "take",
+      "title": "Беру в работу",
+      "heading": "Взять дело себе",
+      "template": "take.yml",
+      "about": "Скажите остальным, что вы это уже делаете: тогда двое не станут делать одно и то же. Закончили или передумали — закройте заявку.",
+      "short": true,
+      "fields": [
+        { "id": "what", "title": "Какое дело", "hint": "Название или ссылка на карточку. Можно и то, чего нет в списке", "required": true, "link": true },
+        { "id": "how", "title": "Что именно вы сделаете", "hint": "Одним-двумя предложениями. Начатое уже лежит открыто — дайте ссылку", "link": true }
       ]
     }
   ]

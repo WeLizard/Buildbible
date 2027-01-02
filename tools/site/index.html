@@ -31,23 +31,32 @@
     <div class="st-intro">
       <h1>Будущие инструменты</h1>
       <p>Здесь {{cards}} того, чего в BuildBible ещё нет. Отметьте то, что нужно вам, и допишите, как было бы удобно. Готовую подборку можно отправить в обсуждения: так видно, что делать первым.</p>
+      <p>Хотите сделать инструмент сами — нажмите «Беру в работу». Остальные увидят, что дело занято, и двое не станут делать одно и то же.</p>
     </div>
     <div id="shelf"><p class="cx-muted" id="reading">Читаю карточки…</p></div>
     <p id="trouble" role="alert" hidden>Карточки не открылись: часть страницы не загрузилась. <a href="">Откройте её ещё раз</a> или посмотрите <a href="{{home}}/blob/HEAD/catalog/stubs.json">весь список файлом</a>.</p>
     <noscript><p>Карточки рисует скрипт этой страницы. Без него весь список лежит файлом: <a href="{{home}}/blob/HEAD/catalog/stubs.json">catalog/stubs.json</a>.</p></noscript>
   </main>
   <footer class="st-foot">
-    <p>Страница ничего не отправляет и не считает. Подборка и заметки лежат в вашем браузере.</p>
+    <p>Страница ничего не отправляет и не считает. Она только спрашивает у GitHub, кто что делает. Подборка и заметки лежат в вашем браузере.</p>
     <p><a href="{{home}}/blob/HEAD/docs/MAKE_A_TOOL.md">Как сделать инструмент</a> <a href="{{home}}/issues/new?template=tool.yml">Предложить свой</a></p>
   </footer>
   <script>
     globalThis.BBStubsAt = { list: 'stubs.json?{{stamp}}', pictures: 'pictures/' };
+    // Who makes what: there is no server here, so the page asks GitHub itself. The rules come with the list of tools.
+    globalThis.BBInWorkAt = { read: async () => {
+      const { in_work: rules } = await BBStubs.load(), api = rules.repository.replace('https://github.com/', 'https://api.github.com/repos/');
+      const res = await fetch(`${api}/issues?state=open&sort=updated&per_page=100`, { cache: 'no-cache', credentials: 'omit' });
+      if (!res.ok) return { rules, claims: [], how: 'silent' };
+      return { rules, claims: (await res.json()).map(issue => BBInWork.claim(issue, rules)).filter(Boolean), how: 'ok' };
+    } };
     // A script that has not come leaves nobody to say so: the page itself does.
     globalThis.trouble = () => { document.getElementById('shelf').hidden = true; document.getElementById('trouble').hidden = false; };
     addEventListener('error', ev => { if (ev.target.tagName === 'SCRIPT') trouble(); }, true);
   </script>
   <script src="controls.js?{{stamp}}"></script>
   <script src="words.js?{{stamp}}"></script>
+  <script src="in-work.js?{{stamp}}"></script>
   <script src="stubs.js?{{stamp}}"></script>
   <script src="site.js?{{stamp}}"></script>
 </body>

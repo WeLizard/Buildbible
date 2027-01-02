@@ -1,0 +1,22 @@
+name: Беру в работу / I am making this
+description: Скажите остальным, что вы это уже делаете. Tell the others that you are already making it.
+title: "Беру: "
+labels: ["in work"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Пока заявка открыта, дело видно как занятое на [странице будущих инструментов](https://welizard.github.io/Buildbible/) и в самой программе. Закончили или передумали — закройте заявку. Две недели без единого сообщения — и дело смогут подхватить другие.
+        *While this is open, everybody sees that the thing is taken. Close it when you are done or have changed your mind. After two weeks of silence others may pick it up. English is fine.*
+  - type: textarea
+    id: what
+    attributes:
+      label: Какое дело / What you are making
+      description: Название или ссылка на карточку. Можно и то, чего нет в списке
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: Что именно вы сделаете / What exactly you will do
+      description: Одним-двумя предложениями. Начатое уже лежит открыто — дайте ссылку
