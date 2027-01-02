@@ -2,7 +2,7 @@
 // No document here: node tests read this file as it is.
 import { N, clamp, isDrawn, round, writeValue } from './effect.mjs';
 
-export const TOOL = 'effects', ENGINE = 'effect-to-engine';
+export const TOOL = 'effects', ENGINE = 'effect-to-engine', FILM = 'effect-to-film';
 
 // ---- words -----------------------------------------------------------------------------------------------------------------
 
@@ -11,10 +11,11 @@ export const KINDS = [
   ['trail3d', 'След движения'], ['surface3d', 'Пятно на поверхности'], ['symbol3d', 'Знак'],
 ];
 export const DRAWN_KINDS = KINDS.filter(([id]) => isDrawn({ renderMode: id }));
+export const ABOUT_KINDS = { burst3d: 'Светлые точки. Всё остальное делаешь сам: настройками или нодами.', mesh3d: 'Осколки, капли, трубы, купола и волны из объёма.', trail3d: 'Лента, которая тянется по пути: взмах, комета, молния.', surface3d: 'Пятно или след, который лежит на полу или на теле.', symbol3d: 'Мысль, реплика, вопрос, нота и другие знаки.' };
 export const kindOf = l => KINDS.find(k => k[0] === l.renderMode)[1];
 /** What pictures are good for: the filter of the library. */
 export const GOOD_FOR = [['', 'Любые'], ['burst3d', 'Частицы'], ['billboard', 'Вспышки, акценты'], ['trail3d', 'След движения'], ['mesh3d', 'Кусочки'], ['surface3d', 'Пятна'], ['orbit3d', 'Орбита, звёзды']];
-export const PHASES = [['', 'Без такта'], ['anticipation', 'Подготовка'], ['contact', 'Контакт'], ['consequence', 'Последствия'], ['residue', 'Остаток']];
+export const PHASES = [['', 'Без такта'], ['anticipation', 'Каст, замах'], ['flight', 'Полёт'], ['contact', 'Попадание'], ['consequence', 'Последствия'], ['residue', 'Остаток']];
 export const CHOICES = {
   blend: ['Наложение', [['normal', 'Обычное'], ['additive', 'Светится']]],
   easing: ['Ход', [['linear', 'Ровно'], ['smooth', 'Плавно'], ['easeOut', 'Резко, потом медленно'], ['outBack', 'С перехлёстом']]],
@@ -23,7 +24,7 @@ export const CHOICES = {
   burstShape: ['Рисунок частицы', [
     ['soft', 'Мягкий', 'Свет'], ['glow', 'Сияние', 'Свет'], ['light', 'Отсвет', 'Свет'], ['spark', 'Искра', 'Свет'], ['mote', 'Пылинка', 'Свет'], ['glint', 'Блик', 'Свет'], ['star', 'Вспышка-звезда', 'Свет'], ['ring', 'Кольцо', 'Свет'], ['shock', 'Ударная волна', 'Свет'], ['streak', 'Штрих', 'Свет'],
     ['beam', 'Луч', 'Свет'], ['bolt', 'Молния', 'Свет'], ['slash', 'Взмах', 'Свет'], ['veil', 'Северное сияние', 'Свет'],
-    ['puff', 'Облачко', 'Дым, огонь, вода'], ['smoke', 'Объёмный дым', 'Дым, огонь, вода'], ['toon', 'Рисованный клуб', 'Дым, огонь, вода'], ['blast', 'Взрыв', 'Дым, огонь, вода'], ['flame', 'Пламя', 'Дым, огонь, вода'], ['comet', 'Комета', 'Дым, огонь, вода'], ['wave', 'Волна', 'Дым, огонь, вода'], ['bubble', 'Пузырь', 'Дым, огонь, вода'],
+    ['puff', 'Облачко', 'Дым, огонь, вода'], ['smoke', 'Объёмный дым', 'Дым, огонь, вода'], ['toon', 'Рисованный клуб', 'Дым, огонь, вода'], ['blast', 'Взрыв', 'Дым, огонь, вода'], ['flame', 'Пламя', 'Дым, огонь, вода'], ['comet', 'Комета', 'Дым, огонь, вода'], ['clash', 'Рисованный удар', 'Вихри и знаки'], ['star5', 'Звёздочка', 'Вихри и знаки'], ['wave', 'Волна', 'Дым, огонь, вода'], ['bubble', 'Пузырь', 'Дым, огонь, вода'],
     ['swirl', 'Водоворот', 'Вихри и знаки'], ['funnel', 'Смерч', 'Вихри и знаки'], ['hole', 'Чёрная дыра', 'Вихри и знаки'], ['rune', 'Магический круг', 'Вихри и знаки'], ['hex', 'Соты щита', 'Вихри и знаки'], ['plus', 'Плюс', 'Вихри и знаки'], ['pixel', 'Помехи', 'Вихри и знаки'],
     ['petal', 'Лепесток', 'Природа'], ['leaf', 'Лист', 'Природа'], ['feather', 'Перо', 'Природа'], ['moth', 'Мотылёк', 'Природа'], ['snow', 'Снежинка', 'Природа'], ['crystal', 'Кристалл', 'Природа'], ['crack', 'Трещины', 'Природа']]],
   meshShape: ['Форма кусочка', [['chip', 'Скол'], ['droplet', 'Капля'], ['shard', 'Тонкий осколок'], ['splinter', 'Щепка'], ['rind', 'Корка'], ['crumb', 'Комок, крошка'], ['leaf', 'Лист'], ['fiber', 'Волокно'], ['mist', 'Объёмное свечение'], ['tube', 'Труба'], ['funnel', 'Воронка'], ['dome', 'Купол'], ['globe', 'Сфера'], ['ground', 'Кольцо на земле'], ['hoop', 'Обруч'], ['crescent', 'Серп взмаха'], ['helix', 'Спиральная лента'], ['surge', 'Гребень волны']]],
@@ -55,6 +56,10 @@ export function rangeOf(key, layer, duration) {
   const [from, to, step] = N[key], most = key === 'start' || key === 'end' ? duration : key.startsWith('fade') ? Math.max(0.05, round(layer.end - layer.start)) : to, one = unitOf(key) === '%' ? 100 : 1;
   return { from: from * one, to: Math.max(most * one, shown(key, layer[key])), step: step * one };
 }
+
+/** A number that goes from one to hundreds of thousands: its slider goes by times and not by pieces, from 0 to 1000. */
+const MOST = N.particleCount[5], neat = v => { const by = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.round(v / by) * by; };
+export const bendOf = key => (key === 'particleCount' ? { to: v => Math.log(v) / Math.log(MOST) * 1000, from: at => clamp(neat(MOST ** (at / 1000)), 1, MOST) } : null);
 
 const CLOUD = ['particleCount', 'particleLife', 'emissionDuration', 'emitterRadius', 'particleSpeed', 'particleSpread', 'strength', 'gravity', 'drag', 'particleSize', 'sizeEnd', 'spin', 'seed'];
 /** The parts of the panel of a layer: [name, what is in it, whether it is open at first]. A pair of values stands in one row. */
@@ -132,7 +137,7 @@ export const seconds = (v, digits = 3) => v.toLocaleString('ru-RU', { minimumFra
 export const PICTURE = /\.(png|webp)$/i;
 /** What of an effect is worth keeping, as one line of text: two states with the same line are the same work. The folder of pictures counts
  *  when some layer has a picture from it. */
-export const stateOf = doc => JSON.stringify([doc.title, doc.name, doc.effect.duration, doc.effect.unity, doc.effect.layers, ...(doc.effect.cues?.length || doc.effect.stage?.pixel ? [doc.effect.cues, doc.effect.stage?.pixel] : []), ...(doc.effect.stage?.light ? [doc.effect.stage.light] : []), doc.effect.layers.some(l => l.asset && !l.asset.startsWith('bb/')) ? doc.home : '']);
+export const stateOf = doc => JSON.stringify([doc.title, doc.name, doc.effect.duration, doc.effect.unity, doc.effect.layers, ...(doc.effect.cues?.length || doc.effect.stage?.pixel ? [doc.effect.cues, doc.effect.stage?.pixel] : []), ...(doc.effect.stage?.light ? [doc.effect.stage.light] : []), ...(doc.effect.keys ? [{ keys: doc.effect.keys }] : []), ...(doc.effect.camera ? [{ camera: doc.effect.camera }] : []), ...(doc.effect.loop ? [{ loop: true }] : []), doc.effect.layers.some(l => l.asset && !l.asset.startsWith('bb/')) ? doc.home : '']);
 /** The name for the engine. An effect made of a recipe under a title of its own gets a name of its own too: '' — by its title. So does a file
  *  whose name no engine takes: nobody has chosen that name. */
 export const engineName = doc => ((doc.id || doc.named || doc.title === doc.first) && NAME.test(doc.name) ? doc.name : '');

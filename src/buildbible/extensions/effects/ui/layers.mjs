@@ -1,134 +1,43 @@
 // The right side of the workshop: the layers from the nearest to the farthest, and everything the one in hand has.
-import { button, choicesOf, el, icon, redraw, setChildren, slider, windowOf } from '/static/kit/kit.mjs';
-import { isDrawn, layersTop, moveLayer, newDrawn, placeLayer, round, topZ, uid, writeValue } from './effect.mjs';
+import { button, choicesOf, count, el, icon, redraw, relabel, setChildren, slider, windowOf } from '/static/kit/kit.mjs';
+import { MATTERS } from './admix.mjs';
+import { isDrawn, round, writeValue } from './effect.mjs';
+import { chosen as filmOf, SIZES } from './film.mjs';
+import { endsOf, keyed } from './keys.mjs';
+import { motionPart } from './keys-panel.mjs';
+import { flightPart } from './aim-panel.mjs';
+import { joinUnder, moveRow, nameInside, placeRow, renameKit, rowOf, rowsOf, rowUnder, splitKit } from './kits.mjs';
+import { knobsPart } from './knobs-panel.mjs';
 import * as R from './rules.mjs';
 import { question } from '/static/kit/work.mjs';
-import { showThumbnail, thumbnailPainter } from './thumbnails.mjs';
+import { startsWindow } from './starts-window.mjs';
 
 const CLOUDS = new Set(['burst3d', 'mesh3d']);
-const PREVIEW_DELAY = 160;
-
-/** The list paints only visible previews, one at a time, after edits have settled. */
-function layerPreviews(app) {
-  const watched = new Map(), visible = new Set();
-  let view = null, timer = null, busy = false, disposed = false, graphicsError = false, notBefore = 0;
-  const observer = new IntersectionObserver(entries => {
-    for (const { target, isIntersecting, intersectionRatio } of entries) {
-      if (!watched.has(target)) continue;
-      if (isIntersecting && intersectionRatio > 0) visible.add(target);
-      else visible.delete(target);
-    }
-    schedule();
-  }, { threshold: [0, 0.01] });
-
-  function schedule(edited = false) {
-    if (edited) {
-      notBefore = performance.now() + PREVIEW_DELAY;
-      if (timer !== null) { clearTimeout(timer); timer = null; }
-    }
-    if (disposed || busy || timer !== null || !visible.size) return;
-    if (![...visible].some(canvas => {
-      const row = watched.get(canvas);
-      return row && row.done !== row.key;
-    })) return;
-    timer = setTimeout(() => { timer = null; void render(); }, Math.max(0, notBefore - performance.now()));
-  }
-
-  async function render() {
-    const canvas = [...visible].find(target => {
-      const row = watched.get(target);
-      return row && row.done !== row.key;
-    });
-    if (!canvas || disposed) return;
-    if (document.querySelector('.ef-layer-settings input[type="range"]:active')) { schedule(true); return; }
-    const row = watched.get(canvas), { key, layer, duration, url } = row;
-    const wanted = () => !disposed && visible.has(canvas) && watched.get(canvas) === row && row.key === key;
-    busy = true;
-    try {
-      if (!view && !graphicsError) {
-        try { view = thumbnailPainter(); }
-        catch { graphicsError = true; }
-      }
-      const effect = { duration, layers: [{ ...structuredClone(layer), visible: true }] };
-      const length = layer.end - layer.start, life = Math.min(length, layer.emissionDuration + layer.particleLife);
-      const at = layer.start + (CLOUDS.has(layer.renderMode) ? life : length) * 0.45;
-      const result = view ? await view.render(effect, at, () => url, wanted) : { message: 'Контекст 3D недоступен' };
-      if (wanted() && result) { showThumbnail(canvas, result); row.done = key; }
-    } catch (error) {
-      if (wanted()) { showThumbnail(canvas, { message: error.message || 'Слой не отрисовался' }); row.done = key; }
-    } finally {
-      busy = false;
-      schedule();
-    }
-  }
-
-  return {
-    add(canvas) {
-      watched.set(canvas, { key: null, done: null });
-      showThumbnail(canvas, null);
-      observer.observe(canvas);
-    },
-    set(canvas, layer, duration, home) {
-      const row = watched.get(canvas);
-      if (!row) return false;
-      const picture = layer.asset && app.picture(layer.asset, home), url = picture ? app.url(picture, 216) : '';
-      const { id, name, visible: shown, phase, z, ...shape } = layer;
-      const key = JSON.stringify([duration, url, shape]);
-      row.layer = layer;
-      if (row.key === key) return false;
-      Object.assign(row, { key, duration, url });
-      return visible.has(canvas);
-    },
-    remove(canvas) { observer.unobserve(canvas); watched.delete(canvas); visible.delete(canvas); },
-    schedule,
-    dispose() {
-      disposed = true;
-      if (timer !== null) clearTimeout(timer);
-      observer.disconnect();
-      watched.clear(); visible.clear();
-      view?.dispose();
-      view = null;
-    },
-  };
-}
 
 export function layersPanel(app) {
   const act = (words, title, how, sign) => button('', { class: 'is-small is-sign', title, 'aria-label': words, on: how }, sign);
-  const add = el.dropdown({
-    'aria-label': 'Добавить слой',
-    title: 'Добавить рисуемый слой. Слой из картинки создаётся из библиотеки спрайтов.',
-    on: { change: () => {
-      const kind = R.DRAWN_KINDS.find(([id]) => id === add.value);
-      add.value = '';
-      if (kind) app.add(effect => newDrawn(effect, ...kind));
-    } },
-  }, el.option({ value: '' }, '+ Слой'), R.DRAWN_KINDS.map(([id, words]) => el.option({ value: id }, words)));
+  const add = button('', { class: 'is-small is-sign is-yes', 'aria-label': 'Добавить слой', title: 'Добавить слой: огонь, дым, молния, удар и другие заготовки или пустой слой. Слой из своей картинки добавляется из раздела «Спрайты»', on: () => startsWindow(app) }, 'plus');
   const up = act('Ближе', 'Ближе к зрителю (Alt+↑)', () => move(1), 'up');
   const down = act('Дальше', 'Дальше от зрителя (Alt+↓)', () => move(-1), 'lower');
-  const twin = act('Сделать копию слоя', 'Сделать копию слоя', copy, 'copy');
-  const off = act('Удалить слой', 'Удалить слой (Delete)', () => app.drop(app.chosen), 'trash');
-  const list = el('ul', { class: 'ef-layers' }), previews = layerPreviews(app);
+  const twin = act('Сделать копию', 'Сделать копию слоя или группы', () => app.twin(), 'copy');
+  const join = act('Объединить с нижним', 'Объединить в группу с тем, что ниже в списке', () => { let made = ''; if (app.edit(effect => { made = joinUnder(effect, app.chosen); }) && made) app.choose(made); }, 'layers');
+  const off = act('Удалить', 'Удалить слой или группу (Delete)', () => app.drop(app.chosen), 'trash');
+  const list = el('ul', { class: 'ef-layers' }), { previews } = app;
   const lock = el('p', { class: 'ef-layer-lock k-note', role: 'status', hidden: true },
-    icon('lock'), 'Только просмотр. Сохрани черновик, чтобы менять слои этого рецепта.');
+    icon('lock'), el('span', {}));
   const node = el('section', { class: 'k-panel ef-box is-layers', 'aria-label': 'Слои' },
     el('div', { class: 'ef-head ef-layer-toolbar' }, el('h2', {}, 'Слои'), add,
-      el('span', { class: 'ef-pair' }, up, down, twin, off)), lock, list);
-  const move = by => app.edit(effect => { moveLayer(effect, app.chosen, by); });
-
-  function copy() {
-    const was = app.layer();
-    if (was) app.add(effect => ({
-      ...structuredClone(effect.layers.find(l => l.id === was.id)), id: uid(), name: R.nameOf(was) + ', копия', z: topZ(effect),
-    }));
-  }
+      el('span', { class: 'ef-pair' }, up, down, join, twin, off)), lock, list);
+  const move = by => app.edit(effect => { moveRow(effect, app.chosen, by); });
 
   let held = '';
-  /** Keep each card mounted while its name, visibility or preview changes. */
-  function row(id) {
+  /** Keep each card mounted while its name, visibility or preview changes. A card is a layer or a whole ``group``. */
+  function row({ id, group }) {
     const eye = el.action({ class: 'ef-eye', on: () => app.edit(effect => {
-      const one = effect.layers.find(x => x.id === id);
-      if (one) one.visible = !one.visible;
+      const mine = group ? rowOf(effect, id)?.layers || [] : effect.layers.filter(x => x.id === id), on = !mine.some(l => l.visible);
+      for (const l of mine) l.visible = on;
     }) });
+    const fold = group && el.action({ class: 'ef-fold', on: () => app.unfold(id) }, icon('right', 15));
     const thumb = el('canvas', { class: 'ef-layer-thumb', 'aria-hidden': 'true' });
     const name = el('b', {}), under = el('small', {});
     const main = el.action({ class: 'ef-layer', 'data-id': id, on: () => app.choose(id) },
@@ -148,21 +57,25 @@ export function layersPanel(app) {
         li.classList.remove('is-over');
         const one = held;
         held = '';
-        if (one && one !== id && !app.locked()) app.edit(effect => { placeLayer(effect, one, id); });
+        if (one && one !== id && !app.locked()) app.edit(effect => { placeRow(effect, one, id); });
       },
-    } }, eye, main);
+    } }, eye, main, fold);
     previews.add(thumb);
     let shown = null, words = '', detail = '';
-    return { id, node: li, thumb, set(layer, chosen, locked) {
-      const title = R.nameOf(layer), caption = R.underName(layer);
+    if (group) li.classList.add('is-group');
+    return { id, node: li, thumb, set({ layer, layers, home, ...whole }, chosen, locked) {
+      const title = layer ? (home && nameInside(home, layer)) || R.nameOf(layer) : whole.title, many = count(layers.length, 'слой', 'слоя', 'слоёв');
+      const caption = layer ? R.underName(layer) : whole.matter ? `Примесь, ${many}` : many, seen = layers.some(l => l.visible);
+      li.classList.toggle('is-inside', Boolean(home));
+      if (fold) { const open = app.opened.has(id); fold.setAttribute('aria-expanded', String(open)); fold.setAttribute('aria-label', fold.title = open ? 'Свернуть группу' : 'Показать слои группы'); }
       if (words !== title) { words = title; name.textContent = title; main.title = title; eye.setAttribute('aria-label', 'Показывать «' + title + '»'); }
       if (detail !== caption) { detail = caption; under.textContent = caption; under.title = caption; }
       main.setAttribute('aria-pressed', String(chosen));
       li.classList.toggle('is-chosen', chosen);
-      li.draggable = !locked;
+      li.draggable = !locked && !whole.matter;
       eye.disabled = locked;
-      if (shown === layer.visible) return;
-      shown = layer.visible;
+      if (shown === seen) return;
+      shown = seen;
       li.classList.toggle('is-off', !shown);
       eye.setAttribute('aria-pressed', String(shown));
       eye.title = shown ? 'Спрятать' : 'Показать';
@@ -171,40 +84,47 @@ export function layersPanel(app) {
   }
 
   let rows = [], ranks = null, drawn = null;
-  return { node, move, dispose: previews.dispose, paint() {
-    const { effect, home } = app.now(), order = layersTop(effect), locked = app.locked();
+  return { node, move, paint() {
+    const { effect, home } = app.now(), tops = rowsOf(effect), locked = app.locked();
+    const order = tops.flatMap(r => (r.layer ? [r] : [{ ...r, group: true }, ...(app.opened.has(r.id) ? r.layers.map(l => ({ id: l.id, layer: l, layers: [l], home: r })) : [])]));
     const rank = order.map(l => l.id).join('\n'), chosen = app.chosen !== list.dataset.chosen;
     if (rank !== ranks) {
       const known = new Map(rows.map(r => [r.id, r])), kept = new Set(order.map(l => l.id));
       for (const old of rows) if (!kept.has(old.id)) previews.remove(old.thumb);
-      rows = order.map(l => known.get(l.id) || row(l.id));
+      rows = order.map(l => known.get(l.id) || row(l));
       redraw(list, () => setChildren(list, rows.length ? rows.map(r => r.node) :
-        el('li', { class: 'k-note' }, 'Слоёв пока нет. Добавь слой или выбери спрайт в библиотеке.')));
+        el('li', { class: 'k-note' }, 'Слоёв пока нет. Нажми «+» и выбери, с чего начать.')));
       ranks = rank;
     }
     let edited = false;
-    order.forEach((l, i) => { if (previews.set(rows[i].thumb, l, effect.duration, home)) edited = true; });
+    order.forEach((l, i) => { if (previews.set(rows[i].thumb, l.layers, effect, home)) edited = true; });
     previews.schedule(edited);
-    const key = JSON.stringify([app.chosen, locked, order.map(l => [l.id, l.name, l.visible, l.renderMode, l.phase])]);
+    const key = JSON.stringify([app.chosen, locked, order.map(r => [r.id, r.title, app.opened.has(r.id), r.layers.map(l => [l.name, l.visible, l.renderMode, l.phase])])]);
     if (key === drawn) return;
     drawn = key;
     list.dataset.chosen = app.chosen;
     order.forEach((l, i) => rows[i].set(l, l.id === app.chosen, locked));
     if (chosen) list.querySelector('.ef-layer[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
-    const at = order.findIndex(l => l.id === app.chosen);
+    // a layer of a group goes among the layers of it, a group or a layer alone — among the rows; what is mixed in has its place already
+    const one = order.find(r => r.id === app.chosen), among = one?.home?.layers || tops.filter(r => !r.matter), at = among.findIndex(r => r.id === app.chosen);
     add.disabled = locked;
     up.disabled = locked || at <= 0;
-    down.disabled = locked || at < 0 || at >= order.length - 1;
-    twin.disabled = off.disabled = locked || at < 0;
-    lock.hidden = !locked;
+    down.disabled = locked || at < 0 || at >= among.length - 1;
+    twin.disabled = locked || !one || Boolean(one.matter);
+    off.disabled = locked || !one;
+    join.disabled = locked || !one || Boolean(one.home) || !rowUnder(effect, one.id);
+    lock.hidden = !locked; lock.lastChild.textContent = app.trial?.part ? 'Только просмотр. Вернись к выстрелу, чтобы менять слои.' : 'Только просмотр. Сохрани черновик, чтобы менять слои этого рецепта.';
   } };
 }
 
 
+const LED = { opacityStart: 'seen', scaleStart: 'scale', rotationStart: 'turn', xStart: 'x', yStart: 'y' };
+/** Whether keys tell a value now, so that its own beginning and end mean nothing. */
+const told = (l, key) => { const first = Array.isArray(key) ? key[0] : key, channel = LED[first]; return Boolean(channel) && keyed(l.keys, channel) && (l.renderMode === 'surface3d' || endsOf(l, channel)?.[0] === first); };
 const PAIRS = { 'opacityStart,opacityEnd': 'Непрозрачность, %', 'scaleStart,scaleEnd': 'Размер', 'rotationStart,rotationEnd': 'Поворот, °', 'start,end': 'Время, с', 'xStart,xEnd': 'Вправо', 'yStart,yEnd': 'Вверх' };
 
 export function layerPanel(app) {
-  const heading = el('h2', {}, 'Настройки слоя'), selected = el('span', { class: 'ef-layer-selection k-note' });
+  const heading = el('h2', {}, 'Настройки'), selected = el('span', { class: 'ef-layer-selection k-note' });
   const body = el('div', { class: 'ef-in ef-fields ef-layer-fields' });
   const node = el('section', { class: 'k-panel ef-box is-layer ef-layer-settings', 'aria-label': 'Настройки слоя' },
     el('div', { class: 'ef-head ef-layer-settings-head' }, heading, selected), body);
@@ -214,12 +134,12 @@ export function layerPanel(app) {
   const set = (how, more) => app.edit(() => how(app.layer()), more);
   /** A number with its slider; both write while they are moved, the step is made when they are let go. */
   function numeric(key, words, label = R.titleOf(key)) {
-    const duration = () => app.now().effect.duration, range = R.rangeOf(key, app.layer(), duration());
+    const duration = () => app.now().effect.duration, range = R.rangeOf(key, app.layer(), duration()), bend = R.bendOf(key), on = v => (bend ? bend.to(v) : v), off = at => (bend ? bend.from(at) : at);
     const write = said => { if (Number.isFinite(said)) set(l => { writeValue(l, key, R.meant(key, said), duration()); }, { live: true }); };
     const input = el.textBox({ class: 'ef-num', type: 'number', step: range.step, 'aria-label': label, on: { input: () => { if (input.value !== '') write(Number(input.value)); }, change: () => { app.commit(); show(true); }, keydown: ev => { if (ev.key === 'Enter') input.blur(); } } });
     const unit = R.unitOf(key), value = R.shown(key, app.layer()[key]);
-    const line = slider(label, { min: range.from, max: range.to, step: range.step, value,
-      zero: Math.max(range.from, Math.min(range.to, 0)), say: v => [v, unit].filter(x => x !== '').join(' '), change: write });
+    const line = slider(label, { min: on(range.from), max: on(range.to), step: bend ? 1 : range.step, value: on(value),
+      zero: bend ? 0 : Math.max(range.from, Math.min(range.to, 0)), say: at => [off(at), unit].filter(x => x !== '').join(' '), change: at => write(off(at)) });
     line.addEventListener('change', () => app.commit()); line.firstChild.remove();   // the name and the number stand above it already
     const show = always => {
       const l = app.layer(), v = R.shown(key, l[key]), slide = line.querySelector('input'), now = R.rangeOf(key, l, duration());
@@ -228,6 +148,7 @@ export function layerPanel(app) {
         input.title = slide.title = app.linked(l.id) ? 'Начало задано в «Связях»' : '';
       }
       if ((always || document.activeElement !== input) && Number(input.value || NaN) !== v) input.value = v;
+      if (bend) { if (off(Number(slide.value)) !== v) line.set(on(v)); return; }
       if (Number(slide.max) < now.to) slide.max = now.to;
       if (Number(slide.value) !== v) line.set(v);
       // The end of a time or fade slider can change while its layer is selected.
@@ -295,8 +216,6 @@ export function layerPanel(app) {
     search.addEventListener('input', draw); draw();
   }
 
-  const fast = ['particleCount', 'particleSize', 'particleSpeed', 'particleLife', 'tint', 'particleSpread', 'gravity'];
-
   function details(title, initial, ...fields) {
     const part = el('details', { on: { toggle: () => { if (part.isConnected) open.set(title, part.open); } } },
       el('summary', {}, title), el('div', { class: 'ef-part' }, fields));
@@ -326,25 +245,49 @@ export function layerPanel(app) {
       selected.textContent = title;
       selected.title = title;
     });
-    const main = details('Слой и картинка', !cloud, name, kind, picture(l));
-    const groups = R.partsOf(l).map(([title, keys, initial]) => {
-      const later = cloud ? keys.filter(key => !fast.includes(key)) : keys;
-      return details(title, initial && !cloud, later.map(field), HERE[title]?.());
-    });
-    const quick = cloud ? el('div', { class: 'ef-layer-quick' },
-      ...fast.map(field), button('Открыть ноды', { class: 'is-small', on: () => app.openNodes(l.id) })) : null;
-    setChildren(body, quick, main, groups);
+    const main = details('Слой и картинка', true, name, kind, picture(l));
+    const groups = R.partsOf(l).map(([title, keys, initial]) => details(title, initial, keys.filter(key => !told(l, key)).map(field), HERE[title]?.()));
+    const moving = motionPart(app), knobs = knobsPart(app, l.id); sync.push(moving.paint, knobs.paint);
+    setChildren(body, knobs.node, cloud ? nodes(l.id) : null, everything(details('Движение', Boolean(l.keys), moving.node), main, groups));
+  }
+  const nodes = id => button('Открыть ноды', { class: 'is-small ef-to-nodes', title: 'Собрать вид и движение частиц из нод', on: () => app.openNodes(id) }, 'graph');
+  /** All the numbers there are: under the knobs, closed until somebody wants them. */
+  const everything = (...parts) => details('Подробные настройки', false, ...parts);
+  /** A group in hand: its name and its size; of what is mixed in — where it is ruled from. */
+  function buildGroup({ id, matter }) {
+    sync = [];
+    sync.push(() => { const { title } = app.group(); selected.textContent = selected.title = title; });
+    if (matter) { setChildren(body, el.note({}, `«${MATTERS[matter].title}» — примесь ко всему эффекту: меняет его вид и сама идёт за ним. Сила задаётся в «Примесях».`)); return; }
+    const name = el.textBox({ maxlength: 80, 'aria-label': 'Название группы', on: { change: () => { const said = name.value.trim(); if (said) app.edit(effect => renameKit(effect, id, said)); else name.value = app.group().title; }, keydown: ev => { if (ev.key === 'Enter') name.blur(); } } });
+    const knobs = knobsPart(app, id); sync.push(knobs.paint, () => { if (document.activeElement !== name) name.value = app.group().title; });
+    const flight = flightPart(app, id); sync.push(flight.paint);
+    setChildren(body, knobs.node, flight.node, el('label', { class: 'ef-field-row is-choice ef-kit-name' }, el('span', { class: 'k-label' }, 'Название'), name), el('div', { class: 'ef-here' }, button('Разъединить', { class: 'is-small', title: 'Слои останутся на своих местах, каждый сам по себе', on: () => app.edit(effect => { splitKit(effect, id); }) && app.choose('') })),
+      el.note({}, 'Тяни на сцене, чтобы двигать всё вместе, за угол рамки — чтобы менять размер. Нажми на слой ещё раз, чтобы взять его одного.'));
+  }
+  /** The camera in hand: how it goes, the shape of its picture, and what is done with all of it. */
+  function buildEye() {
+    sync = []; selected.textContent = selected.title = '';
+    const shape = el.dropdown({ title: 'Рамка на сцене и размер ролика', on: { change: () => { app.keep('effectFilm', { ...filmOf(app.kept.effectFilm), size: shape.value }); app.show(); } } }, SIZES.map(([w, h, words]) => el.option({ value: `${w}x${h}` }, `${w} × ${h}, ${words}`)));
+    const look = button('Смотреть из камеры', { class: 'is-small', on: () => app.lookFrom('camera') }, 'eye'), moving = motionPart(app);
+    sync.push(() => { shape.value = filmOf(app.kept.effectFilm).size; look.hidden = app.looksFrom() === 'camera'; }, moving.paint);
+    setChildren(body, el.note({}, 'Тяни сцену, чтобы облететь эффект. Колесо приближает, правая кнопка сдвигает. Каждое движение ложится ключом на ту секунду, которую показывает лента.'),
+      el('div', { class: 'ef-here' }, look, button('Весь эффект в кадр', { class: 'is-small', on: () => app.aimAtAll() }, 'full'), button('Убрать камеру', { class: 'is-small', on: () => app.dropCamera() }, 'trash')),
+      el('label', { class: 'ef-field-row is-choice' }, el('span', { class: 'k-label' }, 'Рамка'), shape), moving.node);
   }
   return { node, paint() {
-    const l = app.layer(), locked = app.locked(), key = l ? JSON.stringify([l.id, l.renderMode, l.trailPath, l.asset, locked, app.data ? 1 : 0]) : '';
+    const l = app.layer(), locked = app.locked(), group = app.group(), eye = Boolean(app.moves.camera()), whole = !l && !eye && !group && app.now().effect.layers.length > 0;
+    const key = l ? JSON.stringify([l.id, l.renderMode, l.trailPath, l.asset, locked, app.data ? 1 : 0, Object.values(LED).filter(c => keyed(l.keys, c))]) : group ? `${group.id} ${locked} ${Boolean(app.now().effect.kits?.[group.id]?.flight)}` : eye ? `camera ${locked}` : whole ? `whole ${locked}` : '';
     if (key !== made) {
       made = key;
-      if (l) redraw(body, () => build(l)); else {
+      relabel(heading, eye ? 'Камера' : whole ? 'Весь эффект' : l || group ? 'Настройки:' : 'Настройки');
+      if (l) redraw(body, () => build(l)); else if (group) buildGroup(group); else if (eye) buildEye(); else {
         sync = [];
         selected.textContent = selected.title = '';
-        setChildren(body, el.note({}, 'Выберите слой в списке, на ленте или прямо на сцене.'));
+        const moving = whole ? motionPart(app) : null, knobs = whole ? knobsPart(app, '') : null; if (whole) sync.push(moving.paint, knobs.paint);
+        setChildren(body, knobs?.node, el.note({}, whole ? 'Меняется всё сразу. Чтобы настроить один слой, выбери его в списке, на ленте или на сцене.' : 'Нажми на картинку слева, и она появится на сцене. Потом выбери слой в списке, на ленте или прямо на сцене.'),
+          whole ? everything(details('Движение', true, moving.node), details('Общий вид', true, app.tuning)) : null);
       }
-      body.inert = locked; node.classList.toggle('is-locked', Boolean(l) && locked);
+      body.inert = locked; node.classList.toggle('is-locked', (Boolean(l) || eye || whole || group) && locked);
     }
     for (const s of sync) s();
   } };

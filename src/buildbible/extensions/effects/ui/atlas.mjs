@@ -1,4 +1,6 @@
 // Atlas frame coordinates and sample times are shared by the PNG writer and its JSON.
+import { FORMAT } from './format.mjs';
+
 export const ramps = {
   original: ['Исходные цвета'],
   fire: ['Жар', '#481638', '#a42a36', '#f35723', '#ffb431', '#ffed90', '#fffce1'],
@@ -26,8 +28,21 @@ export function applyRamp(data, palette) {
   }
 }
 
+/** A picture is made as small as ``dest`` is; pixel art (``style``) — without softening and in the colours of its palette. */
+export function sample(src, dest, style) {
+  const ctx = dest.getContext('2d', { willReadFrequently: true });
+  ctx.clearRect(0, 0, dest.width, dest.height);
+  ctx.imageSmoothingEnabled = !style;
+  ctx.drawImage(src, 0, 0, dest.width, dest.height);
+  if (style && style.palette !== 'original') {
+    const pixels = ctx.getImageData(0, 0, dest.width, dest.height);
+    applyRamp(pixels.data, style.palette);
+    ctx.putImageData(pixels, 0, 0);
+  }
+}
+
 export function sheetPlan(duration, fps, width, height) {
-  if (![6, 12, 24, 30, 60].includes(fps) || !(duration > 0 && duration <= 30) ||
+  if (![6, 12, 24, 30, 60].includes(fps) || !(duration > 0 && duration <= FORMAT.limits.duration[1]) ||
       ![width, height].every(n => Number.isInteger(n) && n > 0 && n <= 4096)) throw new Error('Недопустимый размер или частота кадров');
   const count = Math.ceil(duration * fps - 1e-9);
   const columns = Math.min(count, Math.floor(4096 / width), Math.ceil(Math.sqrt(count * height / width)));

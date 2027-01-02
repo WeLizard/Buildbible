@@ -1,8 +1,8 @@
 import { button, el, toast } from '/static/kit/kit.mjs';
 import { zipOf } from '/static/kit/zip.mjs';
-import { applyRamp, ramps, settings, sheetPlan } from './atlas.mjs';
+import { ramps, sample, settings, sheetPlan } from './atlas.mjs';
+import { filmWindow } from './film.mjs';
 import { reference } from './reference.mjs';
-import { nodeEditor } from './node-editor.mjs';
 import { cues } from './cues.mjs';
 import { mixture } from './mixture.mjs';
 import { panes } from './panes.mjs';
@@ -11,27 +11,16 @@ function select(label, entries) {
   return el.dropdown({ 'aria-label': label }, entries.map(([value, name]) => el.option({ value }, name)));
 }
 
-function sample(src, dest, style) {
-  const ctx = dest.getContext('2d', { willReadFrequently: true });
-  ctx.clearRect(0, 0, dest.width, dest.height);
-  ctx.imageSmoothingEnabled = !style;
-  ctx.drawImage(src, 0, 0, dest.width, dest.height);
-  if (style && style.palette !== 'original') {
-    const pixels = ctx.getImageData(0, 0, dest.width, dest.height);
-    applyRamp(pixels.data, style.palette);
-    ctx.putImageData(pixels, 0, 0);
-  }
-}
-
-export function studio(app, scene, timeline, place) {
+export function studio(app, scene, timeline, shell, editor) {
   const view = scene.view, canvas = view.canvas;
-  const ref = reference(app, scene.node.querySelector('.ef-stage'));
+  const ref = reference(app, scene.stage);
   const graph = cues(app);
-  const editor = nodeEditor(app), mix = mixture(app);
+  const mix = mixture(app);
   const pane = panes(app, scene.node, { time: timeline.node, nodes: editor.node, mix: mix.node, cues: graph.node });
   function mode(which) {
     graph.toggle(which === 'cues');
-    pane.show(which);
+    pane.show(which); shell.byNodes(which === 'nodes');
+    if (which === 'time') timeline.node.firstElementChild.prepend(scene.playing); else scene.stage.append(scene.playing);   // it is at hand whatever is open
     app.show();
   }
   app.openNodes = id => { mode('nodes'); editor.focus(id); };
@@ -49,7 +38,7 @@ export function studio(app, scene, timeline, place) {
     });
   }
   for (const field of [size, palette]) field.addEventListener('change', () => { if (styled()) update(true); });
-  const compare = button('Референс рядом', { on: () => ref.toggle() });
+  const compare = button('Референс', { title: 'Ролик или картинка-образец рядом с эффектом', on: () => ref.toggle() });
   const nodes = button('Связи', { title: 'Граф запуска слоёв', on: () => mode(graph.active ? 'time' : 'cues') });
   const flow = button('Ноды', { title: 'Граф частиц', on: () => editor.node.hidden ? app.openNodes(app.chosen) : mode('time') });
   const matters = button('Примеси', { title: 'Добавить в эффект молнию, скверну, огонь, лёд и другие стихии', on: () => mode(mix.node.hidden ? 'mix' : 'time') });
@@ -57,8 +46,9 @@ export function studio(app, scene, timeline, place) {
   const pixel = button('Пиксель-арт', { on: () => update(!styled()) });
   const save = button('Атлас', { title: 'Скачать прозрачную ленту кадров PNG и разметку JSON в ZIP', on: () => bake() }, 'down');
   const options = el('div', { class: 'ef-options' }, size, palette, rate, save);
+  app.film = () => filmWindow(app, view);
   const controls = el('div', { class: 'ef-modes', role: 'group', 'aria-label': 'Что открыто рядом с просмотром' }, el('span', { class: 'ef-mode-set' }, time, flow, matters, nodes), pane.choice, compare, pixel, options);
-  place.replaceWith(controls);
+  shell.modes.replaceWith(controls);
   let busy = false, disposed = false;
   function paint() {
     ref.paint(); graph.paint(); editor.paint(); mix.paint();
@@ -86,7 +76,7 @@ export function studio(app, scene, timeline, place) {
     if (busy) return;
     const doc = app.now(), effect = structuredClone(doc.effect), p = settings(effect.stage);
     const fps = Number(rate.value), height = Number(size.value);
-    const width = Math.max(1, Math.round(height * canvas.width / canvas.height));
+    const width = Math.max(1, Math.round(height * view.shape));
     const label = save.lastChild.textContent;
     const sheet = document.createElement('canvas'), tile = document.createElement('canvas');
     const before = [canvas.width, canvas.height];

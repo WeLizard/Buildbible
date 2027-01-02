@@ -9,6 +9,7 @@ import { T, open, round, say, toBytes, working } from './bench_node.mjs';
 import { BAD, album, keep, viewAt, writeAlbum } from './poses_cli.mjs';
 import { drawn } from './raster.mjs';
 import { usualSprings } from './ui/bench/alive.mjs';
+import { inPlace, setFor } from './ui/bench/borrow.mjs';
 import { Deform } from './ui/bench/deform.mjs';
 import { putClip } from './ui/bench/glb.mjs';
 import { Performer } from './ui/bench/performer.mjs';
@@ -17,34 +18,11 @@ import { CLIP_WORDS, bake, clipTitle, clipWords, frozenParts, holdFeet, inspect,
 const SAMPLES = 24;        // moments of a movement the skin is looked at
 const PHASES = 6;          // pictures of one movement
 const FEW = 6;             // movements that go into the sheet and whose skin is looked over: a character of a game may have dozens
-const AWAY = 0.4;          // parts of the height: a cycle that goes further has a road of its own
 const OFF = 0.06;          // parts of the height: so far a foot slides or sinks in movements of a finished game
 const JERK = 45;           // degrees in one frame: a quick arm of a finished game turns as much
 
 /** How many bones a clip moves: a nod stirs two of them, a walk nearly all. */
 const stirred = clip => new Set(clip.tracks.filter(t => { const n = t.getValueSize(); return t.values.some((v, i) => i >= n && Math.abs(v - t.values[i % n]) > 1e-3); }).map(t => t.name.replace(/\.\w+$/, ''))).size;
-
-/** The same clip without its road: an engine moves a character itself, and a page keeps it before the eyes. */
-export function inPlace(perf, clip) {
-  const { hips } = perf.rig, name = perf.bones[hips]?.name, track = clip.tracks.find(t => t.name === `${name}.position`);
-  if (!track || clip.duration < 0.2) return clip;
-  const from = track.values.slice(0, 3), to = track.values.slice(-3), local = perf.toLocal[hips], way = new T.Vector3(...to.map((v, k) => v - from[k]));
-  if (local) way.applyMatrix3(local.clone().invert());
-  way.y = 0;
-  if (way.length() < AWAY * perf.height) return clip;
-  if (local) way.applyMatrix3(local);
-  const out = clip.clone(), own = out.tracks.find(t => t.name === track.name), last = own.times[own.times.length - 1];
-  own.values = own.values.slice();
-  own.times.forEach((t, k) => way.toArray().forEach((v, a) => { own.values[k * 3 + a] -= v * t / last; }));
-  return out;
-}
-
-/** The set of movements for a body: four legs, a beast on two or a person. '' — it has nothing to walk with. */
-export function setFor(perf) {
-  if (perf.onFour) return 'dog';
-  const { legL, legR } = perf.rig.limbs;
-  return !legL || !legR ? '' : perf.rig.parts.some(p => p.id === 'tail' && p.bones.length) ? 'fox' : 'man';
-}
 
 /** One clip laid on the figure: a lent one is put upright and its feet are held; ``round_`` — it goes round, so its end is brought to its beginning. */
 function laid(it, file, clip, round_) {

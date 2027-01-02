@@ -1,0 +1,30 @@
+/* «Новый слой»: what an effect or a layer can begin with, each playing in its picture. */
+.ef-starts { width: min(900px, calc(100vw - 32px)); max-height: min(820px, calc(100vh - 32px)); }
+.ef-starts > .k-dialog-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.ef-starts-body { flex: 1 1 auto; min-height: 0; padding: 2px 16px 14px; overflow-y: auto; }
+.ef-starts-said { flex: none; margin: 0; padding: 10px 16px; border-top: 1px solid var(--line-soft); }
+.ef-starts-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.ef-start { display: grid; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line-soft); border-radius: var(--round-box); background: var(--ink-bg); color: var(--paper); font: inherit; text-align: center; cursor: pointer; }
+.ef-start:hover, .ef-start:focus-visible { border-color: var(--chosen-edge); background: var(--sheet-up); }
+.ef-start canvas { display: block; width: 100%; aspect-ratio: 1; background: #101820; }
+.ef-start span { padding: 7px 6px 8px; font-size: .9rem; line-height: 1.25; }
+.ef-starts-plain { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+@media (max-width: 600px) {
+  .ef-starts-list { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .ef-start span { padding: 6px 8px 7px; font-size: .84rem; }
+}
+
+/* «Элементы»: the same pictures on the shelf at the left, two in a row */
+.ef-box.is-elements > .ef-in { flex: 1 1 auto; }
+.ef-chips { flex: none; display: flex; flex-wrap: wrap; gap: 5px; }
+.ef-chips .k-btn { flex: 0 1 auto; padding-inline: 7px; font-size: .82rem; }
+.ef-chips .k-btn[aria-pressed="true"] { border-color: var(--chosen-edge); background: var(--chosen); color: var(--link); }
+.ef-shelf { flex: 1 1 0; min-height: 120px; margin-inline: -4px; padding-inline: 4px; overflow-y: auto; scrollbar-gutter: stable; }
+.ef-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ef-cards > li { min-width: 0; }
+.ef-cards .ef-start { height: 100%; align-content: start; }
+.ef-cards .ef-start:focus-visible { outline-offset: -2px; }
+.ef-cards .ef-start:active { cursor: grabbing; }
+.ef-empty-layers { margin-top: 14px; }
+.ef-empty-layers > h3 { margin: 0; color: var(--paper-dim); font-size: .87rem; font-weight: 600; }
+.ef-empty-layers .ef-starts-plain { gap: 5px; }

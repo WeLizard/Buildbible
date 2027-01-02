@@ -63,6 +63,23 @@
   border-color: var(--link);
 }
 
+.ef-layers > .ef-layer-card.is-inside {
+  margin-inline-start: 16px;
+}
+
+.ef-layer-card.is-inside > .ef-layer {
+  min-height: 40px;
+}
+
+.ef-layer-card.is-group .ef-layer-words > b {
+  font-weight: 600;
+}
+
+.ef-layer-card > .ef-fold {
+  width: 26px;
+  height: 34px;
+}
+
 .ef-layer-card > .ef-eye {
   width: 28px;
   height: 34px;
@@ -140,18 +157,6 @@
   padding-block: 8px;
 }
 
-.ef-layer-quick {
-  display: grid;
-  min-width: 0;
-  gap: 6px;
-  padding-bottom: 3px;
-}
-
-.ef-layer-quick > .k-btn {
-  justify-self: start;
-  margin-top: 2px;
-}
-
 .ef-layer-settings .ef-part {
   gap: 6px;
   padding-bottom: 8px;
@@ -208,3 +213,111 @@
 .ef-layer-settings .ef-picture {
   flex-wrap: wrap;
 }
+
+/* the knobs of what is in hand: a sign, a word over its slider, a number */
+.ef-knobs {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.ef-knob {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.ef-knob[hidden], .ef-swatches[hidden], .ef-knobs-back[hidden] {
+  display: none;
+}
+
+.ef-knob-sign {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--round);
+  background: var(--ink-bg);
+  color: var(--signal);
+}
+
+.ef-knob > .k-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 0 8px;
+  margin: 0;
+}
+
+.ef-knob > .k-slider > .k-label {
+  display: contents;
+  font-size: .87rem;
+}
+
+.ef-knob > .k-slider .k-said {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  justify-self: end;
+  color: var(--paper);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ef-knob > .k-slider > input {
+  grid-row: 2;
+  grid-column: 1;
+  height: 18px;
+}
+
+.ef-knob.is-hue input::-webkit-slider-runnable-track {
+  height: 9px;
+  border-radius: 5px;
+  background: linear-gradient(to right, #2fd6e0, #3b6bff, #a43bff, #ff3b9a, #ff7a3b, #f4d03b, #58d94a, #2fd6a0, #2fd6e0);
+}
+
+.ef-knob.is-hue input::-moz-range-track {
+  height: 9px;
+  border-radius: 5px;
+  background: linear-gradient(to right, #2fd6e0, #3b6bff, #a43bff, #ff3b9a, #ff7a3b, #f4d03b, #58d94a, #2fd6a0, #2fd6e0);
+}
+
+.ef-knob.is-hue input::-webkit-slider-thumb {
+  margin-top: -3.5px;
+  background: var(--paper);
+  box-shadow: 0 0 0 3px rgba(13, 21, 27, .6);
+}
+
+.ef-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 0 46px;
+}
+
+.ef-swatches input {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.ef-swatches input::-webkit-color-swatch-wrapper { padding: 2px; }
+.ef-swatches input::-webkit-color-swatch { border: 0; border-radius: 4px; }
+
+.ef-knobs-back { justify-self: start; margin-left: 46px; }
+.ef-to-nodes { align-self: flex-start; }
+
+/* the sliders of the whole effect stand in the same column */
+.ef-layer-settings .ef-tunes {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0;
+}
+
+.ef-layer-settings .ef-tunes > .k-btn { justify-self: start; }

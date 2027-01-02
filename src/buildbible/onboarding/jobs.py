@@ -1055,9 +1055,8 @@ def upload_name(name: Any) -> str:
     return name
 
 
-@contextmanager
-def upload_staging(companion: Path) -> Iterator[Path]:
-    """An empty folder in the companion for a file that arrives in pieces; it is gone afterwards.
+def new_staging(companion: Path) -> Path:
+    """An empty folder in the companion for what arrives in pieces; whoever asked for it removes it.
     Folders a stopped Studio left behind are removed on the way."""
     root = Path(companion) / "jobs"
     root.mkdir(parents=True, exist_ok=True)
@@ -1069,6 +1068,13 @@ def upload_staging(companion: Path) -> Iterator[Path]:
             continue
     folder = root / f".upload-{uuid.uuid4().hex}"
     folder.mkdir()
+    return folder
+
+
+@contextmanager
+def upload_staging(companion: Path) -> Iterator[Path]:
+    """The same folder for one file of an upload: it is gone afterwards."""
+    folder = new_staging(companion)
     try:
         yield folder
     finally:

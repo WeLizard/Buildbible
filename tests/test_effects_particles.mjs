@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import * as E from '../src/buildbible/extensions/effects/ui/effect.mjs';
+import * as K from '../src/buildbible/extensions/effects/ui/kits.mjs';
 import { boltOf } from '../src/buildbible/extensions/effects/ui/bolt.mjs';
 import { chain, compileFlow, control, normalOf, spec, validateFlow } from '../src/buildbible/extensions/effects/ui/flow.mjs';
 import { FORMAT } from '../src/buildbible/extensions/effects/ui/format.mjs';
 import { lightOf } from '../src/buildbible/extensions/effects/ui/light.mjs';
 import { fragment, LOOKS, paintKey, paintOf } from '../src/buildbible/extensions/effects/ui/looks.mjs';
 import { isRun, sheetNamed, sheetOf, wayOf } from '../src/buildbible/extensions/effects/ui/motion.mjs';
-import { arrange, choiceOf, courseOf, found, labelOf, names, NODES, PARTS } from '../src/buildbible/extensions/effects/ui/node-kit.mjs';
+import { arrange, choiceOf, courseOf, found, labelOf, names, NODES, PARTS, upTo, zonesOf } from '../src/buildbible/extensions/effects/ui/node-kit.mjs';
+import { DEMOED, demoOf } from '../src/buildbible/extensions/effects/ui/node-demos.mjs';
 import { particleAt } from '../src/buildbible/extensions/effects/ui/particles.mjs';
 import * as R from '../src/buildbible/extensions/effects/ui/rules.mjs';
 import { newSheet } from '../src/buildbible/extensions/effects/ui/sheets.mjs';
@@ -93,8 +95,8 @@ test('a drop that lands bears its splash there and then, and is gone itself', ()
 });
 
 test('an effect is put over another one whole: names of its own, births led to the new layers', () => {
-  const rain = { ...quiet, id: 'rain' }, splash = { ...quiet, id: 'splash', flow: chain([['born', { layer: 'rain' }]]) }, one = read([rain]), two = read([rain, splash]), first = E.mixIn(one, two);
-  assert.equal(one.layers.length, 3); assert.equal(new Set(one.layers.map(l => l.id)).size, 3); assert.ok(one.layers.some(l => l.id === first));
+  const rain = { ...quiet, id: 'rain' }, splash = { ...quiet, id: 'splash', flow: chain([['born', { layer: 'rain' }]]) }, one = read([rain]), two = read([rain, splash]), first = K.mixIn(one, two);
+  assert.equal(one.layers.length, 3); assert.equal(new Set(one.layers.map(l => l.id)).size, 3); assert.deepEqual(K.groupAt(one, first).layers.map(l => l.id), [one.layers[2].id, one.layers[1].id]);
   const child = one.layers.at(-1); assert.equal(child.flow.nodes[0].params.layer, one.layers.at(-2).id);
   assert.doesNotThrow(() => E.readEffect({ ...one, schema: 'sample.vfx/1.5' }));
 });
@@ -139,6 +141,23 @@ test('looks have Russian names in groups, signals show their course, cards never
   const ids = ['source', ...flow.nodes.map(n => n.id), 'sink'], places = [...arrange(flow, new Map(ids.map(id => [id, [190, 160]]))).values()];
   assert.equal(places.length, ids.length);
   places.forEach(([x, y], i) => places.slice(i + 1).forEach(([u, v]) => assert.ok(Math.abs(x - u) >= 190 || Math.abs(y - v) >= 160, 'two cards in one place')));
+  const long = chain([['shape', {}], ['throw', {}], ['wind', {}], ['gravity', {}], ['curl', {}], ['brake', {}], ['size', {}], ['ramp', {}], ['opacity', {}, 'rise'], ['glow', {}]]); long.nodes.push({ id: 'rise', type: 'curve', enabled: true, params: { start: 0, mid: 1, end: 0 }, drive: 'life' });
+  const all = ['source', ...long.nodes.map(n => n.id), 'sink'], sizes = new Map(all.map(id => [id, [190, 260]])), rows = [...arrange(long, sizes, { room: [950, 720] }).values()], line_ = [...arrange(long, sizes).values()];
+  assert.equal(rows.length, all.length); assert.ok(new Set(rows.map(p => p[1])).size > new Set(line_.map(p => p[1])).size, 'a long stream goes on in the next row');
+  rows.forEach(([x, y], i) => rows.slice(i + 1).forEach(([u, v]) => assert.ok(Math.abs(x - u) >= 190 || Math.abs(y - v) >= 260, 'two cards in one place')));
   for (const range of [[0, 1, 0.4], { of: ['a', 'b'] }, { layer: true }, '#ffffff']) assert.ok(normalOf(range) !== undefined);
   assert.ok(FORMAT.flow.signals.includes('touch'));
+});
+
+test('the picture on a card shows the particles as far as this node, and the frames gather the cards of one part', () => {
+  const flow = chain([['shape', {}], ['wind', {}], ['gravity', {}], ['opacity', {}, 'rise']]), [form, wind, pull, pale] = flow.nodes.map(n => n.id); flow.nodes.push({ id: 'rise', type: 'curve', enabled: true, params: { start: 0, mid: 1, end: 0 }, drive: 'life' });
+  assert.deepEqual(upTo(flow, wind).nodes.map(n => n.id), [form, wind]); assert.equal(upTo(flow, wind).output, wind); assert.ok(upTo(flow, pale).nodes.some(n => n.id === 'rise'), 'with what leads it');
+  const boxes = new Map(['source', form, wind, pull, pale].map((id, i) => [id, [i * 200, 0, 180, 100]]));
+  assert.deepEqual(zonesOf(flow, boxes).map(z => z.part), ['birth', 'move', 'look']);
+  boxes.set(wind, [0, 900, 180, 100]); assert.equal(zonesOf(flow, boxes).filter(z => z.part === 'move').length, 2, 'a card taken away has a frame of its own');
+});
+
+test('every node that can be put into the stream has its picture, and its example is a right effect', () => {
+  for (const type of ['shape', 'block', 'lamp', 'flare', ...DEMOED]) { const { effect, seen, view } = demoOf(type); assert.ok(effect.layers.some(l => l.flow.nodes.some(n => n.type === type)), type); assert.ok(seen > 0 && seen <= effect.duration && view[0] > 0, type); }
+  assert.deepEqual(Object.keys(NODES).filter(type => !FORMAT.flow.signals.includes(type) && !DEMOED.includes(type)), []);
 });

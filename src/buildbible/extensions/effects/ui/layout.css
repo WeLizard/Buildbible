@@ -1,6 +1,6 @@
 /* The compact editor shell sits inside the Studio's own navigation. */
-.ef-layout { gap: 8px; grid-template-columns: clamp(240px, 16vw, 294px) minmax(0, 1fr) clamp(270px, 18vw, 320px); }
-.ef-layout.is-library-folded { grid-template-columns: 48px minmax(0, 1fr) clamp(270px, 18vw, 320px); }
+.ef-layout { gap: 8px; grid-template-columns: clamp(264px, 19vw, 360px) minmax(0, 1fr) clamp(280px, 19vw, 344px); }
+.ef-layout.is-library-folded { grid-template-columns: 48px minmax(0, 1fr) clamp(280px, 19vw, 344px); }
 .ef-layout .ef-side, .ef-layout .ef-middle { gap: 8px; }
 .ef-layout .ef-top {
   position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: center;
@@ -9,9 +9,9 @@
 }
 .ef-layout-name { margin: 0; font: 600 1.08rem var(--font-ui); color: var(--paper); }
 .ef-layout-work, .ef-layout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.ef-layout-work { flex: 1 1 270px; flex-wrap: nowrap; max-width: 560px; }
+.ef-layout-work { flex: 1 1 270px; flex-wrap: nowrap; }
 .ef-layout-actions { flex: none; margin-inline-start: auto; }
-.ef-layout-doc { display: grid; flex: 1 1 145px; min-width: 0; }
+.ef-layout-doc { display: grid; flex: 0 1 300px; min-width: 120px; }
 .ef-layout .ef-top > .ef-modes { flex: 1 1 auto; padding: 0; border: 0; }
 .ef-layout-doc .ef-title { max-width: none; }
 .ef-layout-doc .k-input {
@@ -22,18 +22,22 @@
 .ef-layout-doc small { padding-inline: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--graphite); font-size: .75rem; }
 .ef-layout-actions > .is-yes { background: var(--link); color: var(--ink-deep); border-color: transparent; font-weight: 600; }
 .ef-layout-actions > .is-yes:hover:not(:disabled) { background: var(--accent-hover); border-color: transparent; }
-.ef-layout-menu { position: relative; }
-.ef-layout-menu > summary, .ef-layout-scene-options > summary { list-style: none; }
-.ef-layout-menu > summary::-webkit-details-marker, .ef-layout-scene-options > summary::-webkit-details-marker { display: none; }
-.ef-layout-menu > summary::after { content: ''; width: 6px; height: 6px; margin: -3px 1px 0 2px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
-.ef-layout-menu[open] > summary, .ef-layout-scene-options[open] > summary { border-color: var(--chosen-edge); color: var(--link); }
-.ef-layout-menu-panel {
-  position: absolute; z-index: 2; top: calc(100% + 5px); right: 0; display: grid; gap: 4px;
-  width: max-content; min-width: 150px; padding: 5px; border: 1px solid var(--line);
-  border-radius: var(--round); background: var(--sheet);
+.ef-menu { flex: none; display: inline-flex; }
+.ef-menu-btn::after { content: ''; width: 6px; height: 6px; margin: -3px 1px 0 2px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.ef-menu:has(> :popover-open) > .ef-menu-btn { border-color: var(--chosen-edge); color: var(--link); }
+.ef-menu-panel {
+  position: fixed; inset: auto; margin: 0; min-width: 176px; max-width: min(272px, calc(100vw - 16px)); padding: 6px; overflow: auto;
+  border: 1px solid var(--line-strong); border-radius: var(--round-box); background: var(--sheet); color: inherit; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
 }
-.ef-layout-menu:not([open]) > .ef-layout-menu-panel { display: none; }
-.ef-layout-menu-panel .k-btn { justify-content: start; }
+.ef-menu-panel:popover-open { display: grid; gap: 5px; }
+.ef-menu-panel > .k-btn { justify-content: start; min-height: 34px; border-color: transparent; background: none; }
+.ef-menu-panel > .k-btn:hover:not(:disabled) { background: var(--sheet-up); }
+.ef-menu-panel > .k-check { min-height: 32px; padding-inline: 6px; font-size: .9rem; }
+.ef-menu-row { display: grid; gap: 4px; padding: 2px 6px 6px; }
+.ef-menu-row > .k-label { font-size: .8rem; }
+.ef-menu-pair { display: flex; gap: 5px; } .ef-menu-pair > .k-input { flex: 1 1 auto; min-width: 0; min-height: 34px; }
+.ef-menu-row > .k-seg.is-list { display: grid; }
+.ef-menu-row > .k-seg.is-list > button { justify-content: start; }
 
 .ef-layout-library, .ef-layout-library-body, .ef-layout-library-page, .ef-layout-saved {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -49,12 +53,12 @@
 .ef-layout.is-library-folded .ef-layout-library-head { justify-content: center; padding-inline: 4px; }
 .ef-layout-library-head h2 { margin: 0; font: 600 .96rem var(--font-ui); }
 .ef-layout-tabs {
-  flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;
+  flex: none; display: flex; gap: 2px;
   margin: 6px 8px 0; padding: 2px; border: 1px solid var(--line); border-radius: var(--round); background: var(--ink-bg);
 }
 .ef-layout-tabs button {
-  min-height: 30px; min-width: 0; padding-inline: 3px; border: 0; border-radius: var(--round);
-  background: none; color: var(--paper-dim); font: inherit; font-size: .84rem; cursor: pointer;
+  flex: 1 1 auto; min-height: 30px; min-width: 0; padding-inline: 2px; border: 0; border-radius: var(--round);
+  background: none; color: var(--paper-dim); font: inherit; font-size: .8rem; cursor: pointer;
 }
 .ef-layout-tabs button:is(:hover, :focus-visible) { color: var(--paper); }
 .ef-layout-tabs button[aria-selected="true"] { background: var(--chosen); color: var(--link); }
@@ -64,8 +68,12 @@
 .ef-layout-library .ef-in { padding: 7px 8px; }
 .ef-layout-library .ef-quick .k-btn { padding-inline: 6px; }
 .ef-layout-library .ef-recipes { background: none; border: 0; border-radius: 0; }
-.ef-layout-library .ef-recipes > li + li { margin-top: 6px; }
-.ef-layout-library .ef-recipes > li > button { border: 1px solid var(--line-soft); background: var(--ink-bg); }
+.ef-layout-library .ef-recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); align-content: start; gap: 8px; }
+.ef-layout-library .ef-recipes > :is(.k-note, .k-bad) { grid-column: 1 / -1; }
+.ef-layout-library .ef-recipes > li { min-width: 0; }
+.ef-layout-library .ef-recipes > li > button { flex-direction: column; align-items: stretch; gap: 0; height: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line-soft); border-radius: var(--round-box); background: var(--ink-bg); text-align: center; }
+.ef-layout-library .ef-recipes canvas.ef-thumb { flex: none; width: 100%; height: auto; aspect-ratio: 1; border: 0; border-radius: 0; }
+.ef-layout-library .ef-recipes > li > button > span { padding: 7px 6px 8px; font-size: .88rem; line-height: 1.25; }
 .ef-layout-library .ef-recipes > li > button:hover { background: var(--sheet-up); }
 .ef-layout-library .ef-recipes > li > button[aria-pressed="true"] { border-color: var(--chosen-edge); background: var(--chosen); }
 .ef-layout-library .ef-about { max-height: 4.9em; }
@@ -73,27 +81,42 @@
 .ef-layout-saved > div { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .ef-layout-saved h3 { margin: 8px 0 4px; color: var(--paper-dim); font-size: .87rem; }
 .ef-layout-saved .k-row-main { min-width: 0; overflow-wrap: anywhere; }
-.ef-layout-new { flex: none; width: auto; margin: 0 8px 8px; }
+.ef-layout-new { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-top: 1px solid var(--line-soft); }
+.ef-layout-new[hidden] { display: none; }
+.ef-layout-new > .k-btn { flex: 1 1 auto; min-height: 36px; padding-inline: 10px; }
+.ef-layout-new > .is-yes { background: var(--link); color: var(--ink-deep); border-color: transparent; font-weight: 600; }
+.ef-layout-new > .is-yes:hover { background: var(--accent-hover); border-color: transparent; }
 
-.ef-layout-preview-tools { flex: none; gap: 4px 8px; padding: 5px 8px; }
-.ef-layout-preview-tools > :is(.ef-layout-play, .ef-layout-camera) { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.ef-layout-preview-tools .k-btn, .ef-layout-preview-tools .k-input { min-height: 30px; }
-.ef-layout-play > .is-sign > span { display: none; }
-.ef-layout-play .k-slider { flex: 0 1 124px; width: 124px; gap: 5px; }
-.ef-layout-play .k-slider .k-label { font-size: 0; }
-.ef-layout-play .k-slider .k-said { min-width: 34px; font-size: .79rem; }
-.ef-layout-play .k-slider input { min-width: 30px; }
-.ef-layout .ef-layout-preview-tools .k-btn.ef-layout-fit.ef-whole { position: static; }
-.ef-layout .ef-stage.without-guides .ef-over { display:none; }
-.ef-layout-scene-options[open] { flex: 1 0 100%; }
-.ef-layout-stand { padding: 6px 0 0; }
-.ef-layout-scene-options .ef-tunes { padding: 5px 0 0; }
+/* over the picture itself: a few buttons at its top, the whole effect into the frame at its corner */
+.ef-scene-tools { position: absolute; z-index: 2; inset: 8px 8px auto; display: flex; flex-wrap: wrap; gap: 5px; pointer-events: none; }
+.ef-scene-tools > * { pointer-events: auto; }
+.ef-scene-tools > button:last-of-type { margin-inline-start: auto; }
+.ef-scene-tools > .ef-strip { position: static; flex: 1 0 100%; }
+.ef-stage > :is(.ef-scene-tools, .ef-playing) .k-btn { min-height: 30px; }
+.ef-stage > :is(.ef-scene-tools, .ef-playing) .k-btn:not([aria-pressed="true"], :hover), .ef-stage > .ef-whole:not(:hover) { background: color-mix(in srgb, var(--ink-bg) 86%, transparent); }
+.ef-layout .ef-stage > .k-btn.ef-whole { top: auto; right: 8px; bottom: 8px; }
+.ef-layout .without-guides .ef-over { display: none; }
+/* the playing stands on the line of time; while another panel is open, at the foot of the picture */
+.ef-playing { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ef-play { min-width: 84px; }
+.ef-stage > .ef-playing { position: absolute; z-index: 2; left: 50%; bottom: 8px; width: max-content; max-width: calc(100% - 96px); transform: translateX(-50%); }
+.ef-stage > .ef-playing .ef-clock { padding: 4px 9px; border-radius: var(--round); background: color-mix(in srgb, var(--ink-bg) 86%, transparent); }
+.ef-stage:has(> .ef-playing) .ef-said { bottom: 46px; }
+.is-bare .ef-stage > .ef-playing { display: none; }   /* nothing to play yet */
+.ef-layout:has(.ef-flow:not([hidden])) .is-bare .ef-said { display: none; }   /* the board of nodes says itself where to begin */
+.ef-layout .ef-time > .ef-head { gap: 5px 10px; }
+.ef-time .ef-clock { margin-inline: 5px; }
+.ef-time .ef-steps { margin-inline-end: auto; }
+.ef-time > .ef-head .k-slider { flex: 0 1 128px; flex-direction: row; align-items: center; gap: 6px; min-width: 92px; }
+.ef-time > .ef-head .k-slider .k-label { flex: none; font-size: 0; } .ef-time > .ef-head .k-slider .k-said { min-width: 30px; font-size: .84rem; }
+.ef-time > .ef-head .k-slider input { min-width: 30px; }
 .ef-layout .ef-stage.is-dark { background: radial-gradient(ellipse at 50% 55%, var(--sheet), var(--ink-deep) 85%); }
 .ef-layout .has-effect-grid .ef-stage::before {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background-image: linear-gradient(to right, var(--line-soft) 1px, transparent 1px), linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px);
   background-position: center; background-size: 32px 32px;
 }
+.ef-layout .has-effect-grid.is-by-camera .ef-stage::before { display: none; }
 .ef-layout .has-effect-grid .ef-stage.is-light::before {
   background-image: linear-gradient(to right, #64788732 1px, transparent 1px), linear-gradient(to bottom, #64788732 1px, transparent 1px);
 }
@@ -104,18 +127,17 @@
 }
 @media (max-width: 1040px) {
   .ef-layout, .ef-layout.is-library-folded { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ef-layout-library .ef-recipes, .ef-layout-library .ef-pics { flex: 0 0 auto; height: min(42vh, 360px); min-height: 160px; }
+  .ef-layout-library :is(.ef-recipes, .ef-pics, .ef-shelf) { flex: 0 0 auto; height: min(56vh, 480px); min-height: 160px; }
   .ef-layout-library .ef-layout-saved > div { max-height: min(42vh, 360px); }
 }
 @media (max-width: 700px) {
   .ef-layout, .ef-layout.is-library-folded { grid-template-columns: minmax(0, 1fr); }
   .ef-layout .ef-top { gap: 6px 8px; }
-  .ef-layout-work { flex-basis: 100%; max-width: none; }
-  .ef-layout-actions { flex: 0 1 auto; margin-inline-start: 0; }   /* they stand at the left here, and so their lists open to the right */
-  .ef-layout-actions .ef-layout-menu-panel { right: auto; left: 0; }
+  .ef-layout-work { flex-basis: 100%; }
+  .ef-layout-doc { flex: 1 1 145px; }
+  .ef-layout-actions { flex: 0 1 auto; margin-inline-start: 0; }
   .ef-layout.is-library-folded .ef-layout-library-head { justify-content: end; }
 }
 @media (max-width: 460px) {
   .ef-layout-name { display:none; }
 }
-

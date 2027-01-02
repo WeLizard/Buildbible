@@ -22,20 +22,27 @@
   .ef-middle > .k-split, .ef-place [data-way="columns"] { display: none; }   /* side by side there is no room here: the panel goes under the scene, and the page scrolls */
 }
 
-/* The panel takes the whole workshop, the scene watches from its corner. */
-.ef-grip { display: none; }
+/* The panel takes the workshop, the scene watches from a column at the right. By the nodes there is their list at the left. */
 .ef-layout.is-whole { grid-template-columns: minmax(0, 1fr); }
-.ef-layout.is-whole > .ef-side, .ef-layout.is-whole .ef-middle > .k-split { display: none; }
-.ef-layout.is-whole .ef-middle { position: relative; display: flex; grid-column: 1 / -1; min-height: 0; }
-.ef-layout.is-whole .ef-middle > .ef-lower, .ef-layout.is-whole .ef-middle > .ef-lower[data-panel] { flex: 1 1 0; max-height: none; min-height: 0; }
+.ef-layout.is-whole > .ef-side { display: none; }
+.ef-layout.is-whole .ef-middle { display: flex; flex-direction: row; grid-column: 1 / -1; min-height: 0; }
+.ef-layout.is-whole .ef-middle > .ef-lower, .ef-layout.is-whole .ef-middle > .ef-lower[data-panel] { order: 1; flex: 1 1 0; max-height: none; min-height: 0; }
 .ef-layout.is-whole .ef-lower > * { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; }
-.ef-layout.is-whole .ef-middle > .ef-scene { position: absolute; z-index: 5; right: 14px; bottom: 14px; display: flex; flex-direction: column; width: calc(var(--ef-corner, .26) * 100%); min-width: 210px; height: auto; aspect-ratio: 16 / 11; overflow: hidden; border-color: var(--line-strong); box-shadow: 0 10px 28px #0008; }
+.ef-layout.is-whole .ef-middle > .k-split { order: 2; }
+.ef-layout.is-whole .ef-middle > .ef-scene { order: 3; flex: 0 0 auto; width: calc(var(--ef-corner, .26) * 100%); min-width: 230px; }
 .ef-layout.is-whole .ef-scene .ef-stage { flex: 1 1 0; min-height: 0; }
-.ef-layout.is-whole .ef-layout-preview-tools { gap: 3px; padding: 3px 4px; }
-.ef-layout.is-whole .ef-layout-preview-tools :is(.k-slider, .k-check, .ef-layout-scene-options, .ef-layout-camera > :not(.ef-layout-fit)), .ef-layout.is-whole .ef-standing { display: none; }
-.ef-layout.is-whole .ef-layout-preview-tools { flex-wrap: nowrap; justify-content: space-between; }
-.ef-layout.is-whole .ef-grip { position: absolute; z-index: 3; top: 0; left: 0; display: block; width: 20px; height: 20px; border: solid var(--graphite); border-width: 3px 0 0 3px; border-radius: var(--round-box) 0 0 0; cursor: nwse-resize; touch-action: none; }
-@media (max-width: 1040px) { .ef-layout.is-whole .ef-middle { height: calc(100dvh - 130px); min-height: 420px; } }
+.ef-layout.is-whole .ef-standing { display: none; }
+@media (min-width: 1041px) {
+  .ef-layout.is-whole:has(.ef-lower[data-panel="nodes"]) { grid-template-columns: clamp(264px, 17vw, 330px) minmax(0, 1fr); }
+  .ef-layout.is-whole.is-library-folded:has(.ef-lower[data-panel="nodes"]) { grid-template-columns: 48px minmax(0, 1fr); }
+  .ef-layout.is-whole:has(.ef-lower[data-panel="nodes"]) > .ef-side.is-left { display: flex; }
+  .ef-layout.is-whole:has(.ef-lower[data-panel="nodes"]) .ef-middle { grid-column: 2; }
+}
+@media (max-width: 1040px) { .ef-layout.is-whole .ef-middle { gap: 8px; height: calc(100dvh - 130px); min-height: 480px; } }
+@media (max-width: 700px) {
+  .ef-layout.is-whole .ef-middle { flex-direction: column; height: calc(100dvh - 20px); }
+  .ef-layout.is-whole .ef-middle > .ef-scene { order: 0; flex: 0 0 38%; width: auto; }
+}
 
 /* Matters that are mixed into the effect: a card for each, its strength is seen while it is in. */
 .ef-mix { display: flex; flex-direction: column; min-height: 132px; overflow: hidden; }

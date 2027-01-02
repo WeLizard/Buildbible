@@ -7,9 +7,9 @@ const USUAL = 0.8, ORDER = ['storm', 'scourge', 'fire', 'ice', 'poison', 'water'
 export function mixture(app) {
   const cards = new Map(), strength = Object.fromEntries(Object.keys(MATTERS).map(id => [id, USUAL]));
   let waits = 0;
-  const put = (id, power, live = false) => app.edit(effect => admix(effect, id, power), { live });
+  const put = (id, power, live = false) => app.edit(effect => admix(effect, id, power), { live, mixes: true });
   const many = el('span', { class: 'ef-mix-said', role: 'status' });
-  const none = button('Убрать все', { class: 'is-small', on: () => app.edit(effect => { for (const id of Object.keys(mixtureOf(effect))) admix(effect, id, 0); return effect; }) });
+  const none = button('Убрать все', { class: 'is-small', on: () => app.edit(effect => { for (const id of Object.keys(mixtureOf(effect))) admix(effect, id, 0); return effect; }, { mixes: true }) });
   for (const [id, { title, about, dye }] of Object.entries(MATTERS).sort(([a], [b]) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99)) {
     const on = el.action({ class: 'ef-mix-switch', title: about, on: () => put(id, mixtureOf(app.now().effect)[id] ? 0 : strength[id]) },
       el('span', { class: 'ef-mix-ball', 'aria-hidden': 'true', style: `--one:${dye.a};--two:${dye.b};--three:${dye.c};--four:${dye.d}` }), el('span', { class: 'ef-mix-words' }, el('b', {}, title), el('small', {}, about)));
@@ -33,7 +33,7 @@ export function mixture(app) {
       if (now && now !== strength[id] && !card.contains(document.activeElement)) { strength[id] = now; power.set(now); }
     }
     const names = Object.keys(MATTERS).filter(id => said[id]).map(id => MATTERS[id].title.toLowerCase());
-    many.textContent = names.length ? `Подмешано: ${names.join(', ')}` : 'Включите одну или несколько: они перекрасят сам эффект и добавят своё по его размеру';
+    many.textContent = names.length ? `Подмешано: ${names.join(', ')}` : 'Включи одну или несколько: они перекрасят сам эффект и добавят своё по его размеру';
     none.hidden = !names.length; none.disabled = locked; empty.hidden = !bare; list.hidden = bare;
   }
   return { node, paint };

@@ -9,7 +9,7 @@ const file = new URL('../src/buildbible/extensions/effects/ui/thumbnails.mjs', i
 const source = (await readFile(file, 'utf8'))
   .replace("'/static/vendor/three/three.module.js'", JSON.stringify(three.href))
   .replace(/'\.\/([a-z]+)\.mjs'/g, (_, name) => JSON.stringify(new URL(`${name}.mjs`, file).href));
-const { thumbnails, samples, frameBounds } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const { thumbnails, samples, frameBounds, askedWidth } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const reply = key => ({ home: 'loaded-home', at: 0.46, effect: { schema: 'sample.vfx/1.4', name: key, duration: 1, layers: [] } });
@@ -123,7 +123,7 @@ test('visible recipes are opened serially, share a renderer, and reuse cached pi
   pending.get('b')();
   await flush();
   await h.step();
-  assert.deepEqual(h.commands[0], { effect: 'a', at: 0.46, sprite: 'loaded-home/smoke.png/216', missing: '', wanted: true });
+  assert.deepEqual(h.commands[0], { effect: 'a', at: 0.46, sprite: `loaded-home/smoke.png/${askedWidth([], 'smoke.png')}`, missing: '', wanted: true });
   assert.equal(h.jobs.size, 0);
   const [found] = h.rows('a');
   h.show(found);

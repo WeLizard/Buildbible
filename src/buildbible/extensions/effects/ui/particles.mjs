@@ -2,6 +2,8 @@
 // frame before. So any second can be opened at once, a replay is the same, and an engine that counts the same formulas shows the same.
 import { compileFlow, control, dressed, firstHit, moved } from './flow.mjs';
 import { clamp } from './effect.mjs';
+import { FORMAT } from './format.mjs';
+import { brought, keyed, poseAt, putKey, spanOf, staysBehind, swayOf, swung, valueAt } from './keys.mjs';
 
 const RAD = Math.PI / 180, mix = (a, b, t) => a + (b - a) * t;
 
@@ -57,6 +59,39 @@ function onShape(l, p, i, n, r) {
   return [at, out, around].map(v => tilted(v, l.tiltX, l.tiltY));
 }
 
+/** The birth of a particle with its chances of size and turn: what a crowd is told once (swarm.mjs). */
+export function birthOf(l, plan, index, find) {
+  const b = bornAt(l, plan, index, find);
+  if (b) { b.sizeBy = (mix(0.75, 1.25, chance(l.seed, index, 6)) * b.big - 0.75) * 2; b.spinBy = chance(l.seed, index, 7); b.spinYBy = chance(l.seed, index, 8); }
+  return b;
+}
+/** Where the source of particles is when one is born. With keys the whole cloud goes along them (drawing.mjs) from where its own numbers put it,
+ *  unless its particles stay behind. */
+export function sourceAt(l, t, along = null) {
+  const [from_, to] = spanOf(l), phase = clamp((t - from_) / Math.max(0.001, to - from_), 0, 1), behind = staysBehind(l);
+  const by = (channel, otherwise, from) => (!keyed(l.keys, channel) ? (along ? along[channel] : otherwise) : behind ? valueAt(l.keys, channel, t - from_, 0) + (along ? along[channel] - from : 0) : along ? along[channel] : from);
+  return { x: by('x', mix(l.xStart, l.xEnd, phase), l.xStart), y: by('y', mix(l.yStart, l.yEnd, phase), l.yStart), z: by('z', 0, 0) };
+}
+/** The same of a layer whose source goes its own way, too: along the curve of its path while it gives birth. */
+export const comesFrom = (l, t) => (l.renderMode === 'mesh3d' && l.trailPath && l.trailPath !== 'arc' ? sourceAt(l, t, pathPoint(l, clamp((t - l.start) / Math.max(0.001, l.emissionDuration), 0, 1))) : sourceAt(l, t));
+/** ``blow`` — the air that runs against a thing which flies and is drawn in place (aim.mjs): so much a second what it leaves goes back. */
+/** What stays behind may still hold on to its source a little (``hold``, from 0 to 1): a flame bends after the hand and is not torn from it. */
+export const holdOf = (l, plan) => (l.hold && staysBehind(l) && !plan?.born ? l.hold : 0);
+function pulled(l, plan, b, t, out) {
+  if (l.blow) out[0] -= l.blow * (t - b.birth);
+  const hold = holdOf(l, plan); if (!hold) return out;
+  const s = comesFrom(l, t); out[0] += hold * (s.x - b.cx); out[1] += hold * (s.y - b.cy); out[2] += hold * (s.z - b.cz);
+  return out;
+}
+/** How the keys have moved a cloud by a moment, about its source, and how many times larger than its numbers it stands (``swell``); null — it is not moved as a whole. */
+export function swayAt(l, t) {
+  const c = l.swell;
+  let s = null;
+  if (l.keys && !l.behind) { const pose = poseAt(l, t), c = sourceAt(l, t), by = channel => (keyed(l.keys, channel) ? pose[channel] - c[channel] : 0); s = swayOf({ ...pose, x: by('x'), y: by('y'), z: by('z') }, c); }
+  if (!c) return s;
+  const { x, y, z, wide, tall, deep, ...turn } = s || { turn: 0, cos: 1, sin: 0, x: 0, y: 0, z: 0, wide: 1, tall: 1, deep: 1 };
+  return { ...turn, wide: wide * c.by, tall: tall * c.by, deep: deep * c.by, x: c.x + (x - c.x) * c.by, y: c.y + (y - c.y) * c.by, z: z * c.by };
+}
 /** How a particle is born: when, where, which way and for how long; null — it is not born at all. ``find(id)`` — another layer of the effect. */
 function bornAt(l, plan, index, find, deep = 0) {
   const r = channel => chance(l.seed, index, channel), count = l.particleCount;
@@ -74,18 +109,20 @@ function bornAt(l, plan, index, find, deep = 0) {
   const cos = mix(1, Math.cos(l.particleSpread * RAD), r(1)), sin = Math.sqrt(Math.max(0, 1 - cos * cos)), phi = r(2) * Math.PI * 2;
   const to = tilted({ x: sin * Math.cos(phi), y: cos, z: sin * Math.sin(phi) }, l.tiltX, l.tiltY, l.rotationStart);
   const speed = l.particleSpeed * mix(0.65, 1.15, r(3)) * l.strength;
-  const phase = clamp((birth - l.start) / Math.max(0.001, l.end - l.start), 0, 1), angle = r(4) * Math.PI * 2, aside = Math.sqrt(r(5)) * l.emitterRadius;
-  const source = carried || (l.renderMode === 'mesh3d' && l.trailPath && l.trailPath !== 'arc'
-    ? pathPoint(l, clamp((birth - l.start) / Math.max(0.001, l.emissionDuration), 0, 1))
-    : { x: mix(l.xStart, l.xEnd, phase), y: mix(l.yStart, l.yEnd, phase), z: 0 });
-  const b = { index, birth, life, speed, to, v: { x: to.x * speed, y: to.y * speed, z: to.z * speed }, random: r(9), drag: l.drag, gravity: l.gravity, seed: l.seed,
-    ox: source.x + Math.cos(angle) * aside, oy: source.y, oz: source.z + Math.sin(angle) * aside, cx: source.x, cy: source.y };
+  const angle = r(4) * Math.PI * 2, aside = Math.sqrt(r(5)) * l.emitterRadius;
+  const source = carried || comesFrom(l, birth);
+  const b = { index, birth, late: l.late || 0, life, speed, to, v: { x: to.x * speed, y: to.y * speed, z: to.z * speed }, random: r(9), drag: l.drag, gravity: l.gravity, seed: l.seed,
+    ox: source.x + Math.cos(angle) * aside, oy: source.y, oz: source.z + Math.sin(angle) * aside, cx: source.x, cy: source.y, cz: source.z, big: 1 };
   for (const n of plan?.shapes || []) {
     const [at, out, around] = onShape(l, n.params, index, count, r), { out: away, around: about } = n.params, k = mix(0.8, 1.1, r(3));
     b.ox += at.x; b.oy += at.y; b.oz += at.z;
     for (const axis of ['x', 'y', 'z']) b.v[axis] += (out[axis] * away + around[axis] * about) * k * l.strength;
   }
   for (const n of plan?.throws || []) { const k = control(plan.nodes, n.drive, 0, b.random) * l.strength; for (const axis of ['x', 'y', 'z']) b.v[axis] += n.params[axis] * k; }
+  if (staysBehind(l)) {   // the source is as the keys say at this moment, and so is what comes out of it
+    const s = swayOf({ ...poseAt(l, birth), x: 0, y: 0, z: 0 }, source), o = brought(s, { x: b.ox, y: b.oy, z: b.oz });
+    b.ox = o.x; b.oy = o.y; b.oz = o.z; b.v = swung(s, b.v); b.to = swung({ ...s, deep: 1, wide: 1, tall: 1 }, b.to); b.big = s.deep;
+  }
   if (carried) for (const axis of ['x', 'y', 'z']) b.v[axis] += carried.v[axis] * plan.born.params.carry;
   return b;
 }
@@ -94,14 +131,18 @@ function bornAt(l, plan, index, find, deep = 0) {
 function cameFrom(l, { layer, when }, index, r, find, deep) {
   const from = find(layer);
   if (!from?.particleCount) return null;
-  const plan = from.flow ? compileFlow(from.flow) : null, b = bornAt(from, plan, index % from.particleCount, find, deep + 1);
+  // Of a crowd only some have children: each of those has to be followed through its life by the processor.
+  const most = FORMAT.large.particles, parents = Math.min(most, from.particleCount), which = from.particleCount > most ? Math.floor(index % most * from.particleCount / most) : index % from.particleCount;
+  const plan = from.flow ? compileFlow(from.flow) : null, b = bornAt(from, plan, which, find, deep + 1);
   if (!b) return null;
   let age = Math.min(b.life, from.end - b.birth) - 0.0001;
   if (when === 'hit') { age = plan ? firstHit(plan, b) : -1; if (age < 0 || b.birth + age > from.end) return null; }
-  if (when === 'along') { const each = Math.max(1, Math.ceil(l.particleCount / from.particleCount)); age *= (Math.floor(index / from.particleCount) + r(14)) / each; }
+  if (when === 'along') { const each = Math.max(1, Math.ceil(l.particleCount / parents)); age *= (Math.floor(index / parents) + r(14)) / each; }
   if (age < 0) return null;
-  const at = placed(from, plan, b, age, []);
-  return { time: b.birth + age, x: at[0], y: at[1], z: at[2], v: { x: at[3], y: at[4], z: at[5] } };
+  const at = pulled(from, plan, b, b.birth + age, placed(from, plan, b, age, [])), sway = swayAt(from, b.birth + age), v = { x: at[3], y: at[4], z: at[5] };
+  const p = sway ? brought(sway, { x: at[0], y: at[1], z: at[2] }) : { x: at[0], y: at[1], z: at[2] }, go = sway ? swung(sway, v) : v, c = l.swell;
+  if (!c) return { time: b.birth + age, ...p, v: go };
+  return { time: b.birth + age, x: c.x + (p.x - c.x) / c.by, y: c.y + (p.y - c.y) / c.by, z: p.z / c.by, v: { x: go.x / c.by, y: go.y / c.by, z: go.z / c.by } };   // it will be swollen with its own cloud
 }
 
 /** Where a particle is at an age and how fast it goes: [x, y, z, vx, vy, vz]. */
@@ -122,10 +163,10 @@ export function particleAt(l, index, t, find = null) {
   if (!b) return { alive: false };
   const age = t - b.birth, { life } = b;
   if (age < 0 || age >= life || t > l.end) return { alive: false };
-  const p = age / life, fade = clamp((1 - p) / 0.3, 0, 1), [x, y, z, vx, vy, vz] = placed(l, plan, b, age, spot);
+  const p = age / life, fade = clamp((1 - p) / 0.3, 0, 1), [x, y, z, vx, vy, vz] = pulled(l, plan, b, t, placed(l, plan, b, age, spot));
   const particle = {
     alive: true, age, life, x, y, z, vx, vy, vz,
-    size: mix(l.particleSize, l.sizeEnd, p) * mix(0.75, 1.25, r(6)), alpha: fade * fade * (3 - 2 * fade),
+    size: mix(l.particleSize, l.sizeEnd, p) * mix(0.75, 1.25, r(6)) * b.big, alpha: fade * fade * (3 - 2 * fade),
     spin: r(7) * 360 + age * l.spin, spinY: r(8) * 360 + age * l.spin * 0.73, random: b.random,
   };
   if (plan?.erode) particle.alpha = 1;   // it goes by its edge being eaten, not by fading
@@ -140,12 +181,13 @@ export function wayBack(l, index, t, time, steps, find = null) {
   const b = bornAt(l, plan, index, find), out = [];
   if (!b) return out;
   const age = t - b.birth, far = Math.min(time, age);
-  for (let i = 0; i <= steps; i += 1) { placed(l, plan, b, Math.max(0, age - far * i / steps), spot); out.push(spot[0], spot[1], spot[2]); }
+  for (let i = 0; i <= steps; i += 1) { const then = Math.max(0, age - far * i / steps); pulled(l, plan, b, b.birth + then, placed(l, plan, b, then, spot)); out.push(spot[0], spot[1], spot[2]); }
   return out;
 }
 
 /** The head of a trail: along the way from the first point to the last, bent by ``trailCurve``. */
 export function trailPoint(l, t) {
+  if (led(l)) { const at = t - l.start; return { x: valueAt(l.keys, 'x', at, l.xStart), y: valueAt(l.keys, 'y', at, l.yStart), z: valueAt(l.keys, 'z', at, 0) }; }
   const p = clamp((t - l.start) / Math.max(0.001, l.end - l.start - l.trailLength), 0, 1);
   return pathPoint(l, p);
 }
@@ -175,7 +217,14 @@ export function pathPoint(l, p) {
   const v = tilted({ x, y, z }, l.tiltX, l.tiltY);
   return { x: l.xStart + v.x, y: l.yStart + v.y, z: v.z };
 }
-export const trailWindow = (l, t) => [Math.max(l.start, t - l.trailLength), Math.min(t, Math.max(l.start + 0.001, l.end - l.trailLength))];
+/** A trail follows the keys of its layer: any way drawn by them. */
+export const led = l => keyed(l.keys, 'x') || keyed(l.keys, 'y') || keyed(l.keys, 'z');
+/** The way of a trail becomes keys, so that any point of it can be taken by the hand. */
+export function layWay(l) {
+  const life = l.end - l.start, goes = Math.max(0.001, life - l.trailLength), steps = { arc: 4, sweep: 6, spiral: 12, lightning: 16 }[l.trailPath] || 4;
+  for (let i = 0; i <= steps; i += 1) { const p = pathPoint(l, i / steps), k = putKey(l, goes * i / steps, { x: p.x, y: p.y, ...(l.trailPath === 'arc' && !l.tiltX && !l.tiltY ? {} : { z: p.z }) }, life); k.ease = l.trailPath === 'lightning' ? 'linear' : 'smooth'; }
+}
+export const trailWindow = (l, t) => led(l) ? [Math.max(l.start, t - l.trailLength), t] : [Math.max(l.start, t - l.trailLength), Math.min(t, Math.max(l.start + 0.001, l.end - l.trailLength))];
 
 export const stainRadius = (l, t) => l.surfaceRadius * (1 - (1 - clamp((t - l.start) / l.surfaceGrowth, 0, 1)) ** 3);
 /** A point of the uneven edge of a stain: waves that close on themselves, so there is no notch where the line began. */

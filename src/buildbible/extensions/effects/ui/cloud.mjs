@@ -1,33 +1,41 @@
 // The particles of a layer: one body for all of them, drawn at once by the video card. Two thousand cost it as much as two did before.
-import { compileFlow, dyed } from './flow.mjs';
+import { AIR, bendFragment } from './bend-look.mjs';
+import { compileFlow, dyed, PAINT } from './flow.mjs';
 import { boltOf, FORK, PARTS } from './bolt.mjs';
-import { BLOCKY, BOLT_FRAGMENT, fragment, INKED, LOOKS, paintKey, paintOf, PAINTED, THREAD_FRAGMENT, THREAD_VERTEX, TUMBLING, UPRIGHT, VERTEX } from './looks.mjs';
+import { BLOCKY, BOLT_FRAGMENT, fragment, INKED, LOOKS, NOISE, paintKey, paintOf, PAINTED, SHARED, strengthOf, THREAD_FRAGMENT, THREAD_VERTEX, TUMBLING, UPRIGHT, VERTEX } from './looks.mjs';
+import { lampAt, LAMPS, stepOf, together } from './lamps.mjs';
 import { motionFor, sheetOf } from './motion.mjs';
-import { particleAt, wayBack } from './particles.mjs';
+import { particleAt, sourceAt, wayBack } from './particles.mjs';
 import { flatBody, shellBody, SHELLS, solidBody } from './shapes.mjs';
+import { crowded, Swarm } from './swarm.mjs';
+import { FORMAT } from './format.mjs';
 import { blockOf, VOLUME } from './volume.mjs';
 
-const RAD = Math.PI / 180, LIVING = new Set(LOOKS), LINKS = 5, BOLTS = 64;
+const RAD = Math.PI / 180, LIVING = new Set(LOOKS), LINKS = 5, BOLTS = 64, SOME = 240, OPEN = new Set(['crescent', 'surge']);
 /** What the picture of a particle is, in the words of looks.mjs. */
 const lookOf = l => (l.renderMode === 'mesh3d' ? (l.meshShape === 'mist' ? 'mist' : SHELLS.has(l.meshShape) ? 'shell' : 'body') : l.asset ? 'picture' : LIVING.has(l.burstShape) ? l.burstShape : 'body');
 /** What a cloud is built of: while these words are the same, it only moves. */
 export const cloudOf = l => {
   const plan = l.flow ? compileFlow(l.flow) : null;
-  return [l.particleCount, Boolean(l.asset), l.renderMode === 'mesh3d' ? l.meshShape : l.burstShape, Boolean(plan?.ink), Boolean(plan?.glow?.params.halo), Boolean(plan?.tail), Boolean(plan?.web), plan?.bolt ? plan.bolt.params.forks : -1, paintKey(plan?.paint || [])].join('|');
+  return [l.particleCount, crowded(l), Boolean(l.asset), l.renderMode === 'mesh3d' ? l.meshShape : l.burstShape, Boolean(plan?.ink), Boolean(plan?.glow?.params.halo), Boolean(plan?.tail), Boolean(plan?.web), Boolean(plan?.flat), plan?.bolt ? plan.bolt.params.forks : -1, paintKey(plan?.paint || [])].join('|');
 };
 
 export class Cloud {
-  constructor(THREE, l) {
-    Object.assign(this, { THREE, look: lookOf(l), many: l.particleCount, solid: l.renderMode === 'mesh3d', round: l.meshShape === 'dome' || l.meshShape === 'globe', node: new THREE.Group(), materials: [], own: [], alive: 0 });
-    const plan = l.flow ? compileFlow(l.flow) : null, relief = plan?.paint.some(n => n.type === 'stream' && n.params.relief), form = this.look === 'shell' ? shellBody(THREE, l.meshShape, ...(relief ? [96, 56] : [])) : this.solid ? solidBody(THREE, l.meshShape) : this.look === 'body' ? flatBody(THREE, l.burstShape) : new THREE.PlaneGeometry(1, 1);
-    this.colours = new Map(); this.list = Array.from({ length: this.many }, () => null); this.order = new Uint16Array(this.many);
+  /** ``lamps`` — what lights the effect from within (lamps.mjs), for all its bodies. */
+  constructor(THREE, l, lamps = null) {
+    Object.assign(this, { THREE, look: lookOf(l), many: crowded(l) ? l.particleCount : Math.min(l.particleCount, FORMAT.large.particles), solid: l.renderMode === 'mesh3d', round: l.meshShape === 'dome' || l.meshShape === 'globe', node: new THREE.Group(), materials: [], own: [], alive: 0, lamps });
+    const plan = l.flow ? compileFlow(l.flow) : null; this.lies = Boolean(plan?.flat);
+    const relief = plan?.paint.some(n => n.type === 'stream' && n.params.relief), form = this.look === 'shell' ? shellBody(THREE, l.meshShape, ...(relief ? [96, 56] : [])) : this.solid ? solidBody(THREE, l.meshShape) : this.look === 'body' ? flatBody(THREE, l.burstShape) : new THREE.PlaneGeometry(1, 1);
+    this.colours = new Map(); this.list = Array.from({ length: this.many }, () => null);
     this.turn = new THREE.Quaternion(); this.about = new THREE.Quaternion(); this.euler = new THREE.Euler(); this.axis = new THREE.Vector3(); this.back = new THREE.Vector3(); this.about3 = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
-    this.each = Object.fromEntries([['iPlace', 3], ['iTurn', 4], ['iSize', 3], ['iTint', 4], ['iLife', 4]].map(([name, n]) => {
+    if (crowded(l)) { this.swarm = new Swarm(THREE, l, { look: this.look, solid: this.solid, open: OPEN.has(l.meshShape), upright: UPRIGHT.has(this.look), tumbling: TUMBLING.has(this.look), volume: VOLUME.has(this.look), paints: PAINT }); this.own.push(this.swarm); }
+    this.order = new Uint32Array(this.swarm ? 0 : this.many);
+    this.each = this.swarm ? {} : Object.fromEntries([['iPlace', 3], ['iTurn', 4], ['iSize', 3], ['iTint', 4], ['iLife', 4]].map(([name, n]) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(this.many * n), n); a.setUsage(THREE.DynamicDrawUsage); return [name, a];
     }));
     this.paint = plan?.paint.length ? paintOf(plan.paint) : null; this.haze = plan?.dyes.length ? paintOf(plan.paint, 'tinge') : null;   // the haze around a body is dyed as the body is
     this.more = Math.min(3, Math.ceil((plan?.paint.length || 0) / 4));
-    for (let i = 0; i < this.more; i += 1) { const a = new THREE.InstancedBufferAttribute(new Float32Array(this.many * 4), 4); a.setUsage(THREE.DynamicDrawUsage); this.each[`iMore${i}`] = a; }
+    if (!this.swarm) for (let i = 0; i < this.more; i += 1) { const a = new THREE.InstancedBufferAttribute(new Float32Array(this.many * 4), 4); a.setUsage(THREE.DynamicDrawUsage); this.each[`iMore${i}`] = a; }
     const sides = this.solid && this.look !== 'shell' ? THREE.FrontSide : THREE.DoubleSide;
     if (plan?.ink && INKED.has(this.look)) this.outline = this.#add(this.look, form, { side: this.solid ? THREE.BackSide : THREE.DoubleSide }, true);
     if (plan?.glow?.params.halo) { const square = new THREE.PlaneGeometry(1, 1); this.#add('halo', square, { blending: THREE.AdditiveBlending }); square.dispose(); }
@@ -35,7 +43,9 @@ export class Cloud {
     if (plan?.bolt) { const n = Math.min(this.many, BOLTS), { forks } = plan.bolt.params; this.bolt = this.#threads(n * (PARTS + Math.round(forks) * FORK), n * (1 + Math.round(forks)), BOLT_FRAGMENT); }
     if (plan?.web) this.web = this.#threads(Math.min(this.many * LINKS, 6000), Math.min(this.many * LINKS, 6000));
     this.main = this.#add(this.look, form, { side: sides });
+    if (plan?.bend) { const square = new THREE.PlaneGeometry(1, 1), i = plan.paint.indexOf(plan.bend); this.air = this.#add('bend', square, { side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, fragmentShader: bendFragment(plan.bend.params.kind, strengthOf(i), SHARED, NOISE) }); this.air.layers.set(AIR); square.dispose(); }
     if (this.look === 'shell') this.main.material.forceSinglePass = false;   // its far wall first, then the near one
+    if (this.look === 'shell') { form.computeBoundingBox(); const { min, max } = form.boundingBox; this.box = { wide: Math.max(-min.x, max.x, -min.z, max.z), high: (max.y - min.y) / 2, middle: (max.y + min.y) / 2 }; }   // what it fills when it turns about the upright axis
     form.dispose();
   }
 
@@ -48,11 +58,12 @@ export class Cloud {
     if (!g.getAttribute('normal')) g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: points }, () => [0, 0, 1]).flat(), 3));
     for (const [name, a] of Object.entries(this.each)) g.setAttribute(name, a);
     g.instanceCount = 0;
-    const paint = look === 'halo' ? this.haze : this.paint, material = new THREE.ShaderMaterial({ transparent: true, depthTest: true, depthWrite: false, vertexShader: VERTEX, fragmentShader: fragment(look, outline, paint),
-      defines: { MORE: this.more, ...(this.paint?.block ? { ROUND: Number(this.round) } : {}), ...(g.getAttribute('color') ? { BODY_COLOURS: '' } : {}), ...(look === 'halo' ? { HALO: '' } : {}), ...(look === 'shell' && this.paint?.relief >= 0 ? Object.fromEntries([['RELIEF', 'relief'], ['RELIEF_SCALE', 'scale'], ['RELIEF_FLOW', 'flow']].map(([name, key]) => [name, `p${this.paint.relief}_${key}`])) : {}) },
-      uniforms: { grow: { value: 0 }, grain: { value: 2.4 }, soft: { value: 0.12 }, ink: { value: 0 }, shadeBy: { value: 0.3 }, inkColour: { value: new THREE.Color(0) }, map: { value: null }, motion: { value: null }, hdr: { value: 0 }, ...(BLOCKY.has(look) || (this.paint?.block && look !== 'halo') ? { block: { value: blockOf(THREE) } } : {}), ...(paint ? Object.fromEntries(Object.entries(paint.values).map(([name]) => [name, { value: null }])) : {}) }, ...how });
+    const bend = look === 'bend', paint = bend ? null : look === 'halo' ? this.haze : this.paint, material = new THREE.ShaderMaterial({ transparent: true, depthTest: true, depthWrite: false, vertexShader: VERTEX, ...(bend ? {} : { fragmentShader: fragment(look, outline, paint) }),
+      defines: { MORE: this.more, ...(bend ? { BEND: '', ...(this.lies ? { BEND_LIES: '' } : {}) } : {}), ...(this.lamps && look !== 'halo' && !bend && !outline ? { LAMPS, ...((this.solid && look !== 'mist') || this.lies ? { FIRM: '' } : {}) } : {}), ...(this.swarm ? { CROWD: 5 + this.more } : {}), ...(this.paint?.block ? { ROUND: Number(this.round) } : {}), ...(g.getAttribute('color') ? { BODY_COLOURS: '' } : {}), ...(look === 'halo' ? { HALO: '' } : {}), ...(look === 'shell' && this.paint?.relief >= 0 ? Object.fromEntries([['RELIEF', 'relief'], ['RELIEF_SCALE', 'scale'], ['RELIEF_FLOW', 'flow']].map(([name, key]) => [name, `p${this.paint.relief}_${key}`])) : {}) },
+      uniforms: { ...(this.swarm ? this.swarm.seenBy() : {}), ...(this.lamps ? { ...this.lamps.uniforms, lampOwn: { value: -1 } } : {}), grow: { value: 0 }, grain: { value: 2.4 }, soft: { value: 0.12 }, ink: { value: 0 }, shadeBy: { value: 0.3 }, inkColour: { value: new THREE.Color(0) }, map: { value: null }, motion: { value: null }, hdr: { value: 0 }, ...(BLOCKY.has(look) || (this.paint?.block && look !== 'halo' && !bend) ? { block: { value: blockOf(THREE) } } : {}), ...(bend ? { bendPower: { value: 1 }, bendScale: { value: 1 }, bendFlow: { value: 1 } } : {}), ...(paint ? Object.fromEntries(Object.entries(paint.values).map(([name]) => [name, { value: null }])) : {}) }, ...how });
     const mesh = new THREE.Mesh(g, material);
     mesh.frustumCulled = false; mesh.userData.look = look;
+    if (this.swarm) { g.instanceCount = this.many; mesh.onBeforeRender = renderer => this.swarm.run(renderer); }
     mesh.raycast = (ray, out) => this.#hit(mesh, ray, out);
     mesh.userData.around = (matrix, box) => this.around(matrix, box);
     this.node.add(mesh); this.materials.push(material); this.own.push(g);
@@ -78,12 +89,14 @@ export class Cloud {
   }
 
   /** Puts the particles where they are at the second ``t``; ``facing`` — how the viewer is turned in the place of the layer, ``find(id)`` — another layer. */
-  put(l, t, { seen, scale, aspect, map, blending, order, facing, find, hdr = false }) {
+  put(l, t, { seen, scale, aspect, map, blending, order, facing, find, hdr = false, rough = false }) {
     const { THREE, list, each } = this, plan = l.flow ? compileFlow(l.flow) : null, sheet = plan?.sheet ? sheetOf(plan.sheet.params) : null, wide = sheet ? aspect * sheet.rows / sheet.columns : aspect, back = this.back.set(0, 0, 1).applyQuaternion(facing), [bx, by, bz] = [back.x, back.y, back.z];
-    const flat = plan?.flat?.params, face = plan?.face?.params, way = Math.max(0, Math.min(1, (t - l.start) / Math.max(0.001, l.end - l.start))), mx = l.xStart + (l.xEnd - l.xStart) * way, my = l.yStart + (l.yEnd - l.yStart) * way;
+    const flat = plan?.flat?.params, face = plan?.face?.params, { x: mx, y: my } = sourceAt(l, t);
     const dyes = plan?.dyes.length && (plan.tail || plan.bolt || plan.web) ? plan.dyes.map(([params, i]) => [params, i, ['a', 'b', 'c', 'd'].map(k => this.#colour(params[k]))]) : null;   // lines are drawn by a program of their own: they are dyed here
+    if (this.swarm) { this.#crowd(l, t, { seen, scale, wide, blending, facing, find, back, plan, middle: [mx, my] }); this.#dress(l, plan, sheet, { order, seen, map, blending, hdr, rough }); return; }
     let n = 0;
-    for (let i = 0; i < l.particleCount && i < this.many; i += 1) { const p = particleAt(l, i, t, find); if (p.alive && p.size > 0) { p.index = i; p.deep = p.x * bx + p.y * by + p.z * bz; list[n++] = p; } }
+    const apart = Math.max(1, Math.ceil(l.particleCount / this.many));   // where the card cannot count, only some of a crowd is shown
+    for (let i = 0; i < l.particleCount; i += apart) { const p = particleAt(l, i, t, find); if (p.alive && p.size > 0) { p.index = i; p.deep = p.x * bx + p.y * by + p.z * bz; list[n++] = p; } }
     this.alive = n;
     const sorted = this.order.subarray(0, n); for (let i = 0; i < n; i += 1) sorted[i] = i;
     if (blending === THREE.NormalBlending) sorted.sort((a, b) => list[a].deep - list[b].deep || list[a].index - list[b].index);   // the farthest first; light adds up in any order
@@ -121,23 +134,43 @@ export class Cloud {
     }
     for (const a of Object.values(each)) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
     for (const g of this.own) if (g.isInstancedBufferGeometry) g.instanceCount = n;
+    this.#dress(l, plan, sheet, { order, seen, map, blending, hdr, rough });
+    if (this.tail) this.#tails(l, t, plan.tail.params, back, find);
+    if (this.bolt) this.#bolts(l, t, plan.bolt.params, back);
+    if (this.web) this.#webs(plan.web.params, back);
+  }
+
+  /** What the bodies of the particles are told before they are drawn. */
+  #dress(l, plan, sheet, { order, seen, map, blending, hdr, rough }) {
+    const { THREE } = this;
     const ink = plan?.ink?.params, erode = plan?.erode?.params;
     for (const mesh of this.node.children) {
       const m = mesh.material, u = m.uniforms, look = mesh.userData.look;
       mesh.renderOrder = order; m.opacity = seen;
+      if (look === 'bend') { const { power, scale, flow, size } = plan.bend.params; u.bendPower.value = power; u.bendScale.value = scale; u.bendFlow.value = flow; u.grow.value = size; continue; }
+      mesh.visible = !plan?.bend || plan.bend.params.body > 0;   // what only bends the air is not drawn itself
       if (look !== 'halo' && mesh !== this.outline) m.blending = blending;
       if (look === 'shell') m.depthWrite = this.paint?.relief >= 0 && blending === THREE.NormalBlending;   // heaps of smoke cut into each other as solid bodies do
       u.hdr.value = Number(hdr);
       if (!look) continue;
-      u.map.value = map; if (sheet && map && look === 'picture' && plan.sheet.params.take !== 'own') u.motion.value = motionFor(THREE, map, sheet); u.grain.value = erode?.grain ?? 2.4; u.soft.value = erode?.soft ?? 0.12; u.ink.value = mesh === this.outline ? ink.width * 2 : 0; u.shadeBy.value = ink?.shade ?? 0.3;
+      u.map.value = map; if (!rough && sheet && map && look === 'picture' && plan.sheet.params.take !== 'own') u.motion.value = motionFor(THREE, map, sheet); u.grain.value = erode?.grain ?? 2.4; u.soft.value = erode?.soft ?? 0.12; u.ink.value = mesh === this.outline ? ink.width * 2 : 0; u.shadeBy.value = ink?.shade ?? 0.3;
       const paint = look === 'halo' ? this.haze : this.paint;
       if (paint) for (const [name, [i, key]] of Object.entries(paint.values)) { const v = plan.paint[i].params[key]; u[name].value = typeof v === 'string' ? new THREE.Vector3(...this.#colour(v)) : v; }
       if (ink) u.inkColour.value.set(ink.color);
       u.grow.value = mesh === this.outline ? ink.width * 2 : look === 'halo' ? 1.6 + 5 * plan.glow.params.halo : 0;
     }
-    if (this.tail) this.#tails(l, t, plan.tail.params, back, find);
-    if (this.bolt) this.#bolts(l, t, plan.bolt.params, back);
-    if (this.web) this.#webs(plan.web.params, back);
+  }
+
+  /** A crowd is counted by the video card. The processor follows only some of it: enough to know where the layer is and whether the pointer is on it. */
+  #crowd(l, t, { seen, scale, wide, blending, facing, find, back, plan, middle }) {
+    const right = [1 - 2 * (facing.y ** 2 + facing.z ** 2), 2 * (facing.x * facing.y + facing.w * facing.z), 2 * (facing.x * facing.z - facing.w * facing.y)];
+    const above = [2 * (facing.x * facing.y - facing.w * facing.z), 1 - 2 * (facing.x ** 2 + facing.z ** 2), 2 * (facing.y * facing.z + facing.w * facing.x)];
+    this.swarm.put(l, t, { seen, scale, across: this.look === 'picture' ? wide : 1, tall: this.solid && l.meshShape === 'droplet' ? 1.5 : 1, sorted: blending === this.THREE.NormalBlending, facing, above, right, back, source: middle, find, colour: hex => this.#colour(hex) });
+    this.some = () => {   // counted when somebody asks
+      let n = 0;
+      for (let i = 0; i < this.many; i += Math.max(1, Math.floor(this.many / SOME))) { const p = particleAt(l, i, t, find); if (!p.alive) continue; p.shown = p.alpha * seen; p.wide = p.size * scale; this.list[n++] = p; }
+      this.alive = n; this.some = null;
+    };
   }
 
   /** A strip behind every particle along the way it has come: wide and bright at the head, nothing at the end. */
@@ -158,13 +191,12 @@ export class Cloud {
   /** A lightning from every particle: to a point, to the middle of the source or to the next particle; it is broken anew so many times a second. */
   #bolts(l, t, { to, x, y, z, jag, forks, width, rate }, back) {
     const g = this.bolt.geometry, at = g.getAttribute('position').array, tone = g.getAttribute('tone').array, across = g.getAttribute('across').array, heat = g.getAttribute('heat').array, index = g.index.array;
-    const line = this.list.slice(0, this.alive).sort((a, b) => a.index - b.index), view = [back.x, back.y, back.z], way = Math.max(0, Math.min(1, (t - l.start) / Math.max(0.001, l.end - l.start)));
-    const middle = [l.xStart + (l.xEnd - l.xStart) * way, l.yStart + (l.yEnd - l.yStart) * way, 0];
-    let v = 0, f = 0;
+    const line = this.list.slice(0, this.alive).sort((a, b) => a.index - b.index), view = [back.x, back.y, back.z], source = sourceAt(l, t), middle = [source.x, source.y, source.z];
+    let v = 0, f = 0; this.struck = [];
     for (let k = 0; k < line.length && k < BOLTS; k += 1) {
-      const p = line[k], next = to === 'near' ? nearest(line, k) : line[(k + 1) % line.length], led = to === 'next' || to === 'near', grown = p.bolt ?? 1;
+      const p = line[k], next = to === 'near' ? nearest(line, k) : line[(k + 1) % line.length], led = to === 'next' || to === 'near', grown = Math.min(1, p.bolt ?? 1);   // a spring goes past one: there are no points beyond the end
       if (grown <= 0.001 || (led && (!next || next === p))) continue;
-      const end = led ? [next.x, next.y, next.z] : to === 'middle' ? middle : to === 'axis' ? [middle[0] + x, p.y + y, z] : [x, y, z];
+      const end = led ? [next.x, next.y, next.z] : to === 'middle' ? middle : to === 'axis' ? [middle[0] + x, p.y + y, z] : [x, y, z]; this.struck.push(end);
       for (const { points, thick } of boltOf([p.x, p.y, p.z], end, { jag, forks: Math.round(forks), seed: p.index * 7.31 + Math.floor((t - l.start) * rate) * 1.77 + l.seed, back: view })) {
         const n = points.length / 3, shown = thick === 1 ? Math.max(1, Math.round((n - 1) * grown)) : grown >= 0.98 ? n - 1 : 0;
         for (let i = 0; i <= shown && shown; i += 1) {
@@ -201,7 +233,7 @@ export class Cloud {
   #hit(mesh, ray, out) {
     if (mesh !== this.main) return;
     const { Vector3, Sphere } = this.THREE, ball = new Sphere(), point = new Vector3(), big = mesh.getWorldScale(new Vector3()).x;
-    let best = null;
+    let best = null; this.some?.();
     for (let i = 0; i < this.alive; i += 1) {
       const p = this.list[i];
       ball.center.set(p.x, p.y, p.z).applyMatrix4(mesh.matrixWorld); ball.radius = p.wide * big / 2;
@@ -212,10 +244,28 @@ export class Cloud {
     if (best) out.push(best);
   }
 
-  /** Adds the place the particles take now to a box, as ``matrix`` shows it. */
+  /** What the layer shines round itself at this moment, in its own numbers; null — it has no lamp or nothing of it is seen. */
+  lamp(l, t, find, seen) {
+    const plan = l.flow ? compileFlow(l.flow) : null; if (!plan?.lamp) return null;
+    const list = [], { color, power, reach } = plan.lamp.params; let many = this.many;
+    if (this.swarm) for (let i = 0, by = stepOf(many), asked = many; i < asked; i += by) { const p = particleAt(l, i, t, find); if (p.alive) { p.shown = p.alpha * seen; list.push(p); } many = Math.ceil(asked / by); }
+    else list.push(...this.list.slice(0, this.alive));
+    for (const p of list) p.lamp = lampAt(plan, p);
+    const one = together(list, many, this.bolt ? this.struck : []); if (!one) return null;
+    const colour = plan.dyes.reduce((now, [params]) => dyed(now, params, ['a', 'b', 'c', 'd'].map(k => this.#colour(params[k]))), this.#colour(color));
+    return { ...one, colour, power: power * one.strength, reach };
+  }
+  /** Which of the lamps is its own; what gives light itself takes none. */
+  lit(own, takes) { for (const { uniforms: u } of this.materials) if (u.lampOwn) u.lampOwn.value = takes ? own : -2; }
+
+  /** The size of the largest particle that is seen now. */
+  largest() { let most = 0; this.some?.(); for (let i = 0; i < this.alive; i += 1) if (this.list[i].shown > 0.02) most = Math.max(most, this.list[i].wide); return most; }
+
+  /** Adds the place the particles take now to a box, as ``matrix`` shows it: a lightning is as long as the way to what it strikes. */
   around(matrix, box) {
-    const big = matrix.getMaxScaleOnAxis(), v = this.axis;
+    const big = matrix.getMaxScaleOnAxis(), v = this.axis; this.some?.();
     for (let i = 0; i < this.alive; i += 1) { const p = this.list[i], r = p.wide * big / 2; if (p.shown < 0.02) continue; v.set(p.x, p.y, p.z).applyMatrix4(matrix); box.min.min(v.addScalar(-r)); box.max.max(v.addScalar(2 * r)); }
+    for (const end of this.bolt && this.alive ? this.struck || [] : []) box.expandByPoint(v.fromArray(end).applyMatrix4(matrix));
   }
 }
 
@@ -227,8 +277,8 @@ function nearest(list, k) {
 }
 /** How far beyond its place a particle is drawn, and where else its layer draws: what a camera is fitted to. */
 export function beyond(l, p, scale = 1) {
-  const bolt = l.flow && compileFlow(l.flow).bolt?.params, half = p.size * scale * (1 + (p.always || 0)) * 0.5;
-  return { half: Math.max(p.size * scale * 0.75, half), ends: bolt?.to === 'point' ? [{ x: bolt.x, y: bolt.y, z: bolt.z }] : [] };
+  const plan = l.flow ? compileFlow(l.flow) : null, bolt = plan?.bolt?.params, half = p.size * scale * (1 + (p.always || 0)) * 0.5;
+  return { half, lift: (plan?.sheet?.params.lift || 0) * p.size * scale, ends: bolt?.to === 'point' ? [{ x: bolt.x, y: bolt.y, z: bolt.z }] : [] };
 }
 const four = (THREE, a) => new THREE.Float32BufferAttribute(Array.from({ length: a.count }, (_, i) => [a.getX(i), a.getY(i), a.getZ(i), 1]).flat(), 4);
 /** Two points of a strip, aside of its way and turned to the viewer. */

@@ -73,7 +73,7 @@ export const VOLUME_PAINT = {
         float face = clamp(n.z, 0.0, 1.0), mid = 1.0 - smoothstep(0.1, 1.0, length(p.xy)), grow_ = smoothstep(0.05, 0.55, life.y);
         body = tint.rgb * (0.2 + 1.15 * sun * (1.0 - shadow * 0.65)) * (0.3 + 0.7 * cave);
         float soot = textureLod(block, p * 0.55 + own3(life.x + 0.3), 0.0).z, fine_ = textureLod(block, p * 1.1 + own3(life.x + 0.7), 0.0).w;
-        deep = mix((0.1 + 0.9 * cave) * (0.34 + 0.62 * mid) * (0.45 + 0.55 * face), (0.66 - 0.5 * smoothstep(0.4, 1.0, b)) * smoothstep(0.3, 0.95, face) * (0.35 + 0.8 * mid), grow_) + (soot - 0.5) * 0.75 * (0.4 + grow_) + (fine_ - 0.5) * 0.12;
+        deep = max(0.0, mix((0.1 + 0.9 * cave) * (0.34 + 0.62 * mid) * (0.45 + 0.55 * face), (0.66 - 0.5 * smoothstep(0.4, 1.0, b)) * smoothstep(0.3, 0.95, face) * (0.35 + 0.8 * mid), grow_) + (soot - 0.5) * 0.75 * (0.4 + grow_) + (fine_ - 0.5) * 0.12);   // below nothing it would be taken for «not known» and burn white
       }
     }`,
   smoke: `vec2 s = at; float r2 = dot(s, s); a = 0.0; eaten = true; lit = true; deep = 0.0; vec3 sum = vec3(0.0); float through = 1.0, heat_ = 0.0;

@@ -1,5 +1,5 @@
 /* The thumbnail is part of the recipe button, whose row is styled by the library. */
-.ef-recipes canvas.ef-thumb, .ef-own canvas.ef-thumb {
+.ef-thumb:is(.ef-recipes canvas, .ef-own canvas) {
   box-sizing: border-box;
   display: block;
   flex: 0 0 54px;
@@ -18,5 +18,5 @@ canvas.ef-thumb[data-preview="error"] { border-style: dashed; }
 .ef-own .k-row-main[data-id] > span { align-self: end; }
 
 @media (max-width: 600px) {
-  .ef-recipes canvas.ef-thumb { flex-basis: 46px; width: 46px; height: 46px; }
+  .ef-own canvas.ef-thumb { flex-basis: 46px; width: 46px; height: 46px; }
 }

@@ -1,6 +1,7 @@
 // The row over the workshop: which effect is in work, back and on, and where it goes from here. Its windows: the library, «Для движка».
-import { button, el, icon, inside, number, setChildren, toast, when, windowOf } from '/static/kit/kit.mjs';
+import { button, el, icon, inside, number, relabel, segmented, setChildren, toast, when, windowOf } from '/static/kit/kit.mjs';
 import { toThing } from '/static/kit/work.mjs';
+import { partDoc, partsOf } from './aim.mjs';
 import * as R from './rules.mjs';
 import { thumbnails } from './thumbnails.mjs';
 
@@ -11,6 +12,7 @@ export function topRow(app) {
   const back = button('', { class: 'is-sign', title: 'Отменить (Ctrl+Z)', 'aria-label': 'Отменить', on: () => app.step(false) }, 'undo'), on = button('', { class: 'is-sign', title: 'Вернуть (Ctrl+Shift+Z)', 'aria-label': 'Вернуть', on: () => app.step(true) }, 'redo');
   const save = button('Сохранить', { class: 'is-yes', title: 'Сохранить в библиотеку проекта (Ctrl+S)', on: () => app.save() }, 'save'), engine = button('Для движка', { class: 'ef-compact', 'aria-label': 'Для движка', title: 'Один файл с описанием и картинками', on: () => toEngine(app) }, 'cube');
   const out = button('В файл', { class: 'ef-compact', 'aria-label': 'В файл', title: 'Описание эффекта без картинок, .vfx.json', on: () => download() }, 'down');
+  const film = button('Кадры и ролик', { class: 'ef-compact', 'aria-label': 'Кадры и ролик', title: 'Ролик с прозрачностью, обычный ролик или кадры PNG', on: () => app.film() }, 'film');
   const node = el('div', { class: 'ef-top' },
     el('div', { class: 'ef-title' }, title, button('', { class: 'is-sign', title: 'Мои эффекты и файлы проекта', 'aria-label': 'Открыть другой эффект', on: () => shelf(app) }, 'unfold')), standing,
     el('div', { class: 'ef-acts' }, el('span', { class: 'ef-pair' }, back, on), button('Новый', { class: 'ef-compact', 'aria-label': 'Новый эффект', title: 'Новый эффект', on: () => app.fresh() }, 'plus'), button('Из файла', { class: 'ef-compact', 'aria-label': 'Открыть из файла', title: 'Открыть из файла', on: () => file.click() }, 'folder'), file, out, engine, save));
@@ -20,14 +22,14 @@ export function topRow(app) {
     el('a', { href: url, download: `${effect.name}.vfx.json` }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  return { node, controls: { title, standing, back, on, save, out, engine }, paint() {
+  return { node, controls: { title, standing, back, on, save, out, engine, film }, paint() {
     const doc = app.work, seen = app.now(), empty = !seen.effect.layers.length;
-    if (document.activeElement !== title || title.value !== doc.title) title.value = app.locked() || !app.trial ? doc.title : app.trial.title;
+    if (document.activeElement !== title || title.value !== doc.title) title.value = app.trial && (app.trial.part || !app.locked()) ? app.trial.title : doc.title;
     title.disabled = app.locked();
-    standing.textContent = app.trial && !app.locked() ? 'рецепт' : R.standing(doc, app.dirty);
+    standing.textContent = app.trial?.part ? 'часть выстрела' : app.trial && !app.locked() ? 'рецепт' : R.standing(doc, app.dirty);
     back.disabled = Boolean(app.trial) || !app.steps.canBack; on.disabled = Boolean(app.trial) || !app.steps.canOn;
-    out.disabled = engine.disabled = empty;
-    save.disabled = app.saving || (doc.id && !app.dirty && !app.trial) || (empty && !app.dirty);
+    out.disabled = engine.disabled = film.disabled = empty;
+    save.disabled = app.saving || Boolean(app.trial?.part) || (doc.id && !app.dirty && !app.trial) || (empty && !app.dirty);
   } };
 }
 
@@ -87,30 +89,45 @@ export function savedEffects(app, close = () => {}) {
 function toEngine(app) {
   const doc = () => app.now(), name = el.textBox({ value: R.engineName(doc()), placeholder: 'по названию', 'aria-label': 'Имя в движке', maxlength: 100, spellcheck: 'false', disabled: app.locked() });
   const told = el('div', { class: 'ef-told', role: 'status' }), engine = app.data?.engine;
-  const go = button('Собрать файл', { class: 'is-yes', on: () => build() }, 'cube'), pack = doc().packed;
+  const go = button('Собрать файл', { class: 'is-yes', on: () => build() }, 'cube'), pack = doc().packed, shots = Object.keys(doc().effect.kits || {}).filter(id => doc().effect.kits[id].flight);
+  let apart = false;
+  const how = segmented('Что собрать', [['whole', 'Весь выстрел'], ['parts', 'Каст, полёт, попадание']], 'whole', v => { apart = v === 'parts'; relabel(go, apart ? 'Собрать файлы' : 'Собрать файл'); });
   windowOf('Для движка', [
     el.field('Имя в движке', name),
     el.note({}, 'Под этим именем эффект зовут код и сцена. Латинские буквы, цифры, точка, дефис и подчёркивание.'),
     doc().effect.layers.some(l => l.flow) ? el.note({}, 'В файле есть граф частиц flow/1. Для воспроизведения нужен движок с поддержкой этих нод. Для плоских кадров выбери «Атлас».') : null,
     pack && !app.dirty ? el.note({}, pack.same ? `В проекте уже лежит такая же сборка: ${pack.path}` : `В проекте уже лежит сборка ${pack.path}, но эффект в ней другой.`) : null,
+    shots.length ? el.group('Что собрать', how, el.note({}, 'Снаряд в игре летит сам, по месту и цели. Для этого нужны три отдельных файла: каст играет один раз, полёт идёт по кругу, попадание играет там, куда снаряд попал.')) : null,
     told, el.actions(go)], { class: 'ef-engine' });
   const say = (...words) => setChildren(told, ...words);
 
+  async function run(params) {
+    const job = await app.project.watch((await app.project.start({ operation: R.ENGINE, inputs: {}, params })).id);
+    if (job.status !== 'preview') throw new Error(job.error || 'Файл не собрался');
+    return job;
+  }
+  /** A line for a file that is ready. */
+  function made(job, title) {
+    const made_ = app.project.made(job, 'bundle', title), file = job.outputs.bundle, called = made_.path.split('/').pop();
+    return [el('p', { class: 'ef-made' }, icon('tick', 16), el('span', {}, `${called}${file.size ? `, ${number(file.size / 1024, 0)} КБ` : ''}`)),
+      el('div', { class: 'ef-acts' }, el('a', { class: 'k-btn is-small', href: made_.url, download: called }, icon('down'), 'Скачать'),
+        inside() ? button('В карточку вещи', { class: 'is-small', on: () => toThing(app.project, [{ root: 'companion', path: made_.path, role: 'effect', label: title }], title, words => told.append(el.note({}, words))) }, 'dossier') : null)];
+  }
   async function build() {
     const want = name.value.trim(), now = doc();
     if (want && !R.NAME.test(want)) { say(el('p', { class: 'k-bad' }, 'В имени для движка — только латинские буквы, цифры, точка, дефис и подчёркивание.')); return; }
     go.disabled = true; say(el.note({}, 'Собираю…'));
     try {
+      if (apart || now.part) {
+        const name_ = want || R.engineName(now), parts = now.part ? [now] : shots.flatMap((id, i) => partsOf(now.effect, id).map(([part]) => partDoc({ ...now, name: shots.length > 1 ? `${name_}_${i + 1}` : name_, named: true }, id, part))), lines = [];
+        for (const one of parts) { const { part, ...given } = { ...one, name: now.part ? name_ : one.name }; lines.push(made(await run({ given: { title: given.title, home: given.home || '', effect: { ...given.effect, name: given.name } } }), given.title)); }
+        say(lines); return;
+      }
       if (want !== R.engineName(now)) { if (app.trial && !app.locked()) app.adopt(); if (doc() === app.work) { Object.assign(app.work, { name: want, named: Boolean(want) }); app.weigh(); } }
       if (doc() === app.work && (app.dirty || !app.work.key) && !(await app.save())) { say(); return; }
       name.value = R.engineName(doc());
-      const source = doc(), request = { operation: R.ENGINE, inputs: {}, params: { effect: source.key, ...(source.id ? { version: source.version } : {}) } };
-      const job = await app.project.watch((await app.project.start(request)).id);
-      if (job.status !== 'preview') throw new Error(job.error || 'Файл не собрался');
-      const made = app.project.made(job, 'bundle', source.title), file = job.outputs.bundle, called = made.path.split('/').pop();
-      say(el('p', { class: 'ef-made' }, icon('tick', 16), el('span', {}, `${called}${file.size ? `, ${number(file.size / 1024, 0)} КБ` : ''}`)),
-        el('div', { class: 'ef-acts' }, el('a', { class: 'k-btn is-small', href: made.url, download: called }, icon('down'), 'Скачать'),
-          inside() ? button('В карточку вещи', { class: 'is-small', on: () => toThing(app.project, [{ root: 'companion', path: made.path, role: 'effect', label: source.title }], source.title, words => told.append(el.note({}, words))) }, 'dossier') : null),
+      const source = doc();
+      say(made(await run({ effect: source.key, ...(source.id ? { version: source.version } : {}) }), source.title),
         engine && engine.family === 'buildbible' ? el.note({}, 'Это архив: внутри описание, слои и картинки. Готового загрузчика для движка в проекте не нашлось.') : null);
     } catch (e) { say(el('p', { class: 'k-bad' }, e.message)); } finally { go.disabled = false; }
   }

@@ -1,24 +1,34 @@
 // An effect as data: reading a file of any version, changing a value of a layer, going back. Nothing here draws or touches the page.
 import { settings } from './atlas.mjs';
 import { resolveCues, validateCues } from './cues.mjs';
-import { validateBirths, validateFlow } from './flow.mjs';
+import { edgesOf, spec, validateBirths, validateFlow } from './flow.mjs';
 import { FORMAT } from './format.mjs';
+import { CAMERA, LAYER, readKeys, stretchKeys } from './keys.mjs';
 
-export const N = FORMAT.numbers, SPAN = FORMAT.limits.span, NAME = /^([a-z0-9_-]{1,40})\.vfx\/1\.([0-5])$/;
+export const N = FORMAT.numbers, SPAN = FORMAT.limits.span, NAME = /^([a-z0-9_-]{1,40})\.vfx\/1\.([0-6])$/;
 export const DRAWN = new Set(FORMAT.drawn);   // what is drawn by a formula and needs no picture
 export const OWN_FAMILY = 'buildbible';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const isDrawn = l => DRAWN.has(l.renderMode);
-const countOf = l => (l.renderMode === 'orbit3d' ? 'orbitCount' : ['burst3d', 'mesh3d'].includes(l.renderMode) ? 'particleCount' : '');   // the value that says how many bodies a layer has
+export const countOf = l => (l.renderMode === 'orbit3d' ? 'orbitCount' : ['burst3d', 'mesh3d'].includes(l.renderMode) ? 'particleCount' : '');   // the value that says how many bodies a layer has
+/** The limit of particles as a person reads it. */
+export const MOST_SEEN = FORMAT.limits.instances.toLocaleString('ru-RU');
 export const instances = l => (countOf(l) ? l[countOf(l)] : 1);
 export const particles = effect => effect.layers.reduce((n, l) => n + instances(l), 0);
-const WIDE = FORMAT.wide;
+const WIDE = FORMAT.wide, LARGE = FORMAT.large;
 /** Whether an effect has something the players of version 1.4 do not know: many particles, the living looks, the new nodes. They read
  *  every value of every layer, those that its own kind does not use too. */
 export const isWide = effect => effect.stage?.light !== undefined || particles(effect) > WIDE.instances || effect.layers.some(l => l.particleCount > WIDE.particles ||
   WIDE.looks.includes(l.burstShape) || WIDE.bodies.includes(l.meshShape) || l.flow?.nodes.some(n => WIDE.nodes.includes(n.type)));
+/** A number of a node that older players take for a mistake. */
+const beyond = n => Object.entries(spec.params[n.type]).some(([key, range]) => Array.isArray(range) && range.length > 3 && (n.params[key] < range[0] || n.params[key] > range[1]));
+/** Whether an effect goes beyond what the players of version 1.5 bear: so many particles that only the video card can count them, a long life, a great graph, its new nodes and looks, keys, a camera. */
+export const isLarge = effect => Boolean(effect.keys || effect.camera) || effect.layers.some(l => l.keys || l.foot || l.swell || l.blow || l.phase === 'flight') || particles(effect) > LARGE.instances || effect.duration > LARGE.duration || effect.layers.some(l => l.particleCount > LARGE.particles || l.particleLife > LARGE.life ||
+  l.emissionDuration > LARGE.life || l.flow?.nodes.length > LARGE.nodes || LARGE.looks.includes(l.burstShape) || l.flow?.nodes.some(n => LARGE.news.includes(n.type) || beyond(n)));
+/** The nodes that draw between particles know them all at once: with them a layer has no more than the processor can bear. */
+export const mostOf = l => (l.flow?.nodes.some(n => n.enabled && LARGE.without.includes(n.type)) ? LARGE.particles : N.particleCount[5]);
 /** The format a file is written in: the oldest version that holds all of the effect, so that an older player opens what it can play. */
-export const schemaOf = (family, effect = null) => `${family || OWN_FAMILY}.vfx/1.${effect && isWide(effect) ? WIDE.version : FORMAT.version}`;
+export const schemaOf = (family, effect = null) => `${family || OWN_FAMILY}.vfx/1.${!effect ? FORMAT.version : isLarge(effect) ? LARGE.version : isWide(effect) ? WIDE.version : FORMAT.version}`;
 export const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
 export const emptyEffect = (family = '', name = 'effect') => ({ schema: schemaOf(family), name, duration: 1, stage: { background: 'dark' }, unity: { unitsPerStageUnit: 0.25 }, layers: [] });
 export const layersFrom = effect => [...effect.layers].sort((a, b) => a.z - b.z);          // from the farthest
@@ -57,6 +67,22 @@ export function readLayer(source, duration, order) {
     if (typeof l[key] !== 'boolean') refuse(`${key} — да или нет`);
   }
   if (Object.hasOwn(l, 'flow')) validateFlow(l.flow, l.renderMode);
+  if (l.particleCount > mostOf(l)) refuse(`с «Хвостом», «Нитями» или «Разрядом» — до ${LARGE.particles} частиц`);
+  if (l.keys !== undefined) { l.keys = readKeys(l.keys, LAYER, `Слой «${called}»`); if (!l.keys.length) delete l.keys; }
+  if (l.behind !== undefined && typeof l.behind !== 'boolean') refuse('behind — да или нет');
+  if (!l.behind || !l.keys) delete l.behind;
+  if (l.hold !== undefined && !(typeof l.hold === 'number' && l.hold >= 0 && l.hold <= 1)) refuse('hold — от 0 до 1');
+  if (!l.hold || !l.behind) delete l.hold;
+  if (l.rides !== undefined && (typeof l.rides !== 'string' || l.rides.length > 120)) refuse('rides — имя кости');
+  if (!l.rides || !l.keys?.some(k => ['x', 'y', 'z'].some(c => k[c] !== undefined))) delete l.rides;   // the way of the body is gone
+  if (l.blow !== undefined && !(typeof l.blow === 'number' && Math.abs(l.blow) <= 400)) refuse('blow — от -400 до 400');
+  if (!l.blow || !['burst3d', 'mesh3d'].includes(l.renderMode)) delete l.blow;
+  if (l.foot !== undefined && typeof l.foot !== 'boolean') refuse('foot — да или нет');
+  if (!l.foot) delete l.foot;
+  if (l.swell !== undefined) {   // the whole cloud so many times larger than its numbers say, about a point
+    const s = l.swell; if (!object(s) || ![s.by, s.x, s.y].every(Number.isFinite) || !(s.by >= 1 && s.by <= 1000)) refuse('swell — размер от 1 до 1000 и точка x, y');
+    if (s.by === 1 || !['burst3d', 'mesh3d'].includes(l.renderMode)) delete l.swell; else l.swell = { by: s.by, x: s.x, y: s.y };
+  }
   l.tint ??= FORMAT.tint;
   if (!/^#[0-9a-f]{6}$/i.test(l.tint)) refuse('цвет пишется как #RRGGBB');
   l.asset ??= '';
@@ -74,10 +100,32 @@ function readMixture(said, ids) {
   return { matters: { ...said.matters }, tints: Object.fromEntries(tints), ...(said.lit === true ? { lit: true } : {}) };
 }
 
+/** From where to where a group is thrown (aim.mjs). */
+function readFlight(said) {
+  const wrong = () => { throw new Error('Полёт группы: нужны точки «откуда» и «куда» и дуга'); }, within = (v, otherwise, least, most) => { const n = v === undefined ? otherwise : v; if (typeof n !== 'number' || !(n >= least && n <= most)) wrong(); return n; };
+  const point = p => { if (!object(p)) wrong(); return Object.fromEntries(['x', 'y', 'z'].map(c => [c, within(p[c], 0, -400, 400)])); };
+  if (!object(said)) wrong();
+  const shots = within(said.shots, 1, 1, 60), more = shots > 1 ? { shots, pause: within(said.pause, 0.1, 0.02, 3), spread: within(said.spread, 0, 0, 10) } : {}; if (!Number.isInteger(shots)) wrong();
+  return { from: point(said.from), to: point(said.to), arc: within(said.arc, 0, -50, 50), ...more };
+}
+/** Layers that belong together (kits.mjs): the names and the sizes of the groups. A layer of a group nobody has heard of stands alone. */
+function readKits(p) {
+  const wrong = () => { throw new Error('Группы слоёв: у группы нужны название и размер'); }, kits = {};
+  if (p.kits !== undefined && !object(p.kits)) wrong();
+  for (const l of p.layers) {
+    if (l.kit === undefined) continue;
+    const said = typeof l.kit === 'string' && /^kit-/.test(l.kit) && p.kits?.[l.kit];
+    if (!said) { delete l.kit; continue; }
+    if (typeof said.title !== 'string' || !said.title.trim() || said.title.length > 80 || !(finite(said.size, 1, 'Размер группы') > 0)) wrong();
+    kits[l.kit] = { title: said.title, size: said.size ?? 1, x: finite(said.x, 0, 'Опора группы'), y: finite(said.y, 0, 'Опора группы'), ...(said.flight === undefined ? {} : { flight: readFlight(said.flight) }) };
+  }
+  if (Object.keys(kits).length) p.kits = kits; else delete p.kits;
+}
+
 /** A file of an effect, any family and any version from 1.0 on, made whole and brought to the newest version. Unknown fields stay. */
 export function readEffect(source) {
   const said = object(source) && NAME.exec(source.schema || '');
-  if (!said) throw new Error('Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.5»');
+  if (!said) throw new Error('Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.6»');
   const p = structuredClone(source), [least, most] = FORMAT.limits.duration;
   p.duration = finite(p.duration, 1, 'Длительность');
   if (p.duration < least || p.duration > most) throw new Error(`Длительность эффекта — от ${least} до ${most} с`);
@@ -101,8 +149,13 @@ export function readEffect(source) {
     ids.add(l.id);
     return readLayer(l, p.duration, i);
   });
-  if (particles(p) > FORMAT.limits.instances) throw new Error(`В эффекте больше ${FORMAT.limits.instances} частиц`);
+  if (particles(p) > FORMAT.limits.instances) throw new Error(`В эффекте больше ${MOST_SEEN} частиц`);
+  if (p.keys !== undefined) { p.keys = readKeys(p.keys, LAYER, 'Весь эффект'); if (!p.keys.length) delete p.keys; }
+  if (p.camera !== undefined) { if (!object(p.camera)) throw new Error('Камера: здесь должны быть поля'); p.camera = { keys: readKeys(p.camera.keys ?? [], CAMERA, 'Камера') }; if (!p.camera.keys.length) delete p.camera.keys; }
+  if (p.loop !== undefined && typeof p.loop !== 'boolean') throw new Error('loop — да или нет');
+  if (!p.loop) delete p.loop;
   if (p.mixture !== undefined) p.mixture = readMixture(p.mixture, ids);
+  readKits(p);
   settings(p.stage); validateCues(p); resolveCues(p); validateBirths(p);
   p.schema = schemaOf(said[1], p);
   return p;
@@ -125,14 +178,16 @@ export function writeValue(layer, key, value, duration) {
 }
 
 /** An effect bears only so many layers and particles, whoever adds them: the layer that has asked for more gets what is left.
- *  True when it had to be held back; an error when nothing is left. */
+ *  Words about it when something had to be held back, else ''; an error when nothing is left. */
 export function fitLayer(effect, id) {
   if (effect.layers.length > FORMAT.limits.layers) throw new Error(`Слоёв в эффекте — до ${FORMAT.limits.layers}`);
+  let said = '';
+  for (const l of effect.layers) if (l.particleCount > mostOf(l)) { l.particleCount = mostOf(l); said = `С «Хвостом», «Нитями» или «Разрядом» в слое — до ${LARGE.particles} частиц: стало столько`; }
   const over = particles(effect) - FORMAT.limits.instances, l = effect.layers.find(x => x.id === id), key = l && countOf(l);
-  if (over <= 0) return false;
-  if (!key || l[key] <= over) throw new Error(`В эффекте уже ${FORMAT.limits.instances} частиц — больше не поместится`);
+  if (over <= 0) return said;
+  if (!key || l[key] <= over) throw new Error(`В эффекте уже ${MOST_SEEN} частиц — больше не поместится`);
   l[key] -= over;
-  return true;
+  return `Частиц во всём эффекте — до ${MOST_SEEN}: в этот слой поместилось меньше`;
 }
 /** The same for all the layers at once: each gives way by its share, none is left empty. */
 function fitAll(effect) {
@@ -157,7 +212,7 @@ export function newLayer(effect, asset, x = 0, y = 0, words = '') {
 }
 /** A layer drawn by a formula; each kind begins so that it is seen at once. */
 export function newDrawn(effect, mode, words) {
-  const more = { burst3d: { burstShape: 'puff' }, trail3d: { xStart: -1.5, xEnd: 1.5 }, surface3d: { tint: '#ed592e', fadeOut: 0 } }[mode] || {};
+  const more = { burst3d: { burstShape: 'glow', blend: 'additive', tint: '#ffd9a0', particleCount: 40, particleSpeed: 1.2, particleSpread: 180, particleSize: 0.18, gravity: 0, drag: 1, spin: 0, emissionDuration: round(Math.min(5, effect.duration * 0.5)) }, trail3d: { xStart: -1.5, xEnd: 1.5 }, surface3d: { tint: '#ed592e', fadeOut: 0 } }[mode] || {};
   return readLayer({ id: uid(), name: words, asset: '', renderMode: mode, start: 0, end: effect.duration, fadeOut: 0.1, z: topZ(effect), ...more }, effect.duration, 0);
 }
 /** Particles born of a layer that is gone or has no particles any more wait for another one to be named. Such a graph is a new one: what was
@@ -167,40 +222,7 @@ export function freeBirths(effect) {
   const lost = n => n.type === 'born' && n.params.layer && !clouds.has(n.params.layer);
   for (const l of effect.layers) if (l.flow?.nodes.some(lost)) l.flow = { ...l.flow, nodes: l.flow.nodes.map(n => (lost(n) ? { ...n, params: { ...n.params, layer: '' } } : n)) };
 }
-/** Puts all the layers of another effect over those that are here, with names of their own; the answer is the first of them. */
-export function mixIn(effect, other) {
-  const ids = new Map(other.layers.map(l => [l.id, uid()])), from = topZ(effect);
-  effect.duration = Math.max(effect.duration, other.duration);
-  layersFrom(other).forEach((l, i) => {
-    const one = { ...structuredClone(l), id: ids.get(l.id), z: from + i };
-    const was = `was-${uid().replace(/[^a-z0-9]/gi, '').slice(0, 8)}-`;   // what was mixed into the other one is a part of it now
-    for (const n of one.flow?.nodes || []) { if (n.type === 'born') n.params.layer = ids.get(n.params.layer) || ''; for (const port of ['id', 'from', 'drive']) if (n[port]) n[port] = n[port].replace(/^mix-/, was); }
-    if (one.flow) one.flow.output = one.flow.output.replace(/^mix-/, was);
-    effect.layers.push(one);
-  });
-  const cues = (other.cues || []).map(c => ({ ...c, from: ids.get(c.from), to: ids.get(c.to) }));
-  if (cues.length) effect.cues = [...(effect.cues || []), ...cues];
-  return ids.get(layersTop(other)[0]?.id) || '';
-}
 export const topZ = effect => (effect.layers.length ? Math.max(...effect.layers.map(l => l.z)) + 1 : 0);
-export const renumber = effect => layersFrom(effect).forEach((l, i) => { l.z = i; });
-/** The layer goes by one towards the viewer (+1) or away (−1). */
-export function moveLayer(effect, id, by) {
-  const order = layersFrom(effect), at = order.findIndex(l => l.id === id), to = clamp(at + by, 0, order.length - 1);
-  if (at < 0 || at === to) return false;
-  order.splice(to, 0, ...order.splice(at, 1));
-  order.forEach((l, i) => { l.z = i; });
-  return true;
-}
-/** The layer stands where ``target`` stands in the list, which goes on from there. */
-export function placeLayer(effect, id, target) {
-  const order = layersTop(effect), one = order.find(l => l.id === id), to = order.findIndex(l => l.id === target);
-  if (!one || to < 0 || id === target) return false;
-  order.splice(order.indexOf(one), 1); order.splice(to, 0, one);
-  order.reverse().forEach((l, i) => { l.z = i; });
-  return true;
-}
-
 // ---- four sliders for the whole effect ------------------------------------------------------------------------------
 
 export const PLAIN = { strength: 1, spread: 1, density: 1, duration: 1, seed: 0 };
@@ -210,6 +232,7 @@ export function tuned(base, by) {
   p.duration = Math.min(FORMAT.limits.duration[1], Math.max(FORMAT.limits.duration[0], base.duration * clamp(by.duration, 0.25, 2.5)));
   const ratio = p.duration / base.duration, root = Math.sqrt(by.strength), turn = seed => (seed + by.seed) % 100001;
   for (const link of p.cues || []) link.delay *= ratio;
+  for (const one of [p, ...p.layers, ...(p.camera ? [p.camera] : [])]) stretchKeys(one, ratio);
   for (const l of p.layers) {
     for (const key of ['start', 'end', 'fadeIn', 'fadeOut']) l[key] *= ratio;
     for (const key of ['particleLife', 'emissionDuration', 'trailLength', 'surfaceGrowth']) limit(l, key, l[key] * ratio);
@@ -218,7 +241,7 @@ export function tuned(base, by) {
     if (['burst3d', 'mesh3d'].includes(l.renderMode)) {
       if (l.renderMode === 'mesh3d' && l.trailPath !== 'arc') limit(l, 'trailCurve', l.trailCurve * by.spread);
       limit(l, 'strength', l.strength * by.strength); limit(l, 'particleSpread', l.particleSpread * by.spread);
-      limit(l, 'particleCount', l.particleCount * by.density); l.seed = turn(l.seed);
+      limit(l, 'particleCount', Math.min(mostOf(l), l.particleCount * by.density)); l.seed = turn(l.seed);
     } else if (l.renderMode === 'trail3d') { limit(l, 'trailWidth', l.trailWidth * by.strength); limit(l, 'trailCurve', l.trailCurve * by.spread); }
     else if (l.renderMode === 'surface3d') { limit(l, 'surfaceRadius', l.surfaceRadius * root); l.seed = turn(l.seed); }
     else if (l.renderMode === 'orbit3d') {
@@ -246,6 +269,8 @@ export class Steps {
   }
   back() { if (this.at > 0) this.at -= 1; return this.now; }
   on() { if (this.at < this.values.length - 1) this.at += 1; return this.now; }
+  /** The step itself, only to look at: it is the same object as long as nothing is committed. */
+  get still() { return this.values[this.at]; }
   /** What stands on this step, for whoever drops a change half-way. */
   get now() { return structuredClone(this.values[this.at]); }
   get canBack() { return this.at > 0; }

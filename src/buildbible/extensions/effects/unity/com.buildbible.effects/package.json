@@ -1,0 +1,13 @@
+{
+  "name": "com.buildbible.effects",
+  "version": "1.6.0",
+  "displayName": "BuildBible Effects",
+  "description": "Plays layers of particles of effects made in BuildBible (formats 1.0 to 1.6) the way the Studio shows them: drawn sheets, nodes of movement and of the picture, shells, lines, keys, rounds without a jerk, light on what is near, bent air, the light of the camera. Universal Render Pipeline, Direct3D 11 and newer.",
+  "unity": "6000.1",
+  "author": { "name": "WeLizard" },
+  "dependencies": {
+    "com.unity.burst": "1.8.19",
+    "com.unity.collections": "2.5.1",
+    "com.unity.render-pipelines.universal": "17.1.0"
+  }
+}

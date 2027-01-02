@@ -1,17 +1,19 @@
 // How a living particle is painted: one small program of the video card for all of them. A particle is a square turned to the viewer,
 // its picture is counted on the spot from its age and its own number, so no two smokes are alike and nothing is stretched from a file.
+import { BEND_VERTEX } from './bend-look.mjs';
+import { LAMP_HEAD } from './lamps.mjs';
 import { VOLUME, VOLUME_HEAD, VOLUME_PAINT } from './volume.mjs';
 
 export const LOOKS = ['glow', 'light', 'spark', 'mote', 'glint', 'smoke', 'toon', 'flame', 'bubble', 'petal',
   'star', 'shock', 'swirl', 'funnel', 'hole', 'rune', 'hex', 'crystal', 'snow', 'leaf',
-  'feather', 'moth', 'slash', 'beam', 'crack', 'veil', 'wave', 'pixel', 'plus', 'blast', 'comet'];
-export const INKED = new Set(['toon', 'flame', 'petal', 'crystal', 'leaf', 'feather', 'wave', 'plus', 'body']);         // what has an edge to be outlined: light and smoke have none
+  'feather', 'moth', 'slash', 'beam', 'crack', 'veil', 'wave', 'pixel', 'plus', 'blast', 'comet', 'clash', 'star5'];
+export const INKED = new Set(['toon', 'flame', 'petal', 'crystal', 'leaf', 'feather', 'wave', 'plus', 'clash', 'star5', 'body']);         // what has an edge to be outlined: light and smoke have none
 /** These do not start turned at random, and stand as the layer is turned. */
-export const UPRIGHT = new Set(['flame', 'comet', 'glint', 'bubble', 'star', 'funnel', 'hole', 'rune', 'hex', 'crystal', 'moth', 'slash', 'beam', 'veil', 'wave', 'pixel', 'plus']);
+export const UPRIGHT = new Set(['flame', 'comet', 'glint', 'bubble', 'star', 'funnel', 'hole', 'rune', 'hex', 'crystal', 'moth', 'slash', 'beam', 'veil', 'wave', 'pixel', 'plus', 'clash']);
 /** These tumble in the air as thin things do. */
 export const TUMBLING = new Set(['petal', 'leaf', 'feather']);
 
-const SHARED = /* glsl */`
+export const SHARED = /* glsl */`
 varying vec2 place;     // the place on the square, from -1 to 1
 varying vec4 tint;      // colour and opacity
 varying vec4 vLife;     // its own number, its age from 0 to 1, how much is eaten, how hot it is
@@ -36,6 +38,25 @@ const PUFF = /* glsl */`float puff_(vec3 b, float own_, float age_, float s_, fl
   vec3 q = b * s_ * 0.15 + fract(vec3(own_ * 7.31, own_ * 3.77, own_ * 5.13) * 3.0) - vec3(0.0, flow_ * age_ * 0.16, 0.0); q += (textureLod(block, q * 0.5 + 0.3, 0.0).zzz - 0.5) * vec3(0.14, 0.1, 0.12);
   vec4 n = textureLod(block, q, 0.0), m = textureLod(block, q * 2.1 + 0.37, 0.0); return n.x * 0.62 + m.x * 0.3 * (0.4 + 0.6 * n.x) + m.y * 0.08; }`;
 export const VERTEX = /* glsl */`
+#ifdef CROWD
+// the particles lie in pictures the video card has counted by itself (swarm.mjs), order says which of them is drawn when
+uniform highp sampler2D crowd[CROWD]; uniform highp sampler2D order; uniform float sorted, across; uniform int held;
+vec3 iPlace, iSize; vec4 iTurn, iTint, iLife, iMore0, iMore1, iMore2;
+void gather_() {
+  int k = gl_InstanceID; if (sorted > 0.5) k = int(texelFetch(order, ivec2(k % held, k / held), 0).y + 0.5);
+  ivec2 c = ivec2(k % held, k / held); vec4 a = texelFetch(crowd[0], c, 0);
+  iPlace = a.xyz; iTurn = texelFetch(crowd[1], c, 0); iTint = texelFetch(crowd[2], c, 0); iLife = texelFetch(crowd[3], c, 0); iSize = vec3(a.w * across, texelFetch(crowd[4], c, 0).x, a.w);
+  #if MORE > 0
+  iMore0 = texelFetch(crowd[5], c, 0);
+  #endif
+  #if MORE > 1
+  iMore1 = texelFetch(crowd[6], c, 0);
+  #endif
+  #if MORE > 2
+  iMore2 = texelFetch(crowd[7], c, 0);
+  #endif
+}
+#else
 attribute vec3 iPlace; attribute vec4 iTurn; attribute vec3 iSize; attribute vec4 iTint; attribute vec4 iLife;
 #if MORE > 0
 attribute vec4 iMore0;
@@ -46,8 +67,15 @@ attribute vec4 iMore1;
 #if MORE > 2
 attribute vec4 iMore2;
 #endif
+#endif
 uniform float grow;
 ${SHARED}
+#ifdef LAMPS
+varying vec3 eye_; varying vec4 mid_;
+#endif
+#ifdef BEND
+varying vec4 bent_; varying float deep_;
+#endif
 #ifdef BODY_COLOURS
 attribute vec4 color;
 #endif
@@ -57,6 +85,9 @@ ${PUFF}
 #endif
 vec3 turned(vec3 v, vec4 q) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main() {
+  #ifdef CROWD
+  gather_();
+  #endif
   place = uv * 2.0 - 1.0;
   #if MORE > 0
   more0 = iMore0;
@@ -79,11 +110,16 @@ void main() {
   out_ = normalize(normal - RELIEF * ((puff_(body_ + one_ * step_, iLife.x, iLife.y, RELIEF_SCALE, RELIEF_FLOW) - high_) * one_ + (puff_(body_ + two_ * step_, iLife.x, iLife.y, RELIEF_SCALE, RELIEF_FLOW) - high_) * two_) / step_); at_ += normal * RELIEF * 0.5 * (high_ - 0.35);
   #endif
   normal_ = normalize(normalMatrix * turned(out_, iTurn));
-  #ifdef HALO
+  #ifdef BEND
+  ${BEND_VERTEX}
+  #elif defined(HALO)
   vec4 seen = modelViewMatrix * vec4(iPlace, 1.0);
   seen.xy += position.xy * (max(iSize.x, min(iSize.y, iSize.x * 3.0)) * grow) * length(modelViewMatrix[0].xyz);
   #else
   vec4 seen = modelViewMatrix * vec4(iPlace + turned(at_ * (iSize + vec3(grow * iSize.x)), iTurn), 1.0);
+  #endif
+  #ifdef LAMPS
+  eye_ = seen.xyz; mid_ = vec4((modelViewMatrix * vec4(iPlace, 1.0)).xyz, iSize.x * 0.5 * length(modelViewMatrix[0].xyz));
   #endif
   gl_Position = projectionMatrix * seen;
 }`;
@@ -91,7 +127,7 @@ void main() {
 const HEATED = /* glsl */`
 // Hotter than the screen can show: the colour keeps its hue and goes to white, it does not turn yellow or green.
 vec3 heated(vec3 c, float hot) { c *= 1.0 + hot; float most = max(c.r, max(c.g, c.b)); return most > 1.0 ? mix(c / most, vec3(1.0), (1.0 - 1.0 / most) * 0.4) : c; }`;
-const NOISE = /* glsl */`
+export const NOISE = /* glsl */`
 ${HEATED}
 float chance(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
@@ -115,6 +151,14 @@ float spikes(vec2 p, float n, float own_, float w) {
   float r = length(p), turn_ = atan(p.y, p.x) / 6.2832 * n + own_, i = floor(turn_), out_ = 0.0;
   for (int k = -1; k < 2; k++) { float j = mod(i + float(k), n), c = chance(vec2(j * 1.37 + own_, 4.1)), far = 0.3 + 0.7 * c * c, side = abs(turn_ - i - float(k) - 0.2 - 0.6 * chance(vec2(j, own_ + 9.0))) * 6.2832 / n * r; float left = max(0.0, 1.0 - r / far); out_ = max(out_, smoothstep(w * left + 0.002, 0.0, side) * sqrt(left)); }
   return out_;
+}
+/** A star with straight edges: n rays, rough — how unlike each other they are, root — how far from the middle they part. Gives the distance to its edge;
+ *  near — 0 at the edge, 1 in the middle, the lines of it between are the star itself made smaller. */
+float star_(vec2 p, float n, float own_, float rough, float root, out float near) {
+  float w = (atan(p.y, p.x) / 6.2832 + 0.5) * n, i = floor(w), f = (i + 0.5 + (chance(vec2(i * 1.31 + own_ * 17.0, 2.7)) - 0.5) * 0.5 * rough) / n * 6.2832 - 3.1416; float c = chance(vec2(i * 2.17 + 5.0, own_ * 23.0 + 1.3));
+  vec2 tip = vec2(cos(f), sin(f)) * (1.0 - rough * 0.36 * c); bool over = (w / n * 6.2832 - 3.1416) > f; float j = over ? i + 1.0 : i, g = j / n * 6.2832 - 3.1416, r = root * (1.0 + (chance(vec2(mod(j, n) * 3.7, own_ * 11.0 + 8.1)) - 0.5) * 0.4 * rough); vec2 low = vec2(cos(g), sin(g)) * r;
+  vec2 one = over ? tip : low, two = over ? low : tip, way = two - one; float side = way.x * (p.y - one.y) - way.y * (p.x - one.x), whole_ = one.x * two.y - one.y * two.x; near = clamp(side / max(whole_, 0.0001), 0.0, 1.0);
+  return -side / max(length(way), 0.0001);
 }
 float joined(float a, float b, float k) { float h = max(0.0, k - abs(a - b)) / k; return min(a, b) - h * h * k * 0.25; }
 float edge(float d) { return clamp(0.5 - d / even_(d), 0.0, 1.0); }
@@ -241,6 +285,8 @@ const PAINT = {
   plus: `float d = min(max(abs(at.x) - 0.2, abs(at.y) - 0.62), max(abs(at.x) - 0.62, abs(at.y) - 0.2)) - 0.05; a = edge(d) + exp(-max(d, 0.0) * 9.0) * 0.45 * smoothstep(1.0, 0.75, length(at)); body = mix(tint.rgb, vec3(1.0), edge(d + 0.08) * 0.75);`,
   comet: `eaten = true; deep = licks(vec2(at.x, -at.y), life.y * 5.2, life.x, 1.0, life.z * 1.1, 0.03 + soft * 0.3, a);
     body = mix(tint.rgb * vec3(0.85, 0.5, 0.45), mix(tint.rgb, vec3(1.0), smoothstep(0.6, 1.0, deep) * 0.8), smoothstep(0.15, 0.6, deep));`,
+  clash: `float n = 12.0 + floor(chance(vec2(life.x, 6.1)) * 4.0), d = star_(at, n, life.x, 1.0, 0.56, deep); a = edge(d); body = mix(tint.rgb * 0.8, mix(tint.rgb, vec3(1.0), 0.75), smoothstep(0.0, 0.8, deep));`,
+  star5: `float d = star_(at.yx * vec2(-1.0, 1.0), 5.0, life.x, 0.12, 0.47, deep); a = edge(d); body = mix(tint.rgb * 0.86, mix(tint.rgb, vec3(1.0), 0.35), smoothstep(0.1, 0.7, deep));`,
   halo: `float r = length(at); body = tint.rgb; a = pow(max(0.0, 1.0 - r), 2.6) * 0.5;`,
 };
 
@@ -248,6 +294,8 @@ const PAINT = {
 export const BLOCKY = new Set(LOOKS.filter(look => VOLUME.has(look) || /block|licks|whirl/.test(PAINT[look])));
 
 // ---- nodes that change the picture itself ----
+/** The word of the program for how strong the node of the picture number ``i`` is for a particle. */
+export const strengthOf = i => (i < PAINTED ? `more${Math.floor(i / 4)}.${'xyzw'[i % 4]}` : '1.0');
 export const PAINTED = 12;   // so many of them have a strength of their own for every particle; those after that work in full
 const KIND = {
   clouds: 'clouds(q * s + vec2(life.x * 37.0, life.x * 11.0 - go))',
@@ -272,6 +320,10 @@ const WORKS = {
   heat: (p, k) => `{ float v = clamp((deep < 0.0 ? a : deep) * (lit ? 1.1 : 1.0) + ${p('lift')} - ${p('cool')} * life.y, 0.0, 1.0) * 2.999; vec3 c = v < 1.0 ? mix(${p('a')}, ${p('b')}, v) : v < 2.0 ? mix(${p('b')}, ${p('c')}, v - 1.0) : mix(${p('c')}, ${p('d')}, v - 2.0); v /= 2.999; if (lit) { float w = smoothstep(0.03, 0.34, v) * ${k}; body = mix(body, c, w); warm = w * (0.15 + 1.2 * v * v); } else { body = mix(body, c, ${k}); a = mix(a, smoothstep(0.02, 0.42, a), ${k} * 0.8); warm = 0.3 + v * v; } }`,
 };
 WORKS.tinge = (p, k) => `{ float v = clamp(sqrt(max(dot(body, vec3(0.3, 0.59, 0.11)), 0.0)) + ${p('lift')}, 0.0, 1.0) * 2.999, w = ${p('power')} * ${k}; vec3 c = v < 1.0 ? mix(${p('a')}, ${p('b')}, v) : v < 2.0 ? mix(${p('b')}, ${p('c')}, v - 1.0) : mix(${p('c')}, ${p('d')}, v - 2.0); body = mix(body, c * (1.0 + ${p('shine')} * smoothstep(0.5, 0.95, v / 2.999)), w); }`;
+/** Any picture goes round the rainbow: its light and shade stay as they were painted. */
+WORKS.hue = (p, k) => `{ float w = ${p('turn')} * 0.0174533 * ${k}; vec3 grey_ = vec3(0.57735); body = max(vec3(0.0), body * cos(w) + cross(grey_, body) * sin(w) + grey_ * dot(grey_, body) * (1.0 - cos(w))); float even_ = dot(body, vec3(0.3, 0.59, 0.11)); body = max(vec3(0.0), mix(vec3(even_), body, mix(1.0, ${p('rich')}, ${k}))) * mix(1.0, ${p('bright')}, ${k}); }`;
+/** The air is bent by a body of its own (bend.mjs); here it is only said how much of the particle itself is left to see. */
+WORKS.bend = p => `a *= ${p('body')};`;
 WORKS.flare = (p, k) => `{ float n_ = floor(${k}), lit_ = fract(${k}); vec3 b_ = body_ / ${p('size')}; if (lit_ > 0.01) { float w = smoothstep(0.42, 0.72, clouds(b_.xy * 1.3 + n_ * 3.71 + own * 13.0) * 0.5 + clouds(b_.zy * 1.3 + n_ * 5.3 + own * 7.0) * 0.5); body += ${p('color')} * (${p('power')} * lit_ * w * (0.25 + 1.2 * max(body.r, max(body.g, body.b)))); } }`;
 /** A thin line along which the noise crosses its middle: the steepness is counted in, so that the line is of one width everywhere, and it is torn here and there. */
 const VEIN = /* glsl */`float vein_(vec3 q, float wide) { q += (textureLod(block, q * 1.9 + 0.3, 0.0).zwz - 0.5) * 0.09; float e = 0.012, n = textureLod(block, q, 0.0).z; vec3 to = (vec3(textureLod(block, q + vec3(e, 0.0, 0.0), 0.0).z, textureLod(block, q + vec3(0.0, e, 0.0), 0.0).z, textureLod(block, q + vec3(0.0, 0.0, e), 0.0).z) - n) / e; float far = abs(n - 0.5) / max(length(to), 0.35), torn = smoothstep(0.34, 0.6, textureLod(block, q * 0.7 + 0.5, 0.0).z); return exp(-far * far / (wide * wide * 0.1)) * torn; }`;
@@ -296,13 +348,13 @@ STREAM.marble = 'pow(1.0 - abs(sin((here_.y * s * 0.3 + textureLod(block, here_ 
 STREAM.caustics = 'caustics_(here_ * s * 1.6 - vec3(0.0, t * 0.5, 0.0) + o * 5.0, t * 1.5)';
 STREAM.maze = 'maze_(here_ * s * 0.8, t * 1.6, own)';
 STREAM.hexes = 'hexes_(body_, vec2(at_.x * 0.5 + 0.5, v), s, t, own, ROUND > 0)';
-WORKS.stream = (p, k, n_, { kind, relief }) => `{ float v = clamp(at${n_}.y * 0.5 + 0.5, 0.0, 1.0), s = ${p('scale')}, t = ${p('flow')} * life.y * 2.0, w = (at${n_}.x * 0.5 + 0.5 + (${p('relief')} * 0.0 + ${p('swirl')}) * (v * 0.6 - life.y * ${kind === 'bands' ? '2.0' : '0.8'})) * 6.2832; vec2 c = vec2(cos(w), sin(w)) * s * 0.34; vec3 o = vec3(own * 7.31, own * 3.77, own * 5.13);${STREAM[kind].includes('here_') ? `
+WORKS.stream = (p, k, n_, { kind, relief }, heaps = kind === 'billows' || kind === 'bands') => `{ float v = clamp(at${n_}.y * 0.5 + 0.5, 0.0, 1.0), s = ${p('scale')}, t = ${p('flow')} * life.y * 2.0, w = (at${n_}.x * 0.5 + 0.5 + (${p('relief')} * 0.0 + ${p('swirl')}) * (v * 0.6 - life.y * ${kind === 'bands' ? '2.0' : '0.8'})) * 6.2832; vec2 c = vec2(cos(w), sin(w)) * s * 0.34; vec3 o = vec3(own * 7.31, own * 3.77, own * 5.13);${STREAM[kind].includes('here_') ? `
     vec3 here_ = stand_(body_, ${p('swirl')} * (v * 0.6 - life.y * 0.8) * 6.2832);` : ''}
     float n = ${STREAM[kind].replace('at_.', `at${n_}.`)}, face_ = abs(normalize(normal_).z), edge_ = ${p('rim')}; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);
     float gone = mix(1.08, ${p('cut')} * 1.08, ${k}), far_ = smoothstep(1.0 - ${p('fade')} - 0.001, 1.0, v); gone += far_ * 0.55; float q = ${p('soft')} * 0.5 + 0.01;
     a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);
     float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * ${k} * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= mix(1.0, smoothstep(0.0, 0.75, face_), -edge_);
-    ${kind === 'billows' || kind === 'bands' ? 'vec3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, vec3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * ' + (relief ? '(0.2 + 1.05 * sun_ * sun_ + 0.12 * (1.0 - face_)) * (0.34 + 0.95 * n)' : '(0.42 + 0.62 * sun_) * (0.55 + 0.75 * n)') + ';' : 'body = tint.rgb * (0.7 + 0.5 * deep);'} warm = 0.25 + deep; ${relief ? 'lit = true; deep = mix(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(textureLod(block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02);' : ''} }`;
+    ${heaps || relief ? 'vec3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, vec3(-0.45, 0.75, 0.5)), 0.0, 1.0); ' : ''}${heaps ? 'body = tint.rgb * ' + (relief ? '(0.2 + 1.05 * sun_ * sun_ + 0.12 * (1.0 - face_)) * (0.34 + 0.95 * n)' : '(0.42 + 0.62 * sun_) * (0.55 + 0.75 * n)') + ';' : 'body = tint.rgb * (0.7 + 0.5 * deep);'} warm = 0.25 + deep; ${relief ? 'lit = true; deep = mix(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(textureLod(block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02);' : ''} }`;
 /** The picture is a sheet. ``own`` — every particle keeps one drawing of it; else its frames go by, two of them at once, each moved towards
  *  the other as motion.mjs has found: ``life`` — from the birth to the end, ``loop`` — round and round, every particle from a frame of its own. */
 const SHEET = (p, k, take) => (take === 'own' ? `{ vec2 many = floor(vec2(${p('columns')}, ${p('rows')}) + 0.5); float n = max(1.0, min(many.x * many.y, floor(${p('count')} + 0.5))); vec4 c = texture2D(map, cell_(min(floor(life.x * n), n - 1.0), at * 0.5 + 0.5, many, 0.001)); body = c.rgb; a = c.a; }` : `{ vec2 many = floor(vec2(${p('columns')}, ${p('rows')}) + 0.5), q = at * 0.5 + 0.5; float n = max(1.0, min(many.x * many.y, floor(${p('count')} + 0.5))), times = ${p('times')}, go = clamp(${k}, 0.0, 1.0) * times${take === 'loop' ? ' + life.x' : ''}; bool again = ${take === 'loop' ? 'true' : 'times > 1.0'};
@@ -319,8 +371,7 @@ export function paintOf(nodes, only = null) {
   const values = {}, moves = [], works = []; let sheet = '';
   nodes.forEach((n, i) => {
     if (only && n.type !== only) return;
-    const k = i < PAINTED ? `more${Math.floor(i / 4)}.${'xyzw'[i % 4]}` : '1.0';
-    const p = key => { const name = `p${i}_${key}`; values[name] = [i, key]; return name; };
+    const k = strengthOf(i), p = key => { const name = `p${i}_${key}`; values[name] = [i, key]; return name; };
     if (n.type === 'sheet') sheet = SHEET(p, k, n.params.take);
     else if (MOVES[n.type]) moves.unshift(MOVES[n.type](p, k));
     else { const code = WORKS[n.type](p, k, `_${i}`, n.params).replace('$KIND', KIND[n.params.kind] || ''); if (code.includes(`at_${i}`)) moves.unshift(`at_${i} = at;`); works.push(code); }
@@ -332,6 +383,26 @@ export function paintOf(nodes, only = null) {
 /** What of the nodes is in the program itself: when these words change, the program is made anew. */
 export const paintKey = nodes => nodes.map(n => n.type + (n.params.kind || n.params.form || n.params.take || '') + (n.params.relief ? '~' : '')).join('.');
 
+/** What every look goes through, from the place on the square to the colour. The pieces come as words: an engine puts the same ones into a program of its own. */
+export const mainOf = ({ before, look, last, after, outline }) => /* glsl */`void main() {
+  bool lit = false; float warm = 1.0;   // lit — the body has light of its own, heat lies over it; warm — what share of the glow this point takes
+  px_ = max(fwidth(place.x), fwidth(place.y)); bool off_ = false; float deep = -1.0;   // off_ — outside of every copy; deep — how far in the form the point is, when the look knows it
+  vec2 at = place; vec3 body = tint.rgb; float a = 1.0, own = vLife.x; bool eaten = false; vec4 life = vLife;
+  ${before}
+  life.x = own;
+  ${look}
+  ${last}
+  life.x = vLife.x; a = min(a, 1.6);
+  ${outline ? 'body = inkColour; a = smoothstep(0.3, 0.6, a);' : after}
+  if (!eaten && life.z > 0.0) {
+    float n = clouds(at * grain + life.x * 53.0), gone = mix(-soft, 1.0 + soft, life.z - ink * 0.4) * 0.86 + 0.07, left = smoothstep(gone - soft * 0.5, gone + soft * 0.5, n);
+    a *= left; body *= 1.0 + life.w * (1.0 - left) * 2.0;    // the edge that is being eaten burns brighter
+  }
+  a *= off_ ? 0.0 : tint.a;
+  if (a < 0.002) discard;
+  gl_FragColor = vec4(${outline ? 'body' : 'hdr > 0.5 ? body * (1.0 + life.w * warm) : heated(body, life.w * warm)'}, min(1.0, a));`;
+/** What the lamps of the effect add to a body; what shines by itself needs none. */
+const LAMPED = 'if (lampMany > 0 && lampOwn > -2) gl_FragColor.rgb += body * lamps_(place) * clamp(1.0 - life.w * warm, 0.0, 1.0);';
 /** The program of a look: one of LOOKS, ``picture`` (a file), ``body`` (a drawn or solid form with its own colours), ``mist``, ``halo``;
  *  ``outline`` — the larger body behind it, all of one colour; ``paint`` — what paintOf gives. */
 export const fragment = (look, outline = false, paint = null) => /* glsl */`
@@ -340,27 +411,17 @@ uniform float grain, soft, ink, shadeBy, hdr; uniform vec3 inkColour; uniform sa
 ${paint?.uniforms || ''}
 ${look === 'picture' ? PICTURE_HEAD : ''}
 ${NOISE}
+${LAMP_HEAD}
 ${BLOCKY.has(look) || paint?.block ? VOLUME_HEAD + TONGUES : ''}${paint?.block ? VEIN + PUFF + CREST + HEXES : ''}
-void main() {
-  bool lit = false; float warm = 1.0;   // lit — the body has light of its own, heat lies over it; warm — what share of the glow this point takes
-  px_ = max(fwidth(place.x), fwidth(place.y)); bool off_ = false; float deep = -1.0;   // off_ — outside of every copy; deep — how far in the form the point is, when the look knows it
-  vec2 at = place; vec3 body = tint.rgb; float a = 1.0, own = vLife.x; bool eaten = false; vec4 life = vLife;
-  ${paint?.before || ''}
-  life.x = own;
-  ${look === 'picture' && paint?.sheet ? paint.sheet + ' body *= tint.rgb;' : VOLUME_PAINT[look] || PAINT[look]}
-  ${look === 'picture' ? PICTURE_LAST : ''}
-  life.x = vLife.x; a = min(a, 1.6);
-  ${outline ? 'body = inkColour; a = smoothstep(0.3, 0.6, a);' : paint?.after || ''}
-  if (!eaten && life.z > 0.0) {
-    float n = clouds(at * grain + life.x * 53.0), gone = mix(-soft, 1.0 + soft, life.z - ink * 0.4) * 0.86 + 0.07, left = smoothstep(gone - soft * 0.5, gone + soft * 0.5, n);
-    a *= left; body *= 1.0 + life.w * (1.0 - left) * 2.0;    // the edge that is being eaten burns brighter
-  }
-  a *= off_ ? 0.0 : tint.a;
-  if (a < 0.002) discard;
-  gl_FragColor = vec4(${outline ? 'body' : 'hdr > 0.5 ? body * (1.0 + life.w * warm) : heated(body, life.w * warm)'}, min(1.0, a));
+${mainOf({ before: paint?.before || '', look: look === 'picture' && paint?.sheet ? paint.sheet + ' body *= tint.rgb;' : VOLUME_PAINT[look] || PAINT[look], last: look === 'picture' ? PICTURE_LAST : '', after: paint?.after || '', outline })}
+  #ifdef LAMPS
+  ${LAMPED}
+  #endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+/** The same pieces for a player in an engine: it has no page and puts its programs together when an effect is taken in (tools/effects_unity.mjs). */
+export const PIECES = { noise: NOISE, block: VOLUME_HEAD + TONGUES, stream: VEIN + PUFF + CREST + HEXES, sheet: PICTURE_HEAD, last: PICTURE_LAST, lamps: LAMP_HEAD, lamped: LAMPED, looks: { ...PAINT, ...VOLUME_PAINT }, heated: HEATED };
 
 export const THREAD_VERTEX = /* glsl */`
 attribute vec4 tone; attribute float across, heat; varying vec4 tint; varying float aside, hot;

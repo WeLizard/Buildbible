@@ -16,8 +16,9 @@ _TABLE = (Path(__file__).resolve().parent / "ui" / "format.mjs").read_text(encod
 FORMAT: Dict[str, Any] = json.loads(re.search(r"export const FORMAT = (\{.*?\n\});", _TABLE, re.S)[1])
 DRAWN = frozenset(FORMAT["drawn"])  # what is drawn by a formula and needs no picture
 OWN_FAMILY = "buildbible"
-NAME = re.compile(r"([a-z0-9_-]{1,40})\.vfx/1\.([0-5])")
+NAME = re.compile(r"([a-z0-9_-]{1,40})\.vfx/1\.([0-6])")
 WIDE = FORMAT["wide"]  # what the players of version 1.4 do not know
+LARGE = FORMAT["large"]  # what the players of version 1.5 do not bear
 PICTURES = (".png", ".webp")
 
 
@@ -30,9 +31,26 @@ def is_wide(effect: Dict[str, Any]) -> bool:
         or any(node["type"] in WIDE["nodes"] for node in one.get("flow", {}).get("nodes", [])) for one in layers)
 
 
+def is_large(effect: Dict[str, Any]) -> bool:
+    """Whether an effect goes beyond what the players of version 1.5 bear: so many particles that only the video card can count them, a long
+    life, a great graph, its new nodes and looks, keys, a camera."""
+    layers = effect["layers"]
+    return bool(effect.get("keys")) or "camera" in effect or any(one.get("keys") or one.get("foot") or one.get("swell") or one.get("blow") or one["phase"] == "flight" for one in layers) or sum(instances(one) for one in layers) > LARGE["instances"] or effect["duration"] > LARGE["duration"] or any(
+        one["particleCount"] > LARGE["particles"] or one["particleLife"] > LARGE["life"] or one["emissionDuration"] > LARGE["life"]
+        or len(one.get("flow", {}).get("nodes", [])) > LARGE["nodes"] or one["burstShape"] in LARGE["looks"]
+        or any(node["type"] in LARGE["news"] or _beyond(node) for node in one.get("flow", {}).get("nodes", [])) for one in layers)
+
+
+def _beyond(node: Dict[str, Any]) -> bool:
+    """A number of a node that older players take for a mistake."""
+    return any(isinstance(allowed, list) and len(allowed) > 3 and not allowed[0] <= node["params"][key] <= allowed[1]
+               for key, allowed in FORMAT["flow"]["params"][node["type"]].items())
+
+
 def schema_of(family: str = "", effect: Any = None) -> str:
     """The oldest version that holds all of the effect, so that an older player opens what it can play."""
-    return f"{family or OWN_FAMILY}.vfx/1.{WIDE['version'] if effect and is_wide(effect) else FORMAT['version']}"
+    version = LARGE["version"] if effect and is_large(effect) else WIDE["version"] if effect and is_wide(effect) else FORMAT["version"]
+    return f"{family or OWN_FAMILY}.vfx/1.{version}"
 
 
 def family_of(schema: Any) -> str:
@@ -59,6 +77,39 @@ def _finite(value: Any, name: str) -> float:
 
 def _said(value: float) -> str:
     return str(int(value)) if value == int(value) else str(value)
+
+
+def _keys(said: Any, table: Dict[str, Any], called: str) -> List[Dict[str, Any]]:
+    """Keys of movement: in order, each with its ease and nothing unknown (``ui/keys.mjs`` reads them the same way)."""
+    def wrong(words: str) -> ValueError:
+        return ValueError(f"{called}: {words}")
+
+    rules = FORMAT["keys"]
+    if not isinstance(said, list) or len(said) > rules["most"]:
+        raise wrong(f"ключей движения — до {rules['most']}")
+    keys = []
+    for one in said:
+        if not isinstance(one, dict):
+            raise wrong("у ключа движения должны быть поля")
+        told = {name: value for name, value in one.items() if name not in ("at", "ease")}
+        at, ease = one.get("at"), one.get("ease", rules["eases"][0])
+        if isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(at) or not 0 <= at <= FORMAT["limits"]["duration"][1]:
+            raise wrong("у ключа движения нет своей секунды")
+        if ease not in rules["eases"]:
+            raise wrong(f"незнакомый ход ключа «{ease}»")
+        if not told:
+            raise wrong("ключ движения ничего не говорит")
+        for channel, value in told.items():
+            if channel not in table:
+                raise wrong(f"незнакомое значение ключа «{channel}»")
+            least, most = table[channel][4:]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not least <= value <= most:
+                raise wrong(f"{channel} в ключе движения — от {_said(least)} до {_said(most)}")
+        keys.append({"at": at, "ease": ease, **told})
+    keys.sort(key=lambda one: one["at"])
+    if any(a["at"] == b["at"] for a, b in zip(keys, keys[1:])):
+        raise wrong("два ключа движения на одной секунде")
+    return keys
 
 
 def _layer(source: Dict[str, Any], duration: float, order: int) -> Dict[str, Any]:
@@ -91,6 +142,44 @@ def _layer(source: Dict[str, Any], duration: float, order: int) -> Dict[str, Any
     for key, normal in FORMAT["flags"].items():
         if not isinstance(one.setdefault(key, normal), bool):
             refuse(f"{key} — да или нет")
+    if "keys" in one:
+        one["keys"] = _keys(one["keys"], FORMAT["keys"]["layer"], f"Слой «{called}»")
+        if not one["keys"]:
+            del one["keys"]
+    if "behind" in one:
+        if not isinstance(one["behind"], bool):
+            refuse("behind — да или нет")
+        if not one["behind"] or "keys" not in one:
+            del one["behind"]
+    if "hold" in one:
+        if isinstance(one["hold"], bool) or not isinstance(one["hold"], (int, float)) or not 0 <= one["hold"] <= 1:
+            refuse("hold — от 0 до 1")
+        if not one["hold"] or "behind" not in one:
+            del one["hold"]
+    if "rides" in one:
+        if not isinstance(one["rides"], str) or len(one["rides"]) > 120:
+            refuse("rides — имя кости")
+        if not one["rides"] or not any(axis in key for key in one.get("keys", []) for axis in ("x", "y", "z")):
+            del one["rides"]
+    if "blow" in one:
+        if isinstance(one["blow"], bool) or not isinstance(one["blow"], (int, float)) or not -400 <= one["blow"] <= 400:
+            refuse("blow — от -400 до 400")
+        if not one["blow"] or one["renderMode"] not in ("burst3d", "mesh3d"):
+            del one["blow"]
+    if "foot" in one:
+        if not isinstance(one["foot"], bool):
+            refuse("foot — да или нет")
+        if not one["foot"]:
+            del one["foot"]
+    if "swell" in one:  # the whole cloud so many times larger than its numbers say, about a point
+        said = one["swell"]
+        numbers = [said.get(key) for key in ("by", "x", "y")] if isinstance(said, dict) else [None]
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in numbers) or not 1 <= numbers[0] <= 1000:
+            refuse("swell — размер от 1 до 1000 и точка x, y")
+        if numbers[0] == 1 or one["renderMode"] not in ("burst3d", "mesh3d"):
+            del one["swell"]
+        else:
+            one["swell"] = dict(zip(("by", "x", "y"), numbers))
     one["tint"] = FORMAT["tint"] if one.get("tint") is None else one["tint"]
     if not isinstance(one["tint"], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", one["tint"]):
         refuse("цвет пишется как #RRGGBB")
@@ -99,6 +188,8 @@ def _layer(source: Dict[str, Any], duration: float, order: int) -> Dict[str, Any
         refuse("нужна картинка PNG или WebP из папки спрайтов")
     if "flow" in one:
         _flow(one)
+        if one["particleCount"] > LARGE["particles"] and any(node["enabled"] and node["type"] in LARGE["without"] for node in one["flow"]["nodes"]):
+            refuse(f"с «Хвостом», «Нитями» или «Разрядом» — до {LARGE['particles']} частиц")
     return one
 
 
@@ -131,7 +222,8 @@ def _flow(layer: Dict[str, Any]) -> None:
         for key, allowed in fields.items():
             value = params[key]
             if isinstance(allowed, list):
-                if not allowed[0] <= _finite(value, key) <= allowed[1]:
+                least, most = allowed[3:] or allowed[:2]
+                if not least <= _finite(value, key) <= most:
                     raise ValueError(f"Ноды частиц. Проверь параметр «{key}».")
             elif isinstance(allowed, dict):
                 if not isinstance(value, str) or (value not in allowed["of"] if "of" in allowed else not re.fullmatch(r"[^\x00-\x1f]{0,200}", value)):
@@ -219,11 +311,51 @@ def _mixture(said: Any, ids: List[str]) -> Dict[str, Any]:
     return {"matters": dict(said["matters"]), "tints": tints, **({"lit": True} if said.get("lit") is True else {})}
 
 
+def _flight(said: Any) -> Dict[str, Any]:
+    """From where to where a group is thrown (``ui/aim.mjs``)."""
+    wrong = ValueError("Полёт группы: нужны точки «откуда» и «куда» и дуга")
+
+    def within(source: Any, key: str, otherwise: float, least: float, most: float) -> Any:
+        value = source.get(key, otherwise)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not least <= value <= most:
+            raise wrong
+        return value
+
+    if not isinstance(said, dict) or not isinstance(said.get("from"), dict) or not isinstance(said.get("to"), dict):
+        raise wrong
+    shots = within(said, "shots", 1, 1, 60)
+    if shots != int(shots):
+        raise wrong
+    more = {"shots": int(shots), "pause": within(said, "pause", 0.1, 0.02, 3), "spread": within(said, "spread", 0, 0, 10)} if shots > 1 else {}
+    return {**{end: {axis: within(said[end], axis, 0, -400, 400) for axis in ("x", "y", "z")} for end in ("from", "to")}, "arc": within(said, "arc", 0, -50, 50), **more}
+
+
+def _kits(effect: Dict[str, Any]) -> None:
+    """Layers that belong together: the names and the sizes of the groups (``ui/kits.mjs``). A layer of a group nobody has heard of stands alone."""
+    wrong, said, kits = ValueError("Группы слоёв: у группы нужны название и размер"), effect.get("kits", {}), {}
+    if not isinstance(said, dict):
+        raise wrong
+    for one in effect["layers"]:
+        if "kit" not in one:
+            continue
+        kit = one["kit"]
+        told = said.get(kit) if isinstance(kit, str) and kit.startswith("kit-") else None
+        if not told:
+            del one["kit"]
+            continue
+        if not isinstance(told, dict) or not isinstance(told.get("title"), str) or not told["title"].strip() or len(told["title"]) > 80 or _finite(told.get("size", 1), "Размер группы") <= 0:
+            raise wrong
+        kits[kit] = {"title": told["title"], "size": told.get("size", 1), **{axis: _finite(told.get(axis, 0), "Опора группы") for axis in ("x", "y")}, **({"flight": _flight(told["flight"])} if "flight" in told else {})}
+    effect.pop("kits", None)
+    if kits:
+        effect["kits"] = kits
+
+
 def read(source: Any) -> Dict[str, Any]:
     """A file of an effect, any family and any version from 1.0 on, made whole and brought to the newest version. Unknown fields stay."""
     family = family_of(source.get("schema")) if isinstance(source, dict) else ""
     if not family:
-        raise ValueError("Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.5»")
+        raise ValueError("Это не файл эффекта: нужен формат «….vfx/1.0» — «….vfx/1.6»")
     effect, limits = copy.deepcopy(source), FORMAT["limits"]
     least, most = limits["duration"]
     effect["duration"] = duration = _finite(effect.get("duration", 1), "Длительность")
@@ -267,9 +399,23 @@ def read(source: Any) -> Dict[str, Any]:
         ids.append(ident)
     effect["layers"] = [_layer(one, duration, order) for order, one in enumerate(layers)]
     if sum(instances(one) for one in effect["layers"]) > limits["instances"]:
-        raise ValueError(f"В эффекте больше {limits['instances']} частиц")
+        raise ValueError(f"В эффекте больше {limits['instances']:,} частиц".replace(",", "\u00a0"))
+    if "keys" in effect:
+        effect["keys"] = _keys(effect["keys"], FORMAT["keys"]["layer"], "Весь эффект")
+        if not effect["keys"]:
+            del effect["keys"]
+    if not isinstance(effect.get("loop", False), bool):
+        raise ValueError("loop — да или нет")
+    if not effect.get("loop"):
+        effect.pop("loop", None)
+    if "camera" in effect:
+        if not isinstance(effect["camera"], dict):
+            raise ValueError("Камера: здесь должны быть поля")
+        keys = _keys(effect["camera"].get("keys", []), FORMAT["keys"]["camera"], "Камера")
+        effect["camera"] = {"keys": keys} if keys else {}
     if "mixture" in effect:
         effect["mixture"] = _mixture(effect["mixture"], ids)
+    _kits(effect)
     _compile_cues(effect)
     _births(effect)
     effect["schema"] = schema_of(family, effect)
@@ -294,9 +440,8 @@ def same(one: Dict[str, Any], other: Dict[str, Any]) -> bool:
         layers = [{key: round(one[key], 5) + 0.0 if key in FORMAT["numbers"] else one[key] for key in fields if key != "phase"} for one in whole["layers"]]
         pivot = whole["unity"].get("pivot")
         for result, layer in zip(layers, whole["layers"]):
-            if "flow" in layer:
-                result["flow"] = layer["flow"]
+            result.update({key: layer[key] for key in ("flow", "keys", "behind", "hold", "foot", "swell", "blow") if key in layer})
         return json.dumps([round(whole["duration"], 5) + 0.0, round(whole["unity"].get("unitsPerStageUnit", 0.25), 5) + 0.0,
-                           [round(pivot[a], 5) + 0.0 for a in ("x", "y")] if pivot else None, whole["stage"].get("light"), layers], sort_keys=True)
+                           [round(pivot[a], 5) + 0.0 for a in ("x", "y")] if pivot else None, whole["stage"].get("light"), whole.get("keys"), whole.get("camera"), whole.get("loop", False), layers], sort_keys=True)
 
     return heart(one) == heart(other)

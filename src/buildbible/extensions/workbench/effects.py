@@ -9,14 +9,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ...onboarding import jobs
-from ..effects import bundle, check, store
+from ..effects import bundle, check, film, store
 from .folders import GUIDES, project_folders, sources_of
 
 TOOL = "effects"
 TO_ENGINE = "effect-to-engine"
+TO_FILM = "effect-to-film"
 UI_DIR = Path(__file__).resolve().parents[1] / "effects" / "ui"
 SHOWN = 60  # pictures in one answer for an agent
 
@@ -26,8 +27,15 @@ _STATE: Optional[Path] = None
 class EngineParams(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    effect: str = Field(min_length=1, max_length=500, title="Эффект", description="ключ из библиотеки эффектов: own:…, file:…, template:… или recipe:…")
+    effect: str = Field(default="", max_length=500, title="Эффект", description="ключ из библиотеки эффектов: own:…, file:…, template:… или recipe:…")
     version: Optional[int] = Field(default=None, ge=1, title="Версия", description="без неё — последняя")
+    given: Optional[Dict[str, Any]] = Field(default=None, title="Сам эффект", description="вместо ключа: effect, title и home. Так экран отдаёт одну часть выстрела — каст, полёт или попадание")
+
+    @model_validator(mode="after")
+    def _one(self) -> "EngineParams":
+        if bool(self.effect) == bool(self.given):
+            raise ValueError("Нужен либо ключ эффекта, либо сам эффект")
+        return self
 
 
 def _to_engine(inputs: Dict[str, Path], params: EngineParams, out: Path) -> Dict[str, Path]:
@@ -36,12 +44,26 @@ def _to_engine(inputs: Dict[str, Path], params: EngineParams, out: Path) -> Dict
     if companion is None or product is None:
         raise ValueError("У проекта нет доступной папки")
     jobs.report_progress(0.2, "Собираю эффект и его картинки")
-    opened = store.opened(product, companion, params.effect, params.version)
+    given = params.given
+    opened = {k: given.get(k) or "" for k in ("effect", "title", "home")} if given else store.opened(product, companion, params.effect, params.version)
     engine = store.made_for(product, store.survey(product, store.load(companion)["roots"]))
     name, data, told = bundle.build(product, companion, opened, engine)
     (out / name).write_bytes(data)
     jobs.report_progress(1.0, f"Готово: {name}, картинок внутри — {len(told['sprites'])}")
     return {"bundle": out / name}
+
+
+class FilmParams(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    film: str = Field(pattern="^[0-9a-f]{32}$", title="Съёмка", description="даёт экран «Эффектов», когда передаёт кадры")
+
+
+def _to_film(inputs: Dict[str, Path], params: FilmParams, out: Path) -> Dict[str, Path]:
+    companion = jobs.current_companion()
+    if companion is None:
+        raise ValueError("У проекта нет доступной папки")
+    return {"film": film.build(companion, params.film, out)}
 
 
 def action(name: str, payload: Dict[str, Any], state_dir: Optional[Path]) -> Dict[str, Any]:
@@ -61,6 +83,12 @@ def action(name: str, payload: Dict[str, Any], state_dir: Optional[Path]) -> Dic
         return store.add_picture(companion, payload)
     if name == "remove_picture":
         return store.remove_picture(companion, payload.get("asset"))
+    if name == "film_begin":
+        return film.begin(companion, payload)
+    if name == "film_frame":
+        return film.take(companion, payload)
+    if name == "film_drop":
+        return film.drop(companion, payload)
     if name == "roots":
         return store.set_roots(product, companion, payload.get("roots"))
     raise ValueError(f"Неизвестное действие: {name}")
@@ -91,11 +119,16 @@ def configure(state_dir: Optional[Path]) -> List[str]:
         about="Эффект из библиотеки → один файл для движка игры: описание, слои и картинки. Семейство формата и окончание файла — "
               "как у сборок, которые в проекте уже есть.",
         labels={"bundle": "эффект для движка"}, roles={"bundle": "effect"}, derives=True))
+    jobs.register(jobs.Operation(
+        id=TO_FILM, title="Эффект роликом", inputs=[], params=FilmParams, run=_to_film, outputs=["film"],
+        about="Кадры, нарисованные на экране «Эффектов» («Экспорт → Кадры и ролик»), → ролик MOV с прозрачностью, обычный MP4 или архив PNG. "
+              "Запускается только с этого экрана: кадры рисует он.",
+        labels={"film": "ролик эффекта"}, roles={"film": "video"}, derives=True))
     jobs.register_tool(jobs.Tool(
         id=TOOL, title="Эффекты",
         about="Вспышки, пыль, искры, пар, брызги и знаки: готовые рецепты, слои по времени, проба на полу, стене и персонаже, "
               "файл для движка игры.",
-        operations=[TO_ENGINE], ui_dir=UI_DIR, ui_entry="index.html", ui_title="Эффекты", resource_formats=("json",),
+        operations=[TO_ENGINE, TO_FILM], ui_dir=UI_DIR, ui_entry="index.html", ui_title="Эффекты", resource_formats=("json",),
         action_fn=action, guide=GUIDES / "effects.md",
         agent_actions={
             "library": jobs.AgentAction(
@@ -109,4 +142,4 @@ def configure(state_dir: Optional[Path]) -> List[str]:
                  "name": "имя для движка латиницей, необязательно", "home": "home из ответа open или картинки, если в слоях есть картинки проекта", "from": "key того, с чего начинал, необязательно",
                  "recipe": "для шаблона: объект source_id, about, at (секунды), необязательно; вместе с id и base (recipe_version из open) — следующая версия этого шаблона"}, author="author"),
         }))
-    return [TO_ENGINE]
+    return [TO_ENGINE, TO_FILM]

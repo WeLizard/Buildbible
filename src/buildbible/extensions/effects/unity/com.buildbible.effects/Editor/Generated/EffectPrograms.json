@@ -1,0 +1,1697 @@
+{
+ "said": "Made by tools/effects_unity.mjs from the programs of the Studio. Do not edit: change looks.mjs or volume.mjs and make it anew.",
+ "main": [
+  "\n  bool lit_up = false; float warm = 1.0;   // lit_up — the body has light of its own, heat lies over it; warm — what share of the glow this point takes\n  px_ = max(fwidth(place.x), fwidth(place.y)); bool off_ = false; float deep = -1.0;   // off_ — outside of every copy; deep — how far in the form the point is, when the look knows it\n  float2 at = place; float3 body = tint.rgb; float a = 1.0, own = vLife.x; bool eaten = false; float4 life = vLife;\n  ",
+  "\n  life.x = own;\n  ",
+  "\n  ",
+  "\n  life.x = vLife.x; a = min(a, 1.6);\n  ",
+  "\n  if (!eaten && life.z > 0.0) {\n    float n = clouds(at * grain + life.x * 53.0), gone = lerp(-soft, 1.0 + soft, life.z - ink * 0.4) * 0.86 + 0.07, left = smoothstep(gone - soft * 0.5, gone + soft * 0.5, n);\n    a *= left; body *= 1.0 + life.w * (1.0 - left) * 2.0;    // the edge that is being eaten burns brighter\n  }\n  a *= off_ ? 0.0 : tint.a;\n  if (a < 0.002) discard;\n  float4 lamped_ = float4(hdr > 0.5 ? body * (1.0 + life.w * warm) : heated(body, life.w * warm), min(1.0, a));\n#ifdef EFFECT_LAMPS\n  if (lampMany > 0 && lampOwn > -2) lamped_.rgb += body * lamps_(place) * clamp(1.0 - life.w * warm, 0.0, 1.0);\n#endif\n  return lamped_;"
+ ],
+ "outline": [
+  "\n  bool lit_up = false; float warm = 1.0;   // lit_up — the body has light of its own, heat lies over it; warm — what share of the glow this point takes\n  px_ = max(fwidth(place.x), fwidth(place.y)); bool off_ = false; float deep = -1.0;   // off_ — outside of every copy; deep — how far in the form the point is, when the look knows it\n  float2 at = place; float3 body = tint.rgb; float a = 1.0, own = vLife.x; bool eaten = false; float4 life = vLife;\n  ",
+  "\n  life.x = own;\n  ",
+  "\n  ",
+  "\n  life.x = vLife.x; a = min(a, 1.6);\n  body = inkColour; a = smoothstep(0.3, 0.6, a);\n  if (!eaten && life.z > 0.0) {\n    float n = clouds(at * grain + life.x * 53.0), gone = lerp(-soft, 1.0 + soft, life.z - ink * 0.4) * 0.86 + 0.07, left = smoothstep(gone - soft * 0.5, gone + soft * 0.5, n);\n    a *= left; body *= 1.0 + life.w * (1.0 - left) * 2.0;    // the edge that is being eaten burns brighter\n  }\n  a *= off_ ? 0.0 : tint.a;\n  if (a < 0.002) discard;\n  return float4(body, min(1.0, a));"
+ ],
+ "last": "warm = smoothstep(0.3, 1.0, max(body.r, max(body.g, body.b))); if (hdr > 0.5) { float3 c = body * min(a, 1.0); c = lerp(c, 0.6 - 0.4 * log(max(((float3)(0.02)), 1.0 - (c - 0.6) / 0.4)), step(0.6, c)); body = c / max(min(a, 1.0), 0.0001); }",
+ "bend": {
+  "heat": "float r = length(place), near = max(0.0, 1.0 - r * r), much = bendPower * STRENGTH * min(1.0, tint.a), own = vLife.x; if (near <= 0.0 || much == 0.0) discard;\n  float2 way = ((float2)(0.0)); float2 q = place * bendScale + own * 23.0; float go = bendFlow * vLife.y; way = (float2(clouds(q + float2(0.0, -go)), clouds(q * 1.07 + float2(5.2, 1.3 - go * 1.2))) - 0.5) * 0.42 * near * near * much;\n  return float4(way.x * bent_.xy + way.y * bent_.zw, deep_, 1.0);",
+  "lens": "float r = length(place), near = max(0.0, 1.0 - r * r), much = bendPower * STRENGTH * min(1.0, tint.a), own = vLife.x; if (near <= 0.0 || much == 0.0) discard;\n  float2 way = ((float2)(0.0)); way = -place * near * near * 0.75 * much;\n  return float4(way.x * bent_.xy + way.y * bent_.zw, deep_, 1.0);",
+  "wave": "float r = length(place), near = max(0.0, 1.0 - r * r), much = bendPower * STRENGTH * min(1.0, tint.a), own = vLife.x; if (near <= 0.0 || much == 0.0) discard;\n  float2 way = ((float2)(0.0)); float ring = (r - 0.76) / 0.12; way = -place / max(r, 0.0001) * exp(-ring * ring) * 0.13 * smoothstep(1.0, 0.9, r) * much;\n  return float4(way.x * bent_.xy + way.y * bent_.zw, deep_, 1.0);",
+  "twist": "float r = length(place), near = max(0.0, 1.0 - r * r), much = bendPower * STRENGTH * min(1.0, tint.a), own = vLife.x; if (near <= 0.0 || much == 0.0) discard;\n  float2 way = ((float2)(0.0)); float w = 2.6 * near * near * much, c = cos(w), s = sin(w); way = mul(place, float2x2(c, -s, s, c)) - place;\n  return float4(way.x * bent_.xy + way.y * bent_.zw, deep_, 1.0);"
+ },
+ "looks": [
+  {
+   "name": "glow",
+   "code": "float r = length(at); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.4, 0.0, r) * 0.65); a = pow(max(0.0, 1.0 - r), 2.3) + smoothstep(0.34, 0.1, r) * 0.55;",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "light",
+   "code": "float r = min(1.0, length(at)), q = 1.0 - r * r; a = q * q * (0.16 / (0.16 + r * r)); body = tint.rgb;",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "spark",
+   "code": "float way = clamp(at.y * 0.5 + 0.5, 0.0, 1.0), dot_ = pow(max(0.0, 1.0 - length(at)), 1.7), ray_ = pow(max(0.0, 1.0 - abs(at.x) / lerp(0.25, 1.0, way)), 1.5) * pow(way, 1.4) * smoothstep(1.0, 0.9, at.y);\n    float k = clamp(longer - 1.0, 0.0, 1.0); a = lerp(dot_, ray_, k); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.5, 1.0, a) * 0.6); a = min(1.0, a * 1.5);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "mote",
+   "code": "float r = length(at), w = even_(r); a = smoothstep(1.0, 0.62 - w, r) * (0.5 + 0.5 * smoothstep(0.2, 0.72, r)) ; body = lerp(tint.rgb, ((float3)(1.0)), 0.18 * smoothstep(0.5, 0.75, r));",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "glint",
+   "code": "float r = length(at), fall = pow(max(0.0, 1.0 - r), 1.4), beat = 0.75 + 0.25 * sin(life.y * 37.0 + life.x * 60.0);\n    a = clamp((exp(-abs(at.x) * 26.0) + exp(-abs(at.y) * 26.0)) * fall * beat * 1.1 + exp(-r * r * 46.0) + fall * fall * 0.16, 0.0, 1.0); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.45, 1.0, a));",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "toon",
+   "code": "float s = life.x * 6.2832, d = length(at) - 0.6, dark = length(at - float2(-0.2, 0.26)) - 0.5;\n    for (int i = 0; i < 7; i++) {\n      float f = float(i), turn_ = s + f * 0.8976 + (chance(float2(f, life.x)) - 0.5) * 0.45, big = (0.3 + 0.13 * chance(float2(life.x * 7.0, f))) * (1.0 - life.z * 0.5); float2 to = float2(cos(turn_), sin(turn_));\n      d = joined(d, length(at - to * (0.96 - big)) - big, 0.07); dark = joined(dark, length(at - float2(-0.16, 0.2) - to * (0.84 - big)) - big * 0.84, 0.05);\n    }\n    // Eaten as it is drawn by hand: round holes grow from one side until only crumbs of the edge are left.\n    for (int i = 0; i < 4; i++) { float f = float(i), turn_ = s * 3.0 + f * 1.75, hole = life.z * (1.35 - 0.12 * f) - 0.12 * f - ink; if (life.z > 0.0) d = max(d, hole - length(at - float2(cos(turn_), sin(turn_)) * (0.18 + 0.2 * f))); }\n    a = edge(d); body = lerp(tint.rgb * lerp(((float3)(1.0)), float3(0.16, 0.13, 0.3), shadeBy), tint.rgb, edge(dark)); eaten = true; deep = clamp(-d * 1.5 + (at.y - at.x) * 0.1, 0.0, 1.0);",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "flame",
+   "code": "eaten = true; deep = licks(at, life.y * 3.4, life.x, 0.0, life.z * 1.1, 0.03 + soft * 0.3, a);\n    body = lerp(tint.rgb * float3(0.85, 0.5, 0.45), lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.6, 1.0, deep) * 0.8), smoothstep(0.15, 0.6, deep));",
+   "block": true,
+   "inked": true
+  },
+  {
+   "name": "bubble",
+   "code": "float r = length(at), turn_ = atan2(at.y, at.x), w = even_(r); float rim = smoothstep(0.66, 0.95, r) * smoothstep(1.0, 0.97 - w, r); a = rim * 0.85 + 0.07 * step(r, 0.97);\n    float spot = smoothstep(0.2, 0.12, length((at - float2(-0.36, 0.42)) * float2(1.0, 1.35))), small = smoothstep(0.11, 0.05, length(at - float2(0.42, -0.44)));\n    body = tint.rgb * (0.82 + 0.3 * cos(turn_ * 2.0 + r * 5.0 + life.x * 6.0 + life.y * 5.0 + float3(0.0, 2.1, 4.2))); body = lerp(body, ((float3)(1.0)), max(spot, small)); a = max(a, max(spot * 0.95, small * 0.7));",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "petal",
+   "code": "float up = at.y * 0.5 + 0.5, wide = 0.74 * sqrt(max(0.0, 1.0 - at.y * at.y)) * lerp(0.5, 1.12, up), d = max(abs(at.x) - wide, at.y - (0.97 - 0.3 * max(0.0, 1.0 - abs(at.x) * 4.5)));\n    float vein = 0.5 + 0.5 * cos(at.x / max(0.05, wide) * 9.0); body = lerp(tint.rgb * float3(0.96, 0.62, 0.72), lerp(tint.rgb, ((float3)(1.0)), 0.16), smoothstep(0.02, 0.75, up)) * (0.94 + 0.06 * vein);\n    body *= 0.72 + 0.34 * abs(normal_.z) + 0.08 * normal_.y; a = edge(d);",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "picture",
+   "code": "float4 c = SAMPLE_TEXTURE2D(_Map, sampler_Map, at * 0.5 + 0.5); body = c.rgb * tint.rgb; a = c.a;",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "body",
+   "code": "body = tint.rgb * shade.rgb; a = shade.a;",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "shell",
+   "code": "float face_ = abs(normalize(normal_).z); body = tint.rgb; deep = pow(1.0 - face_, 1.6); a = 0.1 + 0.75 * deep; lit_up = false;",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "mist",
+   "code": "body = tint.rgb; a = pow(abs(normalize(normal_).z), 5.0);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "star",
+   "code": "float r = length(at), w = atan2(at.y, at.x); a = exp(-r * r * 30.0) * 1.5 + pow(max(0.0, 1.0 - r), 4.0) * 0.5;\n    a += spikes(at, 11.0, life.x * 7.0, 0.05) * 1.1 + spikes(at, 23.0, life.x * 13.0 + 3.0, 0.022) * 0.8; float2 q = abs(at); a += exp(-q.y * 70.0 * (0.25 + q.x)) * pow(max(0.0, 1.0 - q.x), 2.0) * 0.8 + exp(-q.x * 70.0 * (0.25 + q.y)) * pow(max(0.0, 1.0 - q.y), 2.0) * 0.8;\n    body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.6, 1.5, a) * 0.7);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "shock",
+   "code": "float r = length(at); float2 to = at / max(r, 0.001); float far = 0.76 + (clouds(to * 1.7 + life.x * 20.0 + life.y * 1.4) - 0.5) * 0.09, d = abs(r - far), teeth = pow(noise_(to * 9.0 + life.x * 31.0), 5.0);\n    a = exp(-d * 46.0) + exp(-d * 11.0) * (r < far ? 0.5 : 0.28) + teeth * exp(-d * 7.0) * 1.9; a *= smoothstep(1.0, 0.9, r); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.6, 1.2, a) * 0.8);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "swirl",
+   "code": "float r = length(at), turn_ = atan2(at.y, at.x), wind_ = turn_ + 1.9 * log(r + 0.12) - life.y * 6.5 - life.x * 6.28; float2 c = float2(cos(wind_), sin(wind_)); float3 o = float3(life.x * 3.1, life.x * 5.7, life.x * 2.3); eaten = true; float gone = life.z * 0.5;\n    float one = whirl(r, c, o, 1.0) - gone, two = whirl(r, c, o + 0.37, 0.66) - gone, three = whirl(r, c, o + 0.71, 0.36) - gone, s = 0.03 + soft * 0.2, thin = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.5, r * 1.7) + o + 0.6, 0.0).z, thread_ = smoothstep(0.25, 0.95, 1.0 - abs(thin * 2.0 - 1.0) * 2.2);\n    a = smoothstep(0.0, s, one) * smoothstep(1.0, 0.94, r); deep = clamp(0.12 + 0.2 * smoothstep(0.0, 0.14, one) + 0.24 * smoothstep(0.0, s * 1.6, two) + 0.24 * thread_ * smoothstep(0.0, 0.08, two) + 0.16 * smoothstep(0.0, s * 2.5, three), 0.0, 1.0);\n    body = lerp(tint.rgb * 0.35, lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.55, 1.0, deep) * 0.85), smoothstep(0.1, 0.55, deep));",
+   "block": true,
+   "inked": false
+  },
+  {
+   "name": "funnel",
+   "code": "float up = at.y * 0.5 + 0.5, sway = (sin(up * 4.0 + life.y * 11.0) * 0.09 + sin(up * 9.0 - life.y * 7.0) * 0.03) * (1.0 - up * 0.6), wide = lerp(0.07, 0.86, pow(up, 1.35)), u = (at.x - sway) / wide, side = asin(clamp(u, -1.0, 1.0));\n    float bend = up * 7.5 + cos(side) * 0.7, n = clouds(float2(side * 0.8 - life.y * 15.0 + up * 3.0, bend * 2.2) + life.x * 30.0), thin = noise_(float2(side * 0.7 - life.y * 21.0, bend * 7.0) + life.x * 11.0), rim = smoothstep(0.62, 1.0, abs(u));\n    a = (smoothstep(0.36, 0.72, n) * 0.75 + smoothstep(0.55, 0.9, thin) * 0.45 + rim * 0.22) * smoothstep(1.0, 0.94, abs(u)) * smoothstep(0.0, 0.08, up) * smoothstep(1.0, 0.86, up + (1.0 - cos(side)) * 0.1); body = tint.rgb * (0.55 + 0.75 * smoothstep(0.3, 0.9, n * 0.6 + thin * 0.5));",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "hole",
+   "code": "float r = length(at), core = 0.4; float2 to = at / max(r, 0.001), e = float2(at.x * cos(0.28) + at.y * sin(0.28), (at.y * cos(0.28) - at.x * sin(0.28)) * 4.6); float disc_ = length(e), turn_ = atan2(e.y, e.x);\n    float ring_ = exp(-abs(r - core * 1.1) * 26.0) + exp(-max(0.0, r - core) * 5.5) * 0.45 * (0.7 + 0.6 * clouds(to * 2.0 + life.y * 3.0 + life.x * 9.0)), plate = smoothstep(0.45, 0.58, disc_) * smoothstep(0.98, 0.7, disc_) * (0.65 + 0.7 * noise_(float2(disc_ * 15.0, turn_ * 1.2 - life.y * 9.0)));\n    float front = plate * step(0.0, -e.y), inside = smoothstep(core + 0.012, core - 0.012, r); a = max(inside, min(1.0, ring_)) ; body = lerp(lerp(tint.rgb, float3(1.0, 0.93, 0.86), smoothstep(0.5, 1.1, ring_) * 0.85), ((float3)(0.0)), inside);\n    float over = max(front, plate * (1.0 - inside)); body = lerp(body, lerp(tint.rgb, float3(1.0, 0.92, 0.84), 0.6), min(1.0, over)); a = max(a, over * 0.95) * smoothstep(1.0, 0.9, r);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "rune",
+   "code": "float r = length(at), turn_ = atan2(at.y, at.x), w = 0.011 + even_(r), d = min(min(abs(r - 0.95), abs(r - 0.79)), min(abs(r - 0.43), abs(r - 0.27)));\n    for (int i = 0; i < 2; i++) { float2 p = i == 0 ? at : -at; float k = max(max(dot(p, float2(0.866, 0.5)), dot(p, float2(-0.866, 0.5))), -p.y); d = min(d, abs(k - 0.395)); }\n    float cell = floor((turn_ + 3.1416) / 6.2832 * 30.0), in_ = frac((turn_ + 3.1416) / 6.2832 * 30.0); float2 g = float2(in_, (r - 0.82) / 0.1); float2 bit = floor(g * float2(3.0, 3.0)), part = abs(frac(g * float2(3.0, 3.0)) - 0.5);\n    float sign_ = step(0.0, g.y) * step(g.y, 1.0) * step(0.46, chance(bit + cell * 3.7 + floor(life.x * 90.0))) * step(part.x, 0.4) * step(part.y, 0.4) * step(0.12, in_) * step(in_, 0.88);\n    for (int i = 0; i < 6; i++) { float s = float(i) * 1.0472 + 0.5236; d = min(d, abs(length(at - float2(cos(s), sin(s)) * 0.61) - 0.075)); }\n    float shown_ = smoothstep(0.0, 0.08, life.y * 4.5 - (turn_ + 3.1416) / 6.2832); a = (smoothstep(w, 0.0, d) + exp(-d * 24.0) * 0.42 + sign_ * 0.8 + 0.05 * step(r, 0.95)) * shown_ * step(r, 1.0); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.85, 1.4, a) * 0.6);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "hex",
+   "code": "float r = length(at); float2 p = at * (1.0 + 0.55 * r * r) * 3.6, s = float2(1.0, 1.7320508), h1 = mod_(p, s) - s * 0.5, h2 = mod_(p - s * 0.5, s) - s * 0.5, g = dot(h1, h1) < dot(h2, h2) ? h1 : h2, id = p - g;\n    float border = 0.5 - max(abs(g.x), dot(abs(g), float2(0.5, 0.8660254))), line_ = smoothstep(0.075, 0.02, border) + exp(-border * 11.0) * 0.35, glint_ = pow(0.5 + 0.5 * sin(chance(floor(id * float2(2.0, 1.1547005) + 0.5) * 1.3 + 7.0) * 40.0 + life.y * 22.0), 5.0), rim = pow(min(1.0, r), 5.0);\n    a = (line_ * (0.45 + rim * 0.6 + glint_ * 0.5) + glint_ * 0.22 + rim * 0.75 + 0.05) * smoothstep(1.0, 0.97, r); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.7, 1.4, a) * 0.7);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "crystal",
+   "code": "float up = at.y * 0.5 + 0.5, lean = (chance(float2(life.x, 3.0)) - 0.5) * 0.16, wide = 0.36 * (up > 0.66 ? (1.0 - up) / 0.34 : lerp(0.74, 1.0, up / 0.66)), x = at.x - lean * up, d = max(abs(x) - wide, -at.y - 0.98), cut = wide * (0.18 + 0.3 * chance(float2(life.x, 9.0)));\n    float side = x < -cut ? 0.0 : x < cut ? 1.0 : 2.0, n = clouds(float2(x * 3.0, at.y * 1.3) + life.x * 20.0), rib = min(abs(x + cut), abs(x - cut)); body = tint.rgb * (side < 0.5 ? 0.78 : side < 1.5 ? 1.08 : 0.5) * (0.8 + 0.4 * n);\n    body = lerp(body, ((float3)(1.0)), smoothstep(0.035, 0.0, rib) * 0.55 + smoothstep(-0.05, 0.0, d) * 0.6 + smoothstep(0.62, 1.0, up) * 0.35); a = edge(d) * lerp(0.72, 0.96, n);",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "snow",
+   "code": "float r = length(at), turn_ = mod_(atan2(at.y, at.x) + 0.5236, 1.0472) - 0.5236; float2 p = float2(cos(turn_), abs(sin(turn_))) * r; float d = max(p.y, p.x - 0.93);\n    for (int i = 0; i < 4; i++) { float x = 0.28 + 0.17 * float(i), far = (0.34 - 0.055 * float(i)) * (0.75 + 0.5 * chance(float2(life.x, float(i)))); float2 q = p - float2(x, 0.0); float k = clamp(dot(q, float2(0.5, 0.866)), 0.0, far); d = min(d, length(q - float2(0.5, 0.866) * k)); }\n    d = min(d, abs(p.x * 0.866 + p.y * 0.5 - 0.19)); a = smoothstep(0.03 + even_(d), 0.012, d) + exp(-d * 20.0) * 0.3 * step(r, 1.0); a *= smoothstep(1.0, 0.9, r); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.5, 1.0, a) * 0.6);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "leaf",
+   "code": "float wide = 0.44 * (1.0 - at.y * at.y) * (1.0 - at.y * 0.22), d = abs(at.x) - wide, rib = abs(at.x), veins = smoothstep(0.16, 0.0, abs(frac((at.y - abs(at.x) * 0.9) * 4.5) - 0.5)) * smoothstep(0.0, 0.1, rib);\n    body = tint.rgb * (at.x < 0.0 ? 1.06 : 0.78) * (0.72 + 0.4 * abs(normal_.z)); body = lerp(body, lerp(tint.rgb, float3(1.0, 1.0, 0.8), 0.45), smoothstep(0.035, 0.0, rib) * 0.8 + veins * 0.18); a = edge(d);",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "feather",
+   "code": "float up = at.y * 0.5 + 0.5, x = at.x - 0.16 * up * up, wide = 0.3 * sqrt(max(0.0, 1.0 - pow(abs(up * 1.5 - 0.72), 2.0) * 1.6)) * step(0.16, up), barb = (at.y - abs(x) * 1.1) * 15.0, split = smoothstep(0.93, 1.0, chance(float2(floor(barb * 0.25), floor(life.x * 30.0) + step(0.0, x))));\n    float d = abs(x) - wide * (1.0 - split * 0.3), quill = max(abs(x) - 0.018, -up + 0.01); body = tint.rgb * (0.8 + 0.16 * sin(barb * 6.2832) * smoothstep(0.0, 0.1, abs(x)) + 0.1 * step(0.0, -x)) * (0.78 + 0.3 * abs(normal_.z)); body = lerp(body, ((float3)(1.0)), smoothstep(0.03, 0.0, abs(x)) * 0.5); a = max(edge(d), edge(quill));",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "moth",
+   "code": "float beat = 0.42 + 0.58 * abs(cos(life.y * 21.0 + life.x * 6.0)); float2 p = float2(abs(at.x) / beat, at.y); float2 u = mul((p - float2(0.46, 0.38)), float2x2(0.79, -0.61, 0.61, 0.79)), v = mul((p - float2(0.34, -0.42)), float2x2(0.62, 0.78, -0.78, 0.62));\n    float top = length(u / float2(0.54, 0.3)) - 1.0 + 0.1 * sin(p.y * 7.0), low = length(v / float2(0.43, 0.25)) - 1.0, d = min(top * 0.34, low * 0.28), turn_ = atan2(p.y - 0.02, p.x), far = length(p - float2(0.02, 0.02)), veins = smoothstep(0.82, 1.0, cos(turn_ * 15.0)) * smoothstep(0.1, 0.25, far);\n    float trunk = length(float2(at.x * 11.0, (at.y + 0.02) * 2.5)) - 1.0, horn = max(abs(p.x * beat - (at.y - 0.36) * 0.42 - 0.02 * sin(at.y * 9.0)) - 0.012, max(0.3 - at.y, at.y - 0.8)); float in_ = edge(d), rim = smoothstep(-0.075, -0.01, d) * in_;\n    a = in_ * (0.34 + veins * 0.34 + (1.0 - smoothstep(0.1, 0.9, far)) * 0.3) + rim * 0.75; a = max(a, max(edge(trunk * 0.1), edge(horn) * 0.8)); body = lerp(tint.rgb, ((float3)(1.0)), clamp(rim * 0.5 + veins * 0.3 * in_ + edge(trunk * 0.1) * 0.7, 0.0, 1.0)); body = lerp(body, tint.rgb * float3(0.75, 0.6, 1.1), (1.0 - rim) * in_ * smoothstep(0.3, 0.9, far) * 0.55);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "slash",
+   "code": "float2 c = at - float2(-0.1, 0.0); float r = length(c), turn_ = atan2(c.y, c.x), hollow = length(at - float2(-0.36, 0.0)), d = max(r - 0.9, 0.9 - hollow), way = (turn_ + 1.35) / 2.7, run = life.y * 2.3, shown_ = smoothstep(run, run - 0.25, way) * smoothstep(run - 1.5, run - 0.75, way), streaks = noise_(float2(r * 34.0 + life.x * 20.0, turn_ * 1.6));\n    a = smoothstep(0.0, -0.03, d) * (0.28 + 0.5 * streaks) + exp(-abs(r - 0.885) * 42.0) * step(0.88, hollow) + exp(-max(d, 0.0) * 22.0) * 0.18; a *= shown_ * smoothstep(1.0, 0.94, r); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.45, 1.0, a) * 0.85);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "beam",
+   "code": "float x = at.x, run = at.y * longer, go = life.y * 34.0, lump = 0.72 + 0.6 * noise_(float2(run * 1.9 - go * 1.5, life.x * 17.0 + 3.0)), c = x - (noise_(float2(run * 1.1 - go * 0.9, life.x * 31.0)) - 0.5) * 0.14;\n    float n = clouds(float2(c * 2.6 + life.x * 20.0, run * 0.55 - go)), thread_ = noise_(float2(c * 8.0 + sin(run * 1.7 - go * 0.9) * 1.5, run * 0.6 - go * 1.35) + life.x * 7.0), k = c / (0.1 * lump);\n    a = exp(-k * k) * 1.35 + exp(-abs(c) * 6.5) * (0.2 + 1.0 * n) + smoothstep(0.58, 0.92, thread_) * exp(-abs(c) * 3.2) * 0.95; a *= (0.9 + 0.1 * sin(go * 3.0)) * smoothstep(1.0, 0.5, abs(x)) * smoothstep(longer, longer - 1.0, abs(run)); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.7, 1.35, a) * 0.9);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "crack",
+   "code": "float r = length(at), gap_ = cells(at * 2.6 + life.x * 40.0).y, grown = smoothstep(0.0, 0.18, life.y), w = 0.07 * (1.0 - r * 0.75);\n    a = (smoothstep(w, w * 0.25, gap_) + exp(-gap_ * 14.0) * 0.4) * smoothstep(grown, grown * 0.55, r + clouds(at * 3.0 + life.x * 9.0) * 0.25); body = lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.7, 1.3, a) * 0.75);",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "veil",
+   "code": "float way = at.x + life.x * 20.0, base_ = -0.45 + 0.3 * sin(at.x * 2.6 + life.y * 5.0 + life.x * 6.0) + 0.13 * sin(at.x * 6.1 - life.y * 7.0), h = at.y - base_, rays = 0.35 + 0.9 * noise_(float2(way * 9.0 + sin(h * 2.0) * 0.3, life.y * 5.0)) * (0.6 + 0.6 * noise_(float2(way * 27.0, life.y * 3.0)));\n    a = smoothstep(-0.03, 0.05, h) * exp(-h * 1.9) * rays * 1.25 * smoothstep(1.0, 0.62, abs(at.x)) * smoothstep(1.0, 0.7, at.y); body = lerp(lerp(tint.rgb, ((float3)(1.0)), 0.3), tint.rgb.brg * 0.8 + tint.rgb * 0.25, smoothstep(0.05, 0.95, h));",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "wave",
+   "code": "float2 c = at - float2(0.34, -0.2), o = at - float2(-0.02, -0.08); float r = length(c), turn_ = atan2(c.y, -c.x), lace = clouds(at * 5.5 + float2(life.y * 5.0, life.x * 20.0)), lump = noise_(float2(atan2(o.y, o.x) * 5.0 + life.y * 6.0, life.x * 9.0));\n    float curl_ = max(length(o) - 0.83 - lump * 0.05 * smoothstep(-0.2, 0.4, at.y), 0.66 + 0.03 * sin(turn_ * 9.0 + life.y * 9.0) * smoothstep(0.9, 1.9, turn_) - r), pool = (length(float2(at.x, (at.y + 0.8) * 4.2)) - 0.97) * 0.3, d = joined(curl_, pool, 0.22);\n    float flow_ = noise_(float2(r * 17.0 + life.x * 9.0, turn_ * 1.5 + life.y * 8.0)), glass = smoothstep(0.34, 0.0, r - 0.66) * smoothstep(-0.75, 0.1, at.y); a = edge(d);\n    body = lerp(tint.rgb * 0.3, tint.rgb * 0.85, smoothstep(-1.0, 0.55, at.y)) * (0.8 + 0.4 * flow_); body = lerp(body, lerp(tint.rgb, ((float3)(1.0)), 0.45), glass * (0.35 + 0.65 * smoothstep(0.35, 0.7, flow_)));\n    float far = -d + (lace - 0.5) * 0.34, top = smoothstep(-0.35, 0.5, at.y + at.x * 0.25), foam = smoothstep(0.05 + 0.2 * top, 0.02 + 0.13 * top, far) * (0.35 + 0.65 * top) + smoothstep(0.63, 0.7, lace + 0.1 * top) * 0.5 * smoothstep(-0.9, -0.5, -at.y); body = lerp(body, float3(0.96, 0.99, 1.0), clamp(foam, 0.0, 1.0));",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "pixel",
+   "code": "float2 g = at * 3.5; float beat = floor(life.y * 20.0), row = floor(g.y); g.x += floor((chance(float2(row, beat * 1.7 + life.x * 50.0)) - 0.5) * 5.0) * 0.5; float2 i = floor(g), f = abs(frac(g) - 0.5); float c = chance(i * 1.7 + life.x * 70.0 + beat * 0.37), on = step(0.38 + 0.5 * length(at * float2(0.8, 1.15)), c);\n    a = on * edge(max(f.x, f.y) - 0.47) * (0.4 + 0.6 * chance(i + 3.1 + beat)); body = c > 0.94 ? ((float3)(1.0)) : c > 0.78 ? lerp(tint.brg, tint.rgb, 0.25) : tint.rgb;",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "plus",
+   "code": "float d = min(max(abs(at.x) - 0.2, abs(at.y) - 0.62), max(abs(at.x) - 0.62, abs(at.y) - 0.2)) - 0.05; a = edge(d) + exp(-max(d, 0.0) * 9.0) * 0.45 * smoothstep(1.0, 0.75, length(at)); body = lerp(tint.rgb, ((float3)(1.0)), edge(d + 0.08) * 0.75);",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "comet",
+   "code": "eaten = true; deep = licks(float2(at.x, -at.y), life.y * 5.2, life.x, 1.0, life.z * 1.1, 0.03 + soft * 0.3, a);\n    body = lerp(tint.rgb * float3(0.85, 0.5, 0.45), lerp(tint.rgb, ((float3)(1.0)), smoothstep(0.6, 1.0, deep) * 0.8), smoothstep(0.15, 0.6, deep));",
+   "block": true,
+   "inked": false
+  },
+  {
+   "name": "clash",
+   "code": "float n = 12.0 + floor(chance(float2(life.x, 6.1)) * 4.0), d = star_(at, n, life.x, 1.0, 0.56, deep); a = edge(d); body = lerp(tint.rgb * 0.8, lerp(tint.rgb, ((float3)(1.0)), 0.75), smoothstep(0.0, 0.8, deep));",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "star5",
+   "code": "float d = star_(at.yx * float2(-1.0, 1.0), 5.0, life.x, 0.12, 0.47, deep); a = edge(d); body = lerp(tint.rgb * 0.86, lerp(tint.rgb, ((float3)(1.0)), 0.35), smoothstep(0.1, 0.7, deep));",
+   "block": false,
+   "inked": true
+  },
+  {
+   "name": "halo",
+   "code": "float r = length(at); body = tint.rgb; a = pow(max(0.0, 1.0 - r), 2.6) * 0.5;",
+   "block": false,
+   "inked": false
+  },
+  {
+   "name": "blast",
+   "code": "float2 s = at; float r2 = dot(s, s); a = 0.0; eaten = true; lit_up = true; deep = 0.0;\n    if (r2 < 1.0) {\n      float z = sqrt(1.0 - r2), t = 0.0, b = 0.0, d = 1.0, least = 1.0, near = 0.0, far = z * 2.0;\n      for (int i = 0; i < 44; i++) { d = heap(float3(s, z - t), life, b); if (d < least) { least = d; near = t; } if (d < 0.006 || t > far) break; t += max(0.012, d * 0.6); }\n      float w = px_ * 1.6 + soft * 0.1; bool hit = d < 0.012; a = hit ? 1.0 : smoothstep(w, 0.0, least);\n      if (a > 0.0) {\n        float3 p = float3(s, z - (hit ? t : near)); heap(p, life, b); float e = 0.05, k; float3 n = normalize(float3(heap(p + float3(e, 0.0, 0.0), life, k) - heap(p - float3(e, 0.0, 0.0), life, k), heap(p + float3(0.0, e, 0.0), life, k) - heap(p - float3(0.0, e, 0.0), life, k), heap(p + float3(0.0, 0.0, e), life, k) - heap(p - float3(0.0, 0.0, e), life, k)) + 1e-5);\n        float sun = smoothstep(-0.5, 0.95, dot(n, LAMP)), cave = smoothstep(0.42, 0.86, b), shadow = 0.0; for (int i = 1; i < 5; i++) { float h; shadow += step(heap(p + LAMP * 0.11 * float(i) + n * 0.03, life, h), 0.0) * 0.25; }\n        float face = clamp(n.z, 0.0, 1.0), mid = 1.0 - smoothstep(0.1, 1.0, length(p.xy)), grow_ = smoothstep(0.05, 0.55, life.y);\n        body = tint.rgb * (0.2 + 1.15 * sun * (1.0 - shadow * 0.65)) * (0.3 + 0.7 * cave);\n        float soot = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, p * 0.55 + own3(life.x + 0.3), 0.0).z, fine_ = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, p * 1.1 + own3(life.x + 0.7), 0.0).w;\n        deep = max(0.0, lerp((0.1 + 0.9 * cave) * (0.34 + 0.62 * mid) * (0.45 + 0.55 * face), (0.66 - 0.5 * smoothstep(0.4, 1.0, b)) * smoothstep(0.3, 0.95, face) * (0.35 + 0.8 * mid), grow_) + (soot - 0.5) * 0.75 * (0.4 + grow_) + (fine_ - 0.5) * 0.12);   // below nothing it would be taken for «not known» and burn white\n      }\n    }",
+   "block": true,
+   "inked": false
+  },
+  {
+   "name": "smoke",
+   "code": "float2 s = at; float r2 = dot(s, s); a = 0.0; eaten = true; lit_up = true; deep = 0.0; float3 sum = ((float3)(0.0)); float through = 1.0, heat_ = 0.0;\n    if (r2 < 1.0) {\n      float z = sqrt(1.0 - r2), len = z * 2.0 / 18.0, shake = chance(frag_.xy * 0.37 + life.y); float3 o = own3(life.x);\n      for (int i = 0; i < 18; i++) {\n        float3 p = float3(s, z - (float(i) + shake) * len), q = p * 0.3 + o + float3(0.0, -0.22, 0.1) * life.y; q += (SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, q * 0.6, 0.0).zwz - 0.5) * float3(0.22, 0.1, 0.2);\n        float4 n = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, q, 0.0), m = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, q * 2.3 + 0.21, 0.0); float shape_ = 1.0 - smoothstep(0.25, 1.0, length(p)), d = shape_ * 1.05 + (n.z - 0.5) * 1.5 + (n.x - 0.45) * 0.55 + (m.y - 0.5) * 0.35 - 0.52 - life.z * 1.35;\n        d = clamp(d * lerp(3.2, 1.2, soft), 0.0, 1.0) * smoothstep(1.0, 0.8, length(p)); if (d < 0.004) continue;\n        float3 l = q + LAMP * 0.07; float there = (SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, l, 0.0).z - 0.5) * 1.5 + (SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, l, 0.0).x - 0.45) * 0.55 + (1.0 - smoothstep(0.25, 1.0, length(p + LAMP * 0.28))) * 1.05 - 0.52 - life.z * 1.35, sun = exp(-max(0.0, there) * 2.6);\n        float take = 1.0 - exp(-d * len * 7.0); sum += through * take * (0.22 + 1.0 * sun) * ((float3)(1.0)); heat_ += through * take * clamp(d * 1.3, 0.0, 1.0) * (0.4 + 0.9 * n.z); through *= 1.0 - take; if (through < 0.02) break;\n      }\n      a = 1.0 - through; float k = max(a, 0.001); body = tint.rgb * sum / k; deep = heat_ / k * smoothstep(0.0, 0.7, a);\n    }",
+   "block": true,
+   "inked": false
+  }
+ ],
+ "nodes": [
+  {
+   "key": "warp",
+   "keeps": false,
+   "moves": "{ float s = p0_scale, go = p0_flow * life.y; float2 q = at * s + life.x * 23.0; at += (float2(clouds(q + float2(0.0, -go)), clouds(q + float2(5.2, 1.3 - go))) - 0.5) * p0_power * 1.6 * more0.x; }",
+   "works": "",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "twist",
+   "keeps": false,
+   "moves": "{ float r = length(at), w = (p0_turns * 6.2832 * (1.0 - min(r, 1.0)) + p0_spin * life.y * 6.2832) * more0.x; at = mul(at, float2x2(cos(w), -sin(w), sin(w), cos(w))); }",
+   "works": "",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "turns",
+     "colour": false
+    },
+    {
+     "key": "spin",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "repeat",
+   "keeps": false,
+   "moves": "{ float n = floor(p0_count + 0.5), part = 6.2832 / n, w = atan2(at.x, at.y) + p0_turn * 0.01745 * more0.x, i = floor(w / part + 0.5); w -= i * part; float r = length(at); at = (float2(sin(w), cos(w)) * r - float2(0.0, p0_radius * more0.x)) / p0_size; if (max(abs(at.x), abs(at.y)) > 1.0) { off_ = true; at = clamp(at, -1.0, 1.0); } px_ /= p0_size; own = frac(own + i * 0.3719); }",
+   "works": "",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "count",
+     "colour": false
+    },
+    {
+     "key": "turn",
+     "colour": false
+    },
+    {
+     "key": "radius",
+     "colour": false
+    },
+    {
+     "key": "size",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "textureclouds",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float s = p0_scale, go = p0_flow * life.y, v = clouds(q * s + float2(life.x * 37.0, life.x * 11.0 - go)), w = p0_power * more0.x; a *= lerp(1.0, smoothstep(0.12, 0.72, v) * 1.15, w); body *= lerp(1.0, 0.55 + 0.9 * v, w * 0.7); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "texturestreaks",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float s = p0_scale, go = p0_flow * life.y, v = noise_(float2(q.x * s * 3.0 + life.x * 29.0, q.y * s * 0.4 - go * 2.0)), w = p0_power * more0.x; a *= lerp(1.0, smoothstep(0.12, 0.72, v) * 1.15, w); body *= lerp(1.0, 0.55 + 0.9 * v, w * 0.7); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "texturecells",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float s = p0_scale, go = p0_flow * life.y, v = (1.0 - smoothstep(0.0, 0.75, cells(q * s + float2(life.x * 31.0, -go)).x)), w = p0_power * more0.x; a *= lerp(1.0, smoothstep(0.12, 0.72, v) * 1.15, w); body *= lerp(1.0, 0.55 + 0.9 * v, w * 0.7); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "texturescales",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float s = p0_scale, go = p0_flow * life.y, v = smoothstep(0.02, 0.2, cells(q * s + float2(life.x * 31.0, -go)).y), w = p0_power * more0.x; a *= lerp(1.0, smoothstep(0.12, 0.72, v) * 1.15, w); body *= lerp(1.0, 0.55 + 0.9 * v, w * 0.7); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "textureridges",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float s = p0_scale, go = p0_flow * life.y, v = crests(q * s + float2(life.x * 31.0, -go)), w = p0_power * more0.x; a *= lerp(1.0, smoothstep(0.12, 0.72, v) * 1.15, w); body *= lerp(1.0, 0.55 + 0.9 * v, w * 0.7); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "texturemarble",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float s = p0_scale, go = p0_flow * life.y, v = pow(1.0 - abs(sin((q.y * s * 0.5 + clouds(q * s * 0.5 + life.x * 29.0) * 4.0 - go) * 3.1416)), 1.4), w = p0_power * more0.x; a *= lerp(1.0, smoothstep(0.12, 0.72, v) * 1.15, w); body *= lerp(1.0, 0.55 + 0.9 * v, w * 0.7); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "texturecaustics",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float s = p0_scale, go = p0_flow * life.y, v = caustics_(float3(q * s * 2.2, life.x * 31.0), go * 1.5), w = p0_power * more0.x; a *= lerp(1.0, smoothstep(0.12, 0.72, v) * 1.15, w); body *= lerp(1.0, 0.55 + 0.9 * v, w * 0.7); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "texturemaze",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float s = p0_scale, go = p0_flow * life.y, v = maze_(float3(q * s * 0.95, 0.3), go * 2.0, life.x), w = p0_power * more0.x; a *= lerp(1.0, smoothstep(0.12, 0.72, v) * 1.15, w); body *= lerp(1.0, 0.55 + 0.9 * v, w * 0.7); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "maskround",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float v = length(q), s = p0_soft * 0.5 + 0.004, to = lerp(p0_from, p0_to, more0.x); a *= smoothstep(p0_from - s, p0_from + s, v + (p0_from <= 0.0 ? s * 2.0 : 0.0)) * (1.0 - smoothstep(to - s, to + s, v - (to >= 1.0 ? s * 2.0 : 0.0))); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "soft",
+     "colour": false
+    },
+    {
+     "key": "from",
+     "colour": false
+    },
+    {
+     "key": "to",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "maskup",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float v = q.y * 0.5 + 0.5, s = p0_soft * 0.5 + 0.004, to = lerp(p0_from, p0_to, more0.x); a *= smoothstep(p0_from - s, p0_from + s, v + (p0_from <= 0.0 ? s * 2.0 : 0.0)) * (1.0 - smoothstep(to - s, to + s, v - (to >= 1.0 ? s * 2.0 : 0.0))); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "soft",
+     "colour": false
+    },
+    {
+     "key": "from",
+     "colour": false
+    },
+    {
+     "key": "to",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "maskside",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float v = q.x * 0.5 + 0.5, s = p0_soft * 0.5 + 0.004, to = lerp(p0_from, p0_to, more0.x); a *= smoothstep(p0_from - s, p0_from + s, v + (p0_from <= 0.0 ? s * 2.0 : 0.0)) * (1.0 - smoothstep(to - s, to + s, v - (to >= 1.0 ? s * 2.0 : 0.0))); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "soft",
+     "colour": false
+    },
+    {
+     "key": "from",
+     "colour": false
+    },
+    {
+     "key": "to",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "maskarc",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float2 q = at_0; float v = atan2(-q.x, -q.y) / 6.2832 + 0.5, s = p0_soft * 0.5 + 0.004, to = lerp(p0_from, p0_to, more0.x); a *= smoothstep(p0_from - s, p0_from + s, v + (p0_from <= 0.0 ? s * 2.0 : 0.0)) * (1.0 - smoothstep(to - s, to + s, v - (to >= 1.0 ? s * 2.0 : 0.0))); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "soft",
+     "colour": false
+    },
+    {
+     "key": "from",
+     "colour": false
+    },
+    {
+     "key": "to",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "tones",
+   "keeps": false,
+   "moves": "",
+   "works": "{ float n = floor(p0_count + 0.5), s = p0_soft * 0.5 + 0.01, v = clamp(a, 0.0, 1.0) * n, f = frac(v), flat_ = (floor(v) + smoothstep(0.5 - s, 0.5 + s, f)) / n, light = max(body.r, max(body.g, body.b)) + 0.0001, l = light * n, lf = (floor(l) + smoothstep(0.5 - s, 0.5 + s, frac(l))) / n; a = lerp(a, flat_, more0.x); if (deep >= 0.0) { float w = deep * n; deep = lerp(deep, (floor(w) + smoothstep(0.5 - s, 0.5 + s, frac(w))) / n, more0.x); } body *= lerp(1.0, lf / light, more0.x * 0.8); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "count",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "hue",
+   "keeps": false,
+   "moves": "",
+   "works": "{ float w = p0_turn * 0.0174533 * more0.x; float3 grey_ = ((float3)(0.57735)); body = max(((float3)(0.0)), body * cos(w) + cross(grey_, body) * sin(w) + grey_ * dot(grey_, body) * (1.0 - cos(w))); float even_ = dot(body, float3(0.3, 0.59, 0.11)); body = max(((float3)(0.0)), lerp(((float3)(even_)), body, lerp(1.0, p0_rich, more0.x))) * lerp(1.0, p0_bright, more0.x); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "turn",
+     "colour": false
+    },
+    {
+     "key": "rich",
+     "colour": false
+    },
+    {
+     "key": "bright",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "heat",
+   "keeps": false,
+   "moves": "",
+   "works": "{ float v = clamp((deep < 0.0 ? a : deep) * (lit_up ? 1.1 : 1.0) + p0_lift - p0_cool * life.y, 0.0, 1.0) * 2.999; float3 c = v < 1.0 ? lerp(p0_a, p0_b, v) : v < 2.0 ? lerp(p0_b, p0_c, v - 1.0) : lerp(p0_c, p0_d, v - 2.0); v /= 2.999; if (lit_up) { float w = smoothstep(0.03, 0.34, v) * more0.x; body = lerp(body, c, w); warm = w * (0.15 + 1.2 * v * v); } else { body = lerp(body, c, more0.x); a = lerp(a, smoothstep(0.02, 0.42, a), more0.x * 0.8); warm = 0.3 + v * v; } }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "lift",
+     "colour": false
+    },
+    {
+     "key": "cool",
+     "colour": false
+    },
+    {
+     "key": "a",
+     "colour": true
+    },
+    {
+     "key": "b",
+     "colour": true
+    },
+    {
+     "key": "c",
+     "colour": true
+    },
+    {
+     "key": "d",
+     "colour": true
+    }
+   ]
+  },
+  {
+   "key": "sheetlife",
+   "keeps": false,
+   "moves": "",
+   "works": "",
+   "sheet": "{ float2 many = floor(float2(p0_columns, p0_rows) + 0.5), q = at * 0.5 + 0.5; float n = max(1.0, min(many.x * many.y, floor(p0_count + 0.5))), times = p0_times, go = clamp(more0.x, 0.0, 1.0) * times; bool again = times > 1.0;\n    float f = again ? frac(go) * n : clamp(go * n - 0.5, 0.0, n - 1.0), i = min(floor(f), n - 1.0), j = again ? mod_(i + 1.0, n) : min(i + 1.0, n - 1.0), t = clamp((f - i - 0.5) / max(p0_smooth, 0.001) + 0.5, 0.0, 1.0);\n    float4 m = SAMPLE_TEXTURE2D(_Motion, sampler_Motion, cell_(i, q, many, 0.0079)), one = SAMPLE_TEXTURE2D(_Map, sampler_Map, cell_(i, q - m.xy * t, many, 0.001)), two = SAMPLE_TEXTURE2D(_Map, sampler_Map, cell_(j, q - m.zw * (1.0 - t), many, 0.001)); one.rgb *= one.a; two.rgb *= two.a;\n    float4 c = lerp(one, two, smoothstep(0.0, 1.0, clamp(t * t * (3.0 - 2.0 * t) * 1.6 - 0.3 + (max(two.r, max(two.g, two.b)) - 0.4) * 0.35, 0.0, 1.0))); body = c.rgb / max(c.a, 0.0001); a = c.a; }",
+   "block": false,
+   "values": [
+    {
+     "key": "columns",
+     "colour": false
+    },
+    {
+     "key": "rows",
+     "colour": false
+    },
+    {
+     "key": "count",
+     "colour": false
+    },
+    {
+     "key": "times",
+     "colour": false
+    },
+    {
+     "key": "smooth",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "sheetloop",
+   "keeps": false,
+   "moves": "",
+   "works": "",
+   "sheet": "{ float2 many = floor(float2(p0_columns, p0_rows) + 0.5), q = at * 0.5 + 0.5; float n = max(1.0, min(many.x * many.y, floor(p0_count + 0.5))), times = p0_times, go = clamp(more0.x, 0.0, 1.0) * times + life.x; bool again = true;\n    float f = again ? frac(go) * n : clamp(go * n - 0.5, 0.0, n - 1.0), i = min(floor(f), n - 1.0), j = again ? mod_(i + 1.0, n) : min(i + 1.0, n - 1.0), t = clamp((f - i - 0.5) / max(p0_smooth, 0.001) + 0.5, 0.0, 1.0);\n    float4 m = SAMPLE_TEXTURE2D(_Motion, sampler_Motion, cell_(i, q, many, 0.0079)), one = SAMPLE_TEXTURE2D(_Map, sampler_Map, cell_(i, q - m.xy * t, many, 0.001)), two = SAMPLE_TEXTURE2D(_Map, sampler_Map, cell_(j, q - m.zw * (1.0 - t), many, 0.001)); one.rgb *= one.a; two.rgb *= two.a;\n    float4 c = lerp(one, two, smoothstep(0.0, 1.0, clamp(t * t * (3.0 - 2.0 * t) * 1.6 - 0.3 + (max(two.r, max(two.g, two.b)) - 0.4) * 0.35, 0.0, 1.0))); body = c.rgb / max(c.a, 0.0001); a = c.a; }",
+   "block": false,
+   "values": [
+    {
+     "key": "columns",
+     "colour": false
+    },
+    {
+     "key": "rows",
+     "colour": false
+    },
+    {
+     "key": "count",
+     "colour": false
+    },
+    {
+     "key": "times",
+     "colour": false
+    },
+    {
+     "key": "smooth",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "sheetown",
+   "keeps": false,
+   "moves": "",
+   "works": "",
+   "sheet": "{ float2 many = floor(float2(p0_columns, p0_rows) + 0.5); float n = max(1.0, min(many.x * many.y, floor(p0_count + 0.5))); float4 c = SAMPLE_TEXTURE2D(_Map, sampler_Map, cell_(min(floor(life.x * n), n - 1.0), at * 0.5 + 0.5, many, 0.001)); body = c.rgb; a = c.a; }",
+   "block": false,
+   "values": [
+    {
+     "key": "columns",
+     "colour": false
+    },
+    {
+     "key": "rows",
+     "colour": false
+    },
+    {
+     "key": "count",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamstreaks",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.34, v * 0.16 * s - t * 0.22) + o, 0.0).z * 0.62 + SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.9, v * 0.3 * s - t * 0.42) + o.yzx, 0.0).z * 0.38, face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamstreaks~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.34, v * 0.16 * s - t * 0.22) + o, 0.0).z * 0.62 + SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.9, v * 0.3 * s - t * 0.42) + o.yzx, 0.0).z * 0.38, face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamtongues",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = (SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.3, v * 0.3 * s - t * 0.3) + o, 0.0).z * 0.7 + SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.7, v * 0.55 * s - t * 0.52) + o.yzx, 0.0).z * 0.3) * 1.2 + 0.12 - v * 0.6, face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamtongues~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = (SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.3, v * 0.3 * s - t * 0.3) + o, 0.0).z * 0.7 + SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.7, v * 0.55 * s - t * 0.52) + o.yzx, 0.0).z * 0.3) * 1.2 + 0.12 - v * 0.6, face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamveins",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = vein_(float3(c * 0.2, v * 0.19 * s - t * 0.1) + o, 0.016) + vein_(float3(c * 0.42, v * 0.4 * s - t * 0.17) + o.yzx, 0.017) * 0.72, face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamveins~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = vein_(float3(c * 0.2, v * 0.19 * s - t * 0.1) + o, 0.016) + vein_(float3(c * 0.42, v * 0.4 * s - t * 0.17) + o.yzx, 0.017) * 0.72, face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streambillows",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = puff_(body_, own, life.y, s, t / max(0.001, life.y * 2.0)), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.42 + 0.62 * sun_) * (0.55 + 0.75 * n); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streambillows~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = puff_(body_, own, life.y, s, t / max(0.001, life.y * 2.0)), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.2 + 1.05 * sun_ * sun_ + 0.12 * (1.0 - face_)) * (0.34 + 0.95 * n); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streambands",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 2.0)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.1, v * 0.62 * s - t * 0.3) + o, 0.0).z * 0.66 + SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.2, v * 1.5 * s - t * 0.5) + o.yzx, 0.0).z * 0.34, face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.42 + 0.62 * sun_) * (0.55 + 0.75 * n); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streambands~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 2.0)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.1, v * 0.62 * s - t * 0.3) + o, 0.0).z * 0.66 + SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, float3(c * 0.2, v * 1.5 * s - t * 0.5) + o.yzx, 0.0).z * 0.34, face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.2 + 1.05 * sun_ * sun_ + 0.12 * (1.0 - face_)) * (0.34 + 0.95 * n); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamhexes",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = hexes_(body_, float2(at_0.x * 0.5 + 0.5, v), s, t, own, ROUND > 0), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamhexes~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float n = hexes_(body_, float2(at_0.x * 0.5 + 0.5, v), s, t, own, ROUND > 0), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamridges",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float3 here_ = stand_(body_, p0_swirl * (v * 0.6 - life.y * 0.8) * 6.2832);\n    float n = crest_(here_ * s * 0.1 - float3(0.0, t * 0.1, 0.0) + o), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamridges~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float3 here_ = stand_(body_, p0_swirl * (v * 0.6 - life.y * 0.8) * 6.2832);\n    float n = crest_(here_ * s * 0.1 - float3(0.0, t * 0.1, 0.0) + o), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streammarble",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float3 here_ = stand_(body_, p0_swirl * (v * 0.6 - life.y * 0.8) * 6.2832);\n    float n = pow(1.0 - abs(sin((here_.y * s * 0.3 + SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, here_ * s * 0.07 - float3(0.0, t * 0.03, 0.0) + o, 0.0).z * 5.0 - t * 0.5) * 3.1416)), 2.2), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streammarble~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float3 here_ = stand_(body_, p0_swirl * (v * 0.6 - life.y * 0.8) * 6.2832);\n    float n = pow(1.0 - abs(sin((here_.y * s * 0.3 + SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, here_ * s * 0.07 - float3(0.0, t * 0.03, 0.0) + o, 0.0).z * 5.0 - t * 0.5) * 3.1416)), 2.2), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamcaustics",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float3 here_ = stand_(body_, p0_swirl * (v * 0.6 - life.y * 0.8) * 6.2832);\n    float n = caustics_(here_ * s * 1.6 - float3(0.0, t * 0.5, 0.0) + o * 5.0, t * 1.5), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streamcaustics~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float3 here_ = stand_(body_, p0_swirl * (v * 0.6 - life.y * 0.8) * 6.2832);\n    float n = caustics_(here_ * s * 1.6 - float3(0.0, t * 0.5, 0.0) + o * 5.0, t * 1.5), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streammaze",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float3 here_ = stand_(body_, p0_swirl * (v * 0.6 - life.y * 0.8) * 6.2832);\n    float n = maze_(here_ * s * 0.8, t * 1.6, own), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep;  }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "streammaze~",
+   "keeps": true,
+   "moves": "",
+   "works": "{ float v = clamp(at_0.y * 0.5 + 0.5, 0.0, 1.0), s = p0_scale, t = p0_flow * life.y * 2.0, w = (at_0.x * 0.5 + 0.5 + (p0_relief * 0.0 + p0_swirl) * (v * 0.6 - life.y * 0.8)) * 6.2832; float2 c = float2(cos(w), sin(w)) * s * 0.34; float3 o = float3(own * 7.31, own * 3.77, own * 5.13);\n    float3 here_ = stand_(body_, p0_swirl * (v * 0.6 - life.y * 0.8) * 6.2832);\n    float n = maze_(here_ * s * 0.8, t * 1.6, own), face_ = abs(normalize(normal_).z), edge_ = p0_rim; n = clamp((n - 0.5) * 1.75 + 0.5, 0.0, 1.0);\n    float gone = lerp(1.08, p0_cut * 1.08, more0.x), far_ = smoothstep(1.0 - p0_fade - 0.001, 1.0, v); gone += far_ * 0.55; float q = p0_soft * 0.5 + 0.01;\n    a = smoothstep(gone - q, gone + q, n) * (1.0 - far_ * far_) * smoothstep(0.0, 0.05, v); deep = clamp((n - gone) / 0.58, 0.0, 1.0);\n    float side_ = pow(1.0 - face_, 2.0); if (edge_ > 0.0) { a = clamp(a + side_ * edge_ * 0.7 * more0.x * (1.0 - far_), 0.0, 1.0); deep = clamp(deep + side_ * edge_, 0.0, 1.0); } else a *= lerp(1.0, smoothstep(0.0, 0.75, face_), -edge_);\n    float3 up_ = normalize(normal_); float sun_ = clamp(dot(up_.z < 0.0 ? -up_ : up_, float3(-0.45, 0.75, 0.5)), 0.0, 1.0); body = tint.rgb * (0.7 + 0.5 * deep); warm = 0.25 + deep; lit_up = true; deep = lerp(deep * (0.62 + 0.5 * sun_), pow(1.0 - n, 1.4) * 1.5, smoothstep(0.16, 0.5, life.y)); deep = clamp(deep, 0.0, 1.0); float eat_ = 0.03 + 0.94 * clamp(SAMPLE_TEXTURE3D_LOD(_Block, sampler_Block, body_ * 1.1 + o, 0.0).w * 1.3 - 0.45 + n * 0.3, 0.0, 1.0); a *= smoothstep(eat_ - 0.05, eat_ + 0.05, tint.a); if (a < 0.3) discard; a = smoothstep(0.3, 0.55, a) / max(tint.a, 0.02); }",
+   "sheet": "",
+   "block": true,
+   "values": [
+    {
+     "key": "scale",
+     "colour": false
+    },
+    {
+     "key": "flow",
+     "colour": false
+    },
+    {
+     "key": "relief",
+     "colour": false
+    },
+    {
+     "key": "swirl",
+     "colour": false
+    },
+    {
+     "key": "rim",
+     "colour": false
+    },
+    {
+     "key": "cut",
+     "colour": false
+    },
+    {
+     "key": "fade",
+     "colour": false
+    },
+    {
+     "key": "soft",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "tinge",
+   "keeps": false,
+   "moves": "",
+   "works": "{ float v = clamp(sqrt(max(dot(body, float3(0.3, 0.59, 0.11)), 0.0)) + p0_lift, 0.0, 1.0) * 2.999, w = p0_power * more0.x; float3 c = v < 1.0 ? lerp(p0_a, p0_b, v) : v < 2.0 ? lerp(p0_b, p0_c, v - 1.0) : lerp(p0_c, p0_d, v - 2.0); body = lerp(body, c * (1.0 + p0_shine * smoothstep(0.5, 0.95, v / 2.999)), w); }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "lift",
+     "colour": false
+    },
+    {
+     "key": "power",
+     "colour": false
+    },
+    {
+     "key": "a",
+     "colour": true
+    },
+    {
+     "key": "b",
+     "colour": true
+    },
+    {
+     "key": "c",
+     "colour": true
+    },
+    {
+     "key": "d",
+     "colour": true
+    },
+    {
+     "key": "shine",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "flare",
+   "keeps": false,
+   "moves": "",
+   "works": "{ float n_ = floor(more0.x), lit_ = frac(more0.x); float3 b_ = body_ / p0_size; if (lit_ > 0.01) { float w = smoothstep(0.42, 0.72, clouds(b_.xy * 1.3 + n_ * 3.71 + own * 13.0) * 0.5 + clouds(b_.zy * 1.3 + n_ * 5.3 + own * 7.0) * 0.5); body += p0_color * (p0_power * lit_ * w * (0.25 + 1.2 * max(body.r, max(body.g, body.b)))); } }",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "size",
+     "colour": false
+    },
+    {
+     "key": "color",
+     "colour": true
+    },
+    {
+     "key": "power",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "bendheat",
+   "keeps": false,
+   "moves": "",
+   "works": "a *= p0_body;",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "body",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "bendlens",
+   "keeps": false,
+   "moves": "",
+   "works": "a *= p0_body;",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "body",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "bendwave",
+   "keeps": false,
+   "moves": "",
+   "works": "a *= p0_body;",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "body",
+     "colour": false
+    }
+   ]
+  },
+  {
+   "key": "bendtwist",
+   "keeps": false,
+   "moves": "",
+   "works": "a *= p0_body;",
+   "sheet": "",
+   "block": false,
+   "values": [
+    {
+     "key": "body",
+     "colour": false
+    }
+   ]
+  }
+ ]
+}

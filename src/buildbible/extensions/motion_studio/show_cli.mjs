@@ -7,7 +7,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { T, open, round, say, toBytes, working } from './bench_node.mjs';
-import { inPlace, lookedOver, skinMarks } from './moves_cli.mjs';
+import { lookedOver, skinMarks } from './moves_cli.mjs';
+import { inPlace } from './ui/bench/borrow.mjs';
 import { posesOf } from './poses_cli.mjs';
 import { usualSprings } from './ui/bench/alive.mjs';
 import { Deform } from './ui/bench/deform.mjs';

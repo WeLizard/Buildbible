@@ -2,6 +2,8 @@ import { FORMAT } from './format.mjs';
 
 export const spec = FORMAT.flow;
 export const signal = type => spec.signals.includes(type);
+/** The least and the most a number of a node may be. Its slider goes over the first two numbers of the range; where there is more room, the last two say how much. */
+export const edgesOf = ([from, to, , least = from, most = to]) => [least, most];
 export const emptyFlow = () => ({ version: 1, nodes: [], output: 'source' });
 const builtins = new Set(['source', 'life', 'random', 'one']);
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -10,7 +12,7 @@ const requireFlow = (ok, words) => { if (!ok) throw new Error('Ноды част
 export function validateFlow(flow, mode) {
   requireFlow(['mesh3d', 'burst3d'].includes(mode), 'Выбери слой частиц.');
   requireFlow(object(flow) && Object.keys(flow).length === 3 && flow.version === 1 &&
-    Array.isArray(flow.nodes) && flow.nodes.length <= spec.limit, 'Неверный граф или больше 24 нод.');
+    Array.isArray(flow.nodes) && flow.nodes.length <= spec.limit, `Неверный граф или больше ${spec.limit} нод.`);
   const types = new Map([['source', false], ['life', true], ['random', true], ['one', true]]);
   for (const n of flow.nodes) {
     requireFlow(object(n) && typeof n.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(n.id) && n.id !== 'sink' && !types.has(n.id), 'Неверный или повторный идентификатор.');
@@ -21,7 +23,7 @@ export function validateFlow(flow, mode) {
     requireFlow(Object.keys(n.params).length === Object.keys(fields).length, 'Неизвестные параметры.');
     for (const [k, range] of Object.entries(fields)) {
       const v = n.params[k];
-      requireFlow(Array.isArray(range) ? Number.isFinite(v) && range[0] <= v && v <= range[1] : typeof v === 'string' &&
+      requireFlow(Array.isArray(range) ? Number.isFinite(v) && edgesOf(range)[0] <= v && v <= edgesOf(range)[1] : typeof v === 'string' &&
         (range.of ? range.of.includes(v) : range.layer ? /^[^\x00-\x1f]{0,200}$/.test(v) : /^#[0-9a-f]{6}$/i.test(v)), 'Проверь параметр «' + k + '».');
     }
   }
@@ -68,8 +70,8 @@ export function validateBirths(effect) {
 // What a node is for: where a particle is born, how it goes, how it looks, and what is drawn of the whole layer.
 const BIRTH = new Set(['shape', 'waves', 'born', 'frames', 'throw']);
 /** What changes the picture of a particle itself, in the order of the graph: paint.mjs makes a program of it. */
-export const PAINT = new Set(['warp', 'twist', 'repeat', 'texture', 'mask', 'tones', 'heat', 'sheet', 'stream', 'tinge', 'flare']);
-const LOOK = new Set(['size', 'color', 'opacity', 'ramp', 'glow', 'stretch', 'pop', 'erode', 'ink', 'tail', 'web', 'flat', 'face', 'bolt', ...PAINT]);
+export const PAINT = new Set(['warp', 'twist', 'repeat', 'texture', 'mask', 'tones', 'hue', 'heat', 'sheet', 'stream', 'tinge', 'flare', 'bend']);
+const LOOK = new Set(['size', 'color', 'opacity', 'ramp', 'glow', 'stretch', 'pop', 'erode', 'ink', 'tail', 'web', 'flat', 'face', 'bolt', 'lamp', ...PAINT]);
 
 // Editing replaces the graph atomically. Cache topology only, never per-frame state.
 const plans = new WeakMap();
@@ -84,12 +86,17 @@ export function compileFlow(flow) {
   }
   const last = type => path.findLast(n => n.type === type) || null;   // one of a kind: the last of them counts
   const plan = { nodes, used, path, motion: path.filter(n => !BIRTH.has(n.type) && !LOOK.has(n.type)), looks: path.filter(n => LOOK.has(n.type)), shapes: path.filter(n => n.type === 'shape'), throws: path.filter(n => n.type === 'throw'),
-    waves: last('waves'), born: last('born'), frames: last('frames'), tail: last('tail'), web: last('web'), bolt: last('bolt'), sheet: last('sheet'), flat: last('flat'), face: last('face'), paint: path.filter(n => PAINT.has(n.type)), dyes: path.filter(n => PAINT.has(n.type)).flatMap((n, i) => (n.type === 'tinge' ? [[n.params, i]] : [])), erode: last('erode'), ink: last('ink'), glow: last('glow'), tracks: [] };
+    waves: last('waves'), born: last('born'), frames: last('frames'), tail: last('tail'), web: last('web'), bolt: last('bolt'), lamp: last('lamp'), bend: last('bend'), sheet: last('sheet'), flat: last('flat'), face: last('face'), paint: path.filter(n => PAINT.has(n.type)), dyes: path.filter(n => PAINT.has(n.type)).flatMap((n, i) => (n.type === 'tinge' ? [[n.params, i]] : [])), erode: last('erode'), ink: last('ink'), glow: last('glow'), tracks: [] };
   plan.touched = [...used].some(id => nodes.get(id).type === 'touch' && nodes.get(id).enabled);
   if (plan.born && !plan.born.params.layer) plan.born = null;
   plans.set(flow, plan);
   return plan;
 }
+
+/** A layer that only bends the air is not drawn itself. */
+export const onlyAir = l => Boolean(l.flow && compileFlow(l.flow).bend?.params.body === 0);
+/** Those of the layers by which the size of a thing is judged: the air round it does not count, unless there is nothing else. */
+export const judged = layers => { const seen = layers.filter(l => !onlyAir(l)); return seen.length ? seen : layers; };
 
 const clamp01 = v => Math.max(0, Math.min(1, v)), smooth = v => { const t = clamp01(v); return t * t * (3 - 2 * t); };
 const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -131,9 +138,31 @@ export const CHAOS = {
   halvorsen: (x, y, z) => { const [a, b, c] = [x, y, z].map(v => v * 9 - 3); return [-1.89 * a - 4 * b - 4 * c - b * b, -1.89 * b - 4 * c - 4 * a - c * c, -1.89 * c - 4 * a - 4 * b - a * a].map(v => v / 9 * 0.45); },
 };
 
+/** An obstacle: how far a point is from it and which way leads out, [far, x, y, z] in ``out``; less than nothing — the point has got into it. ``in`` turns it
+ *  inside out: particles are kept within. Its own upright axis is turned in the picture, then leant towards the viewer. */
+const RAD = Math.PI / 180;
+export function awayFrom(p, x, y, z, out) {
+  const c = Math.cos(p.turn * RAD), s = Math.sin(p.turn * RAD), k = Math.cos(p.lean * RAD), m = Math.sin(p.lean * RAD), dx = x - p.x, dy = y - p.y, dz = z - p.z, half = p.size / 2, up = c * dy - s * dx;
+  let a = c * dx + s * dy, b = k * up + m * dz, d = k * dz - m * up, far = b;
+  if (p.form === 'plane') { a = d = 0; b = 1; } else {
+    let e = 0;
+    if (p.form === 'pillar') { e = Math.max(0, p.tall / 2 - half); b -= Math.max(-e, Math.min(e, b)); }
+    if (p.form === 'box') {
+      const ea = Math.abs(a) - half, eb = Math.abs(b) - p.tall / 2, ed = Math.abs(d) - half, most = Math.max(ea, eb, ed), into = most <= 0, sign = v => (v < 0 ? -1 : 1);
+      a = sign(a) * (into ? Number(ea === most) : Math.max(0, ea)); b = sign(b) * (into ? Number(eb === most && ea !== most) : Math.max(0, eb)); d = sign(d) * (into ? Number(ed === most && ea !== most && eb !== most) : Math.max(0, ed)); far = most;
+    }
+    const long = Math.hypot(a, b, d);
+    if (p.form !== 'box') far = long - half; else if (far > 0) far = long;
+    if (long > 1e-6) { a /= long; b /= long; d /= long; } else { a = 1; b = d = 0; }
+  }
+  const turned = k * b - m * d, way = p.side === 'in' ? -1 : 1;
+  out[0] = far * way - p.gap; out[1] = (c * a - s * turned) * way; out[2] = (s * a + c * turned) * way; out[3] = (m * b + k * d) * way;
+  return out;
+}
+
 // Replay from birth on a fixed clock, including the final fractional step. No dependence on FPS or scrub order.
 // A track keeps every whole step: [x, y, z, vx, vy, vz]. Fractional samples never feed back.
-const WIDE = 6, whirl = [0, 0, 0];
+const WIDE = 6, whirl = [0, 0, 0], met = [0, 0, 0, 0];
 function step(s, dt, time, b, plan) {
   const { drag, gravity, life, random } = b;
   let [x, y, z, vx, vy, vz] = s, hit = false;
@@ -152,7 +181,7 @@ function step(s, dt, time, b, plan) {
       const phase = 2 * Math.PI * (p.frequency * time + random), f = h * p.power;
       vx += f * Math.sin(phase); vy += f * Math.cos(phase * 1.17); vz += f * Math.sin(phase * 0.79);
     } else if (n.type === 'curl') {
-      const at = time * p.flow + b.birth * p.flow;   // the field itself goes on, the same for all the particles of the layer
+      const at = (time + b.birth + (b.late || 0)) * p.flow;   // the field itself goes on, the same for all the particles of the layer
       curl((x + b.ox) * p.scale + b.seed * 0.37, (y - at) * p.scale, (z + b.oz) * p.scale + at * 0.6, whirl);
       vx += whirl[0] * p.power * h; vy += whirl[1] * p.power * h; vz += whirl[2] * p.power * h;
     } else if (n.type === 'attract') {
@@ -175,12 +204,22 @@ function step(s, dt, time, b, plan) {
         y = p.level + (p.level - y) * p.bounce * v;
         vy *= -p.bounce * v; vx *= 1 - p.friction; vz *= 1 - p.friction;
       }
+    } else if (n.type === 'block') {
+      const [deep, nx, ny, nz] = awayFrom(p, x + b.ox, y, z + b.oz, met);
+      if (deep < 0) {
+        x -= nx * deep; y -= ny * deep; z -= nz * deep;
+        const into = vx * nx + vy * ny + vz * nz;
+        if (into < 0) {   // what goes along it is held back by how hard it is pressed, so that on a slope it slides
+          const back = p.bounce * v, sx = vx - nx * into, sy = vy - ny * into, sz = vz - nz * into, slide = Math.hypot(sx, sy, sz), keep = slide > 1e-6 ? Math.max(0, 1 + p.friction * (1 + back) * into / slide) : 0;
+          hit = true; vx = sx * keep - nx * into * back; vy = sy * keep - ny * into * back; vz = sz * keep - nz * into * back;
+        }
+      }
     } else { x += (vx - ax) * dt / 2; y += (vy - ay) * dt / 2; z += (vz - az) * dt / 2; }
   }
   s[0] = x; s[1] = y; s[2] = z; s[3] = vx; s[4] = vy; s[5] = vz;
   return hit;
 }
-const marks = b => [b.v.x, b.v.y, b.v.z, b.ox, b.oy, b.oz, b.cx, b.cy, b.birth, b.random, b.drag, b.gravity, b.life, b.seed];
+const marks = b => [b.v.x, b.v.y, b.v.z, b.ox, b.oy, b.oz, b.cx, b.cy, b.birth + (b.late || 0), b.random, b.drag, b.gravity, b.life, b.seed];
 
 /** The track of a particle counted up to a whole step; ``b`` — how it was born. */
 function trackOf(plan, b, whole) {
@@ -207,8 +246,9 @@ export function moved(plan, b, age, out) {
   out[0] += b.ox; out[2] += b.oz;
   return out;
 }
-/** The age at which a particle first meets a floor; −1 when it never does. */
-export const firstHit = (plan, b) => (plan.motion.some(n => n.type === 'floor') ? trackOf(plan, b, Math.floor(b.life * 60)).hit : -1);
+const STOPS = new Set(['floor', 'block']);
+/** The age at which a particle first meets a floor or an obstacle; −1 when it never does. */
+export const firstHit = (plan, b) => (plan.motion.some(n => STOPS.has(n.type)) ? trackOf(plan, b, Math.floor(b.life * 60)).hit : -1);
 
 /** A flash inside at a beat of its clock: the whole part is the number of the flash (the place of it is counted from that), the rest is how bright it is. */
 export function flared(beat, own, strength) {

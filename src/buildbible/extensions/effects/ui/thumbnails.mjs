@@ -1,10 +1,13 @@
 // Recipe previews use the scene's Drawing, on a separate shared renderer that draws only queued stills.
 import * as THREE from '/static/vendor/three/three.module.js';
+import { airOf } from './bend.mjs';
 import { Drawing } from './drawing.mjs';
 import { readEffect } from './effect.mjs';
-import { lightOf, shine } from './light.mjs';
+import { onlyAir } from './flow.mjs';
+import { groundOf, lightOf, shine } from './light.mjs';
+import { Programs } from './programs.mjs';
 
-const SIZE = 108, CACHE_SIZE = 120, BACKGROUND = 0x101820;
+const SIZE = 160, LEAST = 10, CACHE_SIZE = 120, BACKGROUND = 0x101820;
 const CLOUD = new Set(['burst3d', 'mesh3d']);
 
 export function samples(effect, at) {
@@ -17,6 +20,8 @@ export function samples(effect, at) {
   return [...new Set([preferred, ...alternatives])].slice(0, 6);
 }
 
+/** How wide a picture is asked for: of a sheet every frame has to be seen. */
+export function askedWidth(layers, path) { const sheet = layers.find(l => l.asset === path)?.flow?.nodes.find(n => n.type === 'sheet'); return sheet ? Math.min(1024, SIZE * 2 * Math.round(sheet.params.columns)) : SIZE * 2; }
 /** Fit to the rendered bodies at this instant. Hidden particles don't inflate the view. */
 export function frameBounds(root, rotation = new THREE.Quaternion()) {
   root.updateMatrixWorld(true);
@@ -49,6 +54,34 @@ export function frameBounds(root, rotation = new THREE.Quaternion()) {
   return box;
 }
 
+/** Moments of a single layer: a flash is over by the middle of its time, and smoke has hardly begun at the start. */
+function moments(effect, at) {
+  const layer = effect.layers.find(l => l.visible) || effect.layers[0], length = layer.end - layer.start;
+  return [at, ...[0.08, 0.2, 0.7].map(part => layer.start + length * part)].sort((a, b) => a - b);   // in order: the specks are enlarged as the view widens
+}
+
+const GROUND = [BACKGROUND >> 16, BACKGROUND >> 8 & 255, BACKGROUND & 255], BRIGHT = 200, LIFT = 5;
+const apart = (data, i) => Math.max(Math.abs(data[i] - GROUND[0]), Math.abs(data[i + 1] - GROUND[1]), Math.abs(data[i + 2] - GROUND[2]));
+function seenIn(data) { let sum = 0; for (let i = 0; i < data.length; i += 4) sum += apart(data, i); return sum; }
+/** A faint layer is made plain: in a picture this small it would be taken for an empty one. */
+function lifted(pixels) {
+  const { data } = pixels, many = new Uint32Array(256);
+  for (let i = 0; i < data.length; i += 4) many[apart(data, i)]++;
+  let top = 255;
+  for (let left = data.length / 4 * 0.004; top > 1 && (left -= many[top]) > 0;) top--;
+  const by = Math.min(LIFT, BRIGHT / top);
+  if (by > 1) for (let i = 0; i < data.length; i++) if (i % 4 < 3) data[i] = GROUND[i % 4] + (data[i] - GROUND[i % 4]) * by;
+  return pixels;
+}
+
+/** A net of threads: what only bends the air is seen by nothing else. */
+function net() {
+  const flat = document.createElement('canvas'), ctx = flat.getContext('2d'), step = SIZE / 8; flat.width = flat.height = SIZE;
+  ctx.fillStyle = `#${BACKGROUND.toString(16)}`; ctx.fillRect(0, 0, SIZE, SIZE); ctx.fillStyle = '#7fb4bd';
+  for (let at = step / 2 - 1; at < SIZE; at += step) { ctx.fillRect(at, 0, 2, SIZE); ctx.fillRect(0, at, SIZE, 2); }
+  const map = new THREE.CanvasTexture(flat); map.colorSpace = THREE.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; return map;
+}
+
 export { painter as thumbnailPainter, show as showThumbnail };
 
 function painter() {
@@ -59,44 +92,64 @@ function painter() {
   buffer.width = buffer.height = SIZE;
   const copying = buffer.getContext('2d', { willReadFrequently: true });
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera();
-  let active = null, disposed = false; const kept = {}, ground = new THREE.Color(BACKGROUND);
+  let active = null, disposed = false, threads = null; const kept = {}, programs = new Programs(THREE, renderer), ground = new THREE.Color(BACKGROUND);
 
-  async function render(effect, at, address, wanted) {
+  /** The effect at a moment (or the nearest one with something to see), closely framed. ``seen`` tells how much of it there is.
+   *  ``view`` — the frame is given: [half of its height, the middle]. */
+  function still(drawing, effect, at, light, bold, view) {
+    if (view) { drawing.draw(at, camera); return shot(view[0], new THREE.Vector3(view[1], view[2], 0), 8, light, bold); }
+    let box, chosen;
+    camera.quaternion.identity();
+    for (const time of bold ? [at] : samples(effect, at)) {
+      drawing.draw(time, camera);
+      box = frameBounds(drawing.root);
+      if (!box.isEmpty()) { chosen = time; break; }
+    }
+    if (!box || box.isEmpty()) return null;
+    const size = box.getSize(new THREE.Vector3());
+    if (size.z > 0.04 && Math.min(size.x, size.y) < size.z * 0.3) {
+      // Look along the painted face if the front view sees little more than its edge.
+      if (size.y < size.x) camera.rotation.set(-Math.PI / 4, 0, 0);
+      else camera.rotation.set(0, Math.PI / 4, 0);
+      drawing.draw(chosen, camera);
+      box = frameBounds(drawing.root, camera.quaternion);
+      if (box.isEmpty()) return null;
+      box.getSize(size);
+    }
+    const center = box.getCenter(new THREE.Vector3());
+    const half = Math.max(size.x, size.y, 0.04) * 0.62;
+    if (bold && drawing.embolden(half * 2 * LEAST / SIZE)) drawing.draw(chosen, camera);
+    return shot(half, center.setZ(box.max.z), size.z, light, bold);
+  }
+  function shot(half, center, deep, light, bold) {
+    Object.assign(camera, { left: -half, right: half, top: half, bottom: -half, near: 0.01, far: deep + 12 });
+    camera.position.set(center.x, center.y, center.z + 5).applyQuaternion(camera.quaternion);
+    camera.updateProjectionMatrix();
+    shine(THREE, renderer, scene, camera, light, kept, { ground: light && ground, air: airOf(THREE, renderer, active?.bends, kept) });
+    copying.drawImage(renderer.domElement, 0, 0);
+    const pixels = copying.getImageData(0, 0, SIZE, SIZE);
+    return { pixels, seen: bold ? seenIn(pixels.data) : 1 };
+  }
+
+  async function render(effect, at, address, wanted, bold = false, view = null) {
     const drawing = new Drawing(THREE, address), light = lightOf(effect);
-    drawing.hdr = Boolean(light);
-    active = drawing;
+    drawing.hdr = Boolean(light); drawing.rough = true;
+    active = drawing; scene.background = effect.layers.filter(l => l.visible).every(onlyAir) ? threads ??= net() : null;
     scene.add(drawing.root);
     try {
       await drawing.take(effect);
       if (disposed || !wanted()) return null;
-      let box, chosen;
-      camera.quaternion.identity();
-      for (const time of samples(effect, at)) {
-        drawing.draw(time, camera);
-        box = frameBounds(drawing.root);
-        if (!box.isEmpty()) { chosen = time; break; }
+      await programs.build(scene, camera, groundOf(THREE, renderer, light, kept), () => !disposed && wanted());
+      if (disposed || !wanted()) return null;
+      let best = null;
+      for (const moment of bold ? moments(effect, at) : [at]) {
+        const taken = still(drawing, effect, moment, light, bold, view);
+        if (taken && (!best || taken.seen > best.seen)) best = taken;
       }
-      if (!box || box.isEmpty()) return { message: drawing.lost.length ? 'Спрайты рецепта не открылись' : 'Нет видимых слоёв' };
+      if (!best) return { message: drawing.lost.length ? 'Спрайты рецепта не открылись' : 'Нет видимых слоёв' };
       if (renderer.getContext().isContextLost()) return { message: 'Контекст 3D недоступен' };
-      const size = box.getSize(new THREE.Vector3());
-      if (size.z > 0.04 && Math.min(size.x, size.y) < size.z * 0.1) {
-        // Look along the painted face if the front view sees only its edge.
-        if (size.y < size.x) camera.rotation.set(-Math.PI / 4, 0, 0);
-        else camera.rotation.set(0, Math.PI / 4, 0);
-        drawing.draw(chosen, camera);
-        box = frameBounds(drawing.root, camera.quaternion);
-        if (box.isEmpty()) return { message: 'Нет видимых слоёв' };
-        box.getSize(size);
-      }
-      const center = box.getCenter(new THREE.Vector3());
-      const half = Math.max(size.x, size.y, 0.04) * 0.62;
-      Object.assign(camera, { left: -half, right: half, top: half, bottom: -half, near: 0.01, far: size.z + 12 });
-      camera.position.set(center.x, center.y, box.max.z + 5).applyQuaternion(camera.quaternion);
-      camera.updateProjectionMatrix();
-      shine(THREE, renderer, scene, camera, light, kept, light && ground);
-      copying.drawImage(renderer.domElement, 0, 0);
       return {
-        pixels: copying.getImageData(0, 0, SIZE, SIZE),
+        pixels: bold ? lifted(best.pixels) : best.pixels,
         message: drawing.lost.length ? `Не открылись спрайты: ${drawing.lost.join(', ')}` : '',
       };
     } finally {
@@ -108,8 +161,8 @@ function painter() {
     disposed = true;
     active?.dispose();
     active = null;
-    kept.light?.dispose();
-    renderer.dispose();
+    kept.light?.dispose(); kept.air?.dispose(); programs.dispose();
+    threads?.dispose(); renderer.dispose();
     renderer.forceContextLoss();
     buffer.width = buffer.height = 0;
   } };
@@ -127,6 +180,8 @@ function show(canvas, result) {
     return;
   }
   ctx.clearRect(0, 0, SIZE, SIZE);
+  ctx.save();
+  ctx.scale(SIZE / 108, SIZE / 108);
   ctx.strokeStyle = '#8b9aaa';
   ctx.lineWidth = 2;
   ctx.lineCap = 'round';
@@ -136,6 +191,7 @@ function show(canvas, result) {
   ctx.moveTo(47, 47); ctx.lineTo(61, 61);
   ctx.moveTo(61, 47); ctx.lineTo(47, 61);
   ctx.stroke();
+  ctx.restore();
 }
 
 const browser = {
@@ -208,8 +264,8 @@ export function thumbnails(app, list, driver = browser) {
         }
         const effect = readEffect(opened.effect), home = opened.home ?? recipe.home ?? '';
         const address = path => {
-          const picture = app.picture(path, home), sheet = effect.layers.find(l => l.asset === path)?.flow?.nodes.find(n => n.type === 'sheet');
-          return picture ? app.url(picture, sheet ? Math.min(1024, SIZE * 2 * Math.round(sheet.params.columns)) : SIZE * 2) : '';
+          const picture = app.picture(path, home);
+          return picture ? app.url(picture, askedWidth(effect.layers, path)) : '';
         };
         result = await view.render(effect, opened.at ?? recipe.at, address, wanted);
       }

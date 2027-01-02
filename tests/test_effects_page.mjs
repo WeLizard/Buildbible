@@ -6,11 +6,15 @@ import test from 'node:test';
 import { Drawing } from '../src/buildbible/extensions/effects/ui/drawing.mjs';
 import * as E from '../src/buildbible/extensions/effects/ui/effect.mjs';
 import { chance, orbitPoint, particleAt, stainEdge, stainRadius, trailPoint, trailWindow } from '../src/buildbible/extensions/effects/ui/particles.mjs';
+import * as K from '../src/buildbible/extensions/effects/ui/kits.mjs';
 import * as R from '../src/buildbible/extensions/effects/ui/rules.mjs';
 import { flatBody, solid, solidBody } from '../src/buildbible/extensions/effects/ui/shapes.mjs';
 import { anchorOf, Stand } from '../src/buildbible/extensions/effects/ui/stand.mjs';
+import { chain } from '../src/buildbible/extensions/effects/ui/flow.mjs';
 import { FORMAT } from '../src/buildbible/extensions/effects/ui/format.mjs';
+import { looped } from '../src/buildbible/extensions/effects/ui/loop.mjs';
 import { LOOKS } from '../src/buildbible/extensions/effects/ui/looks.mjs';
+import { GROUPS, putStart, STARTS } from '../src/buildbible/extensions/effects/ui/starts.mjs';
 import * as THREE from '../src/buildbible/web/vendor/three/three.module.js';
 
 const json = path => JSON.parse(fs.readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -25,7 +29,7 @@ test('a file of any version is read as Python reads it, and the file itself stay
     assert.deepEqual(E.readEffect(want), want, `${name}: once more`);
     assert.equal(JSON.stringify(source), before, name);
   }
-  for (const { name, layer, version } of CASES.versions) assert.equal(E.readEffect({ schema: 'sample.vfx/1.5', duration: 1, layers: [{ id: 'one', asset: '', end: 1, ...layer }] }).schema, `sample.vfx/1.${version}`, name);
+  for (const { name, layer, effect, version } of CASES.versions) assert.equal(E.readEffect({ schema: 'sample.vfx/1.5', duration: 1, ...effect, layers: [{ id: 'one', asset: '', end: 1, ...layer }] }).schema, `sample.vfx/1.${version}`, name);
   for (const { name, source, says } of CASES.bad) assert.throws(() => E.readEffect(source), e => e.message.includes(says) || assert.fail(`${name}: ${e.message}`), name);
 });
 
@@ -53,16 +57,18 @@ test('the sliders count from the effect as it was, and chance is the same for th
 });
 
 test('an effect bears only so many particles, whoever asks for more', () => {
-  const full = effect(...Array.from({ length: 16 }, () => ({ particleCount: 500 }))), { instances, layers } = FORMAT.limits, more = (n, ...rest) => ({ ...structuredClone(full), layers: [...structuredClone(full.layers).slice(0, n), ...rest] });
+  const { instances, layers } = FORMAT.limits, each = instances / 16, full = effect(...Array.from({ length: 16 }, () => ({ particleCount: each }))), more = (n, ...rest) => ({ ...structuredClone(full), layers: [...structuredClone(full.layers).slice(0, n), ...rest] });
   assert.equal(E.particles(full), instances);
-  assert.equal(E.fitLayer(structuredClone(full), 'l0'), false, 'what fits is let alone');
-  assert.throws(() => E.fitLayer(more(16, { ...full.layers[0], id: 'new' }), 'new'), /8000 частиц/, 'there is no room for one more');
-  const tight = more(15, { ...full.layers[0], id: 'a', particleCount: 400 }, { ...full.layers[0], id: 'b', particleCount: 500 });
+  assert.equal(E.fitLayer(structuredClone(full), 'l0'), '', 'what fits is let alone');
+  assert.throws(() => E.fitLayer(more(16, { ...full.layers[0], id: 'new' }), 'new'), /1\s000\s000 частиц/, 'there is no room for one more');
+  const tight = more(15, { ...full.layers[0], id: 'a', particleCount: each - 100 }, { ...full.layers[0], id: 'b', particleCount: 500 });
   assert.ok(E.fitLayer(tight, 'b'));
-  assert.deepEqual([tight.layers.at(-1).particleCount, tight.layers.at(-2).particleCount, E.particles(tight)], [100, 400, instances], 'the one who asked gets what is left');
+  assert.deepEqual([tight.layers.at(-1).particleCount, tight.layers.at(-2).particleCount, E.particles(tight)], [100, each - 100, instances], 'the one who asked gets what is left');
   assert.doesNotThrow(() => E.readEffect(tight));
-  const round = more(15, { ...full.layers[0], id: 'o', renderMode: 'orbit3d', asset: 'a.png', orbitCount: 32 }, { ...full.layers[0], id: 'p', particleCount: 469 });
-  assert.ok(E.fitLayer(round, 'p')); assert.equal(round.layers.at(-1).particleCount, 468);
+  const round = more(15, { ...full.layers[0], id: 'o', renderMode: 'orbit3d', asset: 'a.png', orbitCount: 32 }, { ...full.layers[0], id: 'p', particleCount: each - 31 });
+  assert.ok(E.fitLayer(round, 'p')); assert.equal(round.layers.at(-1).particleCount, each - 32);
+  // What is drawn between particles is counted by the processor: such a layer comes down by itself, whatever has made it too large.
+  const tailed = effect({ flow: chain([['tail', {}]]) }); tailed.layers[0].particleCount = 50000; assert.match(E.fitLayer(tailed, 'l0'), /Хвостом/); assert.equal(tailed.layers[0].particleCount, FORMAT.large.particles);
   assert.throws(() => E.fitLayer({ layers: Array.from({ length: layers + 1 }, (_, i) => ({ id: String(i), renderMode: 'trail3d' })) }, '0'), /Слоёв/);
   // The slider «Плотность» of the whole effect stops at the same limit, and no layer is left empty.
   for (const base of [full, more(15, { ...full.layers[0], id: 'one', particleCount: 1 }, ...Array.from({ length: 127 }, (_, i) => ({ ...full.layers[0], id: `t${i}`, renderMode: 'trail3d' })))]) {
@@ -81,7 +87,7 @@ test('a value written by hand never breaks the layer', () => {
   E.writeValue(l, 'start', 99, 1); assert.ok(l.start < l.end);
   E.writeValue(l, 'end', -5, 1); assert.ok(l.start < l.end && l.end <= 1);
   E.writeValue(l, 'opacityEnd', 0, 1); assert.equal(l.opacityEnd, 0);
-  E.writeValue(l, 'particleCount', 99999, 1); assert.equal(l.particleCount, 2000);
+  E.writeValue(l, 'particleCount', 9999999, 1); assert.equal(l.particleCount, 200000);
   E.writeValue(l, 'seed', 2.6, 1); assert.equal(l.seed, 3);
   E.writeValue(l, 'tiltX', 500, 1); assert.equal(l.tiltX, 90);
   assert.equal(E.writeValue(l, 'xStart', Infinity, 1), false);
@@ -96,11 +102,11 @@ test('a value written by hand never breaks the layer', () => {
 test('layers change places one by one and by dragging', () => {
   const p = effect({}, {}, {}), order = () => E.layersTop(p).map(l => l.id).join(' ');
   assert.equal(order(), 'l2 l1 l0');
-  assert.ok(E.moveLayer(p, 'l0', 1)); assert.equal(order(), 'l2 l0 l1');
-  assert.equal(E.moveLayer(p, 'l2', 1), false, 'the nearest has nowhere to go');
-  assert.ok(E.placeLayer(p, 'l1', 'l2')); assert.equal(order(), 'l1 l2 l0');
-  assert.ok(E.placeLayer(p, 'l1', 'l0')); assert.equal(order(), 'l2 l0 l1');
-  assert.equal(E.placeLayer(p, 'l1', 'l1'), false);
+  assert.ok(K.moveRow(p, 'l0', 1)); assert.equal(order(), 'l2 l0 l1');
+  assert.equal(K.moveRow(p, 'l2', 1), false, 'the nearest has nowhere to go');
+  assert.ok(K.placeRow(p, 'l1', 'l2')); assert.equal(order(), 'l1 l2 l0');
+  assert.ok(K.placeRow(p, 'l1', 'l0')); assert.equal(order(), 'l2 l0 l1');
+  assert.equal(K.placeRow(p, 'l1', 'l1'), false);
   const added = E.newLayer(p, 'fx/puff.png', 1, 2);
   assert.deepEqual([added.name, added.z, added.xEnd, added.end], ['puff', 3, 1, 0.35]);
   for (const [mode] of R.DRAWN_KINDS) assert.doesNotThrow(() => E.newDrawn(p, mode, 'x'), mode);
@@ -324,4 +330,33 @@ test('the words beside the title and the name for the engine', () => {
   const work = (home, asset) => R.stateOf({ title: 'a', name: '', home, effect: { duration: 1, unity: {}, layers: [{ asset }] } });
   assert.notEqual(work('fx', 'x.png'), work('other', 'x.png')); assert.equal(work('fx', 'bb/x.png'), work('other', 'bb/x.png')); assert.equal(work('fx', ''), work('', ''));
   assert.ok(R.NAME.test('A-1.b_c') && !R.NAME.test('Стук') && !R.NAME.test('../x'));
+});
+
+test('an effect that goes round is at its end what it is at its beginning', () => {
+  const plain = { schema: 'sample.vfx/1.4', duration: 2, layers: [{ id: 'a', asset: '', renderMode: 'burst3d', end: 2, particleCount: 40, emissionDuration: 1.4, particleLife: 0.6, particleSpeed: 1 }, { id: 'b', asset: '', renderMode: 'burst3d', start: 0.5, end: 1.2 }] };
+  assert.equal(E.readEffect(plain).loop, undefined); assert.equal(looped(E.readEffect(plain)).length, 2);
+  const layers = looped(E.readEffect({ ...plain, loop: true })), seen = t => layers.flatMap(l => (t < l.start || t > l.end ? [] : Array.from({ length: l.particleCount }, (_, i) => particleAt(l, i, t)).filter(p => p.alive && p.age > 0.01).map(p => [p.x, p.y, p.z, p.size].map(v => v.toFixed(3)).join()))).sort();
+  assert.ok(seen(0).length > 8); assert.deepEqual(seen(0), seen(2 - 1e-7));
+  assert.deepEqual(layers.map(l => l.of || l.id), ['a', 'a', 'b']);   // what is over before the end leaves nothing for the next round
+});
+
+test('every start is a file that is read, stands where the line of time is and does not cut what is there', () => {
+  for (const start of STARTS) {
+    const made = E.emptyEffect('x'), top = putStart(made, start.id), read = E.readEffect(made);
+    assert.ok(GROUPS.some(([id]) => id === start.group) && start.seen < read.duration, start.id);
+    assert.deepEqual([read.duration, read.layers.length, K.rowsOf(read)[0].id, Boolean(read.loop)], [start.long, start.layers.length, top, Boolean(start.steady)], start.id);
+    putStart(made, 'lightning', 0.5);
+    const after = E.readEffect(made);
+    assert.ok(after.layers.slice(start.layers.length).every(l => l.start >= 0.5) && after.duration >= start.long, start.id);
+    assert.deepEqual(after.layers.slice(0, start.layers.length), read.layers, start.id);
+  }
+});
+
+test('a group is one thing: it goes, grows and is copied as a whole, and comes back to what it was', () => {
+  const made = E.emptyEffect('x'), id = putStart(made, 'whirl'), many = made.layers.length, room = () => K.roomTaken(made, K.groupAt(made, id).layers), was = room(), wide = r => r.right - r.left;
+  K.growKit(made, structuredClone(made), id, 8); near(wide(room()) / wide(was), 8, 0.05); assert.ok(E.readEffect(made).layers.some(l => l.swell), 'past the limits of the numbers the cloud swells as a whole');
+  K.growKit(made, structuredClone(made), id, 1 / 8); near(wide(room()), wide(was), 0.02);
+  K.shiftKit(made, structuredClone(made), id, 2, 1); near(room().left, was.left + 2, 0.02); near(room().low, was.low + 1, 0.02);
+  const twin = K.copyRow(made, id); assert.deepEqual(K.rowsOf(E.readEffect(made)).map(r => [r.id, r.title, r.layers.length]), [[twin, 'Вихрь 2', many], [id, 'Вихрь', many]]);
+  K.splitKit(made, twin); assert.equal(K.rowsOf(made).length, many + 1); assert.deepEqual(Object.keys(made.kits), [id]);
 });

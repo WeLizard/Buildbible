@@ -32,6 +32,9 @@ def _files():
     return {**project_files(), **hero}
 
 
+expect.set_options(timeout=15_000)   # without a video card the first picture of an effect takes longer than the usual five seconds
+
+
 class Stand:
     """The tool in the owner's Studio, the project behind it and what was written for it."""
 
@@ -40,12 +43,17 @@ class Stand:
         self.frame = page.frame_locator(".tv-shop-frame")
         self.recipes, self.layers, self.stage = self.frame.locator(".ef-recipes button"), self.frame.locator(".ef-layer"), self.frame.locator(".ef-stage")
         self.status, self.title = self.frame.locator(".ef-layout-doc > small"), self.frame.get_by_label("Название эффекта")
-        self.dialog, self.play = self.frame.locator("dialog[open]"), self.frame.get_by_role("button", name="Воспроизвести или поставить на паузу")
+        self.dialog, self.play = self.frame.locator("dialog[open]"), self.frame.locator(".ef-play")
 
     def open(self):
         self.page.wait_for_function("() => window.BBTools?.shops?.().some(t => t.id === 'effects')")
         self.page.evaluate("p => window.BBTools.openShop(window.BBTools.shops().find(t => t.id === 'effects'), { project: p })", self.project)
-        expect(self.recipes.first).to_be_attached()   # the page comes back to the tab of the library it was left on
+        self.shelf("Рецепты")
+        expect(self.recipes.first).to_be_visible()
+
+    def shelf(self, words):
+        """A tab of the library on the left."""
+        self.frame.get_by_role("tab", name=words, exact=True).click()
 
     def reload(self):
         self.page.reload()
@@ -56,20 +64,38 @@ class Stand:
 
     def command(self, menu, words):
         """A command of the row over the workshop that lies in a menu: «Файл» or «Экспорт»."""
-        self.menu(menu).locator("summary").click()
-        self.menu(menu).get_by_role("button", name=words, exact=True).click()
+        self.menu(menu).locator(".ef-menu-btn").click()
+        self.menu(menu).locator(".ef-menu-panel").get_by_role("button", name=words, exact=True).click()
 
     def menu(self, words):
-        return self.frame.locator(".ef-layout-menu").filter(has=self.page.locator("summary", has_text=re.compile(f"^{words}$")))
+        return self.frame.locator(".ef-menu").filter(has=self.page.locator(".ef-menu-btn", has_text=re.compile(f"^{words}$")))
 
     def scene_options(self):
-        self.frame.locator("summary", has_text="Настройки сцены").click()
+        """What stands round the effect: the panel «Вид» over the scene."""
+        self.menu("Вид").locator(".ef-menu-btn").click()
         expect(self.frame.get_by_label("Стенд", exact=True)).to_be_visible()
+
+    def details(self, *parts):
+        """All the numbers of what is in hand, and the ``parts`` of them by their names."""
+        for words in ("Подробные настройки", *parts):
+            part = self.frame.locator(".ef-layer-settings details").filter(has=self.page.locator(":scope > summary", has_text=re.compile(f"^{words}$")))
+            if part.get_attribute("open") is None:
+                part.locator("> summary").click()
+
+    def whole(self):
+        """The whole effect in hand."""
+        self.frame.locator(".ef-row").filter(has_text="Весь эффект").get_by_role("button").first.click()
+
+    def add(self, words):
+        """An empty layer of this kind from the window «Новый слой»."""
+        self.button("Добавить слой").click()
+        self.dialog.get_by_role("button", name=words, exact=True).click()
 
     def recipe(self, words):
         return self.recipes.filter(has_text=re.compile(f"^{words}$"))
 
     def begin(self, words="Стук в дверь"):
+        self.shelf("Рецепты")
         self.recipe(words).click()
         expect(self.title).to_have_value(words)
         self.button("Создать из рецепта").click()
@@ -176,9 +202,6 @@ def stand(request, browser, tmp_path):
 
 def test_a_recipe_is_found_played_and_taken_into_work(stand):
     frame = stand.frame
-    # The page opens with something playing, not with an empty scene.
-    expect(stand.status).to_have_text("рецепт")
-    expect(stand.play).to_have_attribute("data-on", "true")
     frame.get_by_label("Действие", exact=True).select_option(label="Стук")
     expect(stand.recipes).to_have_count(1)
     frame.get_by_label("Действие", exact=True).select_option("")
@@ -210,7 +233,8 @@ def test_versions_are_kept_opened_and_brought_back(stand):
     assert list(kept) == ["stuk_kulakom"] and kept["stuk_kulakom"]["home"] == HOME, kept
     assert stand.effect("stuk_kulakom", 1)["schema"] == "sample.vfx/1.4", "the family of the project's own effects"
     before = stand.effect("stuk_kulakom", 1)["layers"][0]["scaleStart"]
-    stand.scene_options()
+    stand.whole()
+    stand.details()
     frame.get_by_label("Сила", exact=True).fill("2")
     expect(stand.status).to_have_text("версия 1, есть правки")
     page.keyboard.press("Control+s")
@@ -301,7 +325,7 @@ def test_a_layer_is_moved_on_the_scene(stand):
     frame.get_by_label("Текущая секунда").press("Home")
     for _ in range(12):
         stand.button("На кадр вперёд").click()
-    frame.locator("summary", has_text="Место и наклон").click()
+    stand.details("Место и наклон")
     assert stand.value("Вправо: в начале") == stand.value("Вправо: в конце") == 0
     # By its picture both ends go.
     x, y = stand.middle(frame.locator(".ef-end.is-start"))
@@ -349,7 +373,7 @@ def test_the_line_of_time_moves_layers_and_their_marks(stand):
     # A press on the ruler shows that second; the buttons put the layer there.
     stand.page.mouse.click(ruler["x"] + .4 * second, ruler["y"] + 6)
     expect(frame.locator(".ef-clock b")).to_have_text(re.compile("^0,(39|40)"))
-    frame.locator("summary", has_text=re.compile("^Время$")).click()
+    stand.details("Время")
     stand.button("Закончить сейчас").click()
     assert mark("end") == pytest.approx(.4, abs=.01)
     # A longer effect: what lasted to its end goes on lasting to it.
@@ -368,16 +392,17 @@ def test_layers_are_added_ordered_copied_hidden_and_deleted(stand):
     expect(stand.layers.locator("b")).to_have_text([second, first])
     frame.locator(".ef-layers li").nth(1).drag_to(frame.locator(".ef-layers li").nth(0))
     expect(stand.layers.locator("b")).to_have_text([first, second])
-    frame.get_by_label("Добавить слой").select_option(label="Частицы")
+    stand.add("Частицы")
     expect(stand.layers).to_have_count(3)
     expect(stand.layers.first).to_have_attribute("aria-pressed", "true")
+    stand.details()
     frame.get_by_label("Название слоя").fill("Искры")
     frame.get_by_label("Название слоя").press("Enter")
     expect(stand.layers.first).to_contain_text("Искры")
     count = frame.get_by_role("spinbutton", name="Количество частиц")
     count.fill("40")
     count.press("Enter")
-    stand.button("Сделать копию слоя").click()
+    stand.button("Сделать копию").click()
     expect(stand.layers.first).to_contain_text("Искры, копия")
     assert stand.value("Количество частиц") == 40
     frame.get_by_label("Показывать «Искры, копия»").click()
@@ -396,6 +421,7 @@ def test_the_hand_is_not_robbed_of_what_it_presses(stand):
     stand.pause()
     first, second = stand.layers.locator("b").all_inner_texts()
     # A name still being typed, and at once a press on another layer: both count.
+    stand.details()
     frame.get_by_label("Название слоя").fill("Переназван")
     stand.layers.nth(1).click()
     expect(stand.layers.nth(1)).to_have_attribute("aria-pressed", "true")
@@ -469,6 +495,7 @@ def test_a_step_back_brings_the_folder_of_pictures_too(stand):
     address = lambda: frame.locator(".ef-picture img").get_attribute("src")  # noqa: E731
     stand.layers.filter(has_text="Вспышка").click()
     before = address()
+    stand.details()
     stand.button("Заменить").click()
     stand.dialog.get_by_label("Найти картинку").fill("leaf")
     stand.dialog.locator('.ef-pic[title="leaf.png"]').click()   # the common set has leaves of its own
@@ -483,21 +510,22 @@ def test_a_step_back_brings_the_folder_of_pictures_too(stand):
 
 def test_a_heavy_effect_stays_within_what_can_be_kept(stand):
     frame = stand.frame
-    cloud = {"asset": "", "renderMode": "burst3d", "particleCount": 2000, "end": 1}
-    stand.bring("Туча.vfx.json", {"schema": "sample.vfx/1.5", "duration": 1, "layers": [{**cloud, "id": f"c{i}", "name": f"Туча {i}", "particleCount": 1972 if i == 3 else 2000} for i in range(4)]})
+    cloud = {"asset": "", "renderMode": "burst3d", "end": 1, "visible": False}   # a million of them is not drawn without a video card, only counted
+    stand.bring("Туча.vfx.json", {"schema": "sample.vfx/1.6", "duration": 1, "layers": [{**cloud, "id": f"c{i}", "name": f"Туча {i}", "particleCount": 199_972 if i == 4 else 200_000} for i in range(5)]})
     expect(stand.title).to_have_value("Туча")
-    frame.get_by_label("Добавить слой").select_option(label="Частицы")
+    stand.add("Частицы")
+    stand.details()
     count = frame.get_by_role("spinbutton", name="Количество частиц")
     count.fill("90")
     count.press("Enter")
     expect(count).to_have_value("28")
-    expect(frame.locator(".cx-toast").last).to_contain_text("до 8000")
-    frame.get_by_label("Добавить слой").select_option(label="Частицы")
-    expect(frame.locator(".cx-toast").last).to_contain_text("уже 8000")
-    expect(stand.layers).to_have_count(5)
+    expect(frame.locator(".cx-toast").last).to_contain_text(re.compile(r"до 1\s000\s000"))
+    stand.add("Частицы")
+    expect(frame.locator(".cx-toast").last).to_contain_text(re.compile(r"уже 1\s000\s000"))
+    expect(stand.layers).to_have_count(6)
     stand.reload()
     expect(stand.title).to_have_value("Туча")
-    expect(stand.layers).to_have_count(5)
+    expect(stand.layers).to_have_count(6)
     # Nobody has chosen a name for the engine, so a Russian file is no hindrance.
     stand.save(1)
     assert stand.kept()["own"]["tucha"]["name"] == "tucha"
@@ -516,6 +544,7 @@ def test_a_picture_turned_into_a_sign_is_seen(stand):
     nothing.click()
     empty = stand.seen()
     nothing.click()
+    stand.details()
     frame.get_by_label("Чем слой рисуется").select_option(label="Знак")
     assert stand.seen() > empty + 200
 
@@ -539,7 +568,7 @@ def test_own_pictures_become_layers(stand):
     box = stand.stage.bounding_box()
     pictures.filter(has_text="star_gold").drag_to(stand.stage, target_position={"x": box["width"] * .8, "y": box["height"] * .3})
     expect(stand.layers.first).to_contain_text("star_gold")
-    frame.locator("summary", has_text="Место и наклон").click()
+    stand.details("Место и наклон")
     assert stand.value("Вправо: в начале") > .3 and stand.value("Вверх: в начале") > .1
     # Another picture in the same layer.
     stand.button("Заменить").click()
@@ -581,6 +610,63 @@ def test_the_engine_gets_a_file_with_the_pictures(stand):
     expect(window.locator(".pk-file:not(.off)")).to_have_count(1)
 
 
+def test_a_shot_goes_where_it_is_aimed_and_comes_out_in_three_files(stand):
+    frame, page = stand.frame, stand.page
+    stand.shelf("Элементы")
+    stand.button("Бой").click()
+    frame.locator("[data-id='fireball']").first.click()
+    flight = frame.locator(".ef-aim")
+    expect(flight).to_be_visible()
+    stand.pause()
+    way, aim = frame.locator(".ef-flight"), frame.locator(".ef-aim-hand").nth(1)
+
+    def middle():
+        box = aim.bounding_box()
+        return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+    was, line = middle(), way.get_attribute("d")
+    stand.drag(was, (-60, 50))
+    now = middle()
+    assert abs(now[0] - was[0] + 60) < 4 and abs(now[1] - was[1] - 50) < 4, (was, now)
+    assert way.get_attribute("d") != line
+    # Escape while the mark is held gives the aim back.
+    page.mouse.move(*now)
+    page.mouse.down()
+    page.mouse.move(now[0] - 40, now[1] - 40)
+    page.keyboard.press("Escape")
+    page.mouse.up()
+    assert all(abs(a - b) < 2 for a, b in zip(middle(), now)), (middle(), now)
+    # One part alone, as the game gets it, and back to the whole shot.
+    flight.get_by_role("button", name="Попадание", exact=True).click()
+    expect(stand.status).to_have_text("часть выстрела")
+    expect(stand.title).to_be_disabled()
+    expect(stand.button("Сохранить")).to_be_disabled()
+    stand.button("Вернуться к выстрелу").click()
+    expect(flight).to_be_visible()
+    # Three files for the engine, and nothing is kept in the library for it.
+    stand.command("Экспорт", "Для движка")
+    stand.dialog.get_by_label("Имя в движке").fill("Fire")
+    stand.dialog.get_by_role("button", name="Каст, полёт, попадание").click()
+    stand.dialog.get_by_role("button", name="Собрать файлы").click()
+    links = stand.dialog.get_by_role("link", name="Скачать")
+    expect(links).to_have_count(3, timeout=90000)
+    got = {}
+    for i in range(3):
+        with page.expect_download() as one:
+            links.nth(i).click()
+        with zipfile.ZipFile(io.BytesIO(one.value.path().read_bytes())) as pack:
+            got[one.value.suggested_filename.split(".")[0]] = json.loads(pack.read(json.loads(pack.read("bundle.json"))["projectFile"]))
+    assert set(got) == {"Fire_cast", "Fire_flight", "Fire_hit"}
+    assert got["Fire_flight"]["loop"] is True and not got["Fire_hit"].get("loop")
+    assert not stand.kept().get("own"), "a part is not kept in the library"
+    page.keyboard.press("Escape")
+    # It stops being a shot and becomes one again.
+    flight.get_by_role("button", name="Не бросать").click()
+    expect(flight).to_have_count(0)
+    stand.button("Запустить снарядом").click()
+    expect(flight).to_be_visible()
+
+
 def test_a_file_of_an_effect_goes_out_and_comes_back(stand):
     frame, page = stand.frame, stand.page
     stand.begin()
@@ -618,7 +704,7 @@ def test_the_stand_holds_a_character_of_the_project(stand):
     who = frame.get_by_label("Кто на стенде")
     who.select_option(label="Аня")
     expect(who.locator("option:checked")).to_have_text("Аня")
-    expect(frame.locator(".ef-standing [role=status]")).to_have_text("")
+    expect(frame.locator(".ef-standing [role=status]")).to_have_text("У модели нет скелета: двигаться она не может")
     with stand.page.expect_file_chooser() as chosen:
         who.select_option("file")
     chosen.value.set_files([{"name": "hero.glb", "mimeType": "model/gltf-binary", "buffer": bare_model(radius=.5)}])
@@ -648,7 +734,7 @@ def test_the_workshop_fits_every_window(stand):
         page.set_viewport_size({"width": width, "height": height})
         page.wait_for_timeout(300)
         over = inner.evaluate("""() => { const w = document.documentElement.clientWidth, inside = n => { for (let p = n.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p); if (o.overflowX !== 'visible') return true; } return false; };
-          const box = s => document.querySelector(s).getBoundingClientRect(), stage = box('.ef-stage'), hits = [...document.querySelectorAll('.ef-tunes > *, .ef-line > *, .ef-top > *')].filter(n => n.checkVisibility()).map(n => [n, n.getBoundingClientRect()]);
+          const box = s => document.querySelector(s).getBoundingClientRect(), stage = box('.ef-stage'), hits = [...document.querySelectorAll('.ef-scene-tools > *, .ef-playing > *, .ef-top > *')].filter(n => n.checkVisibility()).map(n => [n, n.getBoundingClientRect()]);
           return { page: document.documentElement.scrollWidth - w, stage: [stage.width, stage.height],
             out: [...document.querySelectorAll('.k-page main *')].filter(n => n.checkVisibility() && n.getBoundingClientRect().right > w + 1 && !inside(n)).slice(0, 4).map(n => n.className || n.tagName),
             over: hits.flatMap(([a, p], i) => hits.slice(i + 1).filter(([b, q]) => !a.contains(b) && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1).map(([b]) => [a.textContent, b.textContent])) }; }""")
@@ -656,8 +742,8 @@ def test_the_workshop_fits_every_window(stand):
         assert not edge_flaws(page), width
         for words in ("Файл", "Экспорт"):
             menu = stand.menu(words)
-            menu.locator("summary").click()
-            place = menu.locator(".ef-layout-menu-panel").bounding_box()
+            menu.locator(".ef-menu-btn").click()
+            place = menu.locator(".ef-menu-panel").bounding_box()
             assert place["x"] >= 0 and place["x"] + place["width"] <= width and not edge_flaws(page), (width, words, place)
             page.keyboard.press("Escape")
-            expect(menu.locator(".ef-layout-menu-panel")).to_be_hidden()
+            expect(menu.locator(".ef-menu-panel")).to_be_hidden()

@@ -14,8 +14,9 @@ export function recipesPanel(app) {
   const action = chooser('Действие', turned), material = chooser('Материал', turned), search = el.search({ class: 'k-input', placeholder: 'Найти', 'aria-label': 'Найти рецепт', on: { input: () => { by.q = search.value; rows(); } } });
   const quick = el('div', { class: 'ef-quick' }), list = el('ul', { class: 'ef-recipes', 'aria-live': 'polite' }), about = el.note({ class: 'ef-about' });
   const begin = button('Создать из рецепта', { class: 'ef-begin', on: () => app.begin() }, 'spark');
+  const join = button('Добавить в мой эффект', { class: 'is-small', on: () => app.mix(app.trial.key) }, 'plus');
   const node = el('section', { class: 'k-panel ef-box is-recipes', 'aria-label': 'Рецепты эффектов' }, el('div', { class: 'ef-head' }, el('h2', {}, 'Рецепты'), search),
-    el('div', { class: 'ef-in' }, quick, el('div', { class: 'ef-two' }, action, material), list, about, begin));
+    el('div', { class: 'ef-in' }, quick, el('div', { class: 'ef-two' }, action, material), list, about, begin, join));
   options(action, [['', 'Действие']], '');
   options(material, [['', 'Материал']], '');
   let shown = null, seen = '';
@@ -38,7 +39,8 @@ export function recipesPanel(app) {
     for (const b of [...list.querySelectorAll('button'), ...quick.children]) b.setAttribute('aria-pressed', String(b.dataset.id === at));
     if (seen !== at) { seen = at; requestAnimationFrame(() => list.querySelector('[aria-pressed="true"]')?.parentElement.scrollIntoView({ block: 'nearest' })); }   // the words under the list have taken some of its height
     about.textContent = one?.about || ''; about.hidden = !one;
-    begin.disabled = !app.trial || Boolean(app.coming);
+    begin.disabled = join.disabled = !app.trial || Boolean(app.coming);
+    join.hidden = !app.trial || !app.work.effect.layers.length; join.title = `Слои рецепта встанут поверх слоёв «${app.work.title}»`;
   }
   return { node, paint() {
     if (shown !== app.data) {

@@ -11,7 +11,6 @@
 .ef-modes .k-btn, .ef-modes select { min-height:30px; padding-block:3px; font-size:.86rem; }
 .ef-modes .k-btn { padding-inline:7px; }
 .ef-modes .k-input { width:auto; min-width:0; max-width:110px; padding:3px 20px 3px 7px; }
-.ef-middle:has(.ef-reference-active) .ef-tunes { padding-block: 4px; }
 .ef-reference-active .ef-reference-windows .ef-stage { min-height: 150px; }
 .ef-reference-active .ef-reference-controls { display:flex; flex-wrap:wrap; gap:4px 10px; }
 .ef-reference-active .ef-reference-row:first-child { flex:1 1 235px; }

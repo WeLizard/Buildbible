@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readEffect, Steps } from '../src/buildbible/extensions/effects/ui/effect.mjs';
-import { emptyFlow, validateFlow } from '../src/buildbible/extensions/effects/ui/flow.mjs';
+import { awayFrom, emptyFlow, validateFlow } from '../src/buildbible/extensions/effects/ui/flow.mjs';
 import { insert, remove } from '../src/buildbible/extensions/effects/ui/node-kit.mjs';
 import { particleAt } from '../src/buildbible/extensions/effects/ui/particles.mjs';
 
@@ -63,4 +63,19 @@ test('routing, bypass, gradient, modulation, removal and undo',()=>{
   assert.equal(at(steps.on()).x,0);
   const bypass=make('wind'); bypass.output='source';
   assert.deepEqual(at(bypass),original);
+});
+
+test('particles never get into an obstacle, whatever it is and however it is turned, and never out of one that keeps them in',()=>{
+  for (const form of ['plane','ball','pillar','box']) for (const side of ['out','in']) {
+    const f=make('gravity','wind','block'), block=f.nodes[2].params;
+    Object.assign(block,{form,side,x:side==='in'?0:.2,y:side==='in'?.2:-.8,z:.1,size:side==='in'?2.4:1.1,tall:side==='in'?3:1.5,turn:28,lean:form==='plane'&&side==='in'?180/2:-17,gap:.02});
+    validateFlow(f,'mesh3d');
+    const l={...base,flow:f,particleCount:24,emitterRadius:form==='plane'?0:.4,particleSpeed:1.5,particleSpread:180};
+    let met=0;
+    for (let i=0;i<24;i++) for (let t=.1;t<1.5;t+=.1) {
+      const p=particleAt(l,i,t), [far]=awayFrom(block,p.x,p.y,p.z,[]);
+      if (p.alive) { assert.ok(far>-1e-6,`${form} ${side}: ${far}`); met+=far<.03; }
+    }
+    assert.ok(met>0,`${form} ${side} is never met`);
+  }
 });

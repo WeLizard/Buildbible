@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Package>$(MSBuildProjectDirectory)/../../src/buildbible/extensions/effects/unity/com.buildbible.effects</Package>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Numbers.cs;Programs.cs;$(Package)/Runtime/Core/*.cs;$(Package)/Editor/EffectReader.cs;$(Package)/Editor/EffectCheck.cs;$(Package)/Editor/Generated/*.cs;$(Package)/Editor/EffectPrograms.cs;$(Package)/Editor/EffectForms.cs" />
+  </ItemGroup>
+</Project>

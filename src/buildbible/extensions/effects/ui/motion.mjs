@@ -1,6 +1,6 @@
 // How the drawing of one frame goes over into the next one. A sheet of frames has eight drawings where sixty are wanted: for every pair it is
 // found where each spot of the drawing has gone to, and the frames between are drawn from both, moved towards each other.
-// Counted once when the picture comes; the same picture gives the same way on any machine.
+// Counted once for a picture; the same picture gives the same way on any machine.
 const SIDE = 64, LEVELS = 4;
 
 /** The frames as small grey pictures, one after another: how bright and how dense a spot is. */
@@ -66,25 +66,48 @@ function trusted([fx, fy], [bx, by], n = SIDE) {
   const even = blur(sure, n, 3);
   return [fx.map((v, p) => v * even[p]), fy.map((v, p) => v * even[p])];
 }
-/** The ways of a whole sheet as a picture of the same build: red and green — from a frame to the next, blue and alpha — back. Parts of a frame, up is up. */
-export function motionOf(THREE, image, how) {
+/** The ways of a whole sheet, a stop after every frame of it: half-floats, as the card keeps them. */
+function* ways(THREE, image, how) {
   const { columns, rows, count } = how, all = framesOf(image, how), data = new Float32Array(columns * rows * SIDE * SIDE * 4), wide = columns * SIDE;
-  all.forEach((one, i) => {
-    const two = all[(i + 1) % count], there = wayOf(one, two), back = wayOf(two, one), [fx, fy] = trusted(there, back), [bx, by] = trusted(back, there), ox = (i % columns) * SIDE, oy = (rows - 1 - Math.floor(i / columns)) * SIDE;
+  for (let i = 0; i < count; i += 1) {
+    const one = all[i], two = all[(i + 1) % count], there = wayOf(one, two); yield;
+    const back = wayOf(two, one), [fx, fy] = trusted(there, back), [bx, by] = trusted(back, there), ox = (i % columns) * SIDE, oy = (rows - 1 - Math.floor(i / columns)) * SIDE;
     for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) { const p = (SIDE - 1 - y) * SIDE + x, q = ((oy + y) * wide + ox + x) * 4; data[q] = fx[p] / SIDE; data[q + 1] = -fy[p] / SIDE; data[q + 2] = bx[p] / SIDE; data[q + 3] = -by[p] / SIDE; }
-  });
-  const texture = new THREE.DataTexture(Uint16Array.from(data, THREE.DataUtils.toHalfFloat), wide, rows * SIDE, THREE.RGBAFormat, THREE.HalfFloatType);
+    yield;
+  }
+  return Uint16Array.from(data, THREE.DataUtils.toHalfFloat);
+}
+function pictureOf(THREE, data, { columns, rows }) {
+  const texture = new THREE.DataTexture(data, columns * SIDE, rows * SIDE, THREE.RGBAFormat, THREE.HalfFloatType);
   Object.assign(texture, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); texture.needsUpdate = true;
   return texture;
 }
-const KNOWN = new WeakMap();   // a picture -> the ways of its sheets
-export function motionFor(THREE, map, { columns, rows, count }) {
-  const key = `${columns}|${rows}|${count}`;
-  if (!KNOWN.has(map)) { KNOWN.set(map, new Map()); map.addEventListener('dispose', () => { for (const one of KNOWN.get(map)?.values() || []) one.dispose(); KNOWN.delete(map); }); }
-  const ways = KNOWN.get(map);
-  if (!ways.has(key)) ways.set(key, motionOf(THREE, map.image, { columns, rows, count }));
-  return ways.get(key);
+/** They as a picture of the same build: red and green — from a frame to the next, blue and alpha — back. Parts of a frame, up is up. */
+export function motionOf(THREE, image, how) { const all = ways(THREE, image, how); let one = all.next(); while (!one.done) one = all.next(); return pictureOf(THREE, one.value, how); }
+
+const PIECE = 6, FOUND = new Map(), MANY = 24, KNOWN = new WeakMap();   // FOUND: the address of a picture and the build of its sheet -> its ways; KNOWN: a picture of the card -> those it is drawn with
+const rest = () => new Promise(done => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); done(); }; port2.postMessage(0); });
+/** A sheet takes more than half a second: it is counted by pieces, and the page goes on between them. */
+async function slowly(all) {
+  await rest();
+  for (let from = performance.now(); ;) { const one = all.next(); if (one.done) return one.value; if (performance.now() - from > PIECE) { await rest(); from = performance.now(); } }
 }
+function known(THREE, map, how) {
+  const build = `${how.columns}|${how.rows}|${how.count}`, address = map.image.src ? `${map.image.src}|${build}` : '';
+  if (!KNOWN.has(map)) { KNOWN.set(map, new Map()); map.addEventListener('dispose', () => { for (const one of KNOWN.get(map)?.values() || []) one.texture?.dispose(); KNOWN.delete(map); }); }
+  const mine = KNOWN.get(map);
+  if (!mine.has(build)) {
+    const come = FOUND.get(address) || slowly(ways(THREE, map.image, how)), one = { texture: null, come: null };
+    if (address) { FOUND.delete(address); FOUND.set(address, come); if (FOUND.size > MANY) FOUND.delete(FOUND.keys().next().value); }
+    one.come = come.then(data => { if (KNOWN.get(map) === mine) one.texture = pictureOf(THREE, data, how); });
+    mine.set(build, one);
+  }
+  return mine.get(build);
+}
+/** What the frames between are drawn with; null — it is still being counted, and the frames melt one into another meanwhile. */
+export const motionFor = (THREE, map, how) => known(THREE, map, how).texture;
+/** The answer comes when it is there. */
+export const motionCome = (THREE, map, how) => known(THREE, map, how).come;
 /** The sheet as whole numbers; no more frames than it has places. */
 export const sheetOf = ({ columns, rows, count }) => { const c = Math.round(columns), r = Math.round(rows); return { columns: c, rows: r, count: Math.max(1, Math.min(c * r, Math.round(count))) }; };
 

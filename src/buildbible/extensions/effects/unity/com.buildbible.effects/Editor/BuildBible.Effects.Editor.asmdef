@@ -1,0 +1,13 @@
+{
+    "name": "BuildBible.Effects.Editor",
+    "rootNamespace": "BuildBible.Effects.Editor",
+    "references": [
+        "BuildBible.Effects",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

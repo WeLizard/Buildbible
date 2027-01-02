@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -187,24 +188,44 @@ def test_matters_are_mixed_into_the_effect_itself(stand):
     expect(storm).to_have_attribute("aria-pressed", "true")
 
 
-def test_the_nodes_take_the_whole_workshop(stand):
+def test_nodes_are_put_together_by_hand(stand):
+    """V-246: the nodes take almost the whole workshop, each is added from the list with pictures, and its card shows what has come of it."""
     page, frame = stand.page, stand.frame
     stand.begin()
     stand.button("Ноды").click()
-    board, stage = frame.locator(".ef-flow-board"), stand.stage
+    board, stage, cards = frame.locator(".ef-flow-board"), stand.stage, frame.locator(".ef-flow-card")
     expect(board).to_be_visible()
-    before = board.bounding_box()
-    whole = frame.get_by_role("button", name="На весь размер")
-    whole.click()
-    expect(whole).to_have_attribute("aria-pressed", "true")
-    page.wait_for_timeout(200)
-    after, corner = board.bounding_box(), stage.bounding_box()
-    assert after["width"] * after["height"] > before["width"] * before["height"] * 1.4, (before, after)
-    assert corner["width"] < after["width"] / 2 and corner["x"] >= after["x"], "the scene is seen in the corner"
+    wide, seen = board.bounding_box(), stage.bounding_box()
+    assert wide["width"] > seen["width"] * 1.8 and seen["x"] >= wide["x"] + wide["width"], (wide, seen)
+    frame.get_by_role("button", name="Друг под другом:").click()
     stand.reload()
-    expect(whole).to_have_attribute("aria-pressed", "true")
-    whole.click()
-    expect(whole).to_have_attribute("aria-pressed", "false")
+    stand.button("Ноды").click()
+    expect(frame.get_by_role("button", name="Друг под другом:")).to_have_attribute("aria-pressed", "true")
+    frame.get_by_role("button", name="На весь размер").click()
+    # An empty layer of particles, and nodes for it: by a press and by the hand.
+    stand.button("Слой частиц").first.click()
+    stand.dialog.get_by_role("button", name="Частицы", exact=True).click()
+    expect(stand.layers).to_have_count(3)
+    page.wait_for_timeout(300)   # the board is drawn a frame later
+    before = cards.count()
+    nodes = frame.get_by_role("tabpanel", name="Ноды")
+    nodes.get_by_role("button", name=re.compile("^Форма выпуска")).click()
+    expect(cards).to_have_count(before + 1)
+    box = board.bounding_box()
+    nodes.get_by_role("button", name=re.compile("^Ветер")).drag_to(board, target_position={"x": box["width"] * .85, "y": box["height"] * .7})
+    expect(cards).to_have_count(before + 2)
+    put = frame.locator('.ef-flow-card[data-name="Ветер"]').bounding_box()
+    assert put["y"] > box["y"] + box["height"] * .5, "it stands where it was let go"
+    expect(frame.locator(".ef-zone")).to_have_count(2)
+    page.wait_for_function("""() => { const f = [...document.querySelectorAll('iframe')].map(i => i.contentDocument).find(d => d?.querySelector('.ef-flow-seen')); return [...f.querySelectorAll('.ef-flow-seen')].every(c => {
+      if (!c.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const seen = new Set(); for (let i = 0; i < d.length; i += 16) seen.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]); return seen.size > 6; }); }""", timeout=60000)
+    inner = next(f for f in page.frames if "/effects/" in f.url)
+    for width, height in SIZES:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(200)
+        if SHOTS:
+            page.screenshot(path=f"{SHOTS}/nodes-{width}.png")
+        assert inner.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0 and not edge_flaws(page), width
 
 
 def test_the_scene_and_the_panel_stand_as_asked(stand):

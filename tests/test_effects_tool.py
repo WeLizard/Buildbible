@@ -70,7 +70,7 @@ def test_files_of_every_version_are_read_and_broken_ones_are_told_apart():
         assert check.read(check.lean(got)) == got, "what goes without saying comes back"
         assert check.same(case["source"], got)
     for case in CASES["versions"]:
-        one = check.read({"schema": "sample.vfx/1.5", "duration": 1, "layers": [{"id": "one", "asset": "", "end": 1, **case["layer"]}]})
+        one = check.read({"schema": "sample.vfx/1.5", "duration": 1, **case.get("effect", {}), "layers": [{"id": "one", "asset": "", "end": 1, **case["layer"]}]})
         assert one["schema"] == f"sample.vfx/1.{case['version']}", case["name"]
     for case in CASES["bad"]:
         with pytest.raises(ValueError) as said:
@@ -413,6 +413,17 @@ def test_the_file_for_the_engine_holds_everything(shop, tmp_path):
         assert (one["asset"], one["sha256"], one["bytes"]) == ("flash.png", hashlib.sha256(data).hexdigest(), len(data)) and data.startswith(b"\x89PNG")
         assert sorted(pack.namelist()) == ["bundle.json", "project.vfx.json", "sprites/flash.png"]
     assert check.same(effect, {**check.read(KNOCK), "layers": [{**layer, "asset": layer["asset"].replace("webp", "png")} for layer in check.read(KNOCK)["layers"]]})
+
+
+def test_a_part_of_a_shot_is_packed_without_being_kept(shop, tmp_path):
+    given = {"effect": {**check.read(KNOCK), "name": "Knock_hit"}, "title": "Стук: попадание", "home": HOME}
+    job = jobs.start_job(tmp_path / "companion", "owner", effects.TO_ENGINE, {}, {"given": given}, "e-1")["id"]
+    assert jobs.job_state(tmp_path / "companion", job)["status"] == "preview"
+    (made,) = (tmp_path / "companion/jobs" / job).rglob("*.samplevfx")
+    assert made.name == "Knock_hit.samplevfx" and "sprites/flash.png" in zipfile.ZipFile(made).namelist()
+    for wrong in ({}, {"effect": RECIPE, "given": given}):
+        with pytest.raises(ValueError, match="либо ключ эффекта, либо сам эффект"):
+            jobs.start_job(tmp_path / "companion", "owner", effects.TO_ENGINE, {}, wrong, "e-2")
 
 
 def test_two_pictures_of_one_name_and_a_lost_one(shop, tmp_path):
